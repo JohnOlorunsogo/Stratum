@@ -153,6 +153,16 @@ function Shell({ org }: { org: string }) {
           <nav aria-label="Work">
             <ul>
               <li>
+                <Link
+                  to="/o/$org"
+                  params={{ org }}
+                  activeOptions={{ exact: true }}
+                  className="rail-link rail-plain"
+                >
+                  My Work
+                </Link>
+              </li>
+              <li>
                 <Link to="/o/$org/projects" params={{ org }} className="rail-link rail-plain">
                   All projects
                 </Link>

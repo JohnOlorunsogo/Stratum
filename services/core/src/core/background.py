@@ -28,7 +28,7 @@ from core.platform.audit_log import AuditWriter
 from core.realtime import RealtimeFeed
 from core.work.grants import ProjectGrants
 from core.work.history import prepare_months
-from core.work.members import Leavers
+from core.work.leaving import Leavers
 from core.work.trash import empty
 
 # How often the relay looks for new events. The look is one small index read.
@@ -95,10 +95,12 @@ async def main(argv: list[str]) -> None:
     feed.bus = bus
     mail = MailSender(relay_engine, run.db)
     mail.runtime = run
+    leavers = Leavers(relay_engine, run.db)
+    leavers.runtime = run
     readers: list[Reader] = [
         membership,
         teams,
-        Leavers(relay_engine, run.db),
+        leavers,
         projects,
         feed,
         mail,

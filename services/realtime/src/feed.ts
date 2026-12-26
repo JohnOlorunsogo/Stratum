@@ -4,7 +4,10 @@ import type { Change } from "./protocol.ts";
 const ACCESS = "access";
 type Listener = (change: Change) => void;
 
-/** One shared connection to the cache. A node hears only the projects its screens are on. */
+export const ofProject = (org: string, project: string) => `events:${org}:${project}`;
+export const ofPerson = (org: string, person: string) => `mine:${org}:${person}`;
+
+/** One shared connection to the cache. A node hears only the channels its screens are on. */
 export class Feed {
   readonly #redis: Redis;
   readonly #listeners = new Map<string, Set<Listener>>();
@@ -36,8 +39,7 @@ export class Feed {
     });
   }
 
-  async add(org: string, project: string, listener: Listener): Promise<void> {
-    const channel = `events:${org}:${project}`;
+  async add(channel: string, listener: Listener): Promise<void> {
     const existing = this.#listeners.get(channel);
     if (existing) existing.add(listener);
     else this.#listeners.set(channel, new Set([listener]));
@@ -45,8 +47,7 @@ export class Feed {
     await this.#redis.subscribe(channel);
   }
 
-  remove(org: string, project: string, listener: Listener): void {
-    const channel = `events:${org}:${project}`;
+  remove(channel: string, listener: Listener): void {
     const set = this.#listeners.get(channel);
     set?.delete(listener);
     if (set?.size === 0) {

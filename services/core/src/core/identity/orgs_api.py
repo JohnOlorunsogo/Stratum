@@ -175,13 +175,19 @@ async def change_member(
 
 
 @router.delete(f"{ORG}/members/{{user_id}}", status_code=204, operation_id="removeMember")
-async def remove_member(user_id: UUID, org: InOrg, me: Session, run: Run) -> None:
-    """Administrators remove others. Anyone may leave."""
-    if user_id != org.user_id:
+async def remove_member(
+    user_id: UUID, org: InOrg, me: Session, run: Run, hand_over_to: UUID | None = None
+) -> None:
+    """Administrators remove others. Anyone may leave.
+
+    An administrator can name who takes over the open tasks. That person gets those in projects
+    they are on, and in projects open to the organization, where they join as a contributor. The
+    other tasks are left without an owner."""
+    if user_id != org.user_id or hand_over_to is not None:
         await _admin(org, run)
         ensure_recent(me)
     async with _in(run, org) as tx:
-        await organizations.remove_member(tx, run.authz, user_id)
+        await organizations.remove_member(tx, run.authz, user_id, hand_over_to)
         await teams.leave_all(tx, run.authz, user_id)
 
 

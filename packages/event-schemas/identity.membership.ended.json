@@ -19,7 +19,6 @@
     },
     "data": {
       "additionalProperties": false,
-      "description": "What every event says. Never add titles, comment text or file names: readers fetch those\nwith permission.",
       "properties": {
         "changed": {
           "default": [],
@@ -28,6 +27,19 @@
           },
           "title": "Changed",
           "type": "array"
+        },
+        "successor_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Successor Id"
         },
         "version": {
           "title": "Version",

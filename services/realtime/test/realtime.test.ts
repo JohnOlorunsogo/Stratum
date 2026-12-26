@@ -14,8 +14,14 @@ const org = randomUUID();
 let core: Server;
 let bus: Redis;
 let config: Config;
-/** What the stand-in for Core answers. `before` runs once, not again at every recheck. */
-let answer: { status: number; seq: number; before?: (() => Promise<unknown>) | undefined };
+/** What the stand-in for Core answers. `before` runs once, when first asked about `project`: a
+ * screen of the test before may still be asking about its own. */
+let answer: {
+  status: number;
+  seq: number;
+  project?: string;
+  before?: (() => Promise<unknown>) | undefined;
+};
 const who = { user_id: randomUUID(), session_id: randomUUID() };
 const asked: Record<string, string>[] = [];
 const nodes: Running[] = [];
@@ -25,10 +31,13 @@ beforeAll(async () => {
   core = createServer(async (request, response) => {
     let body = "";
     for await (const part of request) body += part;
-    asked.push(JSON.parse(body) as Record<string, string>);
-    const { before } = answer;
-    answer.before = undefined;
-    await before?.();
+    const question = JSON.parse(body) as Record<string, string>;
+    asked.push(question);
+    const { before, project } = answer;
+    if (before && question.project_id === project) {
+      answer.before = undefined;
+      await before();
+    }
     response.writeHead(answer.status, { "content-type": "application/json" });
     response.end(JSON.stringify({ seq: answer.seq, ...who }));
   });
@@ -113,6 +122,7 @@ test("a change that lands while access is being checked is not lost or repeated"
   answer = {
     status: 200,
     seq: 7,
+    project,
     before: async () => {
       await publish(project, 7);
       await publish(project, 8);
@@ -123,6 +133,26 @@ test("a change that lands while access is being checked is not lost or repeated"
   s.listen(project);
   await vi.waitFor(() => expect(seqs(s.got)).toEqual([8]));
   expect(s.got[0]).toEqual({ op: "listening", project, seq: 7 });
+});
+
+test("a person hears of their own work in any project, and only theirs", async () => {
+  answer = { status: 200, seq: 0 };
+  asked.length = 0;
+  const n = await node();
+  const s = await screen(n);
+  s.listen("mine");
+  await vi.waitFor(() => expect(s.got).toEqual([{ op: "listening", project: "mine", seq: 0 }]));
+  expect(asked).toContainEqual(expect.objectContaining({ org_id: org, project_id: null }));
+  const tell = (person: string, seq: number) =>
+    bus.publish(`mine:${org}:${person}`, JSON.stringify(change(seq)));
+  await tell(randomUUID(), 1);
+  // Counted by project, so a lower number can follow a higher one
+  await tell(who.user_id, 9);
+  await tell(who.user_id, 2);
+  await vi.waitFor(() => expect(seqs(s.got)).toEqual([9, 2]));
+  answer = { status: 404, seq: 0 };
+  await vi.waitFor(() => expect(s.got.at(-1)).toEqual({ op: "refused", project: "mine" }));
+  expect(n.feed.channels).toBe(0);
 });
 
 test("without access nothing is heard", async () => {

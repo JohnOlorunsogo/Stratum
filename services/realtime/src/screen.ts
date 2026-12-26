@@ -2,8 +2,14 @@ import { context, propagation, trace } from "@opentelemetry/api";
 import type { WebSocket } from "ws";
 import type { Config } from "./config.ts";
 import { type Answer, mayListen, type Who } from "./core.ts";
-import type { Feed } from "./feed.ts";
-import { type Change, parseClientMessage, type ServerMessage, SIGNED_OUT } from "./protocol.ts";
+import { type Feed, ofPerson, ofProject } from "./feed.ts";
+import {
+  type Change,
+  MINE,
+  parseClientMessage,
+  type ServerMessage,
+  SIGNED_OUT,
+} from "./protocol.ts";
 
 const MAX_PROJECTS = 50;
 const MAX_WAITING_BYTES = 1_000_000;
@@ -14,6 +20,8 @@ const tracer = trace.getTracer("realtime");
 interface Listening {
   org: string;
   project: string;
+  /** Null while it is not known whose work to follow. */
+  channel: string | null;
   /** Null until Core has allowed it. Changes wait here meanwhile. */
   confirmedAt: number | null;
   waiting: Change[];
@@ -71,6 +79,7 @@ export class Screen {
     const item: Listening = {
       org,
       project,
+      channel: project === MINE ? null : ofProject(org, project),
       confirmedAt: null,
       waiting: [],
       listener: (change) => {
@@ -80,7 +89,7 @@ export class Screen {
     };
     this.#projects.set(project, item);
     // Listen first, then ask: anything that happens between the two waits instead of being lost
-    await this.#feed.add(org, project, item.listener);
+    if (item.channel) await this.#feed.add(item.channel, item.listener);
     const answer = await this.#ask(org, project);
     if (this.#projects.get(project) !== item) return;
     if (answer.ok !== true) {
@@ -90,6 +99,13 @@ export class Screen {
       else if (answer.ok === "signed out") this.#socket.close(SIGNED_OUT, "sign in");
       else this.send({ op: "refused", project });
       return;
+    }
+    if (!item.channel) {
+      // Nothing can be missed here either: the screen loads its data after it hears "listening"
+      item.channel = ofPerson(org, answer.who.user_id);
+      await this.#feed.add(item.channel, item.listener);
+      if (this.#projects.get(project) !== item) return;
+      item.waiting = [];
     }
     item.confirmedAt = Date.now();
     this.send({ op: "listening", project, seq: answer.seq });
@@ -114,7 +130,7 @@ export class Screen {
     const item = this.#projects.get(project);
     if (!item) return;
     this.#projects.delete(project);
-    this.#feed.remove(item.org, project, item.listener);
+    if (item.channel) this.#feed.remove(item.channel, item.listener);
   }
 
   async #ask(org: string, project: string): Promise<Answer> {

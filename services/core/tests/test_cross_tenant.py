@@ -164,6 +164,8 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
         f"/projects/{o.project['id']}/statuses/{o.project['statuses'][1]['id']}"
     ),
     "GET /closed-projects": None,
+    "GET /my-work": None,
+    "GET /members/{user_id}/open-tasks": lambda o: on(f"/members/{o.member.id}/open-tasks"),
     "GET /projects/{project_id}/members": lambda o: on(f"/projects/{o.project['id']}/members"),
     "POST /projects/{project_id}/members": lambda o: on(
         f"/projects/{o.project['id']}/members", json={"id": str(o.member.id), "role": "lead"}

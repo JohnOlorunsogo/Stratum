@@ -598,6 +598,72 @@ main:focus {
   font-weight: 550;
 }
 
+/* My Work: one line of text for each task, under how soon it is due */
+.work-group {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding-top: 28px;
+}
+.work-group h2 {
+  color: var(--graphite);
+  font-size: var(--size-body);
+  font-weight: 650;
+}
+.work-group[data-horizon="overdue"] :is(h2, .work-due) {
+  color: var(--redline);
+}
+.work-group[data-horizon="overdue"] .work-due {
+  font-weight: 550;
+}
+.work-count {
+  margin-left: 4px;
+  color: var(--graphite-3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.work {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-strong);
+  list-style: none;
+}
+.work > li {
+  border-bottom: 1px solid var(--rule);
+}
+.work-item {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 140px 64px;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  color: var(--graphite-2);
+  text-decoration: none;
+}
+.work-item:hover {
+  background: var(--vellum);
+}
+.work-item:focus-visible {
+  outline-offset: -2px;
+}
+.work-item > .code {
+  color: var(--graphite-3);
+}
+.work-what {
+  overflow-wrap: anywhere;
+}
+.work-item .title {
+  margin-right: 8px;
+  color: var(--graphite);
+  font-weight: 550;
+}
+.work-due {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
 .empty {
   display: grid;
   gap: 4px;
@@ -816,11 +882,27 @@ main:focus {
   }
 }
 @media (max-width: 480px) {
+  /* "12 Mar · late" goes on two lines rather than pushing the table off the screen */
+  .tasks .col-due {
+    width: auto;
+    white-space: normal;
+  }
   .pair {
     grid-template-columns: minmax(0, 1fr);
   }
   .lines > li {
     flex-wrap: wrap;
+  }
+  .work-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+  .work-item > .work-what {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .work-item > .code {
+    display: none;
   }
   .lines-tools > li > .row {
     flex-basis: 100%;

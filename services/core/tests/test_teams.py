@@ -11,7 +11,7 @@ from core.identity.teams import TeamGrants
 from core.kit.db import Database, Module
 from core.kit.events import Reader, Relay
 from core.work.grants import ProjectGrants
-from core.work.members import Leavers
+from core.work.leaving import Leavers
 from tests.test_work import new_task
 from tests.world import Org, Person, World, audited
 
@@ -45,7 +45,9 @@ async def catch_up(world: World, relay_engine: AsyncEngine, db: Database) -> Non
         pass
     teams, projects = TeamGrants(relay_engine, db), ProjectGrants(relay_engine, db)
     teams.authz = projects.authz = world.run.authz
-    readers: list[Reader] = [Leavers(relay_engine, db), teams, projects]
+    leavers = Leavers(relay_engine, db)
+    leavers.runtime = world.run
+    readers: list[Reader] = [leavers, teams, projects]
     for reader in readers:
         while await reader.run_once():
             pass

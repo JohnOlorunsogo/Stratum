@@ -25,8 +25,12 @@ import {
 import { outline } from "./outline.ts";
 import { TaskPanel } from "./task-panel.tsx";
 
-const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
-const today = () => new Date().toLocaleDateString("en-CA");
+export const day = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+export const today = () => new Date().toLocaleDateString("en-CA");
 
 /** Guests cannot list the organization, but they can see who is on a project with them. */
 export const nameIn = (id: string | null | undefined, ...lists: (Person[] | undefined)[]) =>
@@ -177,7 +181,7 @@ export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
   );
 }
 
-function LiveNote() {
+export function LiveNote() {
   const state = useLiveState();
   return (
     <p className="live" data-state={state} role="status">
@@ -294,12 +298,12 @@ function TaskTable({ view, tasks, nameOf, onOpen }: TaskTableProps) {
   );
 }
 
-export function Loading() {
+export function Loading({ what = "the project" }: { what?: string }) {
   return (
     <div className="project">
       <section className="sheet" aria-busy="true">
         <p className="visually-hidden" role="status">
-          Loading the project
+          Loading {what}
         </p>
         <div className="ghost ghost-title" />
         {[72, 54, 63, 47, 58].map((w) => (

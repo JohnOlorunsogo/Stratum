@@ -4,11 +4,12 @@
  * the screen loads again. While the connection is down the screen loads again every 30 seconds.
  */
 import type { Change, ClientMessage, ServerMessage } from "realtime/src/protocol.ts";
-import { SIGNED_OUT } from "realtime/src/protocol.ts";
+import { MINE, SIGNED_OUT } from "realtime/src/protocol.ts";
 import { refresh } from "./session.ts";
 
 export type LiveState = "connecting" | "live" | "polling";
 export type { Change };
+export { MINE };
 
 export interface ProjectHandlers {
   onChange: (change: Change) => void;
@@ -108,6 +109,8 @@ export class Live {
     } else if (message.op === "refused") {
       item.last = null;
       for (const h of item.handlers) h.onReload();
+    } else if (message.project === MINE) {
+      for (const h of item.handlers) h.onChange(message);
     } else if (item.last !== null && message.seq > item.last) {
       const missed = message.seq !== item.last + 1;
       item.last = message.seq;

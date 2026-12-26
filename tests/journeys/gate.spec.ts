@@ -1,37 +1,9 @@
 /** Ending a session or a membership must cut off the API and open screens within 60 seconds. */
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { sql } from "./database.ts";
-import {
-  address,
-  addTask,
-  createOrganization,
-  createProject,
-  finishWithPasskey,
-  invite,
-  passkeyDevice,
-  row,
-  signUp,
-  unique,
-  visitor,
-} from "./people.ts";
+import { address, addTask, row, signUp, together, visitor } from "./people.ts";
 
 const LIMIT = 60_000;
-
-async function together(browser: Browser) {
-  const [owner, member] = [await visitor(browser), await visitor(browser)];
-  await signUp(owner, address("owner"), "Owner Person");
-  const org = await createOrganization(owner, unique("Gate"));
-  await createProject(owner, "Watched project", true);
-  const project = owner.url();
-  const email = address("member");
-  await passkeyDevice(member);
-  await member.goto(await invite(owner, email));
-  await finishWithPasskey(member, "Member Person");
-  await expect(member.getByText("Live", { exact: true })).toBeVisible();
-  await owner.goto(project);
-  await expect(owner.getByText("Live", { exact: true })).toBeVisible();
-  return { owner, member, org, email };
-}
 
 /** Asks as the open page would, with the cookies it still holds. */
 const api = (page: Page, org: string) =>

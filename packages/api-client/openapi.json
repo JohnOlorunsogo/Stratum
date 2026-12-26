@@ -1764,6 +1764,19 @@
         "title": "OneCode",
         "type": "object"
       },
+      "OpenTasks": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "OpenTasks",
+        "type": "object"
+      },
       "Organization": {
         "properties": {
           "extras": {
@@ -2134,6 +2147,34 @@
           "next_cursor"
         ],
         "title": "Page[Update]",
+        "type": "object"
+      },
+      "Page_WorkItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[WorkItem]",
         "type": "object"
       },
       "PasskeyOffer": {
@@ -3804,6 +3845,182 @@
           "recovery_codes"
         ],
         "title": "Welcome",
+        "type": "object"
+      },
+      "WorkItem": {
+        "properties": {
+          "children": {
+            "title": "Children",
+            "type": "integer"
+          },
+          "children_done": {
+            "title": "Children Done",
+            "type": "integer"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "contributor_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Contributor Ids",
+            "type": "array"
+          },
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "estimate_secs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Secs"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Label Ids",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          },
+          "project_code": {
+            "title": "Project Code",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "string"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "status_id": {
+            "format": "uuid",
+            "title": "Status Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "parent_id",
+          "number",
+          "title",
+          "status_id",
+          "priority",
+          "owner_id",
+          "contributor_ids",
+          "label_ids",
+          "start_on",
+          "due_on",
+          "estimate_secs",
+          "rank",
+          "children",
+          "children_done",
+          "created_by",
+          "completed_at",
+          "version",
+          "project_code",
+          "project_name",
+          "status"
+        ],
+        "title": "WorkItem",
         "type": "object"
       }
     }
@@ -6506,7 +6723,7 @@
     },
     "/v1/orgs/{org_id}/members/{user_id}": {
       "delete": {
-        "description": "Administrators remove others. Anyone may leave.",
+        "description": "Administrators remove others. Anyone may leave.\n\nAn administrator can name who takes over the open tasks. That person gets those in projects\nthey are on, and in projects open to the organization, where they join as a contributor. The\nother tasks are left without an owner.",
         "operationId": "removeMember",
         "parameters": [
           {
@@ -6527,6 +6744,23 @@
               "format": "uuid",
               "title": "Org Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hand_over_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hand Over To"
             }
           }
         ],
@@ -6625,6 +6859,60 @@
         "summary": "Change Member",
         "tags": [
           "organization"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/members/{user_id}/open-tasks": {
+      "get": {
+        "description": "What someone would leave behind. For administrators, and for oneself. Counts tasks in\nprivate projects too, without saying which.",
+        "operationId": "countOpenTasks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenTasks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Count Open Tasks",
+        "tags": [
+          "work"
         ]
       }
     },
@@ -6731,6 +7019,88 @@
         "summary": "Unlock Member",
         "tags": [
           "organization"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/my-work": {
+      "get": {
+        "description": "Open tasks the caller owns or helps with, the most urgent first. With `needs_owner`, those\nnobody owns in the projects they lead or manage.",
+        "operationId": "listMyWork",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "needs_owner",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Needs Owner",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_WorkItem_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List My Work",
+        "tags": [
+          "work"
         ]
       }
     },

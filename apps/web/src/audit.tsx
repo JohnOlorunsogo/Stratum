@@ -65,9 +65,10 @@ const WORDS: Record<string, string> = {
   extras_before: "also allowed before",
   person: "about",
   role_before: "role before",
+  handed_to: "open tasks went to",
 };
 /** Details that hold the ids of people. */
-const PEOPLE = new Set(["person", "added", "removed"]);
+const PEOPLE = new Set(["person", "added", "removed", "handed_to"]);
 const say = (word: string) => WORDS[word] ?? word.replaceAll("_", " ");
 
 /** "method: password+totp" as "method: password and authenticator app". Ids become names. */

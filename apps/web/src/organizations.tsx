@@ -119,7 +119,10 @@ function Belongs({ org, me }: { org: Organization; me: string }) {
         onClose={() => setLeaving(false)}
         onSure={leave}
       >
-        <p>You lose access at once. Someone there has to invite you to come back.</p>
+        <p>
+          You lose access at once. Your open tasks are left without an owner, for the project leads
+          to give to someone else. Someone there has to invite you to come back.
+        </p>
       </Sure>
     </li>
   );

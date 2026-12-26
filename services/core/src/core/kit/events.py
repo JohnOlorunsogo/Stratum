@@ -89,26 +89,38 @@ async def emit[D: EventData](
 ) -> None:
     """`key` is the project, or the organization for events without one. It fixes the order.
     Outside any organization, it is the person."""
-    payload = {
+    await emit_many(tx, kind, key=key, items=[(subject, data)])
+
+
+async def emit_many[D: EventData](
+    tx: Tx, kind: EventType[D], *, key: UUID, items: Sequence[tuple[UUID, D]]
+) -> None:
+    """The same event about several subjects, in this order."""
+    if not items:
+        return
+    common = {
         "type": kind.name,
         "source": f"/core/{tx.module.value}",
-        "subject": str(subject),
         "cellid": settings().cell,
         "actorid": str(tx.user_id) if tx.user_id else None,
         "traceparent": traceparent(),
-        "data": data.model_dump(mode="json"),
     }
     await tx.conn.execute(
         text(
             "INSERT INTO events.outbox (org_id, topic, message_key, payload)"
             " VALUES (:org, :topic, :key, CAST(:payload AS jsonb))"
         ),
-        {
-            "org": tx.org_id or NO_ORG,
-            "topic": kind.topic,
-            "key": str(key),
-            "payload": json.dumps(payload),
-        },
+        [
+            {
+                "org": tx.org_id or NO_ORG,
+                "topic": kind.topic,
+                "key": str(key),
+                "payload": json.dumps(
+                    common | {"subject": str(subject), "data": data.model_dump(mode="json")}
+                ),
+            }
+            for subject, data in items
+        ],
     )
 
 

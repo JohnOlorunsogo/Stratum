@@ -192,8 +192,8 @@ function Closed({ org }: { org: string }) {
   };
   return (
     <Section
-      title="Private projects you are not on"
-      about="As an administrator you see their names and leads, and nothing inside them."
+      title="For administrators"
+      about="Private projects you are not on, and projects that nobody leads. You see their names and leads, and can take access."
     >
       <ul className="lines">
         {closed.map((p) => (

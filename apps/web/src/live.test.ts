@@ -51,6 +51,16 @@ test("passes on changes in order and ignores repeats", () => {
   expect(h.onReload).toHaveBeenCalledTimes(1);
 });
 
+test("changes to someone's own work have no common count", () => {
+  const h = handlers();
+  make().listen("o", "mine", h);
+  latest().open();
+  latest().get({ op: "listening", project: "mine", seq: 0 });
+  for (const seq of [7, 3, 3]) latest().get({ op: "change", project: "mine", seq });
+  expect(h.onChange).toHaveBeenCalledTimes(3);
+  expect(h.onReload).toHaveBeenCalledTimes(1);
+});
+
 test("a gap in the numbers loads everything again, then carries on", () => {
   const h = handlers();
   make().listen("o", "p", h);

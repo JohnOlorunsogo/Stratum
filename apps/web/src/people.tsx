@@ -7,11 +7,11 @@ import {
   newKey,
   type Organization,
 } from "@stratum/api-client";
-import { Button, Check, Dialog, Field, FileButton, Notice, Pick } from "@stratum/ui";
+import { Button, Check, Dialog, Field, FileButton, Find, Notice, Pick } from "@stratum/ui";
 import { queryOptions, useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { useAction } from "./action.ts";
-import { api, meQuery, queries } from "./data.ts";
+import { api, membersQuery, meQuery, queries } from "./data.ts";
 import { ROLES } from "./organizations.tsx";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
 import { surely } from "./prove.tsx";
@@ -188,12 +188,59 @@ function MemberTable({ org }: { org: Organization }) {
 }
 
 type Step = "remove" | "owner" | "reset" | "unlock";
+interface StepProps {
+  button: string;
+  about: string;
+  more?: ReactNode;
+  act: () => Promise<unknown>;
+}
+
+interface TakesOverProps {
+  path: { org_id: string; user_id: string };
+  heir: string | null;
+  onChange: (heir: string | null) => void;
+}
+
+/** Asks who gets the open tasks of someone who is being removed. */
+function TakesOver({ path, heir, onChange }: TakesOverProps) {
+  const { data: open, error } = useQuery({
+    queryKey: ["open-tasks", path.org_id, path.user_id],
+    queryFn: () =>
+      data(api.GET("/v1/orgs/{org_id}/members/{user_id}/open-tasks", { params: { path } })),
+    staleTime: 0,
+  });
+  const { data: members = [] } = useQuery(membersQuery(path.org_id));
+  if (error) return <Problem>Their open tasks could not be counted. Try again</Problem>;
+  if (!open) return <p role="status">Counting their open tasks</p>;
+  if (open.count === 0) return <p>They own no open tasks.</p>;
+  return (
+    <>
+      <p>
+        They own <strong>{open.count === 1 ? "1 open task" : `${open.count} open tasks`}</strong>.
+      </p>
+      <Find
+        label="Who takes over"
+        value={heir}
+        choices={members
+          .filter((m) => m.role !== "guest" && m.user_id !== path.user_id)
+          .map((m) => ({ id: m.user_id, text: m.name }))}
+        onChange={onChange}
+        hint="Leave empty for nobody: project leads then see these tasks under Needs an owner"
+      />
+      <p className="quiet">
+        Tasks in private projects this person is not on are left without an owner too, so nothing
+        private opens to them.
+      </p>
+    </>
+  );
+}
 
 function Manage(props: { org: Organization; member: MemberDetail; onDone: () => void }) {
   const { org, member, onDone } = props;
   const [role, setRole] = useState(member.role);
   const [extras, setExtras] = useState<Extra[]>(member.extras);
   const [step, setStep] = useState<Step | null>(null);
+  const [heir, setHeir] = useState<string | null>(null);
   const { busy, problem, run } = useAction();
   const path = { org_id: org.id, user_id: member.user_id };
   const iOwn = org.role === "owner";
@@ -214,11 +261,15 @@ function Manage(props: { org: Organization; member: MemberDetail; onDone: () => 
     onDone();
   };
 
-  const steps: Record<Step, { button: string; about: ReactNode; act: () => Promise<unknown> }> = {
+  const steps: Record<Step, StepProps> = {
     remove: {
       button: "Remove from organization",
-      about: `${member.name} loses access at once, and open screens close within a minute. Their work stays.`,
-      act: () => api.DELETE("/v1/orgs/{org_id}/members/{user_id}", { params: { path } }),
+      about: `${member.name} loses access at once, and open screens close within a minute. What they did stays.`,
+      more: <TakesOver path={path} heir={heir} onChange={setHeir} />,
+      act: () =>
+        api.DELETE("/v1/orgs/{org_id}/members/{user_id}", {
+          params: { path, query: heir ? { hand_over_to: heir } : {} },
+        }),
     },
     owner: {
       button: "Hand over ownership",
@@ -249,10 +300,11 @@ function Manage(props: { org: Organization; member: MemberDetail; onDone: () => 
   };
 
   if (step) {
-    const { button, about, act } = steps[step];
+    const { button, about, more, act } = steps[step];
     return (
       <>
         <p>{about}</p>
+        {more}
         <Problem>{problem}</Problem>
         <div className="row">
           <Button

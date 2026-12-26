@@ -1,5 +1,9 @@
 /** What travels between a screen and Realtime. Shared with the web app by type import. */
 
+/** In place of a project: whatever changes the person's own work, in any project. Such changes have
+ * no common count, so `seq` says nothing there. */
+export const MINE = "mine";
+
 export type ClientMessage =
   { op: "listen"; org: string; project: string } | { op: "stop"; org: string; project: string };
 
@@ -35,7 +39,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     const { op, org, project } = m as Record<string, unknown>;
     if (op !== "listen" && op !== "stop") return null;
     if (typeof org !== "string" || typeof project !== "string") return null;
-    return UUID.test(org) && UUID.test(project) ? { op, org, project } : null;
+    return UUID.test(org) && (project === MINE || UUID.test(project)) ? { op, org, project } : null;
   } catch {
     return null;
   }

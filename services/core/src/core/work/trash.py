@@ -7,11 +7,10 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from core.kit import audit, events
+from core.kit import audit
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
-from core.kit.events import EventData
-from core.work import history, tasks
+from core.work import history, tasks, tell
 from core.work.base import hold, org_of, read
 from core.work.happenings import TASK_RESTORED, TASK_TRASHED
 from core.work.history import Changed
@@ -54,10 +53,7 @@ async def put(tx: Tx, rights: Rights, project_id: UUID, task_id: UUID) -> None:
         " WHERE org_id = :org AND id = ANY(:ids) RETURNING id, version",
         org=org_of(tx), id=task_id, by=tx.user_id, ids=[r.id for r in going],
     )  # fmt: skip
-    for r in saved:
-        await events.emit(
-            tx, TASK_TRASHED, subject=r.id, key=project_id, data=EventData(version=r.version)
-        )
+    await tell.tasks(tx, TASK_TRASHED, project_id, [(r.id, r.version) for r in saved])
     await history.note_all(tx, [(project_id, r.id, Changed("trashed")) for r in saved])
     await audit.record(
         tx, "task.trashed", target=task_id, kind="task",
@@ -104,10 +100,7 @@ async def restore(tx: Tx, rights: Rights, project_id: UUID, task_id: UUID) -> Ta
                 org=org_of(tx), id=task_id,
             )  # fmt: skip
             changes.append((project_id, task_id, Changed("parent_id", old, None)))
-    for r in saved:
-        await events.emit(
-            tx, TASK_RESTORED, subject=r.id, key=project_id, data=EventData(version=r.version)
-        )
+    await tell.tasks(tx, TASK_RESTORED, project_id, [(r.id, r.version) for r in saved])
     await history.note_all(tx, changes)
     await audit.record(tx, "task.restored", target=task_id, kind="task", project=str(project_id))
     task = await tasks.get(tx, task_id)

@@ -943,12 +943,37 @@ export interface paths {
         /**
          * Remove Member
          * @description Administrators remove others. Anyone may leave.
+         *
+         *     An administrator can name who takes over the open tasks. That person gets those in projects
+         *     they are on, and in projects open to the organization, where they join as a contributor. The
+         *     other tasks are left without an owner.
          */
         delete: operations["removeMember"];
         options?: never;
         head?: never;
         /** Change Member */
         patch: operations["changeMember"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/members/{user_id}/open-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count Open Tasks
+         * @description What someone would leave behind. For administrators, and for oneself. Counts tasks in
+         *     private projects too, without saying which.
+         */
+        get: operations["countOpenTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orgs/{org_id}/members/{user_id}/reset": {
@@ -985,6 +1010,27 @@ export interface paths {
          * @description Let someone back in whose account was reset by another organization.
          */
         post: operations["unlockMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/my-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Work
+         * @description Open tasks the caller owns or helps with, the most urgent first. With `needs_owner`, those
+         *     nobody owns in the projects they lead or manage.
+         */
+        get: operations["listMyWork"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2161,6 +2207,11 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** OpenTasks */
+        OpenTasks: {
+            /** Count */
+            count: number;
+        };
         /** Organization */
         Organization: {
             /** Extras */
@@ -2276,6 +2327,13 @@ export interface components {
         Page_Update_: {
             /** Items */
             items: components["schemas"]["Update"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[WorkItem] */
+        Page_WorkItem_: {
+            /** Items */
+            items: components["schemas"]["WorkItem"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -2871,6 +2929,64 @@ export interface components {
             /** Recovery Codes */
             recovery_codes: string[];
         };
+        /** WorkItem */
+        WorkItem: {
+            /** Children */
+            children: number;
+            /** Children Done */
+            children_done: number;
+            /** Completed At */
+            completed_at: string | null;
+            /** Contributor Ids */
+            contributor_ids: string[];
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /** Due On */
+            due_on: string | null;
+            /** Estimate Secs */
+            estimate_secs: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label Ids */
+            label_ids: string[];
+            /** Number */
+            number: number;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Priority */
+            priority: number;
+            /** Project Code */
+            project_code: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Rank */
+            rank: string;
+            /** Start On */
+            start_on: string | null;
+            status: components["schemas"]["Status"];
+            /**
+             * Status Id
+             * Format: uuid
+             */
+            status_id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -2932,6 +3048,7 @@ export type NewUpdate = components['schemas']['NewUpdate'];
 export type NextStep = components['schemas']['NextStep'];
 export type Offer = components['schemas']['Offer'];
 export type OneCode = components['schemas']['OneCode'];
+export type OpenTasks = components['schemas']['OpenTasks'];
 export type Organization = components['schemas']['Organization'];
 export type OrganizationChange = components['schemas']['OrganizationChange'];
 export type OrganizationDetail = components['schemas']['OrganizationDetail'];
@@ -2943,6 +3060,7 @@ export type PageProject = components['schemas']['Page_Project_'];
 export type PageTask = components['schemas']['Page_Task_'];
 export type PageTrashed = components['schemas']['Page_Trashed_'];
 export type PageUpdate = components['schemas']['Page_Update_'];
+export type PageWorkItem = components['schemas']['Page_WorkItem_'];
 export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
 export type Project = components['schemas']['Project'];
@@ -2972,6 +3090,7 @@ export type UsePasskey = components['schemas']['UsePasskey'];
 export type User = components['schemas']['User'];
 export type ValidationError = components['schemas']['ValidationError'];
 export type Welcome = components['schemas']['Welcome'];
+export type WorkItem = components['schemas']['WorkItem'];
 export type $defs = Record<string, never>;
 export interface operations {
     finishProvider: {
@@ -4775,7 +4894,9 @@ export interface operations {
     };
     removeMember: {
         parameters: {
-            query?: never;
+            query?: {
+                hand_over_to?: string | null;
+            };
             header?: never;
             path: {
                 user_id: string;
@@ -4841,6 +4962,38 @@ export interface operations {
             };
         };
     };
+    countOpenTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenTasks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     resetSignIn: {
         parameters: {
             query?: never;
@@ -4892,6 +5045,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listMyWork: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+                needs_owner?: boolean;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_WorkItem_"];
                 };
             };
             /** @description Validation Error */

@@ -8,7 +8,6 @@ import {
   createRoute,
   createRouter,
   type ErrorComponentProps,
-  Link,
   Outlet,
   RouterProvider,
   redirect,
@@ -18,16 +17,10 @@ import { createRoot } from "react-dom/client";
 import { Account } from "./account.tsx";
 import { AuditLog } from "./audit.tsx";
 import { ClientPage, Clients } from "./clients.tsx";
-import {
-  firstProjectQuery,
-  forget,
-  meQuery,
-  organizationQuery,
-  projectsQuery,
-  queries,
-} from "./data.ts";
+import { forget, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
 import { tokenFor } from "./emailed.ts";
 import { Invitation, Recover, Start } from "./enrol.tsx";
+import { MyWork } from "./my-work.tsx";
 import { NewProject, Organizations } from "./organizations.tsx";
 import { Overview } from "./overview.tsx";
 import { People } from "./people.tsx";
@@ -130,27 +123,9 @@ const org = createRoute({
 const orgHome = createRoute({
   getParentRoute: () => org,
   path: "/",
-  beforeLoad: async ({ params, context }) => {
-    if (context.here.need) return;
-    const [mine] = await queries.ensureQueryData(projectsQuery(params.org));
-    const first = mine ?? (await queries.ensureQueryData(firstProjectQuery(params.org)));
-    if (first) {
-      throw redirect({ to: "/o/$org/p/$project", params: { org: params.org, project: first.id } });
-    }
-  },
   component: function Route() {
-    const params = org.useParams();
-    return (
-      <div className="empty">
-        <h1>No projects yet</h1>
-        <p>Projects you create or are added to appear here.</p>
-        <p>
-          <Link to="/o/$org/new-project" params={params}>
-            Create the first one
-          </Link>
-        </p>
-      </div>
-    );
+    const { org: id } = org.useParams();
+    return <MyWork key={id} org={id} />;
   },
 });
 

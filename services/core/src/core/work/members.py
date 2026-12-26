@@ -7,12 +7,12 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from core.identity.public import MEMBER_ENDED, TEAM_ENDED, OrgContext, team_people, teams_of
+from core.identity.public import OrgContext, team_people, teams_of
 from core.kit import audit, events
 from core.kit.authz import Authz
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem, not_found
-from core.kit.events import Envelope, EventData, Reader
+from core.kit.events import EventData
 from core.kit.runtime import Runtime
 from core.work import grants
 from core.work.base import hold, org_of, read
@@ -198,16 +198,19 @@ async def changed(
 
 
 async def closed_to(tx: Tx, teams: Collection[UUID]) -> list[PrivateProject]:
-    """Private projects this administrator is not on, by name and lead only."""
+    """For an administrator, by name and lead only: private projects they are not on, and any that
+    has nobody to lead it."""
     found = await tx.all(
         "SELECT p.id, p.code, p.name, ARRAY("
         "   SELECT m.principal_id FROM work.project_member m WHERE m.org_id = p.org_id"
         "   AND m.project_id = p.id AND m.role = 'lead' AND m.principal_kind = 'user') AS lead_ids"
-        " FROM work.project p WHERE p.org_id = :org AND p.visibility = 'private'"
-        " AND p.deleted_at IS NULL AND NOT EXISTS ("
+        " FROM work.project p WHERE p.org_id = :org AND p.deleted_at IS NULL"
+        " AND (NOT EXISTS (SELECT FROM work.project_member m WHERE m.org_id = p.org_id"
+        "     AND m.project_id = p.id AND m.role = 'lead')"
+        "   OR p.visibility = 'private' AND NOT EXISTS ("
         "   SELECT FROM work.project_member m WHERE m.org_id = p.org_id AND m.project_id = p.id"
         "   AND ((m.principal_kind = 'user' AND m.principal_id = :me)"
-        "     OR (m.principal_kind = 'team' AND m.principal_id = ANY(:teams))))"
+        "     OR (m.principal_kind = 'team' AND m.principal_id = ANY(:teams)))))"
         " ORDER BY p.name, p.id LIMIT 500",
         org=org_of(tx), me=tx.user_id, teams=list(teams),
     )  # fmt: skip
@@ -218,30 +221,10 @@ async def take_access(tx: Tx, authz: Authz, project_id: UUID) -> None:
     """An administrator lets themself in as a lead. The other leads see that it happened."""
     assert tx.user_id is not None  # noqa: S101
     await hold(tx, project_id, "UPDATE", archived_too=True)
+    # In place of a lesser role they may have there
+    await tx.run(
+        "DELETE FROM work.project_member WHERE org_id = :org AND project_id = :p"
+        " AND principal_kind = 'user' AND principal_id = :me AND role <> 'lead'",
+        org=org_of(tx), p=project_id, me=tx.user_id,
+    )  # fmt: skip
     await add(tx, authz, project_id, tx.user_id, "lead", took_access=True)
-
-
-class Leavers(Reader):
-    """Leaving the organization ends every project role too. Otherwise someone invited back later
-    would quietly have them all again. The same goes for a team that is removed."""
-
-    name = "work.leavers"
-    topics = ("identity.events",)
-    module = Module.WORK
-
-    async def handle(self, tx: Tx, event: Envelope) -> None:
-        kinds: dict[str, Kind] = {MEMBER_ENDED.name: "user", TEAM_ENDED.name: "team"}
-        kind = kinds.get(event.type)
-        if kind is None:
-            return
-        # Not what they were given after coming back, if this runs late
-        for row in await tx.all(
-            "DELETE FROM work.project_member WHERE org_id = :org AND principal_kind = :kind"
-            " AND principal_id = :id AND created_at <= CAST(:at AS timestamptz)"
-            " RETURNING project_id, role",
-            org=org_of(tx), kind=kind, id=UUID(event.subject), at=event.time,
-        ):  # fmt: skip
-            who = "person" if kind == "user" else "team"
-            await changed(
-                tx, row.project_id, {who: event.subject, "role_before": row.role, "role": "none"}
-            )

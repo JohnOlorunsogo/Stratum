@@ -8,7 +8,7 @@ from core.kit.config import settings
 from core.kit.db import Database
 from core.kit.events import Relay
 from core.work.grants import ProjectGrants
-from core.work.members import Leavers
+from core.work.leaving import Leavers
 from tests.world import Org, Person, World, audited
 
 
@@ -212,7 +212,7 @@ async def test_project_roles_end_with_the_membership(
     while await Relay(relay_engine).run_once():
         pass
     leavers, grants = Leavers(relay_engine, db), ProjectGrants(relay_engine, db)
-    grants.authz = world.run.authz
+    grants.authz, leavers.runtime = world.run.authz, world.run
     while await leavers.run_once():
         pass
     detail = [e["data"]["detail"] for a, e in await audited(world, org)

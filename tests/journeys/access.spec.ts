@@ -72,6 +72,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await noProblems(page, "project members");
     await shot(page, `Members ${colorScheme}`);
     for (const [link, heading] of [
+      ["My Work", "My Work"],
       ["All projects", "Projects"],
       ["Clients", "Clients"],
       ["Teams", "Teams"],

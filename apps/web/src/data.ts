@@ -9,6 +9,7 @@ import {
   type Task,
   type TaskChange,
   type TaskDetail,
+  type WorkItem,
 } from "@stratum/api-client";
 import {
   infiniteQueryOptions,
@@ -20,7 +21,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { tokenUsed } from "./emailed.ts";
-import { type Change, live } from "./live.ts";
+import { type Change, live, MINE } from "./live.ts";
 import { refresh } from "./session.ts";
 
 export type ProjectStatus = Project["status"];
@@ -95,18 +96,38 @@ export const projectsQuery = (org_id: string) =>
     ...SLOW,
   });
 
-/** Any project they may open: where to begin when they are on none. */
-export const firstProjectQuery = (org_id: string) =>
+/** Open tasks they own or help with, the most urgent first. */
+export const myWorkQuery = (org_id: string) =>
   queryOptions({
-    queryKey: ["projects", org_id, "first"],
-    queryFn: async () =>
-      (
-        await data(
-          api.GET("/v1/orgs/{org_id}/projects", {
-            params: { path: { org_id }, query: { limit: 1 } },
+    queryKey: ["my-work", org_id, "mine"],
+    queryFn: () =>
+      everything<WorkItem>((cursor) =>
+        data(
+          api.GET("/v1/orgs/{org_id}/my-work", {
+            params: { path: { org_id }, query: { limit: 200, ...(cursor ? { cursor } : {}) } },
           }),
-        )
-      ).items[0] ?? null,
+        ),
+      ),
+    ...SLOW,
+  });
+
+/** Open tasks without an owner, in projects they lead or manage. Only a first few: a plan that is
+ * still being filled in can have hundreds. */
+export const needsOwnerQuery = (org_id: string) =>
+  infiniteQueryOptions({
+    queryKey: ["my-work", org_id, "needs-owner"],
+    queryFn: ({ pageParam: cursor }) =>
+      data(
+        api.GET("/v1/orgs/{org_id}/my-work", {
+          params: {
+            path: { org_id },
+            query: { limit: 10, needs_owner: true, ...(cursor ? { cursor } : {}) },
+          },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    ...SLOW,
   });
 
 export type ProjectFilter = { q?: string; status?: ProjectStatus; archived?: boolean };
@@ -418,6 +439,24 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     };
   }, [client, org, project, me]);
   return revised;
+}
+
+/** Follow someone's own work while it is on screen. Changes that come together load it once. */
+export function useLiveWork(org: string): void {
+  const client = useQueryClient();
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reload = () => void client.invalidateQueries({ queryKey: ["my-work", org] });
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(reload, 100);
+    };
+    const stop = live.listen(org, MINE, { onChange: soon, onReload: reload });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [client, org]);
 }
 
 export const useLiveState = () => useSyncExternalStore(live.watch, () => live.state);

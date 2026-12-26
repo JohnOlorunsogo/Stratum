@@ -9,12 +9,10 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
-from core.kit import events
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
-from core.kit.events import EventData
 from core.kit.rank import after_last
-from core.work import history, labels
+from core.work import history, labels, tell
 from core.work.base import Stale, archived, columns, hold, org_of, read
 from core.work.happenings import TASK_CHANGED, TASK_CREATED
 from core.work.history import Changed
@@ -52,7 +50,7 @@ class TaskDetail(Task):
 
 
 _OWN = columns(Task, "contributor_ids", "label_ids", "children", "children_done").split(", ")
-_TASK = ", ".join(
+COLUMNS = ", ".join(
     [
         *(f"t.{c}" for c in _OWN),
         "ARRAY(SELECT c.user_id FROM work.task_contributor c"
@@ -62,7 +60,7 @@ _TASK = ", ".join(
         "k.children, k.children_done",
     ]
 )
-_FROM = (
+FROM = (
     " FROM work.task t CROSS JOIN LATERAL ("
     "   SELECT count(*) AS children, count(*) FILTER (WHERE s.category = 'done') AS children_done"
     "   FROM work.task c JOIN work.workflow_status s"
@@ -198,7 +196,7 @@ async def create(
         raise _dates(e) or e from e
     await _link(tx, project_id, task_id, "contributor_ids", helpers)
     await _link(tx, project_id, task_id, "label_ids", list(used))
-    await events.emit(tx, TASK_CREATED, subject=task_id, key=project_id, data=EventData(version=1))
+    await tell.tasks(tx, TASK_CREATED, project_id, [(task_id, 1)])
     await history.note(tx, project_id, task_id, [Changed("created")])
     return await _just_saved(tx, task_id)
 
@@ -209,7 +207,7 @@ def _json(description: dict[str, Any] | None) -> str | None:
 
 async def get(tx: Tx, task_id: UUID) -> TaskDetail | None:
     row = await tx.one(
-        f"SELECT {_TASK}, t.description{_FROM}"
+        f"SELECT {COLUMNS}, t.description{FROM}"
         " WHERE t.org_id = :org AND t.id = :id AND t.deleted_at IS NULL",
         org=org_of(tx), id=task_id,
     )  # fmt: skip
@@ -226,7 +224,7 @@ async def in_project(
     tx: Tx, project_id: UUID, *, after: tuple[str, UUID] | None, limit: int
 ) -> list[Task]:
     rows = await tx.all(
-        f"SELECT {_TASK}{_FROM}"
+        f"SELECT {COLUMNS}{FROM}"
         " WHERE t.org_id = :org AND t.project_id = :p AND t.deleted_at IS NULL"
         " AND (CAST(:rank AS text) IS NULL"
         '      OR (t.rank, t.id) > (CAST(:rank AS text) COLLATE "C", CAST(:id AS uuid)))'
@@ -310,9 +308,9 @@ async def change(
         raise Stale(current, current.version)
     for field, ids in links.items():
         await _link(tx, project_id, task.id, field, ids)
-    await events.emit(
-        tx, TASK_CHANGED, subject=task.id, key=project_id,
-        data=EventData(version=version + 1, changed=[*fields, *links]),
+    await tell.tasks(
+        tx, TASK_CHANGED, project_id, [(task.id, version + 1)],
+        changed=[*fields, *links], before=[task.owner_id, *task.contributor_ids],
     )  # fmt: skip
     await history.note(
         tx, project_id, task.id, [Changed(f, old, new) for f, (old, new) in seen.items()]

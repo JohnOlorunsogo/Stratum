@@ -23,7 +23,14 @@ ORG_CREATED = events.define("identity.organization.created", "identity.events", 
 ORG_CHANGED = events.define("identity.organization.changed", "identity.events", EventData)
 MEMBER_ADDED = events.define("identity.membership.added", "identity.events", EventData)
 MEMBER_CHANGED = events.define("identity.membership.changed", "identity.events", EventData)
-MEMBER_ENDED = events.define("identity.membership.ended", "identity.events", EventData)
+
+
+class MemberEnded(EventData):
+    # Who takes over their open work
+    successor_id: UUID | None = None
+
+
+MEMBER_ENDED = events.define("identity.membership.ended", "identity.events", MemberEnded)
 
 # Addresses made to be thrown away. A short list of the best known; a new one only means that
 # nobody looks at the organization first.
@@ -334,7 +341,9 @@ async def _withdraw_from(tx: Tx, user_id: UUID, role: OrgRole | None) -> None:
         await audit.record(tx, "invitation.withdrawn", target=row.id, kind="invitation")
 
 
-async def remove_member(tx: Tx, authz: Authz, user_id: UUID) -> None:
+async def remove_member(
+    tx: Tx, authz: Authz, user_id: UUID, successor_id: UUID | None = None
+) -> None:
     await one_change_at_a_time(tx)
     by = await administer(tx) if user_id != tx.user_id else None
     now = await person(tx, user_id)
@@ -342,17 +351,25 @@ async def remove_member(tx: Tx, authz: Authz, user_id: UUID) -> None:
         if by:
             _only_owners(by)
         await _not_the_last_owner(tx, user_id)
+    if successor_id is not None and not await tx.value(
+        "SELECT true FROM identity.membership WHERE org_id = :org AND user_id = :heir"
+        " AND user_id <> :user AND role <> 'guest' AND ended_at IS NULL",
+        org=org_of(tx), heir=successor_id, user=user_id,
+    ):  # fmt: skip
+        raise Problem(422, "cannot_take_over", "Choose another member of the organization")
     version = await tx.value(
         "UPDATE identity.membership SET ended_at = now(), version = version + 1"
         " WHERE org_id = :org AND user_id = :user RETURNING version",
         org=org_of(tx), user=user_id,
     )  # fmt: skip
     await events.emit(
-        tx, MEMBER_ENDED, subject=user_id, key=org_of(tx), data=EventData(version=version)
-    )
+        tx, MEMBER_ENDED, subject=user_id, key=org_of(tx),
+        data=MemberEnded(version=version, successor_id=successor_id),
+    )  # fmt: skip
     await audit.record(
         tx, "member.removed", target=user_id, role=now.role,
         how="left" if user_id == tx.user_id else "removed",
+        handed_to=str(successor_id) if successor_id else None,
     )  # fmt: skip
     await _withdraw_from(tx, user_id, None)
     _write_after_commit(tx, authz, user_id)

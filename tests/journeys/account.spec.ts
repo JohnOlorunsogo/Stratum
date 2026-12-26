@@ -28,6 +28,9 @@ test("a stranger signs up, starts an organization and adds a first task", async 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.getByRole("button", { name: "Use a passkey" }).click();
+  // The first screen is their own work. Whoever adds a task has it until they give it to someone
+  await expect(page.getByRole("heading", { name: "My Work" })).toBeVisible();
+  await page.getByRole("link", { name: "Measure the site" }).click();
   await expect(row(page, "Measure the site")).toBeVisible();
   await page.getByRole("link", { name: "Audit log" }).click();
   for (const action of ["Organization created", "Signed in", "Session ended"]) {
@@ -50,6 +53,10 @@ test("an invited colleague lands in the organization and sees work live", async 
   // The token does not stay in the address or the history
   expect(new URL(guest.url()).hash).toBe("");
   await finishWithPasskey(guest, "Tom Bakker");
+  await expect(guest.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  // Not on a project yet, but this one is open to the whole organization
+  await guest.getByRole("link", { name: "See all projects" }).click();
+  await guest.getByRole("table").getByRole("link", { name: "Shop fit-out" }).click();
   await expect(guest.getByRole("heading", { name: "Shop fit-out" })).toBeVisible();
   await expect(guest.getByText("Live", { exact: true })).toBeVisible();
   await addTask(owner, "Order the counters");
@@ -162,7 +169,7 @@ test("an administrator resets someone who lost everything", async ({ browser }) 
   await passkeyDevice(lost);
   await lost.goto(await invite(owner, email));
   await finishWithPasskey(lost, "Sam Reed");
-  await expect(lost.getByRole("heading", { name: "Annual report" })).toBeVisible();
+  await expect(lost.getByRole("heading", { name: "My Work" })).toBeVisible();
 
   await owner.reload();
   await owner.getByRole("button", { name: "Manage Sam Reed" }).click();
@@ -171,14 +178,14 @@ test("an administrator resets someone who lost everything", async ({ browser }) 
   await expect(owner.getByRole("dialog")).toHaveCount(0);
   // Nothing changes until the person themself confirms by email
   await lost.reload();
-  await expect(lost.getByRole("heading", { name: "Annual report" })).toBeVisible();
+  await expect(lost.getByRole("heading", { name: "My Work" })).toBeVisible();
 
   await passkeyDevice(back);
   await back.goto(await letter(email, "Set up your Stratum sign-in again"));
   await expect(back.getByText("ends all your sessions", { exact: false })).toBeVisible();
   await back.getByRole("button", { name: "Create a passkey" }).click();
   await keepCodes(back);
-  await expect(back.getByRole("heading", { name: "Annual report" })).toBeVisible();
+  await expect(back.getByRole("heading", { name: "My Work" })).toBeVisible();
   // The old session is over, on its open screen too
   await expect(lost.getByRole("heading", { name: "Sign in" })).toBeVisible({ timeout: 15_000 });
 });

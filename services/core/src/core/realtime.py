@@ -27,7 +27,8 @@ class ListenRequest(Body):
     access: str | None = None
     session_id: UUID | None = None
     org_id: UUID
-    project_id: UUID
+    # Without one, to changes in the person's own work
+    project_id: UUID | None = None
 
 
 class ListenAnswer(BaseModel):
@@ -48,6 +49,9 @@ async def authorize(
     session_id, org = found
     if org is None:
         raise not_found()
+    if body.project_id is None:
+        # Changes to someone's own work come from many projects, so they have no common count
+        return ListenAnswer(user_id=org.user_id, session_id=session_id, seq=0)
     # The feed reveals internal activity, so clients cannot listen to it
     await run.authz.require_read(org.user_id, "can_view_internal", f"project:{body.project_id}")
     seq = await last_event_number(run, org.org_id, body.project_id)
@@ -57,7 +61,8 @@ async def authorize(
 
 
 class RealtimeFeed(Reader):
-    """Publishes to one channel per project. Says what changed, never the content."""
+    """Publishes to one channel per project, and one for each person whose own work it touches.
+    Says what changed, never the content."""
 
     name = "realtime.feed"
     topics = ("identity.events", "work.events", "time.events", "collab.events", "file.events")
@@ -65,15 +70,20 @@ class RealtimeFeed(Reader):
     bus: valkey.Valkey
 
     async def handle(self, tx: Tx, event: Envelope) -> None:
-        message = {
+        about = dict(event.data)
+        people = about.pop("people", [])
+        raw = {
             "seq": event.sequence,
             "type": event.type,
             "subject": event.subject,
             "actor": str(event.actorid) if event.actorid else None,
             "traceparent": event.traceparent,
-            **event.data,
+            **about,
         }
-        await self.bus.publish(f"events:{event.orgid}:{event.partitionkey}", json.dumps(message))
+        message = json.dumps(raw)
+        await self.bus.publish(f"events:{event.orgid}:{event.partitionkey}", message)
+        for person in people:
+            await self.bus.publish(f"mine:{event.orgid}:{person}", message)
         if subject := ends_access(event) or project_ends_access(event):
             # Realtime checks the screens this may concern at once, instead of within 25 seconds
             await self.bus.publish("access", json.dumps({"subject": subject}))

@@ -194,3 +194,31 @@ export const row = (page: Page, title: string) =>
   page.getByRole("row").filter({ has: page.getByText(title, { exact: true }) });
 
 export const titleField = (page: Page) => page.getByRole("textbox", { name: "Title", exact: true });
+
+/** Two people in an organization of their own, both looking at one project. */
+export async function together(browser: Browser) {
+  const [owner, member] = [await visitor(browser), await visitor(browser)];
+  await signUp(owner, address("owner"), "Owner Person");
+  const org = await createOrganization(owner, unique("Gate"));
+  await createProject(owner, "Watched project", true);
+  const project = owner.url();
+  const email = address("member");
+  await passkeyDevice(member);
+  await member.goto(await invite(owner, email));
+  await finishWithPasskey(member, "Member Person");
+  await expect(member.getByRole("heading", { name: "My Work" })).toBeVisible();
+  for (const page of [owner, member]) {
+    await page.goto(project);
+    await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  }
+  return { owner, member, org, email, project };
+}
+
+/** From the project that is open, as a contributor, and back to its tasks. */
+export async function addToProject(page: Page, name: string): Promise<void> {
+  await page.getByRole("link", { name: "Members", exact: true }).click();
+  await choose(page, "Person or team", name);
+  await page.getByRole("button", { name: "Add to project" }).click();
+  await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
+  await page.getByRole("link", { name: "Tasks", exact: true }).click();
+}
