@@ -60,6 +60,7 @@ test("the whole slice works with only a keyboard", async ({ browser }) => {
   await page.keyboard.type("Done");
   await page.keyboard.press("Enter");
   await expect(row(page, title)).toContainText("Done");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(titleField(page)).toHaveCount(0);
   await expect(row(page, title)).toBeFocused();

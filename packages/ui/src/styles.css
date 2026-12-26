@@ -201,6 +201,10 @@ textarea.input {
   opacity: 0;
   scale: 0.97;
 }
+/* Leaves at once. While a closing menu lingers, it takes the next key press meant for the page. */
+.menu[data-exiting] {
+  transition: none;
+}
 .menu [role="listbox"] {
   outline: none;
 }
