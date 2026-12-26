@@ -22,7 +22,11 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile && make up
       - run: make lint types
-      - run: make unit
+      - run: make unit 2>&1 | tee unit.log
+        shell: bash
+      - name: Name the failed tests
+        if: failure() && hashFiles('unit.log') != ''
+        run: grep -E "^(FAILED|E  )|FAIL |AssertionError" unit.log | head -9 | sed 's/^/::error::/'
       - run: make faults
       - name: Contracts are up to date
         run: make generate && git diff --exit-code packages
