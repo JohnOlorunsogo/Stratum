@@ -9,8 +9,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@dp/api-client": "workspace:*",
-    "@dp/ui": "workspace:*",
+    "@stratum/api-client": "workspace:*",
+    "@stratum/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.172.1",
     "react": "^19.3.1",

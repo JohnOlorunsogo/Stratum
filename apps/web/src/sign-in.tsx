@@ -1,5 +1,5 @@
-import { ApiError } from "@dp/api-client";
-import { Button, Field, Notice } from "@dp/ui";
+import { ApiError } from "@stratum/api-client";
+import { Button, Field, Notice } from "@stratum/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { api, queries } from "./data.ts";

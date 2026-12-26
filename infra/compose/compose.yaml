@@ -1,4 +1,4 @@
-name: delivery-platform
+name: stratum
 services:
   postgres:
     image: postgres:18.7-alpine

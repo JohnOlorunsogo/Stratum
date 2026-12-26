@@ -1,4 +1,4 @@
-# Delivery platform
+# Stratum
 
 Read `docs/plan.md` for the current phase and `docs/blueprint/blueprint.md` for product rules. The blueprint wins on product behaviour; `docs/decisions/` wins on architecture.
 
@@ -33,7 +33,7 @@ Read `docs/plan.md` for the current phase and `docs/blueprint/blueprint.md` for 
 ## Interface rules
 
 - The look is a drawing sheet: vellum surfaces, graphite text, one blueprint accent. Use the tokens in `packages/ui/src/styles.css`, never raw colors
-- Controls come from `@dp/ui`, built on React Aria. Do not hand-roll one
+- Controls come from `@stratum/ui`, built on React Aria. Do not hand-roll one
 - Color never carries meaning alone. Every screen passes the axe checks in both themes and works by keyboard
 
 ## Commands

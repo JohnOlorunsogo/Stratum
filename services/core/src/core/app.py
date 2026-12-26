@@ -58,7 +58,7 @@ def create_app() -> FastAPI:
     s = settings()
     logs.configure(s.cell)
     tracing.configure("core", s.otlp_endpoint if s.env != "test" else None)
-    app = FastAPI(title="Delivery platform API", version="1", lifespan=_lifespan)
+    app = FastAPI(title="Stratum API", version="1", lifespan=_lifespan)
     errors.install(app)
     for module in (identity_api, work_api, realtime):
         app.include_router(module.router)

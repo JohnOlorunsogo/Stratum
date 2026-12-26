@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     owner_database_url: str = f"postgresql+psycopg://core_owner:dev_owner@{LOCAL_DB}"
     valkey_url: str = "valkey://127.0.0.1:56380/0"
     openfga_url: str = "http://127.0.0.1:58080"
-    openfga_store: str = "delivery-platform"
+    openfga_store: str = "stratum"
     web_origins: list[str] = ["http://localhost:55173"]
     realtime_secret: str = "dev-realtime-secret"  # noqa: S105
     otlp_endpoint: str | None = "http://127.0.0.1:54318"

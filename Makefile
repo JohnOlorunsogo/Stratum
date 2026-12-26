@@ -26,7 +26,7 @@ seed:
 
 generate: ## Rebuild the API description, the API client and the event schemas
 	cd services/core && uv run python -m core.contracts
-	pnpm --filter @dp/api-client generate
+	pnpm --filter @stratum/api-client generate
 
 lint:
 	cd services/core && uv run ruff format --check . && uv run ruff check .

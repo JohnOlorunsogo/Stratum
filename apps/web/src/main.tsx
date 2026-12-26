@@ -1,7 +1,7 @@
-import "@dp/ui/styles.css";
+import "@stratum/ui/styles.css";
 import "./app.css";
-import { ApiError } from "@dp/api-client";
-import { Button, Notice } from "@dp/ui";
+import { ApiError } from "@stratum/api-client";
+import { Button, Notice } from "@stratum/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createRootRoute,

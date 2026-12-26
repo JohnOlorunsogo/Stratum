@@ -757,7 +757,7 @@
     }
   },
   "info": {
-    "title": "Delivery platform API",
+    "title": "Stratum API",
     "version": "1"
   },
   "openapi": "3.1.0",

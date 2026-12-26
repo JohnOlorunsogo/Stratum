@@ -6,7 +6,7 @@ import {
   newKey,
   type Task,
   type TaskChange,
-} from "@dp/api-client";
+} from "@stratum/api-client";
 import { QueryClient, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { type Change, live } from "./live.ts";

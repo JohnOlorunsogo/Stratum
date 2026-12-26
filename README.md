@@ -1,6 +1,6 @@
-# Delivery platform
+# Stratum
 
-Plan, time, budget and client approval for firms that deliver projects for clients. `delivery-platform` is a working name.
+Plan, time, budget and client approval for firms that deliver projects for clients.
 
 - [Blueprint](docs/blueprint/blueprint.md): what the product is and why
 - [Plan](docs/plan.md): the phases and the gate for each

@@ -1,5 +1,5 @@
-import { ApiError, newKey, type ProjectView, type Task } from "@dp/api-client";
-import { Button, Input, Notice, Revision, StatusMark } from "@dp/ui";
+import { ApiError, newKey, type ProjectView, type Task } from "@stratum/api-client";
+import { Button, Input, Notice, Revision, StatusMark } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";

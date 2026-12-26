@@ -200,10 +200,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@dp/api-client':
+      '@stratum/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@dp/ui':
+      '@stratum/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@tanstack/react-query':

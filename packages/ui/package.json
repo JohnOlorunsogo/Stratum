@@ -1,5 +1,5 @@
 {
-  "name": "@dp/ui",
+  "name": "@stratum/ui",
   "private": true,
   "type": "module",
   "exports": {

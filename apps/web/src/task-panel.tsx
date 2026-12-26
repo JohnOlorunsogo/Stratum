@@ -1,5 +1,5 @@
-import { ApiError, type ProjectView, type Task, type TaskChange } from "@dp/api-client";
-import { Button, type Choice, DateInput, Field, Notice, Pick, StatusMark } from "@dp/ui";
+import { ApiError, type ProjectView, type Task, type TaskChange } from "@stratum/api-client";
+import { Button, type Choice, DateInput, Field, Notice, Pick, StatusMark } from "@stratum/ui";
 import { useEffect, useRef, useState } from "react";
 import { Clash, changeTask } from "./data.ts";
 

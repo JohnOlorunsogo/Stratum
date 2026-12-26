@@ -1,4 +1,4 @@
-import { Button, Pick } from "@dp/ui";
+import { Button, Pick } from "@stratum/ui";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";

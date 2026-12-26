@@ -7,7 +7,7 @@ os.environ |= {
     "CORE_RELAY_DATABASE_URL": f"postgresql+psycopg://core_relay:dev_relay@{HOST}",
     "CORE_OWNER_DATABASE_URL": f"postgresql+psycopg://core_owner:dev_owner@{HOST}",
     "CORE_VALKEY_URL": "valkey://127.0.0.1:56380/1",
-    "CORE_OPENFGA_STORE": "delivery-platform-test",
+    "CORE_OPENFGA_STORE": "stratum-test",
 }
 
 from collections.abc import AsyncIterator  # noqa: E402
