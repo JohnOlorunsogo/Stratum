@@ -1,0 +1,70 @@
+"""One error shape for the whole API (RFC 9457)."""
+
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from core.kit.logs import current_trace_id, log
+
+
+class Problem(Exception):
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        title: str,
+        *,
+        headers: dict[str, str] | None = None,
+        **extra: Any,
+    ) -> None:
+        super().__init__(title)
+        self.status, self.code, self.title = status, code, title
+        self.headers, self.extra = headers, extra
+
+
+def not_found() -> Problem:
+    """Also the answer when access is refused, so outsiders cannot learn a record exists."""
+    return Problem(404, "not_found", "Not found")
+
+
+def _response(
+    status: int, code: str, title: str, headers: dict[str, str] | None = None, **extra: Any
+) -> JSONResponse:
+    body = {
+        "type": f"urn:problem:{code}",
+        "title": title,
+        "status": status,
+        "code": code,
+        "trace_id": current_trace_id(),
+        **jsonable_encoder(extra),
+    }
+    return JSONResponse(body, status, headers, media_type="application/problem+json")
+
+
+def install(app: FastAPI) -> None:
+    @app.exception_handler(Problem)
+    async def _problem(_: Request, e: Problem) -> JSONResponse:
+        return _response(e.status, e.code, e.title, e.headers, **e.extra)
+
+    @app.exception_handler(RequestValidationError)
+    async def _invalid(_: Request, e: RequestValidationError) -> JSONResponse:
+        # Input values are left out: they may hold passwords or client content
+        errors = [
+            {"at": list(x["loc"]), "message": x["msg"], "kind": x["type"]} for x in e.errors()
+        ]
+        return _response(422, "invalid_request", "The request is not valid", errors=errors)
+
+    @app.exception_handler(HTTPException)
+    async def _http(_: Request, e: HTTPException) -> JSONResponse:
+        code = {404: "not_found", 405: "method_not_allowed"}.get(e.status_code, "http_error")
+        headers = dict(e.headers) if e.headers else None
+        return _response(e.status_code, code, str(e.detail), headers)
+
+    @app.exception_handler(Exception)
+    async def _crash(request: Request, e: Exception) -> JSONResponse:
+        log.error("request failed", extra={"path": request.url.path}, exc_info=e)
+        return _response(500, "internal_error", "Something went wrong")

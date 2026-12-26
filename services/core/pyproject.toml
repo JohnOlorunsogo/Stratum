@@ -1,0 +1,58 @@
+[project]
+name = "core"
+version = "0.1.0"
+description = "Core and Background: the platform's business modules"
+requires-python = ">=3.14"
+dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "fastapi>=0.168.5",
+    "httpx>=0.29.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.2",
+    "opentelemetry-instrumentation-fastapi>=0.67b2",
+    "opentelemetry-instrumentation-httpx>=0.67b2",
+    "opentelemetry-sdk>=1.46.2",
+    "psycopg[binary]>=3.3.11",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn>=0.58.0",
+    "valkey>=6.2.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S", "RUF", "PT", "SIM", "TID"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "PT012"]
+"migrations/*" = ["S608"]
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query"]
+
+[tool.mypy]
+strict = true
+packages = ["core"]
+mypy_path = "src"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.179.0",
+    "import-linter>=2.18",
+    "jsonschema>=4.26.0",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.8",
+    "types-jsonschema>=4.26.0.20261224",
+]
