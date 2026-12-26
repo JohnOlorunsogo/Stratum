@@ -333,11 +333,12 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     };
     const onChange = async (change: Change) => {
       if (!change.type.startsWith("work.task.")) return reload();
-      if (change.actor !== me) mark(change);
+      // Together with the new values, so the screen is drawn once
+      const show = () => change.actor !== me && mark(change);
       const known = client
         .getQueryData(tasksQuery(org, project).queryKey)
         ?.find((t) => t.id === change.subject);
-      if (known && known.version >= change.version) return;
+      if (known && known.version >= change.version) return show();
       try {
         const task = await data(
           api.GET("/v1/orgs/{org_id}/tasks/{task_id}", {
@@ -345,6 +346,7 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
           }),
         );
         saveTask(org, task);
+        show();
       } catch {
         reload();
       }

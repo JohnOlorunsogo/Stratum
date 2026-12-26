@@ -127,7 +127,6 @@ async def broken_after(relay_engine: AsyncEngine, org: Org, *statements: str) ->
         conn.execute(
             text("CREATE TABLE platform.kept AS SELECT * FROM platform.audit_event WHERE false")
         )
-    with owner.begin() as conn:
         for t in ("event", "head"):
             conn.execute(text(force.format(t, "DISABLE")))
         conn.execute(text(everything.format("DISABLE")))
@@ -158,11 +157,15 @@ async def test_any_alteration_is_found(world: World, relay_engine: AsyncEngine) 
     last = f"(SELECT max(seq) FROM platform.audit_event {mine})"
     changed = f"UPDATE platform.audit_event SET detail = '{{}}' {mine} AND seq = 2"
     removed = f"DELETE FROM platform.audit_event {mine} AND seq = 2"
-    renumbered = f"UPDATE platform.audit_event SET seq = seq - 1 {mine} AND seq > 2"
+    # In two steps, because one would meet a number that is still taken, depending on row order
+    renumbered = (
+        f"UPDATE platform.audit_event SET seq = seq + 1000 {mine} AND seq > 2",
+        f"UPDATE platform.audit_event SET seq = seq - 1001 {mine} AND seq > 1000",
+    )
     cut = f"DELETE FROM platform.audit_event {mine} AND seq = {last}"
     assert await broken_after(relay_engine, org, changed) == 2
     assert await broken_after(relay_engine, org, removed) == 2
-    assert await broken_after(relay_engine, org, removed, renumbered) == 2
+    assert await broken_after(relay_engine, org, removed, *renumbered) == 2
     assert await broken_after(relay_engine, org, cut) is not None
     assert str(org.id) not in await audit_log.check(relay_engine)
 

@@ -2,7 +2,7 @@ import { ApiError, newKey, type Person, type ProjectView, type Task } from "@str
 import { Button, Input, Notice, Revision, StatusMark } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { type FormEvent, useRef, useState } from "react";
+import { createContext, type FormEvent, useCallback, useContext, useRef, useState } from "react";
 import { Cell, Column, Row, Table, TableBody, TableHeader } from "react-aria-components";
 import {
   createTask,
@@ -23,6 +23,14 @@ const today = () => new Date().toLocaleDateString("en-CA");
 export const nameIn = (id: string | null | undefined, ...lists: (Person[] | undefined)[]) =>
   lists.flatMap((l) => l ?? []).find((p) => p.user_id === id)?.name ?? "Someone";
 
+/** Who changed which task a moment ago. A context, so a new mark redraws one cell and not the list. */
+const Marks = createContext<(task: string) => string | null>(() => null);
+
+function Mark({ task }: { task: string }) {
+  const by = useContext(Marks)(task);
+  return by && <Revision by={by} />;
+}
+
 export function ProjectPage({ org, project }: { org: string; project: string }) {
   const { data: me } = useSuspenseQuery(meQuery);
   const revised = useLiveProject(org, project, me.user.id);
@@ -32,6 +40,13 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   const { data: on } = useQuery(projectPeopleQuery(org, project));
   const { task: openId } = useSearch({ from: "/o/$org/p/$project" });
   const navigate = useNavigate({ from: "/o/$org/p/$project" });
+  const people = on?.people;
+  // The same function until a name changes: rows are drawn again whenever it differs
+  const nameOf = useCallback(
+    (id: string | null | undefined) =>
+      id === me.user.id ? "You" : nameIn(id, members.data, people),
+    [me.user.id, members.data, people],
+  );
 
   const failed = view.error ?? tasks.error;
   // Access can end while the page is open. Then what is on screen must go too.
@@ -42,8 +57,6 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
     throw failed;
   if (!view.data || !tasks.data) return <Loading />;
 
-  const nameOf = (id: string | null | undefined) =>
-    id === me.user.id ? "You" : nameIn(id, members.data, on?.people);
   const open = (task?: string) => void navigate({ search: task ? { task } : {}, replace: true });
   const opened = tasks.data.find((t) => t.id === openId);
   function close() {
@@ -57,16 +70,14 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
       <section aria-labelledby="project-name" className="sheet">
         <ProjectHead org={org} view={view.data} />
         {view.data.actions.includes("can_create_task") && <NewTask org={org} project={project} />}
-        <TaskTable
-          view={view.data}
-          tasks={tasks.data}
-          nameOf={nameOf}
-          revisedBy={(id) => {
+        <Marks
+          value={(id) => {
             const r = revised.get(id);
             return r ? nameOf(r.by) : null;
           }}
-          onOpen={open}
-        />
+        >
+          <TaskTable view={view.data} tasks={tasks.data} nameOf={nameOf} onOpen={open} />
+        </Marks>
       </section>
       {opened && (
         <TaskPanel
@@ -173,13 +184,11 @@ interface TaskTableProps {
   view: ProjectView;
   tasks: Task[];
   nameOf: (id: string | null | undefined) => string;
-  revisedBy: (task: string) => string | null;
   onOpen: (task: string) => void;
 }
 
-function TaskTable({ view, tasks, nameOf, revisedBy, onOpen }: TaskTableProps) {
+function TaskTable({ view, tasks, nameOf, onOpen }: TaskTableProps) {
   const statuses = new Map(view.statuses.map((s) => [s.id, s]));
-  const rows = tasks.map((task) => ({ id: task.id, task, by: revisedBy(task.id) }));
   return (
     <Table aria-label="Tasks" className="tasks" onRowAction={(id) => onOpen(String(id))}>
       <TableHeader>
@@ -190,7 +199,7 @@ function TaskTable({ view, tasks, nameOf, revisedBy, onOpen }: TaskTableProps) {
         <Column className="col-due">Due</Column>
       </TableHeader>
       <TableBody
-        items={rows}
+        items={tasks}
         dependencies={[view, nameOf]}
         renderEmptyState={() => (
           <div className="empty">
@@ -199,7 +208,7 @@ function TaskTable({ view, tasks, nameOf, revisedBy, onOpen }: TaskTableProps) {
           </div>
         )}
       >
-        {({ task, by }) => {
+        {(task) => {
           const status = statuses.get(task.status_id);
           const closed = status?.category === "done" || status?.category === "cancelled";
           const late = !closed && task.due_on !== null && task.due_on < today();
@@ -209,7 +218,7 @@ function TaskTable({ view, tasks, nameOf, revisedBy, onOpen }: TaskTableProps) {
                 {view.code}-{task.number}
               </Cell>
               <Cell className="col-title">
-                <span className="title">{task.title}</span> {by && <Revision by={by} />}
+                <span className="title">{task.title}</span> <Mark task={task.id} />
               </Cell>
               <Cell className="col-status">
                 {status && <StatusMark category={status.category} name={status.name} />}
