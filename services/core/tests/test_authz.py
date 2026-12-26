@@ -126,7 +126,7 @@ async def test_grants_can_be_repeated_and_removed(authz: Authz) -> None:
     grant = Grant(f"user:{user}", "lead", project)
     for _ in range(2):
         await authz.set_grants(add=[grant], remove=[])
-    assert await authz.list_objects(user, "can_manage", "project") != []
+    assert await authz.which(user, "can_manage", [project, "project:x"]) == {project}
     for _ in range(2):
         await authz.set_grants(add=[], remove=[grant])
     assert not await authz.allowed(user, "can_manage", project, change=True)

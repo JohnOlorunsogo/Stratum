@@ -2,6 +2,8 @@ name: stratum
 services:
   postgres:
     image: postgres:18.7-alpine
+    # Room for the app and for tests in several processes
+    command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_PASSWORD: dev_superuser
     ports: ["127.0.0.1:54329:5432"]

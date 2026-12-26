@@ -25,7 +25,9 @@ from core.notification.service import MailSender
 from core.platform import audit_log
 from core.platform.audit_log import AuditWriter
 from core.realtime import RealtimeFeed
-from core.work.service import Leavers, ProjectGrants
+from core.work.grants import ProjectGrants
+from core.work.history import prepare_months
+from core.work.members import Leavers
 
 # How often the relay looks for new events. The look is one small index read.
 RELAY_IDLE = 0.02
@@ -103,6 +105,10 @@ async def main(argv: list[str]) -> None:
         await operator_view.forget_old(run.db)
         return 0
 
+    async def prepare_history() -> int:
+        await prepare_months(relay_engine)
+        return 0
+
     async def check_audit_log() -> int:
         if await audit_log.check_is_due(relay_engine):
             await audit_log.check(relay_engine)
@@ -132,6 +138,7 @@ async def main(argv: list[str]) -> None:
         asyncio.create_task(_forever(name, job, idle=idle))
         for name, job, idle in (
             ("clean up", clean, 3600),
+            ("history months", prepare_history, 24 * 3600),
             ("audit check", check_audit_log, 3600),
             ("domain check", check_domains, 3600),
         )

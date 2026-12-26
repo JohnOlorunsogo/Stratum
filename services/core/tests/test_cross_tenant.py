@@ -115,6 +115,7 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
         "/tasks", json={"project_id": o.project["id"], "title": "Intruder"}
     ),
     "GET /tasks/{task_id}": lambda o: on(f"/tasks/{o.task['id']}"),
+    "GET /tasks/{task_id}/history": lambda o: on(f"/tasks/{o.task['id']}/history"),
     "PATCH /tasks/{task_id}": lambda o: on(
         f"/tasks/{o.task['id']}", json={"title": "Changed by an intruder"}, headers=VERSION
     ),

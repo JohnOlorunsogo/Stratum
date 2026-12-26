@@ -1016,6 +1016,26 @@ export interface paths {
         patch: operations["changeTask"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/tasks/{task_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Task History
+         * @description Newest first.
+         */
+        get: operations["listTaskHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1096,6 +1116,28 @@ export interface components {
             target_kind: string;
             /** Target Name */
             target_name?: string | null;
+        };
+        /**
+         * Change
+         * @description One field of one change. Entries saved together share the same moment and person.
+         */
+        Change: {
+            /** Actor Id */
+            actor_id: string | null;
+            after: components["schemas"]["JsonValue"];
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            before: components["schemas"]["JsonValue"];
+            /** Field */
+            field: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** Decision */
         Decision: {
@@ -1297,6 +1339,7 @@ export interface components {
              */
             user_id: string;
         };
+        JsonValue: unknown;
         /** Me */
         Me: {
             /** Offers */
@@ -1510,6 +1553,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Members Create Projects
+             * @default true
+             */
+            members_create_projects?: boolean;
             /** Name */
             name: string;
             /** Need */
@@ -1524,6 +1572,11 @@ export interface components {
         OrganizationChange: {
             /** Max Session Secs */
             max_session_secs?: number | null;
+            /**
+             * Members Create Projects
+             * @default true
+             */
+            members_create_projects?: boolean;
             /**
              * Name
              * @default
@@ -1544,6 +1597,8 @@ export interface components {
             id: string;
             /** Max Session Secs */
             max_session_secs: number | null;
+            /** Members Create Projects */
+            members_create_projects: boolean;
             /** Name */
             name: string;
             /** Require Second Factor */
@@ -1555,6 +1610,13 @@ export interface components {
         Page_AuditRecord_: {
             /** Items */
             items: components["schemas"]["AuditRecord"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[Change] */
+        Page_Change_: {
+            /** Items */
+            items: components["schemas"]["Change"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -1857,6 +1919,7 @@ export type AppCode = components['schemas']['AppCode'];
 export type AppSetup = components['schemas']['AppSetup'];
 export type AuditFilter = components['schemas']['AuditFilter'];
 export type AuditRecord = components['schemas']['AuditRecord'];
+export type Change = components['schemas']['Change'];
 export type Decision = components['schemas']['Decision'];
 export type Domain = components['schemas']['Domain'];
 export type DomainChange = components['schemas']['DomainChange'];
@@ -1875,6 +1938,7 @@ export type Invitation = components['schemas']['Invitation'];
 export type InvitationFile = components['schemas']['InvitationFile'];
 export type InvitationState = components['schemas']['InvitationState'];
 export type JoinRequest = components['schemas']['JoinRequest'];
+export type JsonValue = components['schemas']['JsonValue'];
 export type Me = components['schemas']['Me'];
 export type Member = components['schemas']['Member'];
 export type MemberChange = components['schemas']['MemberChange'];
@@ -1896,6 +1960,7 @@ export type Organization = components['schemas']['Organization'];
 export type OrganizationChange = components['schemas']['OrganizationChange'];
 export type OrganizationDetail = components['schemas']['OrganizationDetail'];
 export type PageAuditRecord = components['schemas']['Page_AuditRecord_'];
+export type PageChange = components['schemas']['Page_Change_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageProject = components['schemas']['Page_Project_'];
 export type PageTask = components['schemas']['Page_Task_'];
@@ -3912,6 +3977,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listTaskHistory: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Change_"];
                 };
             };
             /** @description Validation Error */

@@ -231,6 +231,53 @@
         "title": "AuditRecord",
         "type": "object"
       },
+      "Change": {
+        "description": "One field of one change. Entries saved together share the same moment and person.",
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "after": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor_id",
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "Change",
+        "type": "object"
+      },
       "Decision": {
         "additionalProperties": false,
         "properties": {
@@ -726,6 +773,7 @@
         "title": "JoinRequest",
         "type": "object"
       },
+      "JsonValue": {},
       "Me": {
         "properties": {
           "offers": {
@@ -1293,6 +1341,11 @@
             "title": "Id",
             "type": "string"
           },
+          "members_create_projects": {
+            "default": true,
+            "title": "Members Create Projects",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1350,6 +1403,11 @@
             ],
             "title": "Max Session Secs"
           },
+          "members_create_projects": {
+            "default": true,
+            "title": "Members Create Projects",
+            "type": "boolean"
+          },
           "name": {
             "default": "",
             "maxLength": 200,
@@ -1384,6 +1442,10 @@
             ],
             "title": "Max Session Secs"
           },
+          "members_create_projects": {
+            "title": "Members Create Projects",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1402,6 +1464,7 @@
           "name",
           "require_second_factor",
           "max_session_secs",
+          "members_create_projects",
           "version"
         ],
         "title": "OrganizationDetail",
@@ -1433,6 +1496,34 @@
           "next_cursor"
         ],
         "title": "Page[AuditRecord]",
+        "type": "object"
+      },
+      "Page_Change_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Change]",
         "type": "object"
       },
       "Page_MemberDetail_": {
@@ -5265,6 +5356,88 @@
           }
         },
         "summary": "Change Task",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/tasks/{task_id}/history": {
+      "get": {
+        "description": "Newest first.",
+        "operationId": "listTaskHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Change_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Task History",
         "tags": [
           "work"
         ]

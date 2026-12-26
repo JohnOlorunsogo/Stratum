@@ -1,7 +1,3 @@
-import csv
-import io
-import re
-from collections.abc import Iterable
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
 from typing import Annotated
@@ -10,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Response
 
 from core.identity.public import InOrg, OrgContext, names
-from core.kit import audit
+from core.kit import audit, sheets
 from core.kit.api import Body, Limit, Page, decode_cursor, encode_cursor
 from core.kit.db import Module, Tx
 from core.kit.errors import not_found
@@ -68,26 +64,14 @@ async def list_audit_events(
     return Page(items=items, next_cursor=encode_cursor(items[-1].seq) if more else None)
 
 
-def _safe(value: object) -> str:
-    """A spreadsheet runs a cell that starts like a formula, so it is made plain text. Some split
-    cells at other signs than a comma, so what follows those is made plain too."""
-    cell = "" if value is None else str(value)
-    cell = re.sub(r"([;,|\t\r\n]\s*)(?=[=+@-])", r"\1'", cell)
-    return f"'{cell}" if cell[:1] in ("=", "+", "-", "@", "\t", "\r") else cell
+_HEAD = ("number", "time_utc", "person_id", "person", "action", "target_kind", "target_id",
+         "target", "address", "device", "detail")  # fmt: skip
 
 
-def _csv(records: Iterable[AuditRecord]) -> str:
-    out = io.StringIO()
-    w = csv.writer(out, quoting=csv.QUOTE_ALL)
-    w.writerow(["number", "time_utc", "person_id", "person", "action", "target_kind", "target_id",
-                "target", "address", "device", "detail"])  # fmt: skip
-    for r in records:
-        detail = "; ".join(f"{k}={v}" for k, v in sorted(r.detail.items()))
-        w.writerow(
-            map(_safe, (r.seq, r.at.isoformat(), r.actor_id, r.actor_name, r.action,
-                        r.target_kind, r.target_id, r.target_name, r.ip, r.device, detail))
-        )  # fmt: skip
-    return out.getvalue()
+def _cells(r: AuditRecord) -> tuple[object, ...]:
+    detail = "; ".join(f"{k}={v}" for k, v in sorted(r.detail.items()))
+    return (r.seq, r.at.isoformat(), r.actor_id, r.actor_name, r.action, r.target_kind,
+            r.target_id, r.target_name, r.ip, r.device, detail)  # fmt: skip
 
 
 @router.post("/audit-events/export", operation_id="exportAuditEvents")
@@ -99,7 +83,8 @@ async def export_audit_events(body: AuditFilter, org: InOrg, run: Run) -> Respon
         await audit.record(
             tx, "audit.exported", target=org.org_id, kind="organization", records=str(len(found))
         )
+    rows = map(_cells, await _named(run, org, found))
     return Response(
-        _csv(await _named(run, org, found)), media_type="text/csv; charset=utf-8",
+        sheets.write(_HEAD, rows), media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="audit-log.csv"'},
     )  # fmt: skip

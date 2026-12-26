@@ -15,7 +15,7 @@ from core.identity.accounts import New
 from core.kit.config import settings
 from core.kit.db import Module
 from core.kit.runtime import Runtime
-from core.work import service as work
+from core.work import members, projects, tasks
 
 PASSWORD = "local development only"  # noqa: S105
 APP_SECRET = b"stratum local only.."
@@ -69,15 +69,13 @@ async def main() -> None:
                     await organizations.add_member(tx, run.authz, user, "member", [])
                 people.append((user, role))
             async with run.db.transaction(Module.WORK, org_id=org, user_id=owner) as tx:
-                project = await work.create_project(
+                project = await projects.create(
                     tx, run.authz, name=project_name, code=code, visibility="private", lead=owner
                 )
                 for user, role in people:
-                    await work.add_project_member(
-                        tx, run.authz, project_id=project.id, user_id=user, role=role
-                    )
+                    await members.add(tx, run.authz, project_id=project.id, user_id=user, role=role)
                 for title in titles:
-                    await work.create_task(
+                    await tasks.create(
                         tx,
                         project.id,
                         {

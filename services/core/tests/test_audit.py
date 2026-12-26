@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from core.kit.config import settings
 from core.kit.db import Module
 from core.kit.events import Relay
+from core.kit.sheets import safe
 from core.platform import audit_log
-from core.platform.api import _safe
 from core.platform.audit_log import AuditWriter
 from tests.world import Org, World
 
@@ -101,7 +101,7 @@ async def test_an_export_is_safe_to_open_and_is_logged(
     assert {row["action"] for row in rows} == {"member.added"}
     assert rows[0]["target"] == "'=cmd|calc"
     # Some spreadsheets split cells at a semicolon instead
-    assert _safe("Ann;=cmd|'/C calc'!A0; +1") == "Ann;'=cmd|'/C calc'!A0; '+1"
+    assert safe("Ann;=cmd|'/C calc'!A0; +1") == "Ann;'=cmd|'/C calc'!A0; '+1"
     assert all(line.startswith('"') for line in r.text.splitlines())
     await catch_up(world, relay_engine)
     items = (await org.owner.http.get(f"{org.path}/audit-events")).json()["items"]

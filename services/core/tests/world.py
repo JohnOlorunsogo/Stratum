@@ -17,7 +17,7 @@ from core.kit.db import Module
 from core.kit.events import Relay
 from core.kit.keys import keys
 from core.kit.runtime import Runtime
-from core.work import service as work
+from core.work import members
 
 PASSWORD = "violet kettle marches past nine"
 SECRET = b"twenty bytes exactly"
@@ -150,7 +150,7 @@ class World:
             async with self.run.db.transaction(
                 Module.WORK, org_id=org.id, user_id=org.owner.id
             ) as tx:
-                await work.add_project_member(
+                await members.add(
                     tx,
                     self.run.authz,
                     project_id=UUID(org.project["id"]),

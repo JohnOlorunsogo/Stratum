@@ -28,13 +28,17 @@ export function Settings({ org }: { org: string }) {
     <Page title="Organization settings">
       <Name key={`name ${detail.version}`} org={detail} />
       <Rules key={`rules ${detail.version}`} org={detail} />
+      <NewProjects org={detail} />
       <Domains org={org} />
     </Page>
   );
 }
 
 type Change = Partial<
-  globalThis.Pick<OrganizationDetail, "name" | "require_second_factor" | "max_session_secs">
+  globalThis.Pick<
+    OrganizationDetail,
+    "name" | "require_second_factor" | "max_session_secs" | "members_create_projects"
+  >
 >;
 
 async function save(org: OrganizationDetail, body: Change) {
@@ -124,6 +128,24 @@ function Rules({ org }: { org: OrganizationDetail }) {
       >
         Save rules
       </Button>
+    </Section>
+  );
+}
+
+function NewProjects({ org }: { org: OrganizationDetail }) {
+  const { busy, problem, run } = useAction();
+  return (
+    <Section title="New projects">
+      <Check
+        isSelected={org.members_create_projects}
+        isDisabled={busy}
+        onChange={(members_create_projects) =>
+          void run(() => save(org, { members_create_projects }))
+        }
+      >
+        Members can create projects. Otherwise only administrators can
+      </Check>
+      <Problem>{problem}</Problem>
     </Section>
   );
 }

@@ -1,13 +1,16 @@
 import os
 
-HOST = "127.0.0.1:54329/core_test"
+# Tests run in several processes at once (`make unit`), each with a database, a cache and a store
+# of permissions to itself, so none can disturb another
+WORKER = os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw")
+HOST = f"127.0.0.1:54329/core_test{'' if WORKER == '0' else f'_{WORKER}'}"
 os.environ |= {
     "CORE_ENV": "test",
     "CORE_DATABASE_URL": f"postgresql+psycopg://core_app:dev_app@{HOST}",
     "CORE_RELAY_DATABASE_URL": f"postgresql+psycopg://core_relay:dev_relay@{HOST}",
     "CORE_OWNER_DATABASE_URL": f"postgresql+psycopg://core_owner:dev_owner@{HOST}",
-    "CORE_VALKEY_URL": "valkey://127.0.0.1:56380/1",
-    "CORE_OPENFGA_STORE": "stratum-test",
+    "CORE_VALKEY_URL": f"valkey://127.0.0.1:56380/{int(WORKER) + 1}",
+    "CORE_OPENFGA_STORE": f"stratum-test-{WORKER}",
 }
 
 from collections.abc import AsyncIterator  # noqa: E402

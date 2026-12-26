@@ -65,6 +65,7 @@ class Entry:
     role: OrgRole | None
     need: Need | None
     extras: tuple[str, ...]
+    members_create_projects: bool
 
 
 @dataclass(frozen=True)
@@ -275,7 +276,7 @@ async def enter(db: Database, session_id: UUID, org_id: UUID) -> Entry | None:
     async with db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         row = await tx.one(
             "SELECT s.user_id, s.strong, s.confirmed_at, m.role, m.extras, m.locked_at, o.status,"
-            "       o.require_second_factor, o.max_session_secs"
+            "       o.require_second_factor, o.max_session_secs, o.members_create_projects"
             " FROM identity.live_session s"
             " LEFT JOIN identity.membership m"
             "   ON m.org_id = :org AND m.user_id = s.user_id AND m.ended_at IS NULL"
@@ -287,13 +288,15 @@ async def enter(db: Database, session_id: UUID, org_id: UUID) -> Entry | None:
     if row is None:
         return None
     if row.role is None or row.status is None:
-        return Entry(row.user_id, session_id, None, None, ())
+        return Entry(row.user_id, session_id, None, None, (), False)
     need = need_of(
         status=row.status, locked=row.locked_at is not None, strong=row.strong,
         confirmed_at=row.confirmed_at, require_second_factor=row.require_second_factor,
         max_session_secs=row.max_session_secs,
     )  # fmt: skip
-    return Entry(row.user_id, session_id, row.role, need, tuple(row.extras))
+    return Entry(
+        row.user_id, session_id, row.role, need, tuple(row.extras), row.members_create_projects
+    )
 
 
 # --- ending -----------------------------------------------------------------

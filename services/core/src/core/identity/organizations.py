@@ -38,6 +38,7 @@ class Organization(BaseModel):
     role: OrgRole
     extras: list[Extra]
     need: Need | None = None
+    members_create_projects: bool = True
 
 
 class OrganizationDetail(BaseModel):
@@ -45,6 +46,7 @@ class OrganizationDetail(BaseModel):
     name: str
     require_second_factor: bool
     max_session_secs: int | None
+    members_create_projects: bool
     version: int
 
 
@@ -75,7 +77,7 @@ async def of_person(db: Database, signed_in: SignedIn) -> list[Organization]:
     async with db.transaction(Module.IDENTITY, org_id=None, user_id=signed_in.user.id) as tx:
         rows = await tx.all(
             "SELECT o.id, o.name, o.status, m.role, m.extras, m.locked_at, o.require_second_factor,"
-            "       o.max_session_secs"
+            "       o.max_session_secs, o.members_create_projects"
             " FROM identity.membership m JOIN identity.organization o ON o.id = m.org_id"
             " WHERE m.user_id = :user AND m.ended_at IS NULL AND o.status IN ('active', 'held')"
             " ORDER BY o.name, o.id",
@@ -84,6 +86,7 @@ async def of_person(db: Database, signed_in: SignedIn) -> list[Organization]:
     return [
         Organization(
             id=r.id, name=r.name, role=r.role, extras=r.extras,
+            members_create_projects=r.members_create_projects,
             need=need_of(
                 status=r.status, locked=r.locked_at is not None, strong=signed_in.strong,
                 confirmed_at=signed_in.confirmed_at, max_session_secs=r.max_session_secs,
@@ -139,7 +142,8 @@ async def create(
 
 async def detail(tx: Tx) -> OrganizationDetail:
     row = await tx.one(
-        "SELECT id, name, require_second_factor, max_session_secs, version"
+        "SELECT id, name, require_second_factor, max_session_secs, members_create_projects,"
+        " version"
         " FROM identity.organization WHERE id = :org",
         org=org_of(tx),
     )
@@ -160,9 +164,10 @@ async def change(tx: Tx, version: int, values: dict[str, object]) -> Organizatio
     after = now.model_copy(update={**values, "version": version + 1})
     await tx.run(
         "UPDATE identity.organization SET name = :name, version = :version,"
-        " require_second_factor = :strong, max_session_secs = :longest WHERE id = :org",
+        " require_second_factor = :strong, max_session_secs = :longest,"
+        " members_create_projects = :creates WHERE id = :org",
         name=after.name, version=after.version, strong=after.require_second_factor,
-        longest=after.max_session_secs, org=org_of(tx),
+        longest=after.max_session_secs, creates=after.members_create_projects, org=org_of(tx),
     )  # fmt: skip
     await events.emit(
         tx, ORG_CHANGED, subject=org_of(tx), key=org_of(tx),

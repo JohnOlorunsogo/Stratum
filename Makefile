@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f infra/compose/compose.yaml
 
-.PHONY: setup up down dev migrate seed code operator generate lint types unit journeys faults check
+.PHONY: setup up down dev migrate seed code operator generate lint types unit unit-core unit-js test-databases journeys faults check
 
 setup: ## Everything a clean clone needs
 	corepack enable pnpm
@@ -42,9 +42,17 @@ types:
 	cd services/core && uv run mypy
 	pnpm types
 
-unit:
-	cd services/core && uv run pytest -q
+unit: ## Core tests run in 4 processes, each with a test database of its own
+	$(MAKE) -j2 unit-core unit-js
+
+unit-core: test-databases
+	cd services/core && uv run pytest -q -n 4 --dist loadfile
+
+unit-js:
 	pnpm test
+
+test-databases:
+	@for n in 1 2 3; do $(COMPOSE) exec -T postgres psql -qAt -U postgres -c "SELECT 'CREATE DATABASE core_test_$$n OWNER core_owner' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'core_test_$$n')" | $(COMPOSE) exec -T postgres psql -q -U postgres; done
 
 journeys: ## Needs `make dev` running
 	pnpm --filter journeys test

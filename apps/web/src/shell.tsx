@@ -127,6 +127,7 @@ function Shell({ org }: { org: string }) {
   const navigate = useNavigate();
   const here = me.organizations.find((o) => o.id === org);
   const administers = here?.role === "owner" || here?.role === "administrator";
+  const creates = administers || (here?.role === "member" && here.members_create_projects);
   const audits = here?.extras.includes("auditor");
 
   return (
@@ -160,7 +161,7 @@ function Shell({ org }: { org: string }) {
                   </Link>
                 </li>
               ))}
-              {here?.role !== "guest" && (
+              {creates && (
                 <li>
                   <Link to="/o/$org/new-project" params={{ org }} className="rail-link rail-plain">
                     New project

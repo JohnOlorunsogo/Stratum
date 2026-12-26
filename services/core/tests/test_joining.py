@@ -231,7 +231,7 @@ async def test_a_file_that_is_not_csv(world: World) -> None:
     assert (r.status_code, r.json()["code"]) == (422, "csv_broken")
 
 
-def _broken(*_: object) -> Any:
+def _broken(*_: object, **__: object) -> Any:
     raise csv.Error
 
 

@@ -1,7 +1,5 @@
 """Organizations: settings, people, invitations and domains."""
 
-import csv
-import io
 from contextlib import AbstractAsyncContextManager
 from typing import Annotated, Literal
 from uuid import UUID
@@ -21,6 +19,7 @@ from core.identity.organizations import (
 )
 from core.identity.public import InOrg, OrgContext, Recently, Session, ensure_recent
 from core.identity.sessions import User
+from core.kit import sheets
 from core.kit.api import (
     Body,
     Idempotency,
@@ -91,6 +90,7 @@ class OrganizationChange(Body):
     name: Name = ""
     require_second_factor: bool = False
     max_session_secs: int | None = Field(default=None, ge=3600, le=30 * 24 * 3600)
+    members_create_projects: bool = True
 
 
 @router.post("/v1/orgs", status_code=201, operation_id="createOrganization")
@@ -268,14 +268,7 @@ async def _invite(run: Runtime, tx: Tx, email: str, role: InvitedRole) -> Invita
 
 
 def _read(raw: str) -> list[tuple[int, str, str]]:
-    try:
-        lines = [
-            (n, [c.strip() for c in row])
-            for n, row in enumerate(csv.reader(io.StringIO(raw.lstrip("\ufeff"))), 1)
-            if any(c.strip() for c in row)
-        ]
-    except csv.Error as e:
-        raise Problem(422, "csv_broken", "This file cannot be read as CSV") from e
+    lines = sheets.read(raw)
     email, role = 0, 1
     if lines and "email" in (head := [c.lower() for c in lines[0][1]]):
         email, role = head.index("email"), head.index("role") if "role" in head else -1

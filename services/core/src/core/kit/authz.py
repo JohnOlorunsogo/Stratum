@@ -4,10 +4,11 @@ When the engine is unreachable, reads continue for up to 60 seconds from recent 
 changes are refused. Nothing is ever allowed that cannot be checked.
 """
 
+import asyncio
 import json
 import time
 from collections import OrderedDict
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any, NamedTuple
 from uuid import UUID
 
@@ -18,6 +19,7 @@ from core.kit.errors import Problem, not_found
 from core.kit.logs import log
 
 STALE_SECONDS = 60
+_BATCH = 50  # the most the engine takes in one call
 
 
 class Grant(NamedTuple):
@@ -129,21 +131,36 @@ class Authz:
             raise Problem(403, "not_allowed", "Your role does not allow this")
         raise not_found()
 
-    async def list_objects(self, user: UUID, action: str, kind: str) -> list[UUID]:
+    async def which(self, user: UUID, action: str, objects: Sequence[str]) -> set[str]:
+        """Those of the objects on which the person may do this. For lists, not for changes."""
+        asked = [objects[i : i + _BATCH] for i in range(0, len(objects), _BATCH)]
         try:
-            found = await self._call(
-                "POST",
-                f"{self._path}/list-objects",
-                json={
-                    "user": f"user:{user}",
-                    "relation": action,
-                    "type": kind,
-                    "authorization_model_id": self._model,
-                },
-            )
+            answers = await asyncio.gather(*(self._ask_many(user, action, part) for part in asked))
         except httpx.HTTPError as e:
             raise AuthzUnavailable from e
-        return [UUID(o.split(":", 1)[1]) for o in found["objects"]]
+        return set().union(*answers)
+
+    async def _ask_many(self, user: UUID, action: str, objects: Sequence[str]) -> set[str]:
+        answer = await self._call(
+            "POST",
+            f"{self._path}/batch-check",
+            json={
+                "checks": [
+                    {
+                        "tuple_key": {"user": f"user:{user}", "relation": action, "object": obj},
+                        "correlation_id": str(n),
+                    }
+                    for n, obj in enumerate(objects)
+                ],
+                "authorization_model_id": self._model,
+            },
+        )
+        # An answer that is missing or an error counts as no
+        return {
+            obj
+            for n, obj in enumerate(objects)
+            if answer["result"].get(str(n), {}).get("allowed", False)
+        }
 
     async def set_grants(self, *, add: Iterable[Grant], remove: Iterable[Grant]) -> None:
         """Make these grants present and those absent. Safe to repeat."""

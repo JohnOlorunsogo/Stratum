@@ -17,9 +17,13 @@ async def test_the_login_role_can_do_nothing_without_a_module(db: Database) -> N
             await conn.execute(text("SELECT * FROM events.key_head"))
 
 
-async def test_role_and_organization_do_not_leak_to_the_next_transaction(db: Database) -> None:
+async def test_role_and_organization_do_not_leak_to_the_next_transaction() -> None:
     from uuid import uuid7
 
+    from core.kit.config import settings
+
+    # A pool of its own, so the next transaction surely gets the same connection
+    db = Database(settings().database_url)
     async with db.transaction(Module.WORK, org_id=uuid7(), user_id=uuid7()) as tx:
         pid = await tx.conn.scalar(text("SELECT pg_backend_pid()"))
     async with db.engine.connect() as conn:
@@ -32,6 +36,7 @@ async def test_role_and_organization_do_not_leak_to_the_next_transaction(db: Dat
             )
         ).one()
         assert tuple(row) == (pid, "core_app", "")
+    await db.close()
 
 
 async def test_every_tenant_table_has_forced_row_security(db: Database) -> None:

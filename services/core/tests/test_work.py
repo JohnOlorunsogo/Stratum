@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from core.kit.config import settings
 from core.kit.db import Database
 from core.kit.events import Relay
-from core.work.service import Leavers, ProjectGrants
+from core.work.grants import ProjectGrants
+from core.work.members import Leavers
 from tests.world import Org, Person, World, audited
 
 

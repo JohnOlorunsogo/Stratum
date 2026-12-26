@@ -1,0 +1,148 @@
+from datetime import date, datetime
+from typing import Self
+from uuid import UUID
+
+from fastapi import APIRouter, Response
+from pydantic import Field, model_validator
+
+from core.identity.public import InOrg, OrgContext
+from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
+from core.kit.errors import Problem, not_found
+from core.kit.runtime import Run, Runtime
+from core.work import history, tasks
+from core.work.base import Repeatable, Stale, Version, work
+from core.work.history import Change
+from core.work.tasks import Task
+
+router = APIRouter()
+
+
+class NewTask(Body):
+    project_id: UUID
+    title: str = Field(min_length=1, max_length=500)
+    status_id: UUID | None = None
+    priority: int = Field(default=2, ge=0, le=3, description="0 critical, 3 low")
+    owner_id: UUID | None = None
+    start_on: date | None = None
+    due_on: date | None = None
+    estimate_secs: int | None = Field(default=None, ge=0, le=2**31 - 1)
+
+
+class TaskChange(Body):
+    """Send only the fields to change. A null clears an optional field."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=500)
+    status_id: UUID | None = None
+    priority: int | None = Field(default=None, ge=0, le=3)
+    owner_id: UUID | None = None
+    start_on: date | None = None
+    due_on: date | None = None
+    estimate_secs: int | None = Field(default=None, ge=0, le=2**31 - 1)
+
+    @model_validator(mode="after")
+    def _required_stay_set(self) -> Self:
+        for f in ("title", "status_id", "priority"):
+            if f in self.model_fields_set and getattr(self, f) is None:
+                raise ValueError(f"{f} cannot be empty")
+        return self
+
+
+# Assigning people and changing dates belong to leads and managers
+LEAD_FIELDS = {"owner_id", "start_on", "due_on"}
+
+
+async def readable(run: Runtime, org: OrgContext, task_id: UUID) -> Task:
+    async with work(run, org) as tx:
+        task = await tasks.get(tx, task_id)
+    if task is None:
+        raise not_found()
+    await run.authz.require_read(org.user_id, "can_view_internal", f"project:{task.project_id}")
+    return task
+
+
+@router.post("/tasks", status_code=201, operation_id="createTask")
+async def create_task(
+    body: NewTask, org: InOrg, run: Run, once: Repeatable, response: Response
+) -> Task:
+    project = f"project:{body.project_id}"
+    await run.authz.require_change(
+        org.user_id, "can_create_task", project, visible="can_view_internal"
+    )
+    # Someone is always accountable, so a task without a named owner belongs to its creator
+    owner = body.owner_id if "owner_id" in body.model_fields_set else org.user_id
+    if owner not in (None, org.user_id):
+        await run.authz.require_change(
+            org.user_id, "can_edit_any_task", project, visible="can_view_internal"
+        )
+    values = body.model_dump(exclude={"project_id"}) | {"owner_id": owner}
+    async with work(run, org) as tx:
+        task = await once.run(tx, body, Task, lambda: tasks.create(tx, body.project_id, values))
+    response.headers["ETag"] = etag(task.version)
+    return task
+
+
+@router.get("/tasks", operation_id="listTasks")
+async def list_tasks(
+    project_id: UUID, org: InOrg, run: Run, limit: Limit = 50, cursor: str | None = None
+) -> Page[Task]:
+    after = decode_cursor(cursor, (str, UUID)) if cursor else None
+    await run.authz.require_read(org.user_id, "can_view_internal", f"project:{project_id}")
+    async with work(run, org) as tx:
+        found = await tasks.in_project(
+            tx, project_id, after=(after[0], after[1]) if after else None, limit=limit + 1
+        )
+    items = found[:limit]
+    more = len(found) > limit
+    return Page(
+        items=items, next_cursor=encode_cursor(items[-1].rank, items[-1].id) if more else None
+    )
+
+
+@router.get("/tasks/{task_id}", operation_id="getTask")
+async def get_task(task_id: UUID, org: InOrg, run: Run, response: Response) -> Task:
+    task = await readable(run, org, task_id)
+    response.headers["ETag"] = etag(task.version)
+    return task
+
+
+@router.get("/tasks/{task_id}/history", operation_id="listTaskHistory")
+async def list_task_history(
+    task_id: UUID, org: InOrg, run: Run, limit: Limit = 50, cursor: str | None = None
+) -> Page[Change]:
+    """Newest first."""
+    await readable(run, org, task_id)
+    before = decode_cursor(cursor, (datetime.fromisoformat, UUID)) if cursor else None
+    async with work(run, org) as tx:
+        found = await history.of_task(
+            tx, task_id, before=(before[0], before[1]) if before else None, limit=limit + 1
+        )
+    items = found[:limit]
+    more = len(found) > limit
+    return Page(
+        items=items, next_cursor=encode_cursor(items[-1].at, items[-1].id) if more else None
+    )
+
+
+@router.patch("/tasks/{task_id}", operation_id="changeTask")
+async def change_task(
+    task_id: UUID, body: TaskChange, org: InOrg, run: Run, version: Version, response: Response
+) -> Task:
+    async with work(run, org) as tx:
+        task = await tasks.get(tx, task_id)
+    if task is None:
+        raise not_found()
+    project, values = f"project:{task.project_id}", body.model_dump(exclude_unset=True)
+    if not await run.authz.allowed(org.user_id, "can_edit_any_task", project, change=True):
+        await run.authz.require_change(
+            org.user_id, "can_edit_own_task", project, visible="can_view_internal"
+        )
+        lead_only = {f for f in LEAD_FIELDS & values.keys() if values[f] != getattr(task, f)}
+        if task.owner_id != org.user_id or lead_only:
+            raise Problem(403, "not_allowed", "Your role does not allow this")
+    try:
+        async with work(run, org) as tx:
+            new = await tasks.change(tx, task, version, values)
+    except Stale as e:
+        raise conflict(e.current, e.version) from e
+    response.headers["ETag"] = etag(new.version)
+    return new

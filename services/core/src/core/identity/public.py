@@ -86,6 +86,14 @@ class OrgContext:
     user_id: UUID
     role: OrgRole
     extras: tuple[str, ...]
+    members_create_projects: bool
+
+
+def _context(org_id: UUID, entry: sessions.Entry) -> OrgContext:
+    assert entry.role is not None  # noqa: S101
+    return OrgContext(
+        org_id, entry.user_id, entry.role, entry.extras, entry.members_create_projects
+    )
 
 
 _NEEDS: dict[Need, str] = {
@@ -114,7 +122,7 @@ async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> 
     if entry.need:
         raise Problem(403, entry.need, _NEEDS[entry.need])
     current_org.set(org_id)
-    return OrgContext(org_id, entry.user_id, entry.role, entry.extras)
+    return _context(org_id, entry)
 
 
 InOrg = Annotated[OrgContext, Depends(_org)]
@@ -139,7 +147,7 @@ async def org_for_access(
         return None
     if entry.role is None or entry.need:
         return session_id, None
-    return session_id, OrgContext(org_id, entry.user_id, entry.role, entry.extras)
+    return session_id, _context(org_id, entry)
 
 
 # Events after which someone may have lost access to a screen that is open
