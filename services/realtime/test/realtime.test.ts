@@ -43,6 +43,7 @@ beforeAll(async () => {
     origins: [origin],
     cookie: "access",
     recheckMs: 100,
+    unusedMs: 60_000,
     unconfirmedMs: 300,
     otlpEndpoint: null,
   };
@@ -56,8 +57,8 @@ afterAll(() => {
   core.close();
 });
 
-async function node(): Promise<Running> {
-  const n = await start(config);
+async function node(more: Partial<Config> = {}): Promise<Running> {
+  const n = await start({ ...config, ...more });
   nodes.push(n);
   return n;
 }
@@ -223,7 +224,7 @@ test("screens are told to reload after the feed connection drops", async () => {
 
 test("a connection that never gets in is not kept", async () => {
   answer = { status: 200, seq: 0 };
-  const idle = await screen(await node());
+  const idle = await screen(await node({ unusedMs: 100 }));
   await vi.waitFor(() => expect(idle.closed()).toBe(1008));
 });
 

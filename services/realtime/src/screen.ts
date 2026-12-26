@@ -31,6 +31,7 @@ export class Screen {
   #who: Who | null = null;
   #alive = true;
   #messages = 0;
+  readonly #since = Date.now();
 
   constructor(socket: WebSocket, access: string, config: Config, feed: Feed) {
     this.#socket = socket;
@@ -131,8 +132,10 @@ export class Screen {
 
   async #beat(): Promise<void> {
     if (!this.#alive) return this.#socket.terminate();
-    // Never let in anywhere: it only holds a place that others may need
-    if (!this.#who) return this.#socket.close(1008, "not listening");
+    // It only holds a place that others may need
+    if (!this.#who && Date.now() - this.#since > this.#config.unusedMs) {
+      return this.#socket.close(1008, "not listening");
+    }
     this.#alive = false;
     this.#messages = 0;
     this.#socket.ping();
