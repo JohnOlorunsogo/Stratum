@@ -1,0 +1,26 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const start = process.env.CI
+  ? "../../scripts/dev.sh"
+  : "echo 'Start the app with make dev' && exit 1";
+
+export default defineConfig({
+  testDir: ".",
+  fullyParallel: true,
+  workers: 2,
+  forbidOnly: Boolean(process.env.CI),
+  retries: 0,
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  use: { baseURL: "http://localhost:55173", trace: process.env.CI ? "retain-on-failure" : "off" },
+  projects: [
+    { name: "journeys", testIgnore: "speed.spec.ts", use: devices["Desktop Chrome"] },
+    // Runs alone, after the rest, so it times the product and not a crowded machine
+    {
+      name: "speed",
+      testMatch: "speed.spec.ts",
+      dependencies: ["journeys"],
+      use: devices["Desktop Chrome"],
+    },
+  ],
+  webServer: { command: start, url: "http://localhost:55173/v1/me", reuseExistingServer: true },
+});

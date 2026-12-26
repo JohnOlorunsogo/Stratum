@@ -108,6 +108,12 @@ class Relay:
         self._engine, self._batch = engine, batch
 
     async def run_once(self) -> int:
+        async with self._engine.connect() as conn:
+            # Look before locking: a lock writes to disk, and this runs many times a second
+            if not await conn.scalar(
+                text("SELECT EXISTS (SELECT FROM events.outbox WHERE published_at IS NULL)")
+            ):
+                return 0
         async with self._engine.begin() as conn:
             # Locking the head makes this the only writer, so positions commit in order
             position = await conn.scalar(text("SELECT position FROM events.log_head FOR UPDATE"))

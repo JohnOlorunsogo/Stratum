@@ -40,6 +40,11 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
     id === me.user.id ? "You" : (members.data?.find((m) => m.user_id === id)?.name ?? "Someone");
   const open = (task?: string) => void navigate({ search: task ? { task } : {}, replace: true });
   const opened = tasks.data.find((t) => t.id === openId);
+  function close() {
+    // Back to the row it was opened from, so a keyboard user keeps their place
+    document.querySelector<HTMLElement>(`.tasks [data-key="${opened?.id}"]`)?.focus();
+    open();
+  }
 
   return (
     <div className="project" data-panel={opened ? "" : undefined}>
@@ -69,7 +74,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
           task={opened}
           me={me.user.id}
           nameOf={nameOf}
-          onClose={() => open()}
+          onClose={close}
         />
       )}
     </div>

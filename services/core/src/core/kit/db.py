@@ -46,7 +46,8 @@ def engine(url: str, *, pool_size: int = 10) -> AsyncEngine:
         pool_size=pool_size,
         max_overflow=pool_size,
         pool_timeout=5,
-        pool_pre_ping=True,
+        # No ping before each use: the first failure after a failover empties the whole pool
+        pool_recycle=300,
         connect_args={
             "connect_timeout": 5,
             "options": "-c statement_timeout=5000 -c lock_timeout=3000"
@@ -64,14 +65,18 @@ class Database:
         self, module: Module, *, org_id: UUID | None, user_id: UUID | None = None
     ) -> AsyncIterator[Tx]:
         async with self.engine.begin() as conn:
-            # Module is an enum, so the role name is never caller input
-            await conn.execute(text(f"SET LOCAL ROLE module_{module.value}"))
+            # The same as three SET LOCAL statements, in one round trip
             await conn.execute(
                 text(
-                    "SELECT set_config('app.org_id', :org, true),"
+                    "SELECT set_config('role', :role, true),"
+                    " set_config('app.org_id', :org, true),"
                     " set_config('app.user_id', :user, true)"
                 ),
-                {"org": str(org_id or ""), "user": str(user_id or "")},
+                {
+                    "role": f"module_{module.value}",
+                    "org": str(org_id or ""),
+                    "user": str(user_id or ""),
+                },
             )
             tx = Tx(conn, module, org_id, user_id)
             yield tx

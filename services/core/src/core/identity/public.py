@@ -15,10 +15,14 @@ from core.kit.runtime import Run
 SESSION_COOKIE = "session"
 
 
+def _sign_in_required() -> Problem:
+    return Problem(401, "sign_in_required", "Sign in to continue")
+
+
 async def _user(run: Run, session: Annotated[str | None, Cookie()] = None) -> User:
     user = await service.user_for_session(run.db, session) if session else None
     if user is None:
-        raise Problem(401, "sign_in_required", "Sign in to continue")
+        raise _sign_in_required()
     return user
 
 
@@ -32,18 +36,22 @@ class OrgContext:
     role: OrgRole
 
 
-async def _org(org_id: UUID, user: CurrentUser, run: Run) -> OrgContext:
-    role = await service.active_role(run.db, org_id, user.id)
+async def _org(
+    org_id: UUID, run: Run, session: Annotated[str | None, Cookie()] = None
+) -> OrgContext:
+    found = await service.member_for_session(run.db, session, org_id) if session else None
+    if found is None:
+        raise _sign_in_required()
+    user_id, role = found
     if role is None:
         raise not_found()
     current_org.set(org_id)
-    return OrgContext(org_id, user.id, role)
+    return OrgContext(org_id, user_id, role)
 
 
 InOrg = Annotated[OrgContext, Depends(_org)]
 
 
 async def org_for_session(run: Run, token: str, org_id: UUID) -> OrgContext | None:
-    user = await service.user_for_session(run.db, token)
-    role = await service.active_role(run.db, org_id, user.id) if user else None
-    return OrgContext(org_id, user.id, role) if user and role else None
+    found = await service.member_for_session(run.db, token, org_id)
+    return OrgContext(org_id, found[0], found[1]) if found and found[1] else None

@@ -135,18 +135,29 @@ async def organizations_of(db: Database, user_id: UUID) -> list[Organization]:
         return [Organization.model_validate(r, from_attributes=True) for r in rows]
 
 
-async def active_role(db: Database, org_id: UUID, user_id: UUID) -> OrgRole | None:
-    """Checked on every request, so removing a person takes effect at once."""
-    async with db.transaction(Module.IDENTITY, org_id=org_id, user_id=user_id) as tx:
-        role: OrgRole | None = await tx.conn.scalar(
-            text(
-                "SELECT m.role FROM identity.membership m"
-                " JOIN identity.organization o ON o.id = m.org_id AND o.status = 'active'"
-                " WHERE m.org_id = :org AND m.user_id = :user AND m.ended_at IS NULL"
-            ),
-            {"org": org_id, "user": user_id},
-        )
-        return role
+async def member_for_session(
+    db: Database, token: str, org_id: UUID
+) -> tuple[UUID, OrgRole | None] | None:
+    """Who the session belongs to, and their role in the organization if they are a member.
+
+    Runs on every request, so ending a session or a membership takes effect at once.
+    """
+    async with db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        row = (
+            await tx.conn.execute(
+                text(
+                    "SELECT u.id, CASE WHEN o.status = 'active' THEN m.role END AS role"
+                    " FROM identity.session s"
+                    " JOIN identity.user_account u ON u.id = s.user_id AND u.deleted_at IS NULL"
+                    " LEFT JOIN identity.membership m"
+                    "   ON m.org_id = :org AND m.user_id = u.id AND m.ended_at IS NULL"
+                    " LEFT JOIN identity.organization o ON o.id = m.org_id"
+                    " WHERE s.token_hash = :hash AND s.ended_at IS NULL AND s.expires_at > now()"
+                ),
+                {"org": org_id, "hash": _token_hash(token)},
+            )
+        ).one_or_none()
+    return (row.id, row.role) if row else None
 
 
 async def members(db: Database, org_id: UUID, user_id: UUID) -> list[Member]:

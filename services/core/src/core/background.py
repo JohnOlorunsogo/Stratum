@@ -5,6 +5,7 @@ python -m core.background replay R   try the held events of reader R again
 """
 
 import asyncio
+import contextlib
 import signal
 import sys
 from collections.abc import Awaitable, Callable
@@ -21,18 +22,35 @@ from core.kit.runtime import Runtime
 from core.realtime import RealtimeFeed
 from core.work.service import ProjectGrants
 
-IDLE = 0.1
+# How often the relay looks for new events. The look is one small index read.
+RELAY_IDLE = 0.02
+# Readers are woken by the relay. They also look by themselves, in case another process relayed.
+READER_IDLE = 1.0
 
 
-async def _forever(name: str, step: Callable[[], Awaitable[int]], idle: float = IDLE) -> None:
+async def _forever(
+    name: str,
+    step: Callable[[], Awaitable[int]],
+    *,
+    idle: float,
+    wake: asyncio.Event | None = None,
+) -> None:
     """Run a step again at once while it finds work. Back off while it fails."""
     wait = 1.0
     while True:
         try:
+            if wake is not None:
+                # Before the step, so a wake-up that arrives during it is not lost
+                wake.clear()
             found = await step()
             wait = 1.0
-            if not found:
+            if found:
+                continue
+            if wake is None:
                 await asyncio.sleep(idle)
+            else:
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(wake.wait(), idle)
         except Exception:
             log.exception("background step failed", extra={"step": name, "retry_in": wait})
             await asyncio.sleep(wait)
@@ -65,8 +83,21 @@ async def main(argv: list[str]) -> None:
         return 0
 
     log.info("background started")
-    tasks = [asyncio.create_task(_forever("relay", Relay(relay_engine).run_once))]
-    tasks += [asyncio.create_task(_forever(r.name, r.run_once)) for r in readers]
+    relay = Relay(relay_engine)
+    wakes = {r.name: asyncio.Event() for r in readers}
+
+    async def publish() -> int:
+        found = await relay.run_once()
+        if found:
+            for wake in wakes.values():
+                wake.set()
+        return found
+
+    tasks = [asyncio.create_task(_forever("relay", publish, idle=RELAY_IDLE))]
+    tasks += [
+        asyncio.create_task(_forever(r.name, r.run_once, idle=READER_IDLE, wake=wakes[r.name]))
+        for r in readers
+    ]
     tasks.append(asyncio.create_task(_forever("clean up", clean, idle=3600)))
     stop = asyncio.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):

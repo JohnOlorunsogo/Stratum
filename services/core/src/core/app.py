@@ -1,17 +1,19 @@
 """The Core API."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Request
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from sqlalchemy import text
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from core import realtime
 from core.identity import api as identity_api
 from core.kit import errors, logs, tracing
 from core.kit.config import settings
+from core.kit.errors import problem_response
 from core.kit.runtime import Runtime
 from core.work import api as work_api
 
@@ -23,6 +25,35 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     await app.state.runtime.close()
 
 
+class Guard:
+    """Refuses changes sent from other sites, and sets the headers every reply needs."""
+
+    def __init__(self, app: ASGIApp, origins: frozenset[str]) -> None:
+        self._app, self._origins = app, origins
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            return await self._app(scope, receive, send)
+        # The session travels in a cookie, so changes must come from our own pages
+        origin = Headers(scope=scope).get("origin")
+        if (
+            scope["method"] not in ("GET", "HEAD", "OPTIONS")
+            and origin is not None
+            and origin not in self._origins
+        ):
+            refusal = problem_response(403, "wrong_origin", "Changes must come from the app")
+            return await refusal(scope, receive, send)
+
+        async def with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.setdefault("Cache-Control", "no-store")
+                headers["X-Content-Type-Options"] = "nosniff"
+            await send(message)
+
+        await self._app(scope, receive, with_headers)
+
+
 def create_app() -> FastAPI:
     s = settings()
     logs.configure(s.cell)
@@ -32,26 +63,7 @@ def create_app() -> FastAPI:
     for module in (identity_api, work_api, realtime):
         app.include_router(module.router)
 
-    @app.middleware("http")
-    async def _guard(
-        request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
-        # The session travels in a cookie, so changes must come from our own pages
-        origin = request.headers.get("origin")
-        if request.method not in ("GET", "HEAD", "OPTIONS") and origin not in (
-            None,
-            *s.web_origins,
-        ):
-            return JSONResponse(
-                {"type": "urn:problem:wrong_origin", "code": "wrong_origin", "status": 403,
-                 "title": "Changes must come from the app"},
-                403,
-                media_type="application/problem+json",
-            )  # fmt: skip
-        response = await call_next(request)
-        response.headers.setdefault("Cache-Control", "no-store")
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        return response
+    app.add_middleware(Guard, origins=frozenset(s.web_origins))
 
     @app.get("/health", include_in_schema=False)
     async def _health(request: Request) -> dict[str, str]:

@@ -31,7 +31,7 @@ def not_found() -> Problem:
     return Problem(404, "not_found", "Not found")
 
 
-def _response(
+def problem_response(
     status: int, code: str, title: str, headers: dict[str, str] | None = None, **extra: Any
 ) -> JSONResponse:
     body = {
@@ -48,7 +48,7 @@ def _response(
 def install(app: FastAPI) -> None:
     @app.exception_handler(Problem)
     async def _problem(_: Request, e: Problem) -> JSONResponse:
-        return _response(e.status, e.code, e.title, e.headers, **e.extra)
+        return problem_response(e.status, e.code, e.title, e.headers, **e.extra)
 
     @app.exception_handler(RequestValidationError)
     async def _invalid(_: Request, e: RequestValidationError) -> JSONResponse:
@@ -56,15 +56,15 @@ def install(app: FastAPI) -> None:
         errors = [
             {"at": list(x["loc"]), "message": x["msg"], "kind": x["type"]} for x in e.errors()
         ]
-        return _response(422, "invalid_request", "The request is not valid", errors=errors)
+        return problem_response(422, "invalid_request", "The request is not valid", errors=errors)
 
     @app.exception_handler(HTTPException)
     async def _http(_: Request, e: HTTPException) -> JSONResponse:
         code = {404: "not_found", 405: "method_not_allowed"}.get(e.status_code, "http_error")
         headers = dict(e.headers) if e.headers else None
-        return _response(e.status_code, code, str(e.detail), headers)
+        return problem_response(e.status_code, code, str(e.detail), headers)
 
     @app.exception_handler(Exception)
     async def _crash(request: Request, e: Exception) -> JSONResponse:
         log.error("request failed", extra={"path": request.url.path}, exc_info=e)
-        return _response(500, "internal_error", "Something went wrong")
+        return problem_response(500, "internal_error", "Something went wrong")
