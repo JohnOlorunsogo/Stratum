@@ -9,6 +9,9 @@
 		X-Content-Type-Options nosniff
 	}
 	# Core's internal paths are never reachable from outside
+	handle /internal/* {
+		respond 404
+	}
 	handle /v1/realtime {
 		reverse_proxy {$REALTIME_UPSTREAM}
 	}

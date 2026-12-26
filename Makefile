@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f infra/compose/compose.yaml
 
-.PHONY: setup up down dev migrate seed generate lint types unit journeys check
+.PHONY: setup up down dev migrate seed generate lint types unit journeys faults check
 
 setup: ## Everything a clean clone needs
 	corepack enable pnpm
@@ -42,6 +42,9 @@ unit:
 
 journeys: ## Needs `make dev` running
 	pnpm --filter journeys test
+
+faults: ## Kills real processes. Uses the test database, so do not run it beside `make unit`
+	cd services/core && uv run python ../../tests/faults/faults.py
 
 check: ## What the pipeline runs, apart from journeys
 	$(MAKE) -j4 lint types unit

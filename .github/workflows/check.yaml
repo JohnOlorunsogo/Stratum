@@ -23,6 +23,7 @@ jobs:
       - run: pnpm install --frozen-lockfile && make up
       - run: make lint types
       - run: make unit
+      - run: make faults
       - name: Contracts are up to date
         run: make generate && git diff --exit-code packages
 

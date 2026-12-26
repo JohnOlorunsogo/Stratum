@@ -56,6 +56,7 @@ export function TaskPanel({ org, view, task, me, nameOf, onClose }: Props) {
     void save(from, { title: wanted });
   }
 
+  const inline = (id: string) => (id === me ? "you" : nameOf(id));
   const status = view.statuses.find((s) => s.id === task.status_id);
   return (
     <aside
@@ -152,8 +153,8 @@ export function TaskPanel({ org, view, task, me, nameOf, onClose }: Props) {
         />
       </div>
       <p className="panel-note">
-        Owner: {task.owner_id ? nameOf(task.owner_id) : "none"}. Created by{" "}
-        {nameOf(task.created_by)}.
+        Owner: {task.owner_id ? inline(task.owner_id) : "none"}. Created by{" "}
+        {inline(task.created_by)}.
       </p>
     </aside>
   );

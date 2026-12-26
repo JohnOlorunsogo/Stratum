@@ -137,6 +137,7 @@ main:focus {
   grid-template-columns: minmax(0, 1fr) 340px;
 }
 .sheet {
+  container-type: inline-size;
   padding: 28px 32px 64px;
   background: var(--sheet);
 }
@@ -284,6 +285,13 @@ main:focus {
   height: 26px;
 }
 
+/* The title keeps its room. Owner gives way first, because the panel shows it too. */
+@container (max-width: 720px) {
+  .tasks .col-owner {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
@@ -317,9 +325,6 @@ main:focus {
     inset: 0;
     z-index: 1;
     border-left: 0;
-  }
-  .tasks .col-owner {
-    display: none;
   }
   .tasks .col-number {
     width: 72px;

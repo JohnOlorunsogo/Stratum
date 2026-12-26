@@ -154,6 +154,10 @@ class Relay:
                     orgid=r.org_id,
                     **r.payload,
                 )
+                with tracer.start_as_current_span(
+                    f"relay {envelope.type}", context=context_from(envelope.traceparent)
+                ):
+                    pass  # Marks the moment in the trace; the work itself is done in batches
                 out.append(
                     {
                         "position": position,

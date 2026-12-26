@@ -1,0 +1,4 @@
+# Local-only storage keys and a test value. Each line allows one finding in one commit.
+bc77267a7bd5f323882afaaeff702e4a1826f99c:services/core/tests/test_work.py:generic-api-key:114
+13d8dfe552f183f7c08737a1cc58691c2d0cf2ec:infra/compose/compose.yaml:generic-api-key:58
+13d8dfe552f183f7c08737a1cc58691c2d0cf2ec:infra/compose/compose.yaml:generic-api-key:59

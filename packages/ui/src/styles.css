@@ -133,8 +133,7 @@ h3 {
   display: grid;
   gap: 4px;
 }
-.field > label,
-.field > .label {
+.field > .react-aria-Label {
   color: var(--graphite-2);
   font-size: var(--size-note);
   font-weight: 550;
