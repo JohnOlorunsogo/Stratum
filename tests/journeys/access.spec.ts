@@ -50,7 +50,12 @@ test("the whole slice works with only a keyboard", async ({ browser }) => {
   // Into the table, to the last row, and open it
   await page.keyboard.press("Tab");
   await page.keyboard.press("End");
-  await expect(row(page, title)).toBeFocused();
+  // Tests running beside this one add tasks to the same project, so ours may not be last
+  await expect(async () => {
+    const focused = page.locator(".tasks [data-key]:focus");
+    if (!(await focused.textContent())?.includes(title)) await page.keyboard.press("ArrowUp");
+    await expect(row(page, title)).toBeFocused({ timeout: 100 });
+  }).toPass({ timeout: 5000 });
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: title })).toBeFocused();
   // Close, title, status
