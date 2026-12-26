@@ -16,7 +16,7 @@ export interface Config {
 
 export function fromEnv(env: NodeJS.ProcessEnv = process.env): Config {
   const hosted = env.REALTIME_ENV === "staging" || env.REALTIME_ENV === "production";
-  if (hosted && !env.REALTIME_CORE_SECRET) {
+  if (hosted && (env.REALTIME_CORE_SECRET ?? "dev-").startsWith("dev-")) {
     throw new Error("REALTIME_CORE_SECRET must be set outside local use");
   }
   return {

@@ -7,6 +7,8 @@ import { type Change, parseClientMessage, type ServerMessage, SIGNED_OUT } from 
 
 const MAX_PROJECTS = 50;
 const MAX_WAITING_BYTES = 1_000_000;
+/** A person opening pages sends a few. This many between two beats is a program gone wrong. */
+const MAX_MESSAGES = 300;
 const tracer = trace.getTracer("realtime");
 
 interface Listening {
@@ -28,6 +30,7 @@ export class Screen {
   readonly #timer: NodeJS.Timeout;
   #who: Who | null = null;
   #alive = true;
+  #messages = 0;
 
   constructor(socket: WebSocket, access: string, config: Config, feed: Feed) {
     this.#socket = socket;
@@ -53,6 +56,8 @@ export class Screen {
   }
 
   async #receive(raw: string): Promise<void> {
+    this.#messages += 1;
+    if (this.#messages > MAX_MESSAGES) return this.#socket.close(1008, "too many messages");
     const message = parseClientMessage(raw);
     if (!message) return this.#socket.close(1008, "unreadable message");
     if (message.op === "stop") return this.#stop(message.project);
@@ -126,7 +131,10 @@ export class Screen {
 
   async #beat(): Promise<void> {
     if (!this.#alive) return this.#socket.terminate();
+    // Never let in anywhere: it only holds a place that others may need
+    if (!this.#who) return this.#socket.close(1008, "not listening");
     this.#alive = false;
+    this.#messages = 0;
     this.#socket.ping();
     await this.check();
   }

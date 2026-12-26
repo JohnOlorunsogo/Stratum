@@ -220,3 +220,17 @@ test("screens are told to reload after the feed connection drops", async () => {
     expect(seqs(s.got)).toContain(1);
   });
 });
+
+test("a connection that never gets in is not kept", async () => {
+  answer = { status: 200, seq: 0 };
+  const idle = await screen(await node());
+  await vi.waitFor(() => expect(idle.closed()).toBe(1008));
+});
+
+test("a flood of messages ends the connection", async () => {
+  answer = { status: 200, seq: 0 };
+  const s = await screen(await node());
+  const stop = JSON.stringify({ op: "stop", org, project: randomUUID() });
+  for (let i = 0; i < 400; i++) s.send(stop);
+  await vi.waitFor(() => expect(s.closed()).toBe(1008));
+});

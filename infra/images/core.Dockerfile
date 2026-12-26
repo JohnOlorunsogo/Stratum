@@ -13,7 +13,8 @@ WORKDIR /app
 COPY --from=build /app/.venv ./.venv
 COPY services/core/alembic.ini ./
 COPY services/core/migrations ./migrations
-ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
+# Hosted unless told otherwise, so a forgotten setting cannot switch on the local keys
+ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 CORE_ENV=production
 USER 10001
 EXPOSE 8000
 CMD ["uvicorn", "--factory", "core.app:create_app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

@@ -8,7 +8,7 @@ RUN pnpm --filter realtime deploy --prod --legacy /out
 FROM node:24-trixie-slim
 WORKDIR /app
 COPY --from=build /out ./
-ENV NODE_ENV=production REALTIME_HOST=0.0.0.0 REALTIME_PORT=8000
+ENV NODE_ENV=production REALTIME_ENV=production REALTIME_HOST=0.0.0.0 REALTIME_PORT=8000
 USER node
 EXPOSE 8000
 CMD ["node", "src/main.ts"]
