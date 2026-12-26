@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ADA, addTask, BEN, CLEO, open, row, titleField, unique } from "./people.ts";
+import { ADA, addTask, BEN, CLEO, kept, open, row, titleField, unique, visitor } from "./people.ts";
 
 test("edits travel both ways and carry a revision mark", async ({ browser }) => {
   const [ada, ben] = await Promise.all([open(browser, ADA), open(browser, BEN)]);
@@ -63,16 +63,13 @@ test("a viewer can follow the work but is offered nothing to change", async ({ b
 
 test("without live updates the screen says so, still saves, and recovers", async ({ browser }) => {
   const ben = await open(browser, BEN);
-  const ada = await (await browser.newContext()).newPage();
+  const ada = await visitor(browser, { storageState: kept(ADA) });
   let block = true;
   await ada.routeWebSocket(/\/v1\/realtime/, (ws) => {
     if (block) void ws.close();
     else ws.connectToServer();
   });
-  await ada.goto("/sign-in");
-  await ada.getByLabel("Email").fill(ADA);
-  await ada.getByLabel("Password").fill("local development only");
-  await ada.getByRole("button", { name: "Sign in" }).click();
+  await ada.goto("/");
   await expect(ada.getByText("Refreshing every 30 seconds")).toBeVisible();
   const title = unique("Saved offline");
   await addTask(ada, title);

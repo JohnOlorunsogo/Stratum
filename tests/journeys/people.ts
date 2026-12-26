@@ -1,23 +1,166 @@
-import { type Browser, expect, type Page } from "@playwright/test";
+import { createHmac, randomInt } from "node:crypto";
+import { type Browser, type BrowserContext, expect, type Page } from "@playwright/test";
 
 /** From services/core/src/core/seed.py. Local only. */
-const PASSWORD = "local development only";
-export const ADA = "ada@northwind.test"; // leads the project
+export const PASSWORD = "local development only";
+const APP_SECRET = Buffer.from("stratum local only..");
+export const ADA = "ada@northwind.test"; // owns the organization and leads the project
 export const BEN = "ben@northwind.test"; // contributor
 export const CLEO = "cleo@northwind.test"; // viewer
+export const SEEDED = [ADA, BEN, CLEO];
 
 type Options = Parameters<Browser["newContext"]>[0];
 
+/** What an authenticator app shows. `ahead` counts in steps of 30 seconds. */
+export function code(secret: Buffer = APP_SECRET, ahead = 0): string {
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + ahead));
+  const hash = createHmac("sha1", secret).update(step).digest();
+  const at = (hash.at(-1) as number) & 15;
+  return String((hash.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+export function readable(base32: string): Buffer {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = [...base32.replace(/[^A-Z2-7]/g, "")]
+    .map((c) => alphabet.indexOf(c).toString(2).padStart(5, "0"))
+    .join("");
+  return Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => Number.parseInt(b, 2)));
+}
+
+/** Someone at an address of their own, as in life. Attempts are counted by address. */
+export async function visitor(browser: Browser, options: Options = {}): Promise<Page> {
+  const context = await browser.newContext({
+    ...options,
+    extraHTTPHeaders: {
+      "x-forwarded-for": `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`,
+    },
+  });
+  return context.newPage();
+}
+
+/** Where the setup keeps the session of someone in the sample data. */
+export const kept = (email: string) => `.sessions/${email}.json`;
+
 export async function open(browser: Browser, email: string, options: Options = {}): Promise<Page> {
-  const page = await (await browser.newContext(options)).newPage();
-  await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  const page = await visitor(browser, { ...options, storageState: kept(email) });
+  await page.goto("/");
   await expect(page.getByRole("heading", { name: "Harbor website" })).toBeVisible();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
   return page;
 }
+
+export async function signIn(page: Page, email: string, password: string, secret?: Buffer) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Continue with password" }).click();
+  // A code works once, so one that was just used means waiting for the next
+  await expect(async () => {
+    await page.getByLabel("Code").fill(code(secret));
+    await page.getByRole("button", { name: "Check code" }).click();
+    await expect(page.getByRole("navigation", { name: "Organization", exact: true })).toBeVisible({
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 45_000, intervals: [5_000] });
+}
+
+/** A device that makes and uses passkeys, and always recognizes its owner. */
+export async function passkeyDevice(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+}
+
+const MAIL = "http://localhost:58025/api/v1";
+
+/** The link in the newest letter to someone, about something. */
+export async function letter(to: string, about: string): Promise<string> {
+  let link = "";
+  await expect(async () => {
+    const query = encodeURIComponent(`to:"${to}" subject:"${about}"`);
+    const found = (await (await fetch(`${MAIL}/search?query=${query}`)).json()) as {
+      messages: { ID: string }[];
+    };
+    expect(found.messages.length).toBeGreaterThan(0);
+    const letter = (await (await fetch(`${MAIL}/message/${found.messages[0]?.ID}`)).json()) as {
+      Text: string;
+    };
+    link = /https?:\/\/\S+/.exec(letter.Text)?.[0] ?? "";
+    expect(link).toContain("http");
+  }).toPass({ timeout: 15_000 });
+  return link;
+}
+
+export const address = (who: string, domain = "journey.test") =>
+  `${who}-${crypto.randomUUID().slice(0, 8)}@${domain}`;
+
+/** From the emailed link to a working account, with a passkey. */
+export async function finishWithPasskey(page: Page, name: string): Promise<string[]> {
+  await page.getByLabel("Your name").fill(name);
+  await page.getByRole("button", { name: "Create a passkey" }).click();
+  return keepCodes(page);
+}
+
+export async function keepCodes(page: Page): Promise<string[]> {
+  await expect(page.getByRole("heading", { name: "Keep your recovery codes" })).toBeVisible();
+  const codes = await page.locator(".codes li").allTextContents();
+  expect(codes).toHaveLength(10);
+  await page.getByText("I have saved these codes").click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  return codes;
+}
+
+export async function signUp(page: Page, email: string, name: string): Promise<string[]> {
+  await passkeyDevice(page);
+  await page.goto("/sign-up");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await page.goto(await letter(email, "Finish creating"));
+  const codes = await finishWithPasskey(page, name);
+  await expect(page.getByRole("heading", { name: "Your organizations" })).toBeVisible();
+  return codes;
+}
+
+export async function createOrganization(page: Page, name: string): Promise<string> {
+  await page.goto("/organizations");
+  await page.getByLabel("Organization name").fill(name);
+  await page.getByRole("button", { name: "Create organization" }).click();
+  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  return new URL(page.url()).pathname.split("/")[2] as string;
+}
+
+export async function createProject(page: Page, name: string, everyone = false): Promise<void> {
+  await page.getByRole("link", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill(name);
+  if (everyone) {
+    await page.getByRole("button", { name: /Who can see it/ }).click();
+    await page.getByRole("option", { name: "Everyone in the organization" }).click();
+  }
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+}
+
+export async function invite(page: Page, email: string): Promise<string> {
+  await page.getByRole("link", { name: "People" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  await expect(page.getByText(`Invitation sent to ${email}`)).toBeVisible();
+  return letter(email, "invited you");
+}
+
+export const cookieOf = async (context: BrowserContext, name: string) =>
+  (await context.cookies()).find((c) => c.name === name)?.value;
 
 export const unique = (words: string) => `${words} ${crypto.randomUUID().slice(0, 8)}`;
 

@@ -1,6 +1,26 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { ADA, addTask, open, row, titleField, unique } from "./people.ts";
+import {
+  ADA,
+  address,
+  addTask,
+  code,
+  letter,
+  open,
+  passkeyDevice,
+  readable,
+  row,
+  titleField,
+  unique,
+  visitor,
+} from "./people.ts";
+
+/** Kept only when asked for: SHOTS=folder make journeys */
+const shot = async (page: Page, name: string) => {
+  if (process.env.SHOTS) {
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
+  }
+};
 
 async function noProblems(page: Page, where: string) {
   // Let entrance motion finish: half-faded text would fail the contrast rule
@@ -27,17 +47,100 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page.getByRole("option", { name: "Done" })).toBeVisible();
     await noProblems(page, "status menu");
     await page.keyboard.press("Escape");
-    await page.goto("/sign-in");
-    await page.getByLabel("Email").fill("nobody@example.test");
-    await page.getByLabel("Password").fill("wrong");
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("alert")).toContainText("not right");
-    await noProblems(page, "sign in with an error");
+    for (const [link, heading] of [
+      ["New project", "New project"],
+      ["People", "People"],
+      ["Settings", "Organization settings"],
+      ["Audit log", "Audit log"],
+      ["Your organizations", "Your organizations"],
+      ["Ada Lindqvist", "Your account"],
+    ] as const) {
+      await page.getByRole("link", { name: link, exact: true }).click();
+      await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+      await expect(page.getByText(/^Loading/)).toHaveCount(0);
+      await noProblems(page, heading);
+      await shot(page, `${heading} ${colorScheme}`);
+    }
+    await page.goBack();
+    await page.goBack();
+    await page.goBack();
+    await page.goBack();
+    await page.getByRole("button", { name: "Manage Ben Okafor" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await noProblems(page, "manage someone");
+    await shot(page, `manage ${colorScheme}`);
     await page.goto("/o/00000000-0000-7000-8000-000000000000");
     await expect(page.getByRole("heading", { name: "Nothing here" })).toBeVisible();
     await noProblems(page, "nothing here");
   });
 }
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`every page before signing in passes too, ${colorScheme}`, async ({ browser }) => {
+    const page = await visitor(browser, { colorScheme });
+    // As it looks once Google and Microsoft are set up
+    await page.route("**/v1/auth/providers", (r) => r.fulfill({ json: ["google", "microsoft"] }));
+    const check = async (heading: string) => {
+      await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+      await noProblems(page, heading);
+      await shot(page, `${heading} ${colorScheme}`);
+    };
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill("nobody@example.test");
+    await page.getByLabel("Password").fill("wrong");
+    await page.getByRole("button", { name: "Continue with password" }).click();
+    await expect(page.getByRole("alert")).toContainText("not right");
+    await check("Sign in");
+    await page.goto("/recover");
+    await check("Get back in");
+    await page.goto("/start");
+    await check("This link no longer works");
+    const email = address("axe");
+    await page.goto("/sign-up");
+    await check("Create an account");
+    await page.getByLabel("Email").fill(email);
+    await page.getByRole("button", { name: "Email me a link" }).click();
+    await check("Check your email");
+    await page.goto(await letter(email, "Finish creating"));
+    await check("Set up your account");
+    await page.getByLabel("Your name").fill("Axe Person");
+    await page.getByLabel("New password").fill("four words nobody would guess");
+    await page.getByRole("button", { name: "Use a password instead" }).click();
+    await check("Add your authenticator app");
+    const secret = readable(await page.locator(".secret").innerText());
+    await page.getByLabel("Code from the app").fill(code(secret));
+    await page.getByRole("button", { name: "Check code" }).click();
+    await check("Keep your recovery codes");
+  });
+}
+
+test("signing up and starting an organization work with only a keyboard", async ({ browser }) => {
+  const page = await visitor(browser);
+  await passkeyDevice(page);
+  const email = address("keys");
+  const press = async (...keys: string[]) => {
+    for (const key of keys) await page.keyboard.press(key);
+  };
+  await page.goto("/sign-up");
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await press("Tab");
+  await page.keyboard.type(email);
+  await press("Enter");
+  // Each new step takes the focus, so it is read out
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeFocused();
+  await page.goto(await letter(email, "Finish creating"));
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  await press("Tab");
+  await page.keyboard.type("Keys Person");
+  await press("Tab", "Enter");
+  await expect(page.getByRole("heading", { name: "Keep your recovery codes" })).toBeFocused();
+  await press("Tab", "Tab", "Space", "Tab", "Enter");
+  await expect(page.getByRole("heading", { name: "Your organizations" })).toBeVisible();
+  await page.getByLabel("Organization name").focus();
+  await page.keyboard.type(unique("By keyboard"));
+  await press("Enter");
+  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+});
 
 test("the whole slice works with only a keyboard", async ({ browser }) => {
   const page = await open(browser, ADA);
@@ -85,4 +188,11 @@ test("nothing is cut off on a phone", async ({ browser }) => {
   expect(await overflow()).toBe(0);
   await page.getByRole("button", { name: "Close" }).tap();
   await expect(row(page, title)).toBeVisible();
+  for (const link of ["New project", "People", "Settings", "Audit log", "Ada Lindqvist"]) {
+    await page.getByRole("link", { name: link, exact: true }).tap();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(/^Loading/)).toHaveCount(0);
+    expect(await overflow(), link).toBe(0);
+    await shot(page, `phone ${link}`);
+  }
 });

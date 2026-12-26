@@ -26,14 +26,14 @@ os.environ |= {
     "CORE_OTLP_ENDPOINT": "",
 }
 
-from core.identity import service as identity  # noqa: E402
+from core.background import READERS  # noqa: E402
+from core.identity import accounts, organizations, sessions  # noqa: E402
 from core.kit.config import settings  # noqa: E402
-from core.kit.db import engine  # noqa: E402
+from core.kit.db import Module, engine  # noqa: E402
 from core.kit.runtime import Runtime  # noqa: E402
 
 URL = "http://127.0.0.1:58100"
 COMPOSE = ["docker", "compose", "-f", "../../infra/compose/compose.yaml"]
-PASSWORD = "a password for faults"
 failures = 0
 
 
@@ -63,8 +63,12 @@ async def main() -> None:
     worker: subprocess.Popen[bytes] | None = None
     try:
         email = f"{uuid7()}@example.test"
-        owner = await identity.create_user(run.db, email=email, name="Fay", password=PASSWORD)
-        org = await identity.create_organization(run.db, run.authz, name="Faults", owner=owner)
+        async with run.db.transaction(Module.IDENTITY, org_id=None) as tx:
+            owner = await accounts.create(tx, email=email, name="Fay")
+            tokens = await sessions.start(tx, owner, ["passkey"], strong=True, device=None)
+        org = (
+            await organizations.create(run.db, run.authz, name="Faults", owner=owner, check=False)
+        ).id
         async with httpx.AsyncClient(base_url=URL, timeout=10) as http:
             for _ in range(100):
                 try:
@@ -72,7 +76,7 @@ async def main() -> None:
                     break
                 except httpx.TransportError:
                     await asyncio.sleep(0.1)
-            await http.post("/v1/auth/dev-sign-in", json={"email": email, "password": PASSWORD})
+            http.cookies.set("access", tokens.access)
             made = await http.post(f"/v1/orgs/{org}/projects", json={"name": "P", "code": "PP"})
             project = made.json()["id"]
 
@@ -112,6 +116,26 @@ async def main() -> None:
                     ).one()
                     return row[0], row[1]
 
+            async def unhandled() -> dict[str, tuple[int, int]]:
+                """Readers whose count differs from the events on the topics they follow."""
+                async with relay_engine.connect() as conn:
+                    found = {}
+                    for name, topics in READERS.items():
+                        row = (
+                            await conn.execute(
+                                text(
+                                    "SELECT count(*), count(h.event_id) FROM events.event_log l"
+                                    " LEFT JOIN events.handled h"
+                                    "   ON h.event_id = l.event_id AND h.reader = :reader"
+                                    " WHERE l.org_id = :o AND l.topic = ANY(:topics)"
+                                ),
+                                {"o": org, "reader": name, "topics": list(topics)},
+                            )
+                        ).one()
+                        if row[0] != row[1]:
+                            found[name] = (row[1], row[0])
+                    return found
+
             waiting, _ = await counts()
             check("events wait in the outbox", waiting >= 300, f"({waiting} waiting)")
             midway = 0
@@ -129,8 +153,8 @@ async def main() -> None:
             worker = background()
             deadline = time.monotonic() + 30
             while time.monotonic() < deadline:
-                waiting, handled = await counts()
-                if waiting == 0 and handled >= 301:
+                waiting, _ = await counts()
+                if waiting == 0 and not await unhandled():
                     break
                 await asyncio.sleep(0.1)
             async with relay_engine.connect() as conn:
@@ -161,11 +185,13 @@ async def main() -> None:
             check("log positions have no gaps", span[0] == span[1])
             order = all([r.version for r in mine if r.subject == t] == [1, 2, 3] for t in saved)
             check("each task's events are in order", order)
+            left = await unhandled()
             check(
-                "each was handled once, none held",
-                handled == len(rows) and held == 0,
-                f"({handled} of {len(rows)} handled, {held} held)",
+                f"all {len(READERS)} readers handled each of their events once",
+                not left,
+                left or "",
             )
+            check("no event is held back", held == 0, f"({held} held)")
 
             print("Permission engine down")
             path = f"/v1/orgs/{org}/tasks/{saved[0]}"

@@ -13,7 +13,14 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL: "http://localhost:55173", trace: process.env.CI ? "retain-on-failure" : "off" },
   projects: [
-    { name: "journeys", testIgnore: "speed.spec.ts", use: devices["Desktop Chrome"] },
+    { name: "setup", testMatch: "sample.setup.ts", use: devices["Desktop Chrome"] },
+    {
+      name: "journeys",
+      testMatch: "*.spec.ts",
+      testIgnore: "speed.spec.ts",
+      dependencies: ["setup"],
+      use: devices["Desktop Chrome"],
+    },
     // Runs alone, after the rest, so it times the product and not a crowded machine
     {
       name: "speed",
@@ -22,5 +29,9 @@ export default defineConfig({
       use: devices["Desktop Chrome"],
     },
   ],
-  webServer: { command: start, url: "http://localhost:55173/v1/me", reuseExistingServer: true },
+  webServer: {
+    command: start,
+    url: "http://localhost:55173/v1/auth/providers",
+    reuseExistingServer: true,
+  },
 });
