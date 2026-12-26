@@ -135,10 +135,9 @@ function Domains({ org }: { org: string }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      await api.POST("/v1/orgs/{org_id}/domains", {
-        params: { path: { org_id: org }, header: { "idempotency-key": newKey() } },
-        body: { name: name.trim() },
-      });
+      const params = { path: { org_id: org }, header: { "idempotency-key": newKey() } };
+      const body = { name: name.trim() };
+      await surely(() => api.POST("/v1/orgs/{org_id}/domains", { params, body }));
       setName("");
       await queries.invalidateQueries({ queryKey: ["domains", org] });
     });
@@ -180,7 +179,9 @@ function DomainBlock({ org, domain }: { org: string; domain: Domain }) {
   const path = { org_id: org, domain_id: domain.id };
   const reload = () => queries.invalidateQueries({ queryKey: ["domains", org] });
   const verify = async () => {
-    await api.POST("/v1/orgs/{org_id}/domains/{domain_id}/verify", { params: { path } });
+    await surely(() =>
+      api.POST("/v1/orgs/{org_id}/domains/{domain_id}/verify", { params: { path } }),
+    );
     await reload();
   };
   const change = async (joining: Domain["joining"]) => {
@@ -242,7 +243,9 @@ function DomainBlock({ org, domain }: { org: string; domain: Domain }) {
         isOpen={going}
         onClose={() => setGoing(false)}
         onSure={async () => {
-          await api.DELETE("/v1/orgs/{org_id}/domains/{domain_id}", { params: { path } });
+          await surely(() =>
+            api.DELETE("/v1/orgs/{org_id}/domains/{domain_id}", { params: { path } }),
+          );
           await reload();
         }}
       >

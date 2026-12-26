@@ -18,6 +18,7 @@ const ACTIONS: Record<string, string> = {
   "account.reset": "Sign-in reset",
   "organization.created": "Organization created",
   "organization.approved": "Organization approved",
+  "organization.refused": "Organization refused",
   "organization.changed": "Organization settings changed",
   "ownership.transferred": "Ownership handed over",
   "member.added": "Member added",
@@ -47,6 +48,7 @@ const WORDS: Record<string, string> = {
   extras: "also allowed",
   extras_before: "also allowed before",
   person: "about",
+  role_before: "role before",
 };
 const say = (word: string) => WORDS[word] ?? word.replaceAll("_", " ");
 

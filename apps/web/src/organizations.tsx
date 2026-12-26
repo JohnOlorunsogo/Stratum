@@ -8,7 +8,7 @@ import { AddMethods } from "./account.tsx";
 import { useAction } from "./action.ts";
 import { api, forget, meQuery, queries } from "./data.ts";
 import { Page, Plate, Problem, Section, Sure } from "./parts.tsx";
-import { methodsQuery, PasskeyButton, Prove } from "./prove.tsx";
+import { CodeForm, methodsQuery, PasskeyButton, Prove } from "./prove.tsx";
 
 export const ROLES = {
   owner: "Owner",
@@ -255,17 +255,8 @@ export function Needs({ org }: { org: Organization }) {
 
 function SecondFactor({ onDone }: { onDone: () => Promise<unknown> }) {
   const { data: methods } = useQuery(methodsQuery);
-  const [code, setCode] = useState("");
-  const { busy, problem, run } = useAction();
   if (!methods) return <p role="status">Loading your ways to sign in</p>;
   const has = new Set(methods.items.map((m) => m.kind));
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      await api.POST("/v1/me/second-factor", { body: { code } });
-      await onDone();
-    });
-  };
   if (!has.has("passkey") && !has.has("totp")) {
     return (
       <>
@@ -281,23 +272,7 @@ function SecondFactor({ onDone }: { onDone: () => Promise<unknown> }) {
     <>
       <p>One more check, and you are in.</p>
       {has.has("passkey") && <PasskeyButton confirm onDone={onDone} />}
-      {has.has("totp") && (
-        <form onSubmit={submit} className="stack">
-          <Field
-            label="Code"
-            hint="From your authenticator app, or one of your recovery codes"
-            autoComplete="one-time-code"
-            value={code}
-            onChange={setCode}
-            isCode
-            isRequired
-          />
-          <Problem>{problem}</Problem>
-          <Button type="submit" isDisabled={busy}>
-            Check code
-          </Button>
-        </form>
-      )}
+      {has.has("totp") && <CodeForm onDone={onDone} />}
     </>
   );
 }

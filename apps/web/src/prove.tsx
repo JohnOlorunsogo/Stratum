@@ -149,8 +149,43 @@ export function ProviderButtons({ only, purpose, back }: ProviderProps) {
   );
 }
 
-/** Any way to sign in that this person has. */
-export function Prove({ onDone }: { onDone: () => unknown }) {
+/** The second factor, for someone who came in with Google or Microsoft. */
+export function CodeForm({ onDone }: { onDone: () => unknown }) {
+  const [code, setCode] = useState("");
+  const { busy, problem, run } = useAction();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      try {
+        await surely(() => api.POST("/v1/me/second-factor", { body: { code } }));
+      } catch (e) {
+        setCode("");
+        throw e;
+      }
+      await onDone();
+    });
+  };
+  return (
+    <form onSubmit={submit} className="stack">
+      <Field
+        label="Code"
+        hint="From your authenticator app, or one of your recovery codes"
+        autoComplete="one-time-code"
+        value={code}
+        onChange={setCode}
+        isCode
+        isRequired
+      />
+      <Problem>{problem}</Problem>
+      <Button type="submit" isDisabled={busy}>
+        Check code
+      </Button>
+    </form>
+  );
+}
+
+/** Any way to sign in that this person has. `strong`: only ways that count as two factors. */
+export function Prove({ onDone, strong = false }: { onDone: () => unknown; strong?: boolean }) {
   const { data: me } = useSuspenseQuery(meQuery);
   const { data: methods } = useQuery(methodsQuery);
   if (!methods) return <p role="status">Loading your ways to sign in</p>;
@@ -159,22 +194,28 @@ export function Prove({ onDone }: { onDone: () => unknown }) {
     await queries.invalidateQueries({ queryKey: ["me"] });
     await onDone();
   };
+  const own = has.has("passkey") || has.has("password");
   return (
     <div className="stack">
       {has.has("passkey") && passkeysWork() && <PasskeyButton confirm onDone={done} />}
       {has.has("password") && <PasswordForm confirm onDone={done} email={me.user.email} />}
-      <ProviderButtons
-        only={(["google", "microsoft"] as const).filter((p) => has.has(p))}
-        purpose="confirm"
-        back={location.pathname}
-      />
+      {strong && !has.has("password") && <CodeForm onDone={done} />}
+      {!strong && !own && (
+        <ProviderButtons
+          only={(["google", "microsoft"] as const).filter((p) => has.has(p))}
+          purpose="confirm"
+          back={location.pathname}
+        />
+      )}
     </div>
   );
 }
 
 // --- asking again before a sensitive change ----------------------------------
 
+type Why = "confirm_sign_in" | "second_factor_first";
 interface Question {
+  why: Why;
   answer: (sure: boolean) => void;
 }
 let question: Question | null = null;
@@ -188,14 +229,19 @@ const watch = (w: () => void) => {
   return () => watchers.delete(w);
 };
 
-/** Do it. If that needs a recent sign-in, ask for one and do it again. */
+/** Do it. If that needs a fresh or a stronger sign-in, ask for one and do it again. */
 export async function surely<T>(action: () => Promise<T>): Promise<T> {
-  try {
-    return await action();
-  } catch (e) {
-    if (!(e instanceof ApiError) || e.code !== "confirm_sign_in") throw e;
-    if (!(await new Promise<boolean>((answer) => ask({ answer })))) throw new Cancelled();
-    return await action();
+  // At most one question of each kind, so a server that keeps asking cannot trap anyone here
+  const asked = new Set<string>();
+  for (;;) {
+    try {
+      return await action();
+    } catch (e) {
+      const why = e instanceof ApiError ? e.code : "";
+      if ((why !== "confirm_sign_in" && why !== "second_factor_first") || asked.has(why)) throw e;
+      asked.add(why);
+      if (!(await new Promise<boolean>((answer) => ask({ why, answer })))) throw new Cancelled();
+    }
   }
 }
 
@@ -208,8 +254,18 @@ export function ConfirmDialog() {
   };
   return (
     <Dialog title="Confirm it is you" isOpen={open !== null} onClose={() => answer(false)}>
-      <p>You signed in more than 10 minutes ago. This change needs a fresh check.</p>
-      {open && <Prove onDone={() => answer(true)} />}
+      <p>
+        {open?.why === "second_factor_first"
+          ? "This change needs your second factor too."
+          : "You signed in more than 10 minutes ago. This change needs a fresh check."}
+      </p>
+      {open && (
+        <Prove
+          key={open.why}
+          strong={open.why === "second_factor_first"}
+          onDone={() => answer(true)}
+        />
+      )}
       <Button kind="quiet" onPress={() => answer(false)}>
         Cancel
       </Button>

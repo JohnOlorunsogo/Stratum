@@ -46,7 +46,7 @@ export function People({ org }: { org: Organization }) {
         <InviteOne org={org} />
         <InviteMany org={org.id} />
       </Section>
-      <Invitations org={org.id} />
+      <Invitations org={org} />
     </Page>
   );
 }
@@ -57,10 +57,12 @@ function Requests({ org }: { org: string }) {
   if (requests.length === 0) return null;
   const decide = async (request_id: string, approve: boolean) => {
     const path = { org_id: org, request_id };
-    await api.POST("/v1/orgs/{org_id}/join-requests/{request_id}/decide", {
-      params: { path },
-      body: { approve },
-    });
+    await surely(() =>
+      api.POST("/v1/orgs/{org_id}/join-requests/{request_id}/decide", {
+        params: { path },
+        body: { approve },
+      }),
+    );
     await reloadPeople(org);
   };
   return (
@@ -294,11 +296,12 @@ function Manage(props: { org: Organization; member: MemberDetail; onDone: () => 
             choices={roles.map((r) => ({ id: r, text: ROLES[r] }))}
             onChange={setRole}
           />
-          <fieldset className="checks">
-            <legend>Also allowed</legend>
+          <fieldset className="checks" disabled={!iOwn}>
+            <legend>Also allowed{!iOwn && " (only an owner can change these)"}</legend>
             {(Object.keys(EXTRAS) as Extra[]).map((x) => (
               <Check
                 key={x}
+                isDisabled={!iOwn}
                 isSelected={extras.includes(x)}
                 onChange={(on) => setExtras(on ? [...extras, x] : extras.filter((e) => e !== x))}
               >
@@ -339,10 +342,13 @@ function InviteOne({ org }: { org: Organization }) {
       const body = { email: email.trim(), role };
       const what = JSON.stringify(body);
       if (attempt.current.what !== what) attempt.current = { what, key: newKey() };
-      await api.POST("/v1/orgs/{org_id}/invitations", {
-        params: { path: { org_id: org.id }, header: { "idempotency-key": attempt.current.key } },
-        body,
-      });
+      const key = attempt.current.key;
+      await surely(() =>
+        api.POST("/v1/orgs/{org_id}/invitations", {
+          params: { path: { org_id: org.id }, header: { "idempotency-key": key } },
+          body,
+        }),
+      );
       attempt.current = { what: "", key: "" };
       setEmail("");
       setSent(body.email);
@@ -383,6 +389,7 @@ const RESULTS: Record<string, string> = {
   not_an_email: "Not an email address",
   repeated: "Twice in the file",
   unknown_role: "The role must be member or administrator",
+  too_many_requests: "Invited too often. Try again in an hour",
 };
 
 function InviteMany({ org }: { org: string }) {
@@ -390,11 +397,10 @@ function InviteMany({ org }: { org: string }) {
   const { busy, problem, run } = useAction();
   const send = async (file: File) => {
     setRows(null);
-    const reply = await data(
-      api.POST("/v1/orgs/{org_id}/invitations/import", {
-        params: { path: { org_id: org }, header: { "idempotency-key": newKey() } },
-        body: { csv: await file.text() },
-      }),
+    const body = { csv: await file.text() };
+    const params = { path: { org_id: org }, header: { "idempotency-key": newKey() } };
+    const reply = await surely(() =>
+      data(api.POST("/v1/orgs/{org_id}/invitations/import", { params, body })),
     );
     setRows(reply.rows);
     await reloadPeople(org);
@@ -435,14 +441,17 @@ function InviteMany({ org }: { org: string }) {
   );
 }
 
-function Invitations({ org }: { org: string }) {
+function Invitations({ org: { id: org, role } }: { org: Organization }) {
   const { data: invitations = [] } = useQuery(invitationsQuery(org));
   const { busy, problem, run } = useAction();
   const [going, setGoing] = useState<{ id: string; email: string } | null>(null);
   if (invitations.length === 0) return null;
   const path = (invitation_id: string) => ({ path: { org_id: org, invitation_id } });
   const resend = async (id: string) => {
-    await api.POST("/v1/orgs/{org_id}/invitations/{invitation_id}/resend", { params: path(id) });
+    const params = path(id);
+    await surely(() =>
+      api.POST("/v1/orgs/{org_id}/invitations/{invitation_id}/resend", { params }),
+    );
     await reloadPeople(org);
   };
   const withdraw = async () => {
@@ -462,13 +471,15 @@ function Invitations({ org }: { org: string }) {
               </p>
             </div>
             <div className="row">
-              <Button
-                aria-label={`Send again to ${i.email}`}
-                isDisabled={busy}
-                onPress={() => void run(() => resend(i.id))}
-              >
-                Send again
-              </Button>
+              {(role === "owner" || i.role !== "owner") && (
+                <Button
+                  aria-label={`Send again to ${i.email}`}
+                  isDisabled={busy}
+                  onPress={() => void run(() => resend(i.id))}
+                >
+                  Send again
+                </Button>
+              )}
               <Button
                 kind="quiet"
                 aria-label={`Withdraw the invitation to ${i.email}`}

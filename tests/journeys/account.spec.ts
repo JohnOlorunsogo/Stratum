@@ -115,6 +115,40 @@ test("a password always needs a code, and a recovery code gets you back in", asy
   ).toBeVisible();
 });
 
+test("an old or weak session is asked for more before a sensitive change", async ({ browser }) => {
+  const page = await visitor(browser);
+  const email = address("ravi");
+  await signUp(page, email, "Ravi Menon");
+  await createOrganization(page, unique("Menon Works"));
+  const session = (change: string) =>
+    sql(
+      `UPDATE identity.session SET ${change} WHERE user_id =
+       (SELECT id FROM identity.user_account WHERE email = '${email}')`,
+    );
+  const ask = page.getByRole("dialog", { name: "Confirm it is you" });
+
+  // Signed in a while ago: inviting an administrator needs a fresh check
+  session("confirmed_at = now() - interval '11 minutes'");
+  await page.getByRole("link", { name: "People" }).click();
+  const invited = address("ana");
+  await page.getByLabel("Email").fill(invited);
+  await page.getByRole("button", { name: /Role/ }).last().click();
+  await page.getByRole("option", { name: "Administrator" }).click();
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  await expect(ask).toContainText("more than 10 minutes ago");
+  await ask.getByRole("button", { name: "Use a passkey" }).click();
+  await expect(page.getByText(`Invitation sent to ${invited}`)).toBeVisible();
+
+  // Signed in with one factor, as through Google: changing how you sign in needs the second
+  session("strong = false");
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Make new codes" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Make new codes" }).click();
+  await expect(ask).toContainText("needs your second factor");
+  await ask.getByRole("button", { name: "Use a passkey" }).click();
+  await keepCodes(page);
+});
+
 test("an administrator resets someone who lost everything", async ({ browser }) => {
   const [owner, lost, back] = [
     await visitor(browser),
