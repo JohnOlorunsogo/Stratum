@@ -1,24 +1,76 @@
 /** Every project someone may open, and for administrators the ones closed to them. */
 import type { ClosedProject, Organization } from "@stratum/api-client";
-import { Button } from "@stratum/ui";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { Button, Field, HealthMark, Pick } from "@stratum/ui";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { api, closedProjectsQuery, projectsQuery, queries } from "./data.ts";
+import { useDeferredValue, useState } from "react";
+import {
+  api,
+  clientsQuery,
+  closedProjectsQuery,
+  membersQuery,
+  type ProjectStatus,
+  projectListQuery,
+  queries,
+} from "./data.ts";
 import { Page, Section, Sure } from "./parts.tsx";
+import { nameIn } from "./project.tsx";
 import { surely } from "./prove.tsx";
 
+export const STATUSES: Record<ProjectStatus, string> = {
+  planned: "Planned",
+  active: "Active",
+  on_hold: "On hold",
+  completed: "Completed",
+};
+const day = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+export const onDay = (date: string) => <time dateTime={date}>{day.format(new Date(date))}</time>;
+
 export function Projects({ org }: { org: Organization }) {
-  const { data: projects } = useSuspenseQuery(projectsQuery(org.id));
+  const [typed, setTyped] = useState("");
+  const [status, setStatus] = useState<ProjectStatus | "any">("any");
+  const q = useDeferredValue(typed.trim());
+  const staff = org.role !== "guest";
+  const list = useInfiniteQuery(
+    projectListQuery(org.id, { ...(q ? { q } : {}), ...(status === "any" ? {} : { status }) }),
+  );
+  const { data: clients } = useQuery({ ...clientsQuery(org.id), enabled: staff });
+  const { data: members } = useQuery({ ...membersQuery(org.id), enabled: staff });
+  if (list.error && !list.data) throw list.error;
+  const projects = list.data?.pages.flatMap((p) => p.items);
   const administers = org.role === "owner" || org.role === "administrator";
+  const narrowed = q !== "" || status !== "any";
   return (
     <Page title="Projects">
-      {projects.length === 0 ? (
+      <div className="filters">
+        <Field label="Find a project" value={typed} onChange={setTyped} maxLength={200} />
+        <Pick
+          label="Status"
+          value={status}
+          choices={[
+            { id: "any", text: "Any status" },
+            ...Object.entries(STATUSES).map(([id, text]) => ({ id: id as ProjectStatus, text })),
+          ]}
+          onChange={setStatus}
+        />
+      </div>
+      {!projects && <p role="status">Loading projects</p>}
+      {projects?.length === 0 && (
         <div className="empty">
-          <h2>No projects yet</h2>
-          <p>Projects you create or are added to appear here.</p>
+          <h2>{narrowed ? "Nothing found" : "No projects yet"}</h2>
+          <p>
+            {narrowed
+              ? "No project you can open matches this."
+              : "Projects you create or are added to appear here."}
+          </p>
         </div>
-      ) : (
+      )}
+      {projects && projects.length > 0 && (
         <table className="list" aria-label="Projects">
           <thead>
             <tr>
@@ -26,7 +78,14 @@ export function Projects({ org }: { org: Organization }) {
                 Code
               </th>
               <th scope="col">Project</th>
-              <th scope="col">Open to</th>
+              <th scope="col">Status</th>
+              <th scope="col">Health</th>
+              <th scope="col" className="col-from">
+                Lead
+              </th>
+              <th scope="col" className="col-from">
+                Due
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -37,18 +96,32 @@ export function Projects({ org }: { org: Organization }) {
                   <Link to="/o/$org/p/$project" params={{ org: org.id, project: p.id }}>
                     {p.name}
                   </Link>
+                  {p.client_id && clients && (
+                    <span className="quiet under">
+                      {clients.find((c) => c.id === p.client_id)?.name}
+                    </span>
+                  )}
                 </th>
-                <td>{p.visibility === "private" ? "People on it" : "Everyone"}</td>
+                <td>{STATUSES[p.status]}</td>
+                <td>{p.health ? <HealthMark health={p.health} /> : "No update"}</td>
+                <td className="col-from">{p.lead_id ? nameIn(p.lead_id, members) : "No lead"}</td>
+                <td className="col-from">{p.due_on && onDay(p.due_on)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {list.hasNextPage && (
+        <p className="more">
+          <Button isDisabled={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()}>
+            Show more
+          </Button>
+        </p>
+      )}
       {administers && <Closed org={org.id} />}
     </Page>
   );
 }
-
 function Closed({ org }: { org: string }) {
   const { data: closed = [] } = useQuery(closedProjectsQuery(org));
   const [taking, setTaking] = useState<ClosedProject | null>(null);

@@ -60,7 +60,7 @@ export function TaskPanel({ org, view, task, me, people, nameOf, onClose }: Prop
     try {
       await changeTask(org, from, change);
     } catch (e) {
-      if (e instanceof Clash) setClash({ current: e.current, change });
+      if (e instanceof Clash) setClash({ current: e.current as Task, change });
       else setProblem(e instanceof ApiError ? e.message : "Not saved: the server did not answer");
     }
   }

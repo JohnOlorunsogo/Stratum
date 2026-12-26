@@ -74,14 +74,6 @@ async def _view(run: Runtime, org: OrgContext, project_id: UUID) -> ProjectMembe
     )
 
 
-async def _lead(run: Runtime, org: OrgContext, project_id: UUID) -> list[UUID]:
-    """Only a lead may go on. Returns the lead's teams, for the second check in the change."""
-    await run.authz.require_change(
-        org.user_id, "can_manage", f"project:{project_id}", visible="can_view_internal"
-    )
-    return await teams_of(run, org.org_id, org.user_id)
-
-
 @router.get("/projects/{project_id}/members", operation_id="listProjectMembers")
 async def list_project_members(project_id: UUID, org: InOrg, run: Run) -> ProjectMembers:
     await run.authz.require_read(org.user_id, "can_view_internal", f"project:{project_id}")
@@ -92,7 +84,7 @@ async def list_project_members(project_id: UUID, org: InOrg, run: Run) -> Projec
 async def add_project_member(
     project_id: UUID, body: NewMember, org: InOrg, run: Run, once: Repeatable
 ) -> ProjectMembers:
-    teams = await _lead(run, org, project_id)
+    teams = await members.require_lead(run, org, project_id)
     if body.kind == "user" and body.id not in await roles_of(run, org.org_id, [body.id]):
         raise Problem(422, "not_a_member", "Invite this person to the organization first")
     if body.kind == "team" and body.id not in await team_names(run, org.org_id, [body.id]):
@@ -112,7 +104,7 @@ async def add_project_member(
 async def change_project_member(
     project_id: UUID, principal_id: UUID, body: RoleChange, org: InOrg, run: Run, version: Version
 ) -> ProjectMembers:
-    teams = await _lead(run, org, project_id)
+    teams = await members.require_lead(run, org, project_id)
     async with work(run, org) as tx:
         await members.lead(tx, project_id, teams)
         after = await members.change(tx, run.authz, project_id, principal_id, version, body.role)
@@ -135,7 +127,7 @@ async def remove_project_member(project_id: UUID, principal_id: UUID, org: InOrg
         await run.authz.require_read(org.user_id, "can_view", f"project:{project_id}")
         async with work(run, org) as tx:
             return await members.remove(tx, run.authz, project_id, principal_id)
-    teams = await _lead(run, org, project_id)
+    teams = await members.require_lead(run, org, project_id)
     async with work(run, org) as tx:
         await members.lead(tx, project_id, teams)
         await members.remove(tx, run.authz, project_id, principal_id)

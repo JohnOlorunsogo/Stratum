@@ -1,11 +1,6 @@
 /** ORG-5 and PRJ-4: from a team to a task, and off the project again. */
-import { expect, type Page, test } from "@playwright/test";
-import { ADA, addTask, BEN, createProject, open, row, unique } from "./people.ts";
-
-const pick = async (page: Page, field: string | RegExp, option: string) => {
-  await page.getByRole("button", { name: field }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
-};
+import { expect, test } from "@playwright/test";
+import { ADA, addTask, BEN, choose, createProject, open, pick, row, unique } from "./people.ts";
 
 test("a team joins a project, takes a task, and loses it all when removed", async ({ browser }) => {
   const [ada, ben] = [await open(browser, ADA), await open(browser, BEN)];
@@ -25,8 +20,7 @@ test("a team joins a project, takes a task, and loses it all when removed", asyn
   await expect(ben.getByRole("heading", { name: "Nothing here" })).toBeVisible();
 
   await ada.getByRole("link", { name: "Members", exact: true }).click();
-  await ada.getByRole("combobox", { name: "Person or team" }).fill(team);
-  await ada.getByRole("option", { name: `${team} (team)` }).click();
+  await choose(ada, "Person or team", `${team} (team)`);
   await ada.getByRole("button", { name: "Add to project" }).click();
   const line = ada.getByRole("row", { name: new RegExp(team) });
   await expect(line).toContainText("Team");

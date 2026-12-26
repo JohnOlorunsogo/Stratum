@@ -1,5 +1,5 @@
 import createClient, { type Middleware } from "openapi-fetch";
-import type { paths, Task } from "./schema.ts";
+import type { paths } from "./schema.ts";
 
 export type * from "./schema.ts";
 
@@ -9,14 +9,14 @@ export class ApiError extends Error {
   readonly code: string;
   readonly traceId: string | null;
   /** The record as it stands now, when a change was refused because it was out of date. */
-  readonly current: Task | null;
+  readonly current: { version: number } | null;
 
   constructor(status: number, body: Record<string, unknown>) {
     super(typeof body.title === "string" ? body.title : "Something went wrong");
     this.status = status;
     this.code = typeof body.code === "string" ? body.code : "unknown";
     this.traceId = typeof body.trace_id === "string" ? body.trace_id : null;
-    this.current = (body.current as Task | undefined) ?? null;
+    this.current = (body.current as { version: number } | undefined) ?? null;
   }
 }
 

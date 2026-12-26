@@ -44,7 +44,11 @@ export const kept = (email: string) => `.sessions/${email}.json`;
 
 export async function open(browser: Browser, email: string, options: Options = {}): Promise<Page> {
   const page = await visitor(browser, { ...options, storageState: kept(email) });
-  await page.goto("/");
+  // By its address, because other journeys add projects and clients around it
+  const { organizations } = await (await page.request.get("/v1/me")).json();
+  const org = organizations.find((o: { name: string }) => o.name === "Northwind Studio").id;
+  const found = await page.request.get(`/v1/orgs/${org}/projects?q=Harbor%20website`);
+  await page.goto(`/o/${org}/p/${(await found.json()).items[0].id}`);
   await expect(page.getByRole("heading", { name: "Harbor website" })).toBeVisible();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
   return page;
@@ -143,6 +147,8 @@ export async function createOrganization(page: Page, name: string): Promise<stri
 export async function createProject(page: Page, name: string, everyone = false): Promise<void> {
   await page.getByRole("link", { name: "New project" }).click();
   await page.getByLabel("Project name").fill(name);
+  // The suggested code comes from the name, and earlier runs may have taken it
+  await page.getByLabel("Code").fill(`J${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`);
   if (everyone) {
     await page.getByRole("button", { name: /Who can see it/ }).click();
     await page.getByRole("option", { name: "Everyone in the organization" }).click();
@@ -168,6 +174,20 @@ export async function addTask(page: Page, title: string): Promise<void> {
   await page.getByLabel("New task title").fill(title);
   await page.getByRole("button", { name: "Add task" }).click();
   await expect(row(page, title)).toBeVisible();
+}
+
+export const pick = async (page: Page, field: string | RegExp, option: string) => {
+  await page.getByRole("button", { name: field }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+};
+
+/** From a field that narrows its list while typing. */
+export async function choose(page: Page, field: string, option: string): Promise<void> {
+  const input = page.getByRole("combobox", { name: field });
+  // As a person would: get there, then type. A scroll closes the list
+  await input.click();
+  await input.pressSequentially(option.slice(0, 12));
+  await page.getByRole("option", { name: option, exact: true }).click();
 }
 
 export const row = (page: Page, title: string) =>

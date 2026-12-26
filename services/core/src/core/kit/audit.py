@@ -43,12 +43,18 @@ Action = Literal[
     "join.refused",
     "project.members_changed",
     "project.access_taken",
+    "project.visibility_changed",
+    "client.created",
+    "client.changed",
+    "client.removed",
     "team.created",
     "team.changed",
     "team.removed",
     "audit.exported",
 ]
-Target = Literal["user", "organization", "invitation", "domain", "session", "project", "team"]
+Target = Literal[
+    "user", "organization", "invitation", "domain", "session", "project", "team", "client"
+]
 
 
 class AuditData(EventData):

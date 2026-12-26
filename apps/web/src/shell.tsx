@@ -1,8 +1,8 @@
 import { Button, Pick } from "@stratum/ui";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-import { meQuery, projectsQuery } from "./data.ts";
+import { meQuery, projectQuery, projectsQuery } from "./data.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
 import { ConfirmDialog } from "./prove.tsx";
 
@@ -125,6 +125,10 @@ function Shell({ org }: { org: string }) {
   const { data: me } = useSuspenseQuery(meQuery);
   const { data: projects } = useSuspenseQuery(projectsQuery(org));
   const navigate = useNavigate();
+  // The open project is always in the rail, even when it is not among the first few
+  const { project: openId } = useParams({ strict: false });
+  const { data: open } = useQuery({ ...projectQuery(org, openId ?? ""), enabled: Boolean(openId) });
+  const shown = openId && !projects.some((p) => p.id === openId) ? open : undefined;
   const here = me.organizations.find((o) => o.id === org);
   const administers = here?.role === "owner" || here?.role === "administrator";
   const creates = administers || (here?.role === "member" && here.members_create_projects);
@@ -146,10 +150,33 @@ function Shell({ org }: { org: string }) {
       }
       nav={
         <>
-          <nav aria-label="Projects">
-            <h2 className="rail-title">Projects</h2>
+          <nav aria-label="Work">
             <ul>
-              {projects.map((p) => (
+              <li>
+                <Link to="/o/$org/projects" params={{ org }} className="rail-link rail-plain">
+                  All projects
+                </Link>
+              </li>
+              {here?.role !== "guest" && (
+                <>
+                  <li>
+                    <Link to="/o/$org/clients" params={{ org }} className="rail-link rail-plain">
+                      Clients
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/o/$org/teams" params={{ org }} className="rail-link rail-plain">
+                      Teams
+                    </Link>
+                  </li>
+                </>
+              )}
+            </ul>
+          </nav>
+          <nav aria-label="Your projects" className="rail-projects">
+            <h2 className="rail-title">Your projects</h2>
+            <ul>
+              {(shown ? [...projects, shown] : projects).map((p) => (
                 <li key={p.id}>
                   <Link
                     to="/o/$org/p/$project"
@@ -161,11 +188,6 @@ function Shell({ org }: { org: string }) {
                   </Link>
                 </li>
               ))}
-              <li>
-                <Link to="/o/$org/projects" params={{ org }} className="rail-link rail-plain">
-                  All projects
-                </Link>
-              </li>
               {creates && (
                 <li>
                   <Link to="/o/$org/new-project" params={{ org }} className="rail-link rail-plain">
@@ -178,13 +200,6 @@ function Shell({ org }: { org: string }) {
           <nav aria-label="Organization">
             <h2 className="rail-title">Organization</h2>
             <ul>
-              {here?.role !== "guest" && (
-                <li>
-                  <Link to="/o/$org/teams" params={{ org }} className="rail-link rail-plain">
-                    Teams
-                  </Link>
-                </li>
-              )}
               {administers && (
                 <>
                   <li>

@@ -51,6 +51,10 @@
             "join.refused",
             "project.members_changed",
             "project.access_taken",
+            "project.visibility_changed",
+            "client.created",
+            "client.changed",
+            "client.removed",
             "team.created",
             "team.changed",
             "team.removed",
@@ -104,7 +108,8 @@
             "domain",
             "session",
             "project",
-            "team"
+            "team",
+            "client"
           ],
           "title": "Target Kind",
           "type": "string"

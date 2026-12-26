@@ -1,12 +1,12 @@
 /** Which organizations a person is in or may join, and what one asks for before it opens. */
 import { data, newKey, type Offer, type Organization } from "@stratum/api-client";
-import { Button, Field, Pick } from "@stratum/ui";
+import { Button, Field, Find, Pick } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { AddMethods } from "./account.tsx";
 import { useAction } from "./action.ts";
-import { api, forget, meQuery, queries } from "./data.ts";
+import { api, clientsQuery, forget, meQuery, queries } from "./data.ts";
 import { Page, Plate, Problem, Section, Sure } from "./parts.tsx";
 import { CodeForm, methodsQuery, PasskeyButton, Prove } from "./prove.tsx";
 
@@ -159,6 +159,8 @@ export function NewProject({ org }: { org: string }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [typed, setTyped] = useState<string | null>(null);
+  const { data: clients = [] } = useQuery(clientsQuery(org));
+  const [client, setClient] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<"private" | "organization">("private");
   const { busy, problem, run } = useAction();
   const [key] = useState(newKey);
@@ -169,7 +171,7 @@ export function NewProject({ org }: { org: string }) {
       const made = await data(
         api.POST("/v1/orgs/{org_id}/projects", {
           params: { path: { org_id: org }, header: { "idempotency-key": key } },
-          body: { name: name.trim(), code, visibility },
+          body: { name: name.trim(), code, visibility, client_id: client },
         }),
       );
       await queries.invalidateQueries({ queryKey: ["projects", org] });
@@ -190,6 +192,15 @@ export function NewProject({ org }: { org: string }) {
           isCode
           isRequired
         />
+        {clients.length > 0 && (
+          <Find
+            label="Client"
+            hint="Leave empty for your own work"
+            value={client}
+            choices={clients.map((c) => ({ id: c.id, text: c.name }))}
+            onChange={setClient}
+          />
+        )}
         <Pick
           label="Who can see it"
           value={visibility}

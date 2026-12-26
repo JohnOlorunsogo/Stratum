@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   Input as AriaInput,
   Button,
@@ -11,6 +11,7 @@ import {
   Select,
   SelectValue,
   Text,
+  TextArea,
   TextField,
 } from "react-aria-components";
 
@@ -62,6 +63,31 @@ export function Field(all: FieldProps) {
   );
 }
 
+interface AreaProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  maxLength?: number;
+  hint?: string;
+  isRequired?: boolean;
+  rows?: number;
+}
+
+/** A few lines of plain text. */
+export function Area({ label, rows = 4, hint, maxLength, ...props }: AreaProps) {
+  return (
+    <TextField {...props} className="field" {...(maxLength ? { maxLength } : {})}>
+      <Label>{label}</Label>
+      <TextArea className="input" rows={rows} />
+      {hint && (
+        <Text slot="description" className="field-hint">
+          {hint}
+        </Text>
+      )}
+    </TextField>
+  );
+}
+
 interface CheckProps {
   isSelected: boolean;
   onChange: (value: boolean) => void;
@@ -91,10 +117,21 @@ interface DateProps {
 
 /** A calendar date with no time zone, as the API stores it. */
 export function DateInput({ label, value, onChange, isDisabled }: DateProps) {
+  const [typed, setTyped] = useState(value ?? "");
+  useEffect(() => setTyped(value ?? ""), [value]);
   return (
     <TextField className="field" isDisabled={isDisabled ?? false}>
       <Label>{label}</Label>
-      <Input type="date" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} />
+      <Input
+        type="date"
+        value={typed}
+        onChange={(e) => {
+          const next = e.target.value;
+          setTyped(next);
+          // While a year is being typed, 2026 passes through 0002, 0020 and 0202
+          if (!next.startsWith("0")) onChange(next || null);
+        }}
+      />
     </TextField>
   );
 }

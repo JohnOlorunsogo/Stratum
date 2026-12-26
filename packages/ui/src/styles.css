@@ -374,6 +374,13 @@ textarea.input {
   color: var(--stamp);
 }
 
+.status[data-health="on_track"] svg {
+  color: var(--stamp);
+}
+.status:is([data-health="at_risk"], [data-health="off_track"]) svg {
+  color: var(--redline);
+}
+
 /* --- notice --- */
 .notice {
   display: grid;

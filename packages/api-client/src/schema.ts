@@ -671,6 +671,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Clients */
+        get: operations["listClients"];
+        put?: never;
+        /** Create Client */
+        post: operations["createClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Client */
+        get: operations["getClient"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Client
+         * @description For administrators, once no project is for this client any more.
+         */
+        delete: operations["removeClient"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Client
+         * @description For administrators, and leads of the client's projects.
+         */
+        patch: operations["changeClient"];
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/closed-projects": {
         parameters: {
             query?: never;
@@ -997,7 +1040,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change Project */
+        patch: operations["changeProject"];
         trace?: never;
     };
     "/v1/orgs/{org_id}/projects/{project_id}/members": {
@@ -1053,6 +1097,30 @@ export interface paths {
          * @description The administrator becomes a lead. It goes on the audit log, and the leads see it.
          */
         post: operations["takeProjectAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Updates
+         * @description Newest first.
+         */
+        get: operations["listProjectUpdates"];
+        put?: never;
+        /**
+         * Post Project Update
+         * @description Says how the project is doing. It stays as posted: a later update follows it.
+         */
+        post: operations["postProjectUpdate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1260,6 +1328,64 @@ export interface components {
              */
             id: string;
         };
+        /** Client */
+        Client: {
+            /** Contacts */
+            contacts: components["schemas"]["Contact"][];
+            /** Currency */
+            currency: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ClientChange
+         * @description Send only the fields to change. `contacts` is the whole list as it should be.
+         */
+        ClientChange: {
+            /**
+             * Contacts
+             * @default []
+             */
+            contacts?: components["schemas"]["Contact"][];
+            /**
+             * Currency
+             * @description ISO 4217, such as EUR
+             * @default
+             */
+            currency?: string;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+        };
+        /** ClientView */
+        ClientView: {
+            /** Contacts */
+            contacts: components["schemas"]["Contact"][];
+            /** Currency */
+            currency: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** May Change */
+            may_change: boolean;
+            /** Name */
+            name: string;
+            /** Projects */
+            projects: components["schemas"]["Project"][];
+            /** Version */
+            version: number;
+        };
         /** ClosedProject */
         ClosedProject: {
             /** Code */
@@ -1275,6 +1401,15 @@ export interface components {
             leads: string[];
             /** Name */
             name: string;
+        };
+        /** Contact */
+        Contact: {
+            /** Email */
+            email?: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
         };
         /** Decision */
         Decision: {
@@ -1570,6 +1705,21 @@ export interface components {
             /** Recovery Codes Left */
             recovery_codes_left: number;
         };
+        /** NewClient */
+        NewClient: {
+            /**
+             * Contacts
+             * @default []
+             */
+            contacts?: components["schemas"]["Contact"][];
+            /**
+             * Currency
+             * @description ISO 4217, such as EUR
+             */
+            currency: string;
+            /** Name */
+            name: string;
+        };
         /** NewDomain */
         NewDomain: {
             /** Name */
@@ -1630,6 +1780,8 @@ export interface components {
         };
         /** NewProject */
         NewProject: {
+            /** Client Id */
+            client_id?: string | null;
             /**
              * Code
              * @description Prefix for task numbers
@@ -1669,6 +1821,16 @@ export interface components {
             status_id?: string | null;
             /** Title */
             title: string;
+        };
+        /** NewUpdate */
+        NewUpdate: {
+            /**
+             * Health
+             * @enum {string}
+             */
+            health: "on_track" | "at_risk" | "off_track";
+            /** Reason */
+            reason: string;
         };
         /** NextStep */
         NextStep: {
@@ -1776,6 +1938,13 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** Page[Client] */
+        Page_Client_: {
+            /** Items */
+            items: components["schemas"]["Client"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Page[MemberDetail] */
         Page_MemberDetail_: {
             /** Items */
@@ -1794,6 +1963,13 @@ export interface components {
         Page_Task_: {
             /** Items */
             items: components["schemas"]["Task"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[Update] */
+        Page_Update_: {
+            /** Items */
+            items: components["schemas"]["Update"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -1818,15 +1994,30 @@ export interface components {
         };
         /** Project */
         Project: {
+            /** Client Id */
+            client_id: string | null;
             /** Code */
             code: string;
+            /** Due On */
+            due_on: string | null;
+            /** Health */
+            health: ("on_track" | "at_risk" | "off_track") | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Lead Id */
+            lead_id: string | null;
             /** Name */
             name: string;
+            /** Start On */
+            start_on: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "active" | "on_hold" | "completed";
             /** Version */
             version: number;
             /**
@@ -1835,17 +2026,70 @@ export interface components {
              */
             visibility: "private" | "organization";
         };
+        /**
+         * ProjectChange
+         * @description Send only the fields to change. A null clears an optional field.
+         */
+        ProjectChange: {
+            /** Client Id */
+            client_id?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /** Due On */
+            due_on?: string | null;
+            /** Lead Id */
+            lead_id?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /** Start On */
+            start_on?: string | null;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status?: "planned" | "active" | "on_hold" | "completed";
+            /**
+             * Visibility
+             * @default private
+             * @enum {string}
+             */
+            visibility?: "private" | "organization";
+        };
         /** ProjectDetail */
         ProjectDetail: {
+            /** Client Id */
+            client_id: string | null;
             /** Code */
             code: string;
+            /** Description */
+            description: string;
+            /** Due On */
+            due_on: string | null;
+            /** Health */
+            health: ("on_track" | "at_risk" | "off_track") | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Lead Id */
+            lead_id: string | null;
             /** Name */
             name: string;
+            /** Start On */
+            start_on: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "active" | "on_hold" | "completed";
             /** Statuses */
             statuses: components["schemas"]["Status"][];
             /** Version */
@@ -1891,15 +2135,32 @@ export interface components {
         ProjectView: {
             /** Actions */
             actions: string[];
+            /** Client Id */
+            client_id: string | null;
             /** Code */
             code: string;
+            /** Description */
+            description: string;
+            /** Due On */
+            due_on: string | null;
+            /** Health */
+            health: ("on_track" | "at_risk" | "off_track") | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Lead Id */
+            lead_id: string | null;
             /** Name */
             name: string;
+            /** Start On */
+            start_on: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "active" | "on_hold" | "completed";
             /** Statuses */
             statuses: components["schemas"]["Status"][];
             /** Version */
@@ -2103,6 +2364,31 @@ export interface components {
              */
             name?: string;
         };
+        /** Update */
+        Update: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
+            /**
+             * Health
+             * @enum {string}
+             */
+            health: "on_track" | "at_risk" | "off_track";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason */
+            reason: string;
+        };
         /** UsePasskey */
         UsePasskey: {
             /**
@@ -2165,7 +2451,11 @@ export type AppSetup = components['schemas']['AppSetup'];
 export type AuditFilter = components['schemas']['AuditFilter'];
 export type AuditRecord = components['schemas']['AuditRecord'];
 export type Change = components['schemas']['Change'];
+export type Client = components['schemas']['Client'];
+export type ClientChange = components['schemas']['ClientChange'];
+export type ClientView = components['schemas']['ClientView'];
 export type ClosedProject = components['schemas']['ClosedProject'];
+export type Contact = components['schemas']['Contact'];
 export type Decision = components['schemas']['Decision'];
 export type Domain = components['schemas']['Domain'];
 export type DomainChange = components['schemas']['DomainChange'];
@@ -2191,6 +2481,7 @@ export type MemberChange = components['schemas']['MemberChange'];
 export type MemberDetail = components['schemas']['MemberDetail'];
 export type MethodInfo = components['schemas']['MethodInfo'];
 export type Methods = components['schemas']['Methods'];
+export type NewClient = components['schemas']['NewClient'];
 export type NewDomain = components['schemas']['NewDomain'];
 export type NewInvitation = components['schemas']['NewInvitation'];
 export type NewMember = components['schemas']['NewMember'];
@@ -2200,6 +2491,7 @@ export type NewOwner = components['schemas']['NewOwner'];
 export type NewPassword = components['schemas']['NewPassword'];
 export type NewProject = components['schemas']['NewProject'];
 export type NewTask = components['schemas']['NewTask'];
+export type NewUpdate = components['schemas']['NewUpdate'];
 export type NextStep = components['schemas']['NextStep'];
 export type Offer = components['schemas']['Offer'];
 export type OneCode = components['schemas']['OneCode'];
@@ -2208,12 +2500,15 @@ export type OrganizationChange = components['schemas']['OrganizationChange'];
 export type OrganizationDetail = components['schemas']['OrganizationDetail'];
 export type PageAuditRecord = components['schemas']['Page_AuditRecord_'];
 export type PageChange = components['schemas']['Page_Change_'];
+export type PageClient = components['schemas']['Page_Client_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageProject = components['schemas']['Page_Project_'];
 export type PageTask = components['schemas']['Page_Task_'];
+export type PageUpdate = components['schemas']['Page_Update_'];
 export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
 export type Project = components['schemas']['Project'];
+export type ProjectChange = components['schemas']['ProjectChange'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
 export type ProjectMember = components['schemas']['ProjectMember'];
 export type ProjectMembers = components['schemas']['ProjectMembers'];
@@ -2230,6 +2525,7 @@ export type TaskChange = components['schemas']['TaskChange'];
 export type Team = components['schemas']['Team'];
 export type TeamBody = components['schemas']['TeamBody'];
 export type TeamChange = components['schemas']['TeamChange'];
+export type Update = components['schemas']['Update'];
 export type UsePasskey = components['schemas']['UsePasskey'];
 export type User = components['schemas']['User'];
 export type ValidationError = components['schemas']['ValidationError'];
@@ -3369,6 +3665,179 @@ export interface operations {
             };
         };
     };
+    listClients: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+                /** @description Part of a name */
+                q?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Client_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createClient: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewClient"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Client"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeClient: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                client_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listClosedProjects: {
         parameters: {
             query?: never;
@@ -4035,6 +4504,11 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string | null;
+                /** @description Part of a name, or a code */
+                q?: string | null;
+                status?: ("planned" | "active" | "on_hold" | "completed") | null;
+                client_id?: string | null;
+                mine?: boolean;
             };
             header?: never;
             path: {
@@ -4112,6 +4586,44 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectChange"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -4291,6 +4803,79 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listProjectUpdates: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Update_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    postProjectUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Update"];
+                };
             };
             /** @description Validation Error */
             422: {

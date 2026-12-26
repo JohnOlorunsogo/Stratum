@@ -23,7 +23,8 @@ interface FindProps<K extends string> {
   isDisabled?: boolean;
 }
 
-/** One out of a long list, by typing part of its name. */
+/** One out of a long list, by typing part of its name. The list opens on typing, not on focus:
+ * reaching a field further down scrolls the page, and a scroll closes an open list. */
 export function Find<K extends string>(props: FindProps<K>) {
   const { label, value, choices, onChange, hint, isDisabled } = props;
   return (
@@ -33,7 +34,6 @@ export function Find<K extends string>(props: FindProps<K>) {
       onChange={(key) => onChange(key as K | null)}
       defaultItems={choices}
       isDisabled={isDisabled ?? false}
-      menuTrigger="focus"
       allowsEmptyCollection
     >
       <Label>{label}</Label>

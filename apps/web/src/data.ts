@@ -1,17 +1,28 @@
 import {
   ApiError,
+  type Client,
   createApi,
   data,
   ifMatch,
   newKey,
+  type Project,
   type Task,
   type TaskChange,
 } from "@stratum/api-client";
-import { QueryCache, QueryClient, queryOptions, useQueryClient } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  QueryCache,
+  QueryClient,
+  queryOptions,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { tokenUsed } from "./emailed.ts";
 import { type Change, live } from "./live.ts";
 import { refresh } from "./session.ts";
+
+export type ProjectStatus = Project["status"];
 
 /** What an organization may still ask for before it opens. */
 export const NEEDS = new Set(["held", "locked", "second_factor", "sign_in_again"]);
@@ -44,23 +55,102 @@ export function forget(): void {
   });
 }
 
+/** Every page of a list, one after the other. */
+async function everything<T>(
+  page: (cursor: string | null) => Promise<{ items: T[]; next_cursor: string | null }>,
+): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | null = null;
+  do {
+    const next = await page(cursor);
+    all.push(...next.items);
+    cursor = next.next_cursor;
+  } while (cursor);
+  return all;
+}
+
 export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: () => data(api.GET("/v1/me")),
   staleTime: 5 * 60_000,
 });
 
+/** Lists that change slowly and are not followed live. */
+const SLOW = { refetchInterval: 30_000 };
+
+/** The projects someone is on, for the rail. The projects page finds all the others. */
+export const RAIL = 8;
 export const projectsQuery = (org_id: string) =>
   queryOptions({
-    queryKey: ["projects", org_id],
+    queryKey: ["projects", org_id, "mine"],
     queryFn: async () =>
       (
         await data(
           api.GET("/v1/orgs/{org_id}/projects", {
-            params: { path: { org_id }, query: { limit: 200 } },
+            params: { path: { org_id }, query: { limit: RAIL, mine: true } },
           }),
         )
       ).items,
+    ...SLOW,
+  });
+
+/** Any project they may open: where to begin when they are on none. */
+export const firstProjectQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["projects", org_id, "first"],
+    queryFn: async () =>
+      (
+        await data(
+          api.GET("/v1/orgs/{org_id}/projects", {
+            params: { path: { org_id }, query: { limit: 1 } },
+          }),
+        )
+      ).items[0] ?? null,
+  });
+
+export type ProjectFilter = { q?: string; status?: ProjectStatus };
+export const projectListQuery = (org_id: string, filter: ProjectFilter) =>
+  infiniteQueryOptions({
+    queryKey: ["projects", org_id, "list", filter],
+    queryFn: ({ pageParam: cursor }) =>
+      data(
+        api.GET("/v1/orgs/{org_id}/projects", {
+          params: {
+            path: { org_id },
+            query: { limit: 50, ...filter, ...(cursor ? { cursor } : {}) },
+          },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    placeholderData: keepPreviousData,
+    ...SLOW,
+  });
+
+export const clientsQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["clients", org_id],
+    queryFn: () =>
+      everything<Client>((cursor) =>
+        data(
+          api.GET("/v1/orgs/{org_id}/clients", {
+            params: { path: { org_id }, query: { limit: 200, ...(cursor ? { cursor } : {}) } },
+          }),
+        ),
+      ),
+    ...SLOW,
+  });
+
+export const clientQuery = (org_id: string, client_id: string) =>
+  queryOptions({
+    queryKey: ["clients", org_id, client_id],
+    queryFn: () =>
+      data(
+        api.GET("/v1/orgs/{org_id}/clients/{client_id}", {
+          params: { path: { org_id, client_id } },
+        }),
+      ),
+    ...SLOW,
   });
 
 export const organizationQuery = (org_id: string) =>
@@ -99,9 +189,6 @@ export const projectPeopleQuery = (org_id: string, project_id: string) =>
       ),
   });
 
-/** Lists that change slowly and are not followed live. */
-const SLOW = { refetchInterval: 30_000 };
-
 export const teamsQuery = (org_id: string) =>
   queryOptions({
     queryKey: ["teams", org_id],
@@ -120,23 +207,17 @@ export const closedProjectsQuery = (org_id: string) =>
 export const tasksQuery = (org_id: string, project_id: string) =>
   queryOptions({
     queryKey: ["tasks", org_id, project_id],
-    queryFn: async () => {
-      const all: Task[] = [];
-      let cursor: string | null = null;
-      do {
-        const page: { items: Task[]; next_cursor: string | null } = await data(
+    queryFn: () =>
+      everything<Task>((cursor) =>
+        data(
           api.GET("/v1/orgs/{org_id}/tasks", {
             params: {
               path: { org_id },
               query: { project_id, limit: 200, ...(cursor ? { cursor } : {}) },
             },
           }),
-        );
-        all.push(...page.items);
-        cursor = page.next_cursor;
-      } while (cursor);
-      return all;
-    },
+        ),
+      ),
   });
 
 /** Put a task into the loaded list, unless the list already has it as new or newer. */
@@ -170,39 +251,54 @@ export async function createTask(
 }
 
 /** Someone else changed the same field while it was being edited here. */
-export class Clash extends Error {
-  readonly current: Task;
-  constructor(current: Task) {
+export class Clash<T> extends Error {
+  readonly current: T;
+  constructor(current: T) {
     super("Someone else changed this first");
     this.current = current;
   }
 }
 
-/** Save one change. `base` is the task as it was when the person began editing.
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** Save one change. `base` is the record as it was when the person began editing.
  * If someone else changed a different field meanwhile, both changes stand. If they changed the
  * same one, the person decides. */
-export async function changeTask(org_id: string, base: Task, change: TaskChange): Promise<Task> {
+export async function merge<T extends { version: number }, C extends object>(
+  base: T,
+  change: C,
+  send: (version: number) => Promise<T>,
+  onNewer: (current: T) => void = () => {},
+): Promise<T> {
   let version = base.version;
   for (let tries = 0; ; tries++) {
     try {
-      const task = await data(
-        api.PATCH("/v1/orgs/{org_id}/tasks/{task_id}", {
-          params: { path: { org_id, task_id: base.id }, header: { "if-match": ifMatch(version) } },
-          body: change,
-        }),
-      );
-      saveTask(org_id, task);
-      return task;
+      return await send(version);
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 412 || !e.current) throw e;
-      const current = e.current;
-      saveTask(org_id, current);
-      const fields = Object.keys(change) as (keyof TaskChange & keyof Task)[];
-      const same = fields.some((f) => current[f] !== base[f] && current[f] !== change[f]);
-      if (same || tries >= 3) throw new Clash(current);
+      const current = e.current as T;
+      onNewer(current);
+      const taken = Object.entries(change).some(([field, mine]) => {
+        const theirs = current[field as keyof T];
+        return !same(theirs, base[field as keyof T]) && !same(theirs, mine);
+      });
+      if (taken || tries >= 3) throw new Clash(current);
       version = current.version;
     }
   }
+}
+
+export async function changeTask(org_id: string, base: Task, body: TaskChange): Promise<Task> {
+  const send = (version: number) =>
+    data(
+      api.PATCH("/v1/orgs/{org_id}/tasks/{task_id}", {
+        params: { path: { org_id, task_id: base.id }, header: { "if-match": ifMatch(version) } },
+        body,
+      }),
+    );
+  const task = await merge(base, body, send, (newer) => saveTask(org_id, newer));
+  saveTask(org_id, task);
+  return task;
 }
 
 export interface Revised {

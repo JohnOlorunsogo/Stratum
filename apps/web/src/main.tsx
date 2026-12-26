@@ -17,10 +17,19 @@ import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Account } from "./account.tsx";
 import { AuditLog } from "./audit.tsx";
-import { forget, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
+import { ClientPage, Clients } from "./clients.tsx";
+import {
+  firstProjectQuery,
+  forget,
+  meQuery,
+  organizationQuery,
+  projectsQuery,
+  queries,
+} from "./data.ts";
 import { tokenFor } from "./emailed.ts";
 import { Invitation, Recover, Start } from "./enrol.tsx";
 import { NewProject, Organizations } from "./organizations.tsx";
+import { Overview } from "./overview.tsx";
 import { People } from "./people.tsx";
 import { ProjectPage } from "./project.tsx";
 import { ProjectMembers } from "./project-members.tsx";
@@ -121,7 +130,8 @@ const orgHome = createRoute({
   path: "/",
   beforeLoad: async ({ params, context }) => {
     if (context.here.need) return;
-    const [first] = await queries.ensureQueryData(projectsQuery(params.org));
+    const [mine] = await queries.ensureQueryData(projectsQuery(params.org));
+    const first = mine ?? (await queries.ensureQueryData(firstProjectQuery(params.org)));
     if (first) {
       throw redirect({ to: "/o/$org/p/$project", params: { org: params.org, project: first.id } });
     }
@@ -154,6 +164,14 @@ const projectRoute = createRoute({
   },
 });
 
+const overview = createRoute({
+  getParentRoute: () => org,
+  path: "/p/$project/overview",
+  component: function Route() {
+    const { org, project } = overview.useParams();
+    return <Overview key={project} org={org} project={project} />;
+  },
+});
 const projectMembers = createRoute({
   getParentRoute: () => org,
   path: "/p/$project/members",
@@ -167,6 +185,21 @@ const projects = createRoute({
   path: "/projects",
   component: function Route() {
     return <Projects org={projects.useRouteContext().here} />;
+  },
+});
+const clients = createRoute({
+  getParentRoute: () => org,
+  path: "/clients",
+  component: function Route() {
+    return <Clients org={clients.useParams().org} />;
+  },
+});
+const client = createRoute({
+  getParentRoute: () => org,
+  path: "/clients/$client",
+  component: function Route() {
+    const { client: id } = client.useParams();
+    return <ClientPage key={id} org={client.useRouteContext().here} client={id} />;
   },
 });
 const teams = createRoute({
@@ -253,9 +286,12 @@ const router = createRouter({
       orgHome,
       projects,
       projectRoute,
+      overview,
       projectMembers,
       newProject,
       people,
+      clients,
+      client,
       teams,
       settings,
       audit,

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from core.identity.public import MEMBER_ENDED, TEAM_ENDED, team_people
+from core.identity.public import MEMBER_ENDED, TEAM_ENDED, OrgContext, team_people, teams_of
 from core.kit import audit, events
 from core.kit.authz import Authz
 from core.kit.db import Module, Tx
@@ -67,6 +67,15 @@ async def staff_of(run: Runtime, org_id: UUID, project_id: UUID) -> dict[UUID, S
                 for person in people:
                     found.setdefault(person, role)
     return found
+
+
+async def require_lead(run: Runtime, org: OrgContext, project_id: UUID) -> list[UUID]:
+    """Only a lead may go on. Returns the lead's teams, for `lead`, which checks once more inside
+    the change."""
+    await run.authz.require_change(
+        org.user_id, "can_manage", f"project:{project_id}", visible="can_view_internal"
+    )
+    return await teams_of(run, org.org_id, org.user_id)
 
 
 async def lead(tx: Tx, project_id: UUID, teams: Collection[UUID]) -> None:
@@ -179,10 +188,16 @@ async def changed(
     tx: Tx, project_id: UUID, facts: dict[str, str],
     *, action: audit.Action = "project.members_changed",
 ) -> None:  # fmt: skip
+    # The named lead is always someone who holds the role. When they lose it, the longest-serving
+    # lead takes their place, or nobody does.
     version: int = await tx.value(
-        "UPDATE work.project SET version = version + 1 WHERE id = :id RETURNING version",
-        id=project_id,
-    )
+        "UPDATE work.project p SET version = version + 1, lead_id = ("
+        "   SELECT m.principal_id FROM work.project_member m WHERE m.org_id = p.org_id"
+        "   AND m.project_id = p.id AND m.role = 'lead' AND m.principal_kind = 'user'"
+        "   ORDER BY m.principal_id = p.lead_id DESC NULLS LAST, m.created_at, m.principal_id"
+        "   LIMIT 1) WHERE org_id = :org AND id = :id RETURNING version",
+        org=org_of(tx), id=project_id,
+    )  # fmt: skip
     await events.emit(
         tx, MEMBERS_CHANGED, subject=project_id, key=project_id, data=EventData(version=version)
     )

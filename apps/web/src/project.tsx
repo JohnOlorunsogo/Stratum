@@ -1,4 +1,4 @@
-import { ApiError, newKey, type ProjectView, type Task } from "@stratum/api-client";
+import { ApiError, newKey, type Person, type ProjectView, type Task } from "@stratum/api-client";
 import { Button, Input, Notice, Revision, StatusMark } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
@@ -18,6 +18,10 @@ import { TaskPanel } from "./task-panel.tsx";
 
 const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
 const today = () => new Date().toLocaleDateString("en-CA");
+
+/** Guests cannot list the organization, but they can see who is on a project with them. */
+export const nameIn = (id: string | null | undefined, ...lists: (Person[] | undefined)[]) =>
+  lists.flatMap((l) => l ?? []).find((p) => p.user_id === id)?.name ?? "Someone";
 
 export function ProjectPage({ org, project }: { org: string; project: string }) {
   const { data: me } = useSuspenseQuery(meQuery);
@@ -39,7 +43,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   if (!view.data || !tasks.data) return <Loading />;
 
   const nameOf = (id: string | null | undefined) =>
-    id === me.user.id ? "You" : (members.data?.find((m) => m.user_id === id)?.name ?? "Someone");
+    id === me.user.id ? "You" : nameIn(id, members.data, on?.people);
   const open = (task?: string) => void navigate({ search: task ? { task } : {}, replace: true });
   const opened = tasks.data.find((t) => t.id === openId);
   function close() {
@@ -94,6 +98,9 @@ export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
       <nav aria-label="Project" className="leaves">
         <Link to="/o/$org/p/$project" params={params} activeOptions={{ exact: true }}>
           Tasks
+        </Link>
+        <Link to="/o/$org/p/$project/overview" params={params}>
+          Overview
         </Link>
         <Link to="/o/$org/p/$project/members" params={params}>
           Members

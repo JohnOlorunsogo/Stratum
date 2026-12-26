@@ -181,6 +181,50 @@ a.line-title {
   padding-top: 12px;
   border-top: 1px solid var(--rule);
 }
+/* What was said about a project, newest first */
+.updates {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.updates > li {
+  display: grid;
+  gap: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.updates .status {
+  font-weight: 600;
+}
+.said {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.contact {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+.contact legend {
+  float: left;
+  color: var(--graphite-2);
+  font-weight: 600;
+}
+.contact legend + * {
+  clear: both;
+}
+.contact > .button {
+  justify-self: start;
+  margin-left: -14px;
+}
+.more {
+  margin-bottom: 28px;
+}
 .domain {
   display: grid;
   gap: 12px;
@@ -277,6 +321,7 @@ a.line-title {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.leaves + .section,
 .list + .section {
   border-top: 0;
 }
@@ -604,6 +649,11 @@ main:focus {
   .rail-main ul {
     display: flex;
     flex-wrap: wrap;
+  }
+  /* The projects page is one tap away, so only the open one stays here */
+  .rail-projects li:has(.code):not(:has([aria-current])),
+  .rail-projects .rail-title {
+    display: none;
   }
   .rail .rail-link {
     grid-template-columns: auto minmax(0, 1fr);

@@ -47,6 +47,7 @@ class Org:
     domain: UUID = field(init=False)
     request: UUID = field(init=False)
     team: dict[str, Any] = field(init=False)
+    client: dict[str, Any] = field(init=False)
     # On the project as a viewer. `member` is only in the organization
     viewer: Person = field(init=False)
 
@@ -133,6 +134,12 @@ class World:
         )
         assert r.status_code == 201, r.text
         org.team = r.json()
+        contact = {"name": "Secret Contact", "email": "contact@client.test"}
+        r = await owner.http.post(
+            f"{org.path}/clients", json={"name": "Client", "currency": "EUR", "contacts": [contact]}
+        )
+        assert r.status_code == 201, r.text
+        org.client = r.json()
         org.viewer = await self.join(org, project_role="viewer")
         asking = await self.person("asking")
         org.invitation, org.domain, org.request = uuid7(), uuid7(), uuid7()

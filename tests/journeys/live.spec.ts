@@ -69,7 +69,7 @@ test("without live updates the screen says so, still saves, and recovers", async
     if (block) void ws.close();
     else ws.connectToServer();
   });
-  await ada.goto("/");
+  await ada.goto(ben.url());
   await expect(ada.getByText("Refreshing every 30 seconds")).toBeVisible();
   const title = unique("Saved offline");
   await addTask(ada, title);

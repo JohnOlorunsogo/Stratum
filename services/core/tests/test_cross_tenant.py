@@ -117,6 +117,20 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
         f"/teams/{o.team['id']}", json={"name": "Taken over"}, headers=VERSION
     ),
     "DELETE /teams/{team_id}": lambda o: on(f"/teams/{o.team['id']}"),
+    "GET /clients": None,
+    "POST /clients": None,
+    "GET /clients/{client_id}": lambda o: on(f"/clients/{o.client['id']}"),
+    "PATCH /clients/{client_id}": lambda o: on(
+        f"/clients/{o.client['id']}", json={"name": "Taken over"}, headers=VERSION
+    ),
+    "DELETE /clients/{client_id}": lambda o: on(f"/clients/{o.client['id']}"),
+    "PATCH /projects/{project_id}": lambda o: on(
+        f"/projects/{o.project['id']}", json={"name": "Taken over"}, headers={"If-Match": '"2"'}
+    ),
+    "GET /projects/{project_id}/updates": lambda o: on(f"/projects/{o.project['id']}/updates"),
+    "POST /projects/{project_id}/updates": lambda o: on(
+        f"/projects/{o.project['id']}/updates", json={"health": "at_risk", "reason": "Intruder"}
+    ),
     "GET /closed-projects": None,
     "GET /projects/{project_id}/members": lambda o: on(f"/projects/{o.project['id']}/members"),
     "POST /projects/{project_id}/members": lambda o: on(
@@ -145,6 +159,7 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
 }
 PLAIN: dict[str, Call] = {
     "PATCH ": {"json": {"name": "Intruder"}, "headers": VERSION},
+    "POST /clients": {"json": {"name": "Intruders", "currency": "EUR"}},
     "POST /teams": {"json": {"name": "Intruders"}},
     "POST /projects": {"json": {"name": "Intruder", "code": "BAD"}},
     "POST /invitations": {"json": {"email": "intruder@example.test"}},
