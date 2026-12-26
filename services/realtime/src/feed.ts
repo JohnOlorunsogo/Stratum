@@ -1,6 +1,7 @@
 import { Redis } from "iovalkey";
 import type { Change } from "./protocol.ts";
 
+const ACCESS = "access";
 type Listener = (change: Change) => void;
 
 /** One shared connection to the cache. A node hears only the projects its screens are on. */
@@ -9,8 +10,11 @@ export class Feed {
   readonly #listeners = new Map<string, Set<Listener>>();
   #connectedBefore = false;
 
-  /** `onGap` runs after a lost connection returns, because messages may have been missed. */
-  constructor(url: string, onGap: () => void) {
+  /**
+   * `onGap` runs after a lost connection returns, because messages may have been missed.
+   * `onAccess` names a session, person or organization whose access may have just ended.
+   */
+  constructor(url: string, onGap: () => void, onAccess: (subject: string) => void) {
     this.#redis = new Redis(url, {
       maxRetriesPerRequest: null,
       retryStrategy: (n) => Math.min(100 * 2 ** n, 5_000),
@@ -24,7 +28,9 @@ export class Feed {
       if (this.#connectedBefore) onGap();
       this.#connectedBefore = true;
     });
+    this.#redis.subscribe(ACCESS).catch(() => {});
     this.#redis.on("message", (channel: string, raw: string) => {
+      if (channel === ACCESS) return onAccess((JSON.parse(raw) as { subject: string }).subject);
       const change = JSON.parse(raw) as Change;
       for (const listener of this.#listeners.get(channel) ?? []) listener(change);
     });

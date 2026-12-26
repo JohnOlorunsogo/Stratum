@@ -5,6 +5,8 @@ export interface Config {
   coreUrl: string;
   coreSecret: string;
   origins: string[];
+  /** The access token's cookie. Browsers take a __Host- cookie only over https. */
+  cookie: string;
   /** How often each open screen's access is checked again. */
   recheckMs: number;
   /** How long a screen may keep listening while Core cannot confirm its access. */
@@ -24,6 +26,7 @@ export function fromEnv(env: NodeJS.ProcessEnv = process.env): Config {
     coreUrl: env.REALTIME_CORE_URL ?? "http://127.0.0.1:58000",
     coreSecret: env.REALTIME_CORE_SECRET ?? "dev-realtime-secret",
     origins: (env.REALTIME_ORIGINS ?? "http://localhost:55173").split(","),
+    cookie: hosted ? "__Host-access" : "access",
     recheckMs: 25_000,
     unconfirmedMs: 30_000,
     otlpEndpoint: hosted ? (env.REALTIME_OTLP ?? null) : "http://127.0.0.1:54318",

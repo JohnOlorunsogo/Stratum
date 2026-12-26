@@ -23,6 +23,9 @@ export type ServerMessage =
   /** Something may have been missed: load again. */
   | { op: "reload" };
 
+/** Closing code: the session ended or needs a new token. Refresh it, then connect again. */
+export const SIGNED_OUT = 4401;
+
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export function parseClientMessage(raw: string): ClientMessage | null {

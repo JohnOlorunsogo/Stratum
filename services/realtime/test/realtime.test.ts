@@ -14,16 +14,23 @@ const org = randomUUID();
 let core: Server;
 let bus: Redis;
 let config: Config;
-/** What the stand-in for Core answers. */
-let answer: { status: number; seq: number; before?: () => Promise<unknown> };
+/** What the stand-in for Core answers. `before` runs once, not again at every recheck. */
+let answer: { status: number; seq: number; before?: (() => Promise<unknown>) | undefined };
+const who = { user_id: randomUUID(), session_id: randomUUID() };
+const asked: Record<string, string>[] = [];
 const nodes: Running[] = [];
 const screens: WebSocket[] = [];
 
 beforeAll(async () => {
-  core = createServer(async (_, response) => {
-    await answer.before?.();
+  core = createServer(async (request, response) => {
+    let body = "";
+    for await (const part of request) body += part;
+    asked.push(JSON.parse(body) as Record<string, string>);
+    const { before } = answer;
+    answer.before = undefined;
+    await before?.();
     response.writeHead(answer.status, { "content-type": "application/json" });
-    response.end(JSON.stringify({ seq: answer.seq }));
+    response.end(JSON.stringify({ seq: answer.seq, ...who }));
   });
   await new Promise<void>((r) => core.listen(0, "127.0.0.1", r));
   bus = new Redis(valkeyUrl);
@@ -34,6 +41,7 @@ beforeAll(async () => {
     coreUrl: `http://127.0.0.1:${(core.address() as AddressInfo).port}`,
     coreSecret: "s",
     origins: [origin],
+    cookie: "access",
     recheckMs: 100,
     unconfirmedMs: 300,
     otlpEndpoint: null,
@@ -56,7 +64,7 @@ async function node(): Promise<Running> {
 
 async function screen(n: Running, headers: Record<string, string> = {}) {
   const ws = new WebSocket(`ws://127.0.0.1:${n.port}/v1/realtime`, {
-    headers: { origin, cookie: "session=abc", ...headers },
+    headers: { origin, cookie: "access=abc", ...headers },
   });
   screens.push(ws);
   const got: ServerMessage[] = [];
@@ -142,6 +150,42 @@ test("an open screen stops hearing once access ends", async () => {
   expect(seqs(s.got)).toEqual([]);
 });
 
+test("a screen names its session once the cookie has served", async () => {
+  answer = { status: 200, seq: 0 };
+  asked.length = 0;
+  const s = await screen(await node());
+  s.listen(randomUUID());
+  await vi.waitFor(() => expect(asked.length).toBeGreaterThan(2));
+  expect(asked[0]).toMatchObject({ access: "abc" });
+  expect(asked[1]).toMatchObject({ session_id: who.session_id });
+  expect(asked[1]).not.toHaveProperty("access");
+});
+
+test.each([
+  ["session", () => who.session_id, 401],
+  ["person", () => who.user_id, 404],
+  ["organization", () => org, 404],
+])("news about its %s makes a screen check at once", async (_, subject, status) => {
+  answer = { status: 200, seq: 0 };
+  // Far apart, so only the news can be what triggers the check
+  const n = await start({ ...config, recheckMs: 60_000 });
+  nodes.push(n);
+  const project = randomUUID();
+  const s = await screen(n);
+  s.listen(project);
+  await vi.waitFor(() => expect(s.got).toHaveLength(1));
+  answer = { status, seq: 0 };
+  await bus.publish("access", JSON.stringify({ subject: randomUUID() }));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(s.got).toHaveLength(1);
+  await bus.publish("access", JSON.stringify({ subject: subject() }));
+  if (status === 401) await vi.waitFor(() => expect(s.closed()).toBe(4401));
+  else await vi.waitFor(() => expect(s.got.at(-1)).toEqual({ op: "refused", project }));
+  await publish(project, 1);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(seqs(s.got)).toEqual([]);
+});
+
 test("when Core cannot confirm access the screen is closed in time", async () => {
   answer = { status: 200, seq: 0 };
   const s = await screen(await node());
@@ -156,7 +200,8 @@ test("when Core cannot confirm access the screen is closed in time", async () =>
 test("other origins, missing sessions and unreadable messages are refused", async () => {
   const n = await node();
   await expect(screen(n, { origin: "https://evil.example" })).rejects.toThrow("403");
-  await expect(screen(n, { cookie: "" })).rejects.toThrow("401");
+  const nobody = await screen(n, { cookie: "" });
+  await vi.waitFor(() => expect(nobody.closed()).toBe(4401));
   const s = await screen(n);
   s.send('{"op":"listen","org":"*","project":"*"}');
   await vi.waitFor(() => expect(s.closed()).toBe(1008));

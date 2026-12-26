@@ -3,11 +3,12 @@ import type { AddressInfo } from "node:net";
 import { WebSocketServer } from "ws";
 import type { Config } from "./config.ts";
 import { Feed } from "./feed.ts";
+import { SIGNED_OUT } from "./protocol.ts";
 import { Screen } from "./screen.ts";
 
-function sessionOf(request: IncomingMessage): string | null {
-  const pair = request.headers.cookie?.split(/;\s*/).find((c) => c.startsWith("session="));
-  return pair ? decodeURIComponent(pair.slice("session=".length)) : null;
+function cookie(request: IncomingMessage, name: string): string | null {
+  const pair = request.headers.cookie?.split(/;\s*/).find((c) => c.startsWith(`${name}=`));
+  return pair ? pair.slice(name.length + 1) : null;
 }
 
 export interface Running {
@@ -18,9 +19,15 @@ export interface Running {
 
 export async function start(config: Config): Promise<Running> {
   const screens = new Set<Screen>();
-  const feed = new Feed(config.valkeyUrl, () => {
-    for (const s of screens) s.send({ op: "reload" });
-  });
+  const feed = new Feed(
+    config.valkeyUrl,
+    () => {
+      for (const s of screens) s.send({ op: "reload" });
+    },
+    (subject) => {
+      for (const s of screens) if (s.concerns(subject)) void s.check();
+    },
+  );
   const http: Server = createServer((request, response) => {
     const found = request.url === "/health";
     response.writeHead(found ? 200 : 404, { "content-type": "application/json" });
@@ -34,10 +41,11 @@ export async function start(config: Config): Promise<Running> {
     // Browsers send cookies from any page, so the page's origin must be ours
     if (!config.origins.includes(request.headers.origin ?? "")) return refuse("403 Forbidden");
     if (request.url !== "/v1/realtime") return refuse("404 Not Found");
-    const session = sessionOf(request);
-    if (!session) return refuse("401 Unauthorized");
+    const access = cookie(request, config.cookie);
     sockets.handleUpgrade(request, socket, head, (ws) => {
-      const screen = new Screen(ws, session, config, feed);
+      // Said this way because a page cannot see why a connection was refused
+      if (!access) return ws.close(SIGNED_OUT, "sign in");
+      const screen = new Screen(ws, access, config, feed);
       screens.add(screen);
       ws.on("close", () => screens.delete(screen));
     });

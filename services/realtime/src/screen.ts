@@ -1,9 +1,9 @@
 import { context, propagation, trace } from "@opentelemetry/api";
 import type { WebSocket } from "ws";
 import type { Config } from "./config.ts";
-import { mayListen } from "./core.ts";
+import { type Answer, mayListen, type Who } from "./core.ts";
 import type { Feed } from "./feed.ts";
-import { type Change, parseClientMessage, type ServerMessage } from "./protocol.ts";
+import { type Change, parseClientMessage, type ServerMessage, SIGNED_OUT } from "./protocol.ts";
 
 const MAX_PROJECTS = 50;
 const MAX_WAITING_BYTES = 1_000_000;
@@ -22,20 +22,21 @@ interface Listening {
 export class Screen {
   readonly #projects = new Map<string, Listening>();
   readonly #socket: WebSocket;
-  readonly #session: string;
+  readonly #access: string;
   readonly #config: Config;
   readonly #feed: Feed;
   readonly #timer: NodeJS.Timeout;
+  #who: Who | null = null;
   #alive = true;
 
-  constructor(socket: WebSocket, session: string, config: Config, feed: Feed) {
+  constructor(socket: WebSocket, access: string, config: Config, feed: Feed) {
     this.#socket = socket;
-    this.#session = session;
+    this.#access = access;
     this.#config = config;
     this.#feed = feed;
     // Spread the checks out, so screens that reconnect together do not ask Core together
     const every = config.recheckMs * (0.8 + Math.random() * 0.2);
-    this.#timer = setInterval(() => void this.#recheck(), every);
+    this.#timer = setInterval(() => void this.#beat(), every);
     socket.on("message", (raw) => void this.#receive(String(raw)));
     socket.on("pong", () => {
       this.#alive = true;
@@ -74,12 +75,13 @@ export class Screen {
     this.#projects.set(project, item);
     // Listen first, then ask: anything that happens between the two waits instead of being lost
     await this.#feed.add(org, project, item.listener);
-    const answer = await mayListen(this.#config, this.#session, org, project);
+    const answer = await this.#ask(org, project);
     if (this.#projects.get(project) !== item) return;
     if (answer.ok !== true) {
       this.#stop(project);
       // Core could not say: close, and the screen polls until it can connect again
       if (answer.ok === "unknown") this.#socket.close(1013, "try again later");
+      else if (answer.ok === "signed out") this.#socket.close(SIGNED_OUT, "sign in");
       else this.send({ op: "refused", project });
       return;
     }
@@ -109,23 +111,45 @@ export class Screen {
     this.#feed.remove(item.org, project, item.listener);
   }
 
-  /** Access can end while a screen is open, so ask again for as long as it is. */
-  async #recheck(): Promise<void> {
+  async #ask(org: string, project: string): Promise<Answer> {
+    const session = this.#who ? { session_id: this.#who.session_id } : { access: this.#access };
+    const answer = await mayListen(this.#config, session, org, project);
+    if (answer.ok === true) this.#who = answer.who;
+    return answer;
+  }
+
+  /** Whether a session, person or organization that just changed has to do with this screen. */
+  concerns(subject: string): boolean {
+    if (subject === this.#who?.session_id || subject === this.#who?.user_id) return true;
+    return [...this.#projects.values()].some((item) => item.org === subject);
+  }
+
+  async #beat(): Promise<void> {
     if (!this.#alive) return this.#socket.terminate();
     this.#alive = false;
     this.#socket.ping();
-    for (const item of [...this.#projects.values()]) {
-      if (item.confirmedAt === null) continue;
-      const answer = await mayListen(this.#config, this.#session, item.org, item.project);
-      if (this.#projects.get(item.project) !== item) continue;
-      if (answer.ok === true) item.confirmedAt = Date.now();
-      else if (answer.ok === false) {
-        this.#stop(item.project);
-        this.send({ op: "refused", project: item.project });
-      } else if (Date.now() - item.confirmedAt > this.#config.unconfirmedMs) {
-        this.#socket.close(1013, "access could not be confirmed");
-      }
-    }
+    await this.check();
+  }
+
+  /** Access can end while a screen is open, so ask again for as long as it is. */
+  async check(): Promise<void> {
+    await Promise.all(
+      [...this.#projects.values()].map(async (item) => {
+        if (item.confirmedAt === null) return;
+        const answer = await this.#ask(item.org, item.project);
+        if (this.#projects.get(item.project) !== item) return;
+        if (answer.ok === true) item.confirmedAt = Date.now();
+        else if (answer.ok === false) {
+          this.#stop(item.project);
+          this.send({ op: "refused", project: item.project });
+        } else if (answer.ok === "signed out") {
+          this.#end();
+          this.#socket.close(SIGNED_OUT, "sign in");
+        } else if (Date.now() - item.confirmedAt > this.#config.unconfirmedMs) {
+          this.#socket.close(1013, "access could not be confirmed");
+        }
+      }),
+    );
   }
 
   #end(): void {
