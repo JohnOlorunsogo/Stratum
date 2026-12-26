@@ -507,6 +507,53 @@ main:focus {
   flex: 1;
   margin-bottom: 0;
 }
+.view-bar {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.view-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+}
+.view-row > .field {
+  flex: 0 1 200px;
+  min-width: 140px;
+}
+.view-row > .input {
+  flex: 1 1 140px;
+  min-width: 120px;
+}
+.view-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}
+.view-panel > * {
+  min-width: 0;
+}
+.view-panel[hidden] {
+  display: none;
+}
+.view-foot {
+  align-items: center;
+}
+.view-foot > .button {
+  padding-inline: 0;
+}
+.view-foot:not(:has(.button, .quiet:not(:empty))) {
+  display: none;
+}
+.view-name {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
 /* One of a few, side by side in one outline */
 .ways {
   display: flex;
@@ -631,6 +678,16 @@ main:focus {
 .tasks .react-aria-Row[data-focus-visible] {
   outline-offset: -2px;
 }
+.tasks [role="columnheader"][data-allows-sorting] {
+  cursor: pointer;
+}
+.tasks [role="columnheader"] .col-name {
+  margin-right: 4px;
+}
+.tasks .group-row {
+  background: var(--vellum);
+  cursor: default;
+}
 .title-line[data-level="2"] {
   padding-left: 20px;
 }
@@ -673,7 +730,7 @@ main:focus {
   color: var(--graphite-3);
   white-space: nowrap;
 }
-.tasks .col-due {
+.tasks :is(.col-due_on, .col-start_on) {
   font-variant-numeric: tabular-nums;
 }
 .tasks [data-late] {

@@ -913,6 +913,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/matching-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Matching Tasks */
+        get: operations["listMatchingTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/members": {
         parameters: {
             query?: never;
@@ -1426,6 +1443,45 @@ export interface paths {
          */
         post: operations["postProjectUpdate"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Views
+         * @description The shared ones first, then your own.
+         */
+        get: operations["listViews"];
+        put?: never;
+        /** Save View */
+        post: operations["saveView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/views/{view_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change View */
+        put: operations["changeView"];
+        post?: never;
+        /** Remove View */
+        delete: operations["removeView"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2036,6 +2092,14 @@ export interface components {
         LabelName: {
             /** Name */
             name: string;
+        };
+        /**
+         * Matching
+         * @description The tasks that match, in the order to show them.
+         */
+        Matching: {
+            /** Ids */
+            ids: string[];
         };
         /** Me */
         Me: {
@@ -2689,6 +2753,21 @@ export interface components {
              */
             role: "lead" | "manager" | "contributor" | "viewer";
         };
+        /** SavedView */
+        SavedView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            settings: components["schemas"]["Settings"];
+            /** Shared */
+            shared: boolean;
+            /** Version */
+            version: number;
+        };
         /** SecondFactor */
         SecondFactor: {
             /** Code */
@@ -2724,6 +2803,61 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+        };
+        /** Settings */
+        Settings: {
+            /**
+             * Columns
+             * @description Beside the title. Null for the usual ones
+             */
+            columns?: string[] | null;
+            /** Due */
+            due?: ("overdue" | "today" | "week" | "none") | null;
+            /**
+             * Field
+             * @description `<field>:<value>` for the project's own choice and person fields. The value is a choice, a person, `me` or `none`
+             * @default []
+             */
+            field?: string[];
+            /** Group */
+            group?: string | null;
+            /**
+             * Label
+             * @default []
+             */
+            label?: string[];
+            /**
+             * Owner
+             * @description A person, `me` or `none`
+             * @default []
+             */
+            owner?: string[];
+            /**
+             * Priority
+             * @default []
+             */
+            priority?: number[];
+            /**
+             * Q
+             * @description Part of the title, or a number
+             */
+            q?: string | null;
+            /**
+             * Show
+             * @default list
+             * @enum {string}
+             */
+            show?: "list" | "board";
+            /**
+             * Sort
+             * @description What to sort by, or one of the project's own fields. A minus turns it round. Without it, the order of the plan
+             */
+            sort?: string | null;
+            /**
+             * Status
+             * @default []
+             */
+            status?: string[];
         };
         /** SignIn */
         SignIn: {
@@ -3085,6 +3219,18 @@ export interface components {
             type: string;
         };
         Value: number | string | null;
+        /** View */
+        View: {
+            /** Name */
+            name: string;
+            settings: components["schemas"]["Settings"];
+            /**
+             * Shared
+             * @description Everyone on the project sees it
+             * @default false
+             */
+            shared?: boolean;
+        };
         /** Welcome */
         Welcome: {
             /** Recovery Codes */
@@ -3198,6 +3344,7 @@ export type KeptChoice = components['schemas']['KeptChoice'];
 export type Kind = components['schemas']['Kind'];
 export type Label = components['schemas']['Label'];
 export type LabelName = components['schemas']['LabelName'];
+export type Matching = components['schemas']['Matching'];
 export type Me = components['schemas']['Me'];
 export type Member = components['schemas']['Member'];
 export type MemberChange = components['schemas']['MemberChange'];
@@ -3243,8 +3390,10 @@ export type ProjectMembers = components['schemas']['ProjectMembers'];
 export type ProjectView = components['schemas']['ProjectView'];
 export type Prove = components['schemas']['Prove'];
 export type RoleChange = components['schemas']['RoleChange'];
+export type SavedView = components['schemas']['SavedView'];
 export type SecondFactor = components['schemas']['SecondFactor'];
 export type SessionInfo = components['schemas']['SessionInfo'];
+export type Settings = components['schemas']['Settings'];
 export type SignIn = components['schemas']['SignIn'];
 export type StartProvider = components['schemas']['StartProvider'];
 export type Status = components['schemas']['Status'];
@@ -3263,6 +3412,7 @@ export type UsePasskey = components['schemas']['UsePasskey'];
 export type User = components['schemas']['User'];
 export type ValidationError = components['schemas']['ValidationError'];
 export type Value = components['schemas']['Value'];
+export type View = components['schemas']['View'];
 export type Welcome = components['schemas']['Welcome'];
 export type WorkItem = components['schemas']['WorkItem'];
 export type $defs = Record<string, never>;
@@ -5035,6 +5185,53 @@ export interface operations {
             };
         };
     };
+    listMatchingTasks: {
+        parameters: {
+            query: {
+                /** @description Part of the title, or a number */
+                q?: string | null;
+                status?: string[];
+                /** @description A person, `me` or `none` */
+                owner?: string[];
+                label?: string[];
+                priority?: number[];
+                due?: ("overdue" | "today" | "week" | "none") | null;
+                /** @description `<field>:<value>` for the project's own choice and person fields. The value is a choice, a person, `me` or `none` */
+                field?: string[];
+                /** @description What to sort by, or one of the project's own fields. A minus turns it round. Without it, the order of the plan */
+                sort?: string | null;
+                project_id: string;
+                /** @description The date where the reader is */
+                today: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Matching"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listMembers: {
         parameters: {
             query?: never;
@@ -6261,6 +6458,146 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Update"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listViews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveView: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["View"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeView: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                project_id: string;
+                view_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["View"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                view_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

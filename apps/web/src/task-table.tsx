@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -18,7 +19,11 @@ import {
   TableLayout,
   Virtualizer,
 } from "react-aria-components";
+import { sayValue } from "./custom-fields.tsx";
 import { day, today } from "./day.ts";
+import { sayDuration } from "./duration.ts";
+import type { Group } from "./look.ts";
+import { PRIORITY } from "./task-words.tsx";
 
 /** Who changed which task a moment ago, and how deep each one is. A context, so a new mark redraws
  * one cell and not the list. */
@@ -54,7 +59,14 @@ function Title({ task, view }: { task: Task; view: ProjectView }) {
 
 interface Props {
   view: ProjectView;
-  tasks: Task[];
+  /** With names above them, or one without. */
+  groups: Group[];
+  /** Which to show beside the title, by id. */
+  chosen: string[];
+  sort: string | null;
+  onSort: (sort: string) => void;
+  /** When there is nothing to show. */
+  empty: ReactNode;
   nameOf: (id: string | null | undefined) => string;
   onOpen: (task: string) => void;
 }
@@ -62,6 +74,7 @@ interface Props {
 interface TaskColumn {
   id: string;
   name: string;
+  sorts: boolean;
   /** In pixels. The title takes what is left, and numbers what they need. */
   width: number | null;
   /** Shown from this much room. */
@@ -78,6 +91,7 @@ const COLUMNS: TaskColumn[] = [
   {
     id: "number",
     name: "No.",
+    sorts: true,
     width: null,
     from: 480,
     cell: (t, { view }) => (
@@ -89,6 +103,7 @@ const COLUMNS: TaskColumn[] = [
   {
     id: "title",
     name: "Task",
+    sorts: true,
     width: null,
     from: 0,
     cell: (t, { view }) => <Title task={t} view={view} />,
@@ -96,6 +111,7 @@ const COLUMNS: TaskColumn[] = [
   {
     id: "status",
     name: "Status",
+    sorts: true,
     width: 140,
     from: 0,
     cell: (t, { view }) => {
@@ -106,13 +122,39 @@ const COLUMNS: TaskColumn[] = [
   {
     id: "owner",
     name: "Owner",
+    sorts: false,
     width: 150,
     from: 720,
     cell: (t, { nameOf }) => (t.owner_id ? nameOf(t.owner_id) : "No owner"),
   },
   {
-    id: "due",
+    id: "contributors",
+    name: "Contributors",
+    sorts: false,
+    width: 150,
+    from: 0,
+    cell: (t, { nameOf }) => t.contributor_ids.map(nameOf).join(", "),
+  },
+  {
+    id: "priority",
+    name: "Priority",
+    sorts: true,
+    width: 90,
+    from: 0,
+    cell: (t) => PRIORITY[t.priority],
+  },
+  {
+    id: "start_on",
+    name: "Start",
+    sorts: true,
+    width: 84,
+    from: 0,
+    cell: (t) => t.start_on && day.format(new Date(t.start_on)),
+  },
+  {
+    id: "due_on",
     name: "Due",
+    sorts: true,
     width: 118,
     from: 0,
     cell: (t, { view }) => {
@@ -125,9 +167,46 @@ const COLUMNS: TaskColumn[] = [
       );
     },
   },
+  {
+    id: "estimate_secs",
+    name: "Estimate",
+    sorts: true,
+    width: 90,
+    from: 0,
+    cell: (t) => t.estimate_secs !== null && sayDuration(t.estimate_secs),
+  },
 ];
+const ownColumns = (view: ProjectView): TaskColumn[] =>
+  view.fields.map((f) => ({
+    id: f.id,
+    name: f.name,
+    sorts: f.kind !== "person",
+    width: 130,
+    from: 0,
+    cell: (t, { nameOf }) => {
+      const value = t.custom[f.id];
+      return value !== undefined && sayValue(f, value, nameOf);
+    },
+  }));
+
+/** The title keeps at least this much. Of further columns, only as many show as there is room for:
+ * the first ones here before the others. */
+const TITLE = 200;
+const FIRST = ["title", "status", "due_on", "number", "owner"];
+
+function fitting(all: TaskColumn[], room: number, wide: (c: TaskColumn) => number): TaskColumn[] {
+  const usual = all.filter((c) => FIRST.includes(c.id) && c.from <= room);
+  let left = room - TITLE - usual.reduce((sum, c) => sum + (c.id === "title" ? 0 : wide(c)), 0);
+  const more = all.filter((c) => {
+    if (FIRST.includes(c.id)) return false;
+    left -= wide(c);
+    return left >= 0;
+  });
+  return all.filter((c) => usual.includes(c) || more.includes(c));
+}
+
 /** Narrower columns for a narrow list, so the title keeps most of the room. */
-const TIGHT: Record<string, number> = { status: 116, due: 72 };
+const TIGHT: Record<string, number> = { status: 116, due_on: 72 };
 
 /** A project's code has up to ten letters, all equally wide. */
 const forNumbers = (view: ProjectView, tasks: Task[]) => {
@@ -135,42 +214,98 @@ const forNumbers = (view: ProjectView, tasks: Task[]) => {
   return Math.ceil(`${view.code}-${longest}`.length * 8.8) + 20;
 };
 
+type Line = { id: string; task: Task } | { id: string; task: null; group: Group };
+
 export function TaskTable(props: Props) {
-  const { view, tasks, nameOf, onOpen } = props;
+  const { view, groups, chosen, sort, onSort, empty, nameOf, onOpen } = props;
   const frame = useRef<HTMLDivElement>(null);
   const room = useRoom(frame);
-  const columns = COLUMNS.filter((c) => c.from <= room);
   const tight = room < 720;
-  const numbers = forNumbers(view, tasks);
+  const named = groups.length !== 1 || groups[0]?.text !== "";
+  const lines = useMemo(
+    () =>
+      groups.flatMap((group): Line[] => [
+        ...(named ? [{ id: `group:${group.id}`, task: null, group }] : []),
+        ...group.tasks.map((task) => ({ id: task.id, task })),
+      ]),
+    [groups, named],
+  );
+  const numbers = forNumbers(
+    view,
+    groups.flatMap((g) => g.tasks),
+  );
   const wide = (c: TaskColumn) =>
-    c.id === "number" ? numbers : (((tight && TIGHT[c.id]) || c.width) ?? "1fr");
+    c.id === "number" ? numbers : (((tight && TIGHT[c.id]) || c.width) ?? TITLE);
+  const wanted = [...COLUMNS, ...ownColumns(view)].filter(
+    (c) => c.id === "title" || chosen.includes(c.id),
+  );
+  const columns = fitting(wanted, room, wide);
+  const hidden = wanted.filter((c) => !columns.includes(c) && !FIRST.includes(c.id));
+  const heads = columns.map((c) => c.id).join();
   return (
     <div ref={frame}>
+      {hidden.length > 0 && room > 0 && (
+        <p className="quiet">
+          No room here for {hidden.map((c) => c.name).join(", ")}. A wider window shows more.
+        </p>
+      )}
       {room > 0 && (
         <Virtualizer layout={TableLayout} layoutOptions={LAYOUT} shouldObserveItemSize>
-          <Table aria-label="Tasks" className="tasks" onRowAction={(id) => onOpen(String(id))}>
-            <TableHeader columns={columns} dependencies={[tight, numbers]}>
+          <Table
+            aria-label="Tasks"
+            className="tasks"
+            onRowAction={(id) => String(id).startsWith("group:") || onOpen(String(id))}
+            {...(sort
+              ? {
+                  sortDescriptor: {
+                    column: sort.replace(/^-/, ""),
+                    direction: sort.startsWith("-") ? "descending" : "ascending",
+                  } as const,
+                }
+              : {})}
+            onSortChange={(by) =>
+              onSort(`${by.direction === "descending" ? "-" : ""}${String(by.column)}`)
+            }
+          >
+            <TableHeader columns={columns} dependencies={[tight, numbers, heads]}>
               {(c) => (
-                <Column isRowHeader={c.id === "title"} width={wide(c)}>
-                  {c.name}
+                <Column
+                  isRowHeader={c.id === "title"}
+                  allowsSorting={c.sorts}
+                  width={c.id === "title" ? "1fr" : wide(c)}
+                >
+                  {({ sortDirection }) => (
+                    <>
+                      <span className="col-name">{c.name}</span>
+                      {sortDirection && (
+                        <span aria-hidden="true">{sortDirection === "ascending" ? "↑" : "↓"}</span>
+                      )}
+                    </>
+                  )}
                 </Column>
               )}
             </TableHeader>
             <TableBody
-              items={tasks}
-              dependencies={[view, nameOf, columns.length]}
-              renderEmptyState={() => (
-                <div className="empty">
-                  <h2>No tasks yet</h2>
-                  <p>Add the first piece of work above.</p>
-                </div>
-              )}
+              items={lines}
+              dependencies={[view, nameOf, heads]}
+              renderEmptyState={() => empty}
             >
-              {(task) => (
-                <Row columns={columns} data-closed={closed(view, task) || undefined}>
-                  {(c) => <Cell className={`col-${c.id}`}>{c.cell(task, props)}</Cell>}
-                </Row>
-              )}
+              {(line) =>
+                line.task ? (
+                  <Row columns={columns} data-closed={closed(view, line.task) || undefined}>
+                    {(c) => <Cell className={`col-${c.id}`}>{c.cell(line.task, props)}</Cell>}
+                  </Row>
+                ) : (
+                  <Row className="react-aria-Row group-row" textValue={line.group.text}>
+                    <Cell colSpan={columns.length}>
+                      <span>
+                        <strong>{line.group.text}</strong>{" "}
+                        <span className="quiet">{line.group.tasks.length}</span>
+                      </span>
+                    </Cell>
+                  </Row>
+                )
+              }
             </TableBody>
           </Table>
         </Virtualizer>

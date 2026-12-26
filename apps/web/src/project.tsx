@@ -1,10 +1,12 @@
-import { ApiError, newKey, type Person, type ProjectView } from "@stratum/api-client";
+import { ApiError, newKey, type Person, type ProjectView, type Task } from "@stratum/api-client";
 import { Button, Input, Notice } from "@stratum/ui";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useMemo, useRef, useState } from "react";
+import { words } from "./action.ts";
 import {
   createTask,
+  matchingQuery,
   membersQuery,
   meQuery,
   projectPeopleQuery,
@@ -12,10 +14,13 @@ import {
   tasksQuery,
   useLiveProject,
   useLiveState,
+  viewsQuery,
 } from "./data.ts";
+import { groupsOf, type Look, narrows, readLook, sameLook, USUAL } from "./look.ts";
 import { outline } from "./outline.ts";
 import { TaskPanel } from "./task-panel.tsx";
 import { BesideRows, TaskTable } from "./task-table.tsx";
+import { ViewBar } from "./view-bar.tsx";
 
 /** The board's code, only for those who open one. Not through Suspense: after its placeholder React
  * holds the real thing back for up to 300 ms. */
@@ -36,7 +41,8 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   const tasks = useQuery(tasksQuery(org, project));
   const members = useQuery(membersQuery(org));
   const { data: on } = useQuery(projectPeopleQuery(org, project));
-  const { task: openId, show } = useSearch({ from: "/o/$org/p/$project" });
+  const search = useSearch({ from: "/o/$org/p/$project" });
+  const { task: openId, show } = search;
   const { data: board } = useQuery({ ...boardQuery, enabled: show === "board" });
   const navigate = useNavigate({ from: "/o/$org/p/$project" });
   const people = on?.people;
@@ -47,7 +53,37 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
     [me.user.id, members.data, people],
   );
 
+  const views = useQuery(viewsQuery(org, project));
+  const saved = views.data?.find((v) => v.id === search.view);
+  const look = useMemo(
+    () => search.look ?? (saved ? readLook(saved.settings) : {}),
+    [search.look, saved],
+  );
+  const asks = narrows(look) || (look.sort !== undefined && show !== "board");
+  const matching = useQuery({ ...matchingQuery(org, project, look), enabled: asks });
+  const [added, setAdded] = useState<Task | null>(null);
+
   const sorted = useMemo(() => outline(tasks.data ?? []), [tasks.data]);
+  /** What the look shows, in its order. */
+  const shown = useMemo(() => {
+    if (!asks) return tasks.data ?? [];
+    const known = new Map(tasks.data?.map((t) => [t.id, t]));
+    const found = (matching.data ?? []).flatMap((id) => known.get(id) ?? []);
+    // A board keeps its cards in the order of the plan
+    return show === "board" ? (tasks.data ?? []).filter((t) => found.includes(t)) : found;
+  }, [asks, tasks.data, matching.data, show]);
+  const list = useMemo(() => {
+    const parts =
+      look.group && view.data
+        ? groupsOf(shown, look.group, view.data, nameOf)
+        : shown.length > 0
+          ? [{ id: "all", text: "", tasks: shown }]
+          : [];
+    // Subtasks follow their parent only in the order of the plan
+    if (look.sort) return { groups: parts, levels: new Map<string, number>() };
+    const outlined = parts.map((g) => ({ ...g, ...outline(g.tasks) }));
+    return { groups: outlined, levels: new Map(outlined.flatMap((g) => [...g.levels])) };
+  }, [shown, look, view.data, nameOf]);
 
   const failed = view.error ?? tasks.error;
   // Access can end while the page is open. Then what is on screen must go too.
@@ -58,13 +94,26 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
     throw failed;
   if (!view.data || !tasks.data) return <Loading />;
 
-  const open = (task?: string) =>
+  // A saved view waits for what it says
+  if (search.view && !search.look && views.isPending) return <Loading />;
+  const go = (change: { [K in keyof typeof search]?: (typeof search)[K] | undefined }) =>
     void navigate({
-      search: { ...(task ? { task } : {}), ...(show ? { show } : {}) },
+      search: (now) =>
+        Object.fromEntries(
+          Object.entries({ ...now, ...change }).filter(([, v]) => v !== undefined),
+        ),
       replace: true,
       // The list stays where it is
       resetScroll: false,
     });
+  const open = (task?: string) => go({ task });
+  const setLook = (next: Look) => {
+    const asSaved = sameLook(next, saved ? readLook(saved.settings) : {});
+    go({ look: asSaved ? undefined : next });
+  };
+  // With its filter answered, a new task that does not match would seem lost
+  const lost =
+    added && asks && !matching.isFetching && !matching.data?.includes(added.id) ? added : null;
   const opened = tasks.data.find((t) => t.id === openId);
   function close() {
     // Back to the row it was opened from, so a keyboard user keeps their place
@@ -77,32 +126,90 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
       <section aria-labelledby="project-name" className="sheet">
         <ProjectHead org={org} view={view.data} />
         <div className="tools">
-          {view.data.actions.includes("can_create_task") && <NewTask org={org} project={project} />}
-          <Ways org={org} project={project} />
+          {view.data.actions.includes("can_create_task") && (
+            <NewTask org={org} project={project} onAdded={setAdded} />
+          )}
         </div>
+        <ViewBar
+          org={org}
+          view={view.data}
+          people={on?.people ?? []}
+          nameOf={nameOf}
+          show={show ?? "list"}
+          look={look}
+          saved={saved}
+          views={views.data ?? []}
+          count={
+            matching.isPlaceholderData || !tasks.data ? null : [shown.length, tasks.data.length]
+          }
+          onLook={setLook}
+          onView={(v) =>
+            go({
+              view: v?.id,
+              look: undefined,
+              ...(v ? { show: v.settings.show === "board" ? "board" : undefined } : {}),
+            })
+          }
+        >
+          <Ways org={org} project={project} />
+        </ViewBar>
+        {matching.error && asks && (
+          <Notice tone="problem">
+            <p>{words(matching.error)}</p>
+          </Notice>
+        )}
+        {lost && (
+          <Notice>
+            <p>
+              {view.data.code}-{lost.number} is added, but the filter hides it.
+            </p>
+          </Notice>
+        )}
         <BesideRows
           value={{
             changedBy: (id) => {
               const r = revised.get(id);
               return r ? nameOf(r.by) : null;
             },
-            levels: sorted.levels,
+            levels: list.levels,
           }}
         >
-          {show !== "board" ? (
-            <TaskTable view={view.data} tasks={sorted.tasks} nameOf={nameOf} onOpen={open} />
-          ) : (
-            board && (
-              <board.TaskBoard
-                org={org}
-                view={view.data}
-                tasks={tasks.data}
-                me={me.user.id}
-                nameOf={nameOf}
-                onOpen={open}
-              />
-            )
-          )}
+          {show !== "board"
+            ? // The list says that it is empty only once that is certain
+              (!asks || matching.data) && (
+                <TaskTable
+                  view={view.data}
+                  groups={list.groups}
+                  chosen={look.columns ?? USUAL}
+                  sort={look.sort ?? null}
+                  onSort={(sort) => setLook({ ...look, sort })}
+                  empty={
+                    narrows(look) ? (
+                      <div className="empty">
+                        <h2>No task matches</h2>
+                        <p>Change the filter above, or clear it.</p>
+                      </div>
+                    ) : (
+                      <div className="empty">
+                        <h2>No tasks yet</h2>
+                        <p>Add the first piece of work above.</p>
+                      </div>
+                    )
+                  }
+                  nameOf={nameOf}
+                  onOpen={open}
+                />
+              )
+            : board && (
+                <board.TaskBoard
+                  org={org}
+                  view={view.data}
+                  tasks={shown}
+                  me={me.user.id}
+                  nameOf={nameOf}
+                  onOpen={open}
+                />
+              )}
         </BesideRows>
       </section>
       {opened && (
@@ -131,14 +238,14 @@ function Ways({ org, project }: { org: string; project: string }) {
     <nav aria-label="Show tasks as" className="ways">
       <Link
         {...to}
-        search={({ task }) => (task ? { task } : {})}
+        search={({ show: _, ...rest }) => rest}
         activeOptions={{ exact: true, includeSearch: true }}
       >
         List
       </Link>
       <Link
         {...to}
-        search={({ task }) => ({ ...(task ? { task } : {}), show: "board" })}
+        search={(now) => ({ ...now, show: "board" })}
         activeOptions={{ exact: true, includeSearch: true }}
       >
         Board
@@ -202,7 +309,13 @@ export function LiveNote() {
   );
 }
 
-function NewTask({ org, project }: { org: string; project: string }) {
+interface NewTaskProps {
+  org: string;
+  project: string;
+  onAdded: (task: Task) => void;
+}
+
+function NewTask({ org, project, onAdded }: NewTaskProps) {
   const [title, setTitle] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -218,7 +331,7 @@ function NewTask({ org, project }: { org: string; project: string }) {
     setBusy(true);
     setProblem(null);
     try {
-      await createTask(org, project, wanted, attempt.current.key);
+      onAdded(await createTask(org, project, wanted, attempt.current.key));
       attempt.current = { title: "", key: "" };
       setTitle("");
       input.current?.focus();

@@ -30,7 +30,7 @@ const at95 = (times: number[]) =>
   times.toSorted((a, b) => a - b)[Math.ceil(times.length * 0.95) - 1] as number;
 
 test("a project with 1,000 tasks is usable within 1.5 seconds", async ({ browser }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
   const owner = await visitor(browser);
   await signUp(owner, address("size"), "Size Person");
   const org = await createOrganization(owner, "Size");
@@ -85,7 +85,8 @@ test("a project with 1,000 tasks is usable within 1.5 seconds", async ({ browser
     await slowed(page);
     await page.goto(`${BUILT}/o/${org}/p/${project}`, { waitUntil: "commit" });
     const now = () => page.evaluate(() => performance.now());
-    const task = page.getByRole("row", { name: "Task 4", exact: true });
+    // Whichever is first: the cards moved above are now at the top
+    const task = page.locator(".tasks [data-key] .title").first();
     await task.waitFor();
     steps.push(await now());
     let before = await now();

@@ -27,7 +27,8 @@ export default defineConfig({
       workers: 1,
       testMatch: ["speed.spec.ts", "size.spec.ts"],
       dependencies: ["journeys"],
-      use: devices["Desktop Chrome"],
+      // Recording 1,000 cards would be most of what is timed
+      use: { ...devices["Desktop Chrome"], trace: "off" },
     },
   ],
   webServer: {

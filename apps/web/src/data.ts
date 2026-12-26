@@ -6,6 +6,7 @@ import {
   ifMatch,
   newKey,
   type Project,
+  type SavedView,
   type Task,
   type TaskChange,
   type TaskDetail,
@@ -21,8 +22,10 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { clashes } from "./changed.ts";
+import { today } from "./day.ts";
 import { tokenUsed } from "./emailed.ts";
 import { type Change, live, MINE } from "./live.ts";
+import type { Look } from "./look.ts";
 import { keepSame, place, rankBeside, same } from "./order.ts";
 import { refresh } from "./session.ts";
 
@@ -264,6 +267,45 @@ export const tasksQuery = (org_id: string, project_id: string) =>
     structuralSharing: (before, now) => keepSame(before as Task[] | undefined, now as Task[]),
   });
 
+/** Which tasks a look shows, and in what order. Only the server decides that. */
+export const matchingQuery = (org_id: string, project_id: string, look: Look) => {
+  const { group: _, columns: __, ...filter } = look;
+  return queryOptions({
+    queryKey: ["matching", org_id, project_id, filter],
+    queryFn: async () =>
+      (
+        await data(
+          api.GET("/v1/orgs/{org_id}/matching-tasks", {
+            params: { path: { org_id }, query: { ...filter, project_id, today: today() } },
+          }),
+        )
+      ).ids,
+    placeholderData: keepPreviousData,
+  });
+};
+
+/** Something changed, so other tasks may match now. Changes that come together ask once. */
+const rematching = new Map<string, ReturnType<typeof setTimeout>>();
+function rematch(org: string, project: string): void {
+  clearTimeout(rematching.get(project));
+  rematching.set(
+    project,
+    setTimeout(() => void queries.invalidateQueries({ queryKey: ["matching", org, project] }), 100),
+  );
+}
+
+/** Under the project's own key, so a change to a shared view reloads them too. */
+export const viewsQuery = (org_id: string, project_id: string) =>
+  queryOptions({
+    queryKey: ["project", org_id, project_id, "views"],
+    queryFn: (): Promise<SavedView[]> =>
+      data(
+        api.GET("/v1/orgs/{org_id}/projects/{project_id}/views", {
+          params: { path: { org_id, project_id } },
+        }),
+      ),
+  });
+
 export const taskQuery = (org_id: string, task_id: string) =>
   queryOptions({
     queryKey: ["task", org_id, task_id],
@@ -276,6 +318,7 @@ export function saveTask(org: string, task: TaskDetail): void {
   const list = tasksQuery(org, task.project_id).queryKey;
   const before = queries.getQueryData(list)?.find((t) => t.id === task.id);
   queries.setQueryData(list, (tasks) => place(tasks, row));
+  rematch(org, task.project_id);
   queries.setQueryData(taskQuery(org, task.id).queryKey, (known) =>
     known && known.version <= task.version ? task : known,
   );
@@ -307,6 +350,7 @@ export function dropTask(org: string, project: string, id: string): void {
     for (const t of tasks) if (t.parent_id && gone.has(t.parent_id)) gone.add(t.id);
   }
   queries.setQueryData(list, (now) => now?.filter((t) => !gone.has(t.id)));
+  rematch(org, project);
   recount(org, project, [tasks.find((t) => t.id === id)?.parent_id]);
 }
 
@@ -407,6 +451,7 @@ export const reloadTasks = (org: string, project: string) =>
   Promise.all([
     reloadProject(org, project),
     queries.invalidateQueries({ queryKey: ["tasks", org, project] }),
+    queries.invalidateQueries({ queryKey: ["matching", org, project] }),
     queries.invalidateQueries({ queryKey: ["task", org] }),
   ]);
 
@@ -416,6 +461,7 @@ export function loadProject(org: string, project: string): void {
   void queries.prefetchQuery(projectQuery(org, project));
   void queries.prefetchQuery(projectPeopleQuery(org, project));
   void queries.prefetchQuery(membersQuery(org));
+  void queries.prefetchQuery(viewsQuery(org, project));
 }
 
 export interface Revised {
@@ -443,6 +489,7 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     };
     const reload = (upTo?: number) => {
       void catchUp(upTo);
+      rematch(org, project);
       void client.invalidateQueries({ queryKey: ["project", org, project] });
       void client.invalidateQueries({ queryKey: ["task", org] });
     };

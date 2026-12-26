@@ -18,6 +18,7 @@ import { Account } from "./account.tsx";
 import { forget, loadProject, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
 import { tokenFor } from "./emailed.ts";
 import { Invitation, Recover, Start } from "./enrol.tsx";
+import { type Look, readLook } from "./look.ts";
 import { MyWork } from "./my-work.tsx";
 import { NewProject, Organizations } from "./organizations.tsx";
 import { boardQuery, ProjectPage } from "./project.tsx";
@@ -145,11 +146,21 @@ const orgHome = createRoute({
   },
 });
 
+interface ProjectSearch {
+  task?: string;
+  show?: "board";
+  /** A saved view. */
+  view?: string;
+  /** What someone changed since they opened it. */
+  look?: Look;
+}
 const projectRoute = createRoute({
   getParentRoute: () => org,
   path: "/p/$project",
-  validateSearch: (s: Record<string, unknown>): { task?: string; show?: "board" } => ({
+  validateSearch: (s: Record<string, unknown>): ProjectSearch => ({
     ...text(s, "task"),
+    ...text(s, "view"),
+    ...(s.look === undefined ? {} : { look: readLook(s.look) }),
     ...(s.show === "board" ? { show: "board" } : {}),
   }),
   loaderDeps: ({ search }) => ({ show: search.show }),

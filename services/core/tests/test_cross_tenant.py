@@ -125,7 +125,7 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     ),
     "DELETE /clients/{client_id}": lambda o: on(f"/clients/{o.client['id']}"),
     "PATCH /projects/{project_id}": lambda o: on(
-        f"/projects/{o.project['id']}", json={"name": "Taken over"}, headers={"If-Match": '"4"'}
+        f"/projects/{o.project['id']}", json={"name": "Taken over"}, headers={"If-Match": '"5"'}
     ),
     "GET /projects/{project_id}/updates": lambda o: on(f"/projects/{o.project['id']}/updates"),
     "POST /projects/{project_id}/updates": lambda o: on(
@@ -150,6 +150,21 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     ),
     "DELETE /projects/{project_id}/fields/{field_id}": lambda o: on(
         f"/projects/{o.project['id']}/fields/{o.extra['id']}"
+    ),
+    "GET /matching-tasks": lambda o: on(
+        "/matching-tasks", params={"project_id": o.project["id"], "today": "2026-03-09"}
+    ),
+    "GET /projects/{project_id}/views": lambda o: on(f"/projects/{o.project['id']}/views"),
+    "POST /projects/{project_id}/views": lambda o: on(
+        f"/projects/{o.project['id']}/views", json={"name": "Intruder", "settings": {}}
+    ),
+    "PUT /projects/{project_id}/views/{view_id}": lambda o: on(
+        f"/projects/{o.project['id']}/views/{o.view['id']}",
+        json={"name": "Taken over", "shared": True, "settings": {}},
+        headers=VERSION,
+    ),
+    "DELETE /projects/{project_id}/views/{view_id}": lambda o: on(
+        f"/projects/{o.project['id']}/views/{o.view['id']}"
     ),
     "POST /projects/{project_id}/archive": lambda o: on(f"/projects/{o.project['id']}/archive"),
     "POST /projects/{project_id}/unarchive": lambda o: on(f"/projects/{o.project['id']}/unarchive"),

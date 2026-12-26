@@ -264,6 +264,7 @@ async def test_nothing_changes_in_an_archived_project(world: World) -> None:
         ("POST", at(org, "/fields"), {"json": {"name": "Late", "kind": "text"}}),
         ("PUT", at(org, f"/fields/{field}"), {"json": {"name": "Late"}, "headers": v1}),
         ("DELETE", at(org, f"/fields/{field}"), {}),
+        ("POST", at(org, "/views"), {"json": {"name": "Late", "settings": {}}}),
         ("POST", at(org, "/statuses"), {"json": {"name": "Late", "category": "ready"}}),
         ("PUT", at(org, f"/statuses/{ready}"), {"json": {"name": "Late"}}),
         ("PUT", at(org, "/statuses/order"), {"json": {"ids": [s["id"] for s in one.values()]}}),
@@ -367,8 +368,8 @@ async def test_a_project_is_removed_with_all_it_held(world: World) -> None:
     await aged(world, org, "project", org.project["id"], 31)
     await aged(world, org, "project", other["id"], 29)
     await empty_all()
-    for table in ("task", "change", "label", "task_label", "custom_field", "workflow_status",
-                  "project_member", "project_update"):  # fmt: skip
+    for table in ("task", "change", "label", "task_label", "custom_field", "saved_view",
+                  "workflow_status", "project_member", "project_update"):  # fmt: skip
         assert await left(world, org, table, "project_id", org.project["id"]) == 0, table
     assert await left(world, org, "project", "id", org.project["id"]) == 0
     r = await http.post(f"{org.path}/projects/{other['id']}/restore")
@@ -381,8 +382,8 @@ async def test_the_clean_up_can_reach_nothing_else(world: World) -> None:
     org = await world.org("Out of reach")
     relay = create_async_engine(settings().relay_database_url)
     async with relay.begin() as conn:
-        for table in ("task", "project", "change", "label", "custom_field", "workflow_status",
-                      "project_member"):  # fmt: skip
+        for table in ("task", "project", "change", "label", "custom_field", "saved_view",
+                      "workflow_status", "project_member"):  # fmt: skip
             column = "id" if table == "project" else "project_id"
             gone = await conn.execute(
                 text(f"DELETE FROM work.{table} WHERE {column} = :p"), {"p": org.project["id"]}

@@ -50,6 +50,7 @@ class Org:
     client: dict[str, Any] = field(init=False)
     label: dict[str, Any] = field(init=False)
     extra: dict[str, Any] = field(init=False)
+    view: dict[str, Any] = field(init=False)
     # Only after `World.throw_away`
     trashed: dict[str, Any] = field(init=False)
     deleted: dict[str, Any] = field(init=False)
@@ -144,6 +145,12 @@ class World:
         )
         assert r.status_code == 201, r.text
         org.extra = r.json()
+        r = await owner.http.post(
+            f"{org.path}/projects/{org.project['id']}/views",
+            json={"name": "Hidden view", "shared": True, "settings": {"q": "hidden"}},
+        )
+        assert r.status_code == 201, r.text
+        org.view = r.json()
         org.member = await self.join(org)
         r = await owner.http.post(
             f"{org.path}/teams", json={"name": "Design", "member_ids": [str(org.member.id)]}

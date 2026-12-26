@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import {
   ADA,
@@ -15,6 +14,7 @@ import {
   unique,
   visitor,
 } from "./people.ts";
+import { noProblems } from "./rules.ts";
 
 /** Kept only when asked for: SHOTS=folder make journeys */
 const shot = async (page: Page, name: string) => {
@@ -23,24 +23,15 @@ const shot = async (page: Page, name: string) => {
   }
 };
 
-async function noProblems(page: Page, where: string) {
-  // Let entrance motion finish: half-faded text would fail the contrast rule
-  await page.waitForFunction(() =>
-    document.getAnimations().every((a) => a.playState !== "running"),
-  );
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  const found = violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`);
-  expect(found, where).toEqual([]);
-}
-
 for (const colorScheme of ["light", "dark"] as const) {
   test(`every screen passes the accessibility rules, ${colorScheme}`, async ({ browser }) => {
     const page = await open(browser, ADA, { colorScheme });
     const title = unique("Checked");
     await addTask(page, title);
     await noProblems(page, "task list");
+    await page.getByRole("button", { name: "Filter and sort" }).click();
+    await noProblems(page, "filter");
+    await page.getByRole("button", { name: "Filter and sort" }).click();
     await page.getByRole("link", { name: "Board", exact: true }).click();
     await expect(page.getByRole("grid", { name: "Backlog" })).toBeVisible();
     await noProblems(page, "board");
@@ -183,9 +174,16 @@ test("the whole slice works with only a keyboard", async ({ browser }) => {
   await page.keyboard.press("Enter");
   await expect(row(page, title)).toBeVisible();
   await expect(page.getByLabel("New task title")).toBeFocused();
-  // Past the two ways to see tasks, into the table, to the last row, and open it
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "List", exact: true })).toBeFocused();
+  // Past what chooses the tasks, into the table, to the last row, and open it
+  for (const next of [
+    page.getByRole("button", { name: /View$/ }),
+    page.getByRole("searchbox"),
+    page.getByRole("button", { name: "Filter and sort" }),
+    page.getByRole("link", { name: "List", exact: true }),
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+  }
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("End");
