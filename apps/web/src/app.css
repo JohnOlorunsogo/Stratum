@@ -1,0 +1,341 @@
+.code {
+  font-family: var(--code);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stack {
+  display: grid;
+  gap: 16px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.alone {
+  display: grid;
+  gap: 20px;
+  width: min(340px, 100% - 32px);
+  margin: 18vh auto 0;
+}
+.alone h1,
+.sheet-head h1 {
+  font-size: var(--size-title);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+.alone .button {
+  justify-self: start;
+}
+
+/* The rail shares the page surface: one sheet of paper, ruled once */
+.shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  height: 100dvh;
+  padding: 16px 12px;
+  border-right: 1px solid var(--rule);
+}
+.org-name {
+  padding: 6px 8px;
+  font-weight: 650;
+}
+.rail nav {
+  flex: 1;
+  overflow-y: auto;
+}
+.rail ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rail-title {
+  padding: 0 8px 6px;
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+  font-weight: 550;
+}
+.rail-link {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  color: var(--graphite-2);
+  text-decoration: none;
+}
+.rail-link .code {
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+}
+.rail-link:hover {
+  background: var(--rule);
+}
+.rail-link[aria-current="page"] {
+  background: var(--blueprint-wash);
+  color: var(--graphite);
+  font-weight: 600;
+}
+.rail-link[aria-current="page"] .code {
+  color: var(--blueprint);
+}
+.rail-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-foot {
+  padding: 0 8px;
+}
+.rail-actions {
+  display: flex;
+  margin: 4px -14px 0;
+}
+.rail-actions .button {
+  padding-inline: 14px 0;
+  color: var(--graphite-2);
+  font-weight: 400;
+}
+.skip {
+  position: absolute;
+  left: -999px;
+  z-index: 1;
+  padding: 10px 14px;
+  background: var(--lifted);
+  color: var(--blueprint);
+}
+.skip:focus {
+  left: 8px;
+  top: 8px;
+}
+main:focus {
+  outline: none;
+}
+
+.project {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.project[data-panel] {
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+.sheet {
+  padding: 28px 32px 64px;
+  background: var(--sheet);
+}
+.sheet-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.sheet-head .code {
+  color: var(--blueprint);
+  font-size: var(--size-lead);
+  font-weight: 600;
+}
+.live {
+  margin-left: auto;
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+}
+.live[data-state="polling"] {
+  color: var(--redline);
+}
+
+.new-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.new-task .notice {
+  grid-column: 1 / -1;
+}
+
+.tasks {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tasks th {
+  padding: 0 12px 6px 0;
+  border-bottom: 1px solid var(--rule-strong);
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+  font-weight: 550;
+  text-align: left;
+}
+.tasks td,
+.tasks [role="rowheader"] {
+  height: 40px;
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--graphite-2);
+  font-weight: 400;
+  text-align: left;
+}
+.tasks :is(td, th):first-child {
+  padding-left: 8px;
+}
+.tasks tbody tr {
+  cursor: pointer;
+}
+.tasks tbody tr[data-hovered] {
+  background: var(--vellum);
+}
+.tasks tbody tr[data-focus-visible] {
+  outline-offset: -2px;
+}
+.tasks .title {
+  margin-right: 8px;
+  color: var(--graphite);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.tasks tr[data-closed] .title {
+  color: var(--graphite-3);
+  font-weight: 400;
+}
+.tasks .col-number {
+  width: 92px;
+  color: var(--graphite-3);
+  white-space: nowrap;
+}
+.tasks .col-status {
+  width: 140px;
+}
+.tasks .col-owner {
+  width: 150px;
+}
+.tasks .col-due {
+  width: 118px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tasks [data-late] {
+  color: var(--redline);
+  font-weight: 550;
+}
+
+.empty {
+  display: grid;
+  gap: 4px;
+  padding: 56px 16px;
+  color: var(--graphite-2);
+  text-align: center;
+}
+.empty :is(h1, h2) {
+  color: var(--graphite);
+  font-size: var(--size-lead);
+}
+
+.panel {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100dvh;
+  padding: 24px 20px;
+  overflow-y: auto;
+  border-left: 1px solid var(--rule);
+  background: var(--sheet);
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.panel-head h2 {
+  color: var(--blueprint);
+  font-size: var(--size-lead);
+  outline: none;
+}
+.panel-note {
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+}
+
+.ghost {
+  height: 14px;
+  margin-bottom: 26px;
+  border-radius: var(--radius-control);
+  background: var(--well);
+}
+.ghost-title {
+  width: 240px;
+  height: 26px;
+}
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rail {
+    position: static;
+    height: auto;
+    gap: 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .rail-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .rail-actions {
+    margin-top: 0;
+  }
+  .sheet {
+    padding: 20px 16px 48px;
+  }
+  .sheet-head {
+    flex-wrap: wrap;
+  }
+  .project[data-panel] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    border-left: 0;
+  }
+  .tasks .col-owner {
+    display: none;
+  }
+  .tasks .col-number {
+    width: 72px;
+  }
+  .tasks .col-status {
+    width: 112px;
+  }
+  .tasks .col-due {
+    width: 74px;
+  }
+}
+@media (pointer: coarse) {
+  .button,
+  .input,
+  .rail-link,
+  .option {
+    min-height: 44px;
+  }
+}

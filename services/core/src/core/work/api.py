@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import AbstractAsyncContextManager
 from datetime import date
 from typing import Annotated, Self
@@ -69,6 +70,14 @@ class TaskChange(Body):
         return self
 
 
+class ProjectView(ProjectDetail):
+    """`actions` lists what the caller may do, so screens offer only what will work."""
+
+    actions: list[str]
+
+
+SCREEN_ACTIONS = ("can_create_task", "can_edit_any_task", "can_edit_own_task")
+
 # Assigning people and changing dates belong to leads and managers
 LEAD_FIELDS = {"owner_id", "start_on", "due_on"}
 
@@ -112,13 +121,20 @@ async def list_projects(
 
 
 @router.get("/projects/{project_id}", operation_id="getProject")
-async def get_project(project_id: UUID, org: InOrg, run: Run) -> ProjectDetail:
+async def get_project(project_id: UUID, org: InOrg, run: Run) -> ProjectView:
     await run.authz.require_read(org.user_id, "can_view_internal", f"project:{project_id}")
     async with _work(run, org) as tx:
         project = await service.get_project(tx, project_id)
     if project is None:
         raise not_found()
-    return project
+    held = await asyncio.gather(
+        *(
+            run.authz.allowed(org.user_id, a, f"project:{project_id}", change=False)
+            for a in SCREEN_ACTIONS
+        )
+    )
+    actions = [a for a, yes in zip(SCREEN_ACTIONS, held, strict=True) if yes]
+    return ProjectView(**project.model_dump(), actions=actions)
 
 
 @router.post("/tasks", status_code=201, operation_id="createTask")

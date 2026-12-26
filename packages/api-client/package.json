@@ -1,0 +1,17 @@
+{
+  "name": "@dp/api-client",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "generate": "openapi-typescript openapi.json -o src/schema.ts --root-types --root-types-no-schema-prefix",
+    "types": "tsc -p ."
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~5.9.3"
+  }
+}

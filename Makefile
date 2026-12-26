@@ -1,0 +1,47 @@
+COMPOSE = docker compose -f infra/compose/compose.yaml
+
+.PHONY: setup up down dev migrate seed generate lint types unit journeys check
+
+setup: ## Everything a clean clone needs
+	corepack enable pnpm
+	pnpm install --frozen-lockfile
+	cd services/core && uv sync --frozen
+	pnpm --filter journeys exec playwright install chromium
+	$(MAKE) up migrate seed
+
+up:
+	$(COMPOSE) up -d --wait
+
+down:
+	$(COMPOSE) down
+
+dev: up
+	./scripts/dev.sh
+
+migrate:
+	cd services/core && uv run alembic upgrade head
+
+seed:
+	cd services/core && uv run python -m core.seed
+
+generate: ## Rebuild the API description, the API client and the event schemas
+	cd services/core && uv run python -m core.contracts
+	pnpm --filter @dp/api-client generate
+
+lint:
+	cd services/core && uv run ruff format --check . && uv run ruff check .
+	pnpm lint
+
+types:
+	cd services/core && uv run mypy
+	pnpm types
+
+unit:
+	cd services/core && uv run pytest -q
+	pnpm test
+
+journeys: ## Needs `make dev` running
+	pnpm --filter journeys test
+
+check: ## What the pipeline runs, apart from journeys
+	$(MAKE) -j4 lint types unit

@@ -1,0 +1,212 @@
+import { ApiError, newKey, type ProjectView, type Task } from "@dp/api-client";
+import { Button, Input, Notice, Revision, StatusMark } from "@dp/ui";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { type FormEvent, useRef, useState } from "react";
+import { Cell, Column, Row, Table, TableBody, TableHeader } from "react-aria-components";
+import {
+  createTask,
+  membersQuery,
+  meQuery,
+  projectQuery,
+  tasksQuery,
+  useLiveProject,
+  useLiveState,
+} from "./data.ts";
+import { TaskPanel } from "./task-panel.tsx";
+
+const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
+const today = () => new Date().toLocaleDateString("en-CA");
+
+export function ProjectPage({ org, project }: { org: string; project: string }) {
+  const { data: me } = useSuspenseQuery(meQuery);
+  const revised = useLiveProject(org, project, me.user.id);
+  const view = useQuery(projectQuery(org, project));
+  const tasks = useQuery(tasksQuery(org, project));
+  const members = useQuery(membersQuery(org));
+  const { task: openId } = useSearch({ from: "/o/$org/p/$project" });
+  const navigate = useNavigate({ from: "/o/$org/p/$project" });
+
+  const failed = view.error ?? tasks.error;
+  // Access can end while the page is open. Then what is on screen must go too.
+  if (
+    failed &&
+    (!view.data || !tasks.data || (failed instanceof ApiError && failed.status === 404))
+  )
+    throw failed;
+  if (!view.data || !tasks.data) return <Loading />;
+
+  const nameOf = (id: string | null | undefined) =>
+    id === me.user.id ? "You" : (members.data?.find((m) => m.user_id === id)?.name ?? "Someone");
+  const open = (task?: string) => void navigate({ search: task ? { task } : {}, replace: true });
+  const opened = tasks.data.find((t) => t.id === openId);
+
+  return (
+    <div className="project" data-panel={opened ? "" : undefined}>
+      <section aria-labelledby="project-name" className="sheet">
+        <header className="sheet-head">
+          <span className="code">{view.data.code}</span>
+          <h1 id="project-name">{view.data.name}</h1>
+          <LiveNote />
+        </header>
+        {view.data.actions.includes("can_create_task") && <NewTask org={org} project={project} />}
+        <TaskTable
+          view={view.data}
+          tasks={tasks.data}
+          nameOf={nameOf}
+          revisedBy={(id) => {
+            const r = revised.get(id);
+            return r ? nameOf(r.by) : null;
+          }}
+          onOpen={open}
+        />
+      </section>
+      {opened && (
+        <TaskPanel
+          key={opened.id}
+          org={org}
+          view={view.data}
+          task={opened}
+          me={me.user.id}
+          nameOf={nameOf}
+          onClose={() => open()}
+        />
+      )}
+    </div>
+  );
+}
+
+function LiveNote() {
+  const state = useLiveState();
+  return (
+    <p className="live" data-state={state} role="status">
+      {state === "live" && "Live"}
+      {state === "polling" && "Reconnecting. Refreshing every 30 seconds"}
+    </p>
+  );
+}
+
+function NewTask({ org, project }: { org: string; project: string }) {
+  const [title, setTitle] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Kept until the task is saved, so pressing Add again after a lost reply cannot make a second one
+  const attempt = useRef<{ title: string; key: string }>({ title: "", key: "" });
+  const input = useRef<HTMLInputElement>(null);
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const wanted = title.trim();
+    if (!wanted || busy) return;
+    if (attempt.current.title !== wanted) attempt.current = { title: wanted, key: newKey() };
+    setBusy(true);
+    setProblem(null);
+    try {
+      await createTask(org, project, wanted, attempt.current.key);
+      attempt.current = { title: "", key: "" };
+      setTitle("");
+      input.current?.focus();
+    } catch (e) {
+      setProblem(e instanceof ApiError ? e.message : "Not saved: the server did not answer");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={add} className="new-task">
+      <Input
+        ref={input}
+        aria-label="New task title"
+        placeholder="Add a task"
+        value={title}
+        maxLength={500}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      <Button type="submit" isDisabled={!title.trim() || busy}>
+        Add task
+      </Button>
+      {problem && (
+        <Notice tone="problem">
+          <p>{problem}</p>
+        </Notice>
+      )}
+    </form>
+  );
+}
+
+interface TaskTableProps {
+  view: ProjectView;
+  tasks: Task[];
+  nameOf: (id: string | null | undefined) => string;
+  revisedBy: (task: string) => string | null;
+  onOpen: (task: string) => void;
+}
+
+function TaskTable({ view, tasks, nameOf, revisedBy, onOpen }: TaskTableProps) {
+  const statuses = new Map(view.statuses.map((s) => [s.id, s]));
+  const rows = tasks.map((task) => ({ id: task.id, task, by: revisedBy(task.id) }));
+  return (
+    <Table aria-label="Tasks" className="tasks" onRowAction={(id) => onOpen(String(id))}>
+      <TableHeader>
+        <Column className="col-number">No.</Column>
+        <Column isRowHeader>Task</Column>
+        <Column className="col-status">Status</Column>
+        <Column className="col-owner">Owner</Column>
+        <Column className="col-due">Due</Column>
+      </TableHeader>
+      <TableBody
+        items={rows}
+        dependencies={[view, nameOf]}
+        renderEmptyState={() => (
+          <div className="empty">
+            <h2>No tasks yet</h2>
+            <p>Add the first piece of work above.</p>
+          </div>
+        )}
+      >
+        {({ task, by }) => {
+          const status = statuses.get(task.status_id);
+          const closed = status?.category === "done" || status?.category === "cancelled";
+          const late = !closed && task.due_on !== null && task.due_on < today();
+          return (
+            <Row data-closed={closed || undefined}>
+              <Cell className="col-number code">
+                {view.code}-{task.number}
+              </Cell>
+              <Cell className="col-title">
+                <span className="title">{task.title}</span> {by && <Revision by={by} />}
+              </Cell>
+              <Cell className="col-status">
+                {status && <StatusMark category={status.category} name={status.name} />}
+              </Cell>
+              <Cell className="col-owner">
+                {task.owner_id ? nameOf(task.owner_id) : "No owner"}
+              </Cell>
+              <Cell className="col-due" data-late={late || undefined}>
+                {task.due_on && day.format(new Date(task.due_on))}
+                {late && " · late"}
+              </Cell>
+            </Row>
+          );
+        }}
+      </TableBody>
+    </Table>
+  );
+}
+
+function Loading() {
+  return (
+    <div className="project">
+      <section className="sheet" aria-busy="true">
+        <p className="visually-hidden" role="status">
+          Loading the project
+        </p>
+        <div className="ghost ghost-title" />
+        {[72, 54, 63, 47, 58].map((w) => (
+          <div key={w} className="ghost" style={{ width: `${w}%` }} />
+        ))}
+      </section>
+    </div>
+  );
+}

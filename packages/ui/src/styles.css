@@ -1,0 +1,281 @@
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/atkinson-hyperlegible-mono";
+
+/* The world is a drawing sheet: vellum, graphite, blueprint ink, a red pencil, an approval stamp.
+   One hue carries every surface; only lightness changes. */
+:root {
+  color-scheme: light dark;
+
+  --vellum: light-dark(oklch(96.6% 0.006 200), oklch(19.5% 0.012 225));
+  --sheet: light-dark(oklch(99.2% 0.003 200), oklch(23% 0.013 225));
+  --lifted: light-dark(oklch(100% 0 0), oklch(27% 0.014 225));
+  --well: light-dark(oklch(95% 0.007 200), oklch(17% 0.011 225));
+
+  --graphite: light-dark(oklch(25% 0.018 230), oklch(94% 0.006 200));
+  --graphite-2: light-dark(oklch(42% 0.018 230), oklch(78% 0.01 210));
+  --graphite-3: light-dark(oklch(50% 0.016 230), oklch(68% 0.012 215));
+
+  --rule: light-dark(oklch(25% 0.02 230 / 0.1), oklch(94% 0.01 200 / 0.09));
+  --rule-strong: light-dark(oklch(25% 0.02 230 / 0.2), oklch(94% 0.01 200 / 0.18));
+  /* Control outlines carry meaning, so they reach 3:1 against the sheet */
+  --rule-control: light-dark(oklch(60% 0.015 230), oklch(56% 0.015 225));
+
+  --blueprint: light-dark(oklch(45% 0.13 250), oklch(76% 0.105 240));
+  --blueprint-wash: light-dark(oklch(45% 0.13 250 / 0.08), oklch(76% 0.105 240 / 0.14));
+  --on-blueprint: light-dark(oklch(99% 0.003 200), oklch(19% 0.03 240));
+  --redline: light-dark(oklch(50% 0.17 29), oklch(76% 0.125 29));
+  --redline-wash: light-dark(oklch(50% 0.17 29 / 0.08), oklch(76% 0.125 29 / 0.13));
+  --stamp: light-dark(oklch(45% 0.1 158), oklch(77% 0.11 158));
+
+  --text: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --code: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
+
+  /* 14px base, ratio 1.25 */
+  --size-note: 0.75rem;
+  --size-body: 0.875rem;
+  --size-lead: 1.0625rem;
+  --size-title: 1.375rem;
+
+  --radius-control: 4px;
+  --radius-panel: 8px;
+  --settle: cubic-bezier(0.23, 1, 0.32, 1);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--vellum);
+  color: var(--graphite);
+  font: 400 var(--size-body) / 1.5 var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+:focus-visible,
+[data-focus-visible] {
+  outline: 2px solid var(--blueprint);
+  outline-offset: 2px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- button --- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--rule-control);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  color: var(--graphite);
+  font: 550 var(--size-body) / 1 var(--text);
+  cursor: pointer;
+  transition:
+    background-color 120ms,
+    transform 120ms var(--settle);
+}
+.button[data-hovered] {
+  background: var(--well);
+}
+.button[data-pressed] {
+  transform: scale(0.97);
+}
+.button[data-kind="primary"] {
+  border-color: transparent;
+  background: var(--blueprint);
+  color: var(--on-blueprint);
+}
+.button[data-kind="primary"][data-hovered] {
+  background: color-mix(in oklch, var(--blueprint), var(--graphite) 14%);
+}
+.button[data-kind="quiet"] {
+  border-color: transparent;
+  background: transparent;
+}
+.button[data-kind="quiet"][data-hovered] {
+  background: var(--rule);
+}
+.button[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* --- fields --- */
+.field {
+  display: grid;
+  gap: 4px;
+}
+.field > label,
+.field > .label {
+  color: var(--graphite-2);
+  font-size: var(--size-note);
+  font-weight: 550;
+}
+.input {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-control);
+  border-radius: var(--radius-control);
+  background: var(--well);
+  color: var(--graphite);
+  font: 400 var(--size-body) / 1.4 var(--text);
+}
+textarea.input {
+  padding-block: 7px;
+  resize: vertical;
+}
+.input[data-focused] {
+  outline: 2px solid var(--blueprint);
+  outline-offset: -1px;
+}
+.input[data-invalid] {
+  border-color: var(--redline);
+}
+.input:disabled {
+  opacity: 0.6;
+}
+.field-error {
+  color: var(--redline);
+  font-size: var(--size-note);
+}
+
+.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.select-trigger::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: -4px 3px 0 0;
+  border: solid var(--graphite-3);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.menu {
+  min-width: var(--trigger-width);
+  padding: 4px;
+  border-radius: var(--radius-panel);
+  background: var(--lifted);
+  box-shadow:
+    0 0 0 1px var(--rule-strong),
+    0 8px 24px -8px oklch(20% 0.02 230 / 0.25);
+  transition:
+    opacity 140ms,
+    scale 140ms var(--settle);
+  transform-origin: top;
+}
+.menu[data-entering] {
+  opacity: 0;
+  scale: 0.97;
+}
+.menu [role="listbox"] {
+  outline: none;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  outline: none;
+}
+.option[data-focused] {
+  background: var(--blueprint-wash);
+}
+.option[data-selected] {
+  font-weight: 600;
+}
+
+/* --- status: shape and fill say the category, so it never rests on color alone --- */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.status svg {
+  flex: none;
+  color: var(--graphite-3);
+}
+.status[data-category="active"] svg {
+  color: var(--blueprint);
+}
+.status[data-category="done"] svg {
+  color: var(--stamp);
+}
+
+/* --- notice --- */
+.notice {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-left: 3px solid var(--graphite-3);
+  background: var(--well);
+}
+.notice[data-tone="problem"] {
+  border-color: var(--redline);
+  background: var(--redline-wash);
+}
+
+/* --- revision mark: the triangle a draughtsperson puts beside what changed --- */
+.revision {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--blueprint);
+  font-size: var(--size-note);
+  font-weight: 550;
+  white-space: nowrap;
+  animation: revision-in 240ms var(--settle);
+}
+@keyframes revision-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-property: opacity, background-color !important;
+  }
+}

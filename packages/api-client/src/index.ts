@@ -1,0 +1,53 @@
+import createClient, { type Middleware } from "openapi-fetch";
+import type { paths, Task } from "./schema.ts";
+
+export type * from "./schema.ts";
+
+/** An error in the API's one shape (RFC 9457). */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly traceId: string | null;
+  /** The record as it stands now, when a change was refused because it was out of date. */
+  readonly current: Task | null;
+
+  constructor(status: number, body: Record<string, unknown>) {
+    super(typeof body.title === "string" ? body.title : "Something went wrong");
+    this.status = status;
+    this.code = typeof body.code === "string" ? body.code : "unknown";
+    this.traceId = typeof body.trace_id === "string" ? body.trace_id : null;
+    this.current = (body.current as Task | undefined) ?? null;
+  }
+}
+
+const hex = (bytes: number) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+
+const conventions: Middleware = {
+  onRequest({ request }) {
+    // Starts the trace that Core, the relay and Realtime continue
+    request.headers.set("traceparent", `00-${hex(16)}-${hex(8)}-01`);
+    return request;
+  },
+  async onResponse({ response }) {
+    if (response.ok) return;
+    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    throw new ApiError(response.status, body);
+  },
+};
+
+export function createApi(baseUrl = "") {
+  const client = createClient<paths>({ baseUrl });
+  client.use(conventions);
+  return client;
+}
+
+/** Unwraps a reply. Errors have already been thrown as ApiError. */
+export async function data<T>(reply: Promise<{ data?: T }>): Promise<T> {
+  return (await reply).data as T;
+}
+
+export const newKey = (): string => crypto.randomUUID();
+export const ifMatch = (version: number) => `"${version}"`;

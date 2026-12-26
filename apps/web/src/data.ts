@@ -1,0 +1,206 @@
+import {
+  ApiError,
+  createApi,
+  data,
+  ifMatch,
+  newKey,
+  type Task,
+  type TaskChange,
+} from "@dp/api-client";
+import { QueryClient, queryOptions, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { type Change, live } from "./live.ts";
+
+export const api = createApi();
+export const queries = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      // Trying again helps when the server is struggling, not when it has said no
+      retry: (n, e) => n < 2 && !(e instanceof ApiError && e.status < 500),
+    },
+  },
+});
+
+export const meQuery = queryOptions({
+  queryKey: ["me"],
+  queryFn: () => data(api.GET("/v1/me")),
+  staleTime: 5 * 60_000,
+});
+
+export const projectsQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["projects", org_id],
+    queryFn: async () =>
+      (
+        await data(
+          api.GET("/v1/orgs/{org_id}/projects", {
+            params: { path: { org_id }, query: { limit: 200 } },
+          }),
+        )
+      ).items,
+  });
+
+export const membersQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["members", org_id],
+    queryFn: () => data(api.GET("/v1/orgs/{org_id}/members", { params: { path: { org_id } } })),
+  });
+
+export const projectQuery = (org_id: string, project_id: string) =>
+  queryOptions({
+    queryKey: ["project", org_id, project_id],
+    queryFn: () =>
+      data(
+        api.GET("/v1/orgs/{org_id}/projects/{project_id}", {
+          params: { path: { org_id, project_id } },
+        }),
+      ),
+  });
+
+export const tasksQuery = (org_id: string, project_id: string) =>
+  queryOptions({
+    queryKey: ["tasks", org_id, project_id],
+    queryFn: async () => {
+      const all: Task[] = [];
+      let cursor: string | null = null;
+      do {
+        const page: { items: Task[]; next_cursor: string | null } = await data(
+          api.GET("/v1/orgs/{org_id}/tasks", {
+            params: {
+              path: { org_id },
+              query: { project_id, limit: 200, ...(cursor ? { cursor } : {}) },
+            },
+          }),
+        );
+        all.push(...page.items);
+        cursor = page.next_cursor;
+      } while (cursor);
+      return all;
+    },
+  });
+
+/** Put a task into the loaded list, unless the list already has it as new or newer. */
+export function place(tasks: Task[] | undefined, task: Task): Task[] | undefined {
+  if (!tasks) return tasks;
+  const known = tasks.find((t) => t.id === task.id);
+  if (known && known.version >= task.version) return tasks;
+  const byRank = (a: Task, b: Task) =>
+    a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.id < b.id ? -1 : 1;
+  return [...tasks.filter((t) => t.id !== task.id), task].sort(byRank);
+}
+
+export function saveTask(org: string, task: Task): void {
+  queries.setQueryData(tasksQuery(org, task.project_id).queryKey, (tasks) => place(tasks, task));
+}
+
+export async function createTask(
+  org_id: string,
+  project_id: string,
+  title: string,
+  key = newKey(),
+) {
+  const task = await data(
+    api.POST("/v1/orgs/{org_id}/tasks", {
+      params: { path: { org_id }, header: { "idempotency-key": key } },
+      body: { project_id, title, priority: 2 },
+    }),
+  );
+  saveTask(org_id, task);
+  return task;
+}
+
+/** Someone else changed the same field while it was being edited here. */
+export class Clash extends Error {
+  readonly current: Task;
+  constructor(current: Task) {
+    super("Someone else changed this first");
+    this.current = current;
+  }
+}
+
+/** Save one change. `base` is the task as it was when the person began editing.
+ * If someone else changed a different field meanwhile, both changes stand. If they changed the
+ * same one, the person decides. */
+export async function changeTask(org_id: string, base: Task, change: TaskChange): Promise<Task> {
+  let version = base.version;
+  for (let tries = 0; ; tries++) {
+    try {
+      const task = await data(
+        api.PATCH("/v1/orgs/{org_id}/tasks/{task_id}", {
+          params: { path: { org_id, task_id: base.id }, header: { "if-match": ifMatch(version) } },
+          body: change,
+        }),
+      );
+      saveTask(org_id, task);
+      return task;
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 412 || !e.current) throw e;
+      const current = e.current;
+      saveTask(org_id, current);
+      const fields = Object.keys(change) as (keyof TaskChange & keyof Task)[];
+      const same = fields.some((f) => current[f] !== base[f] && current[f] !== change[f]);
+      if (same || tries >= 3) throw new Clash(current);
+      version = current.version;
+    }
+  }
+}
+
+export interface Revised {
+  by: string | null;
+  at: number;
+}
+
+/** Follow a project while it is on screen. Returns who changed which tasks a moment ago. */
+export function useLiveProject(org: string, project: string, me: string): Map<string, Revised> {
+  const client = useQueryClient();
+  const [revised, setRevised] = useState(new Map<string, Revised>());
+  useEffect(() => {
+    setRevised(new Map());
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const reload = () => {
+      void client.invalidateQueries({ queryKey: ["tasks", org, project] });
+      void client.invalidateQueries({ queryKey: ["project", org, project] });
+    };
+    const mark = (change: Change) => {
+      const at = Date.now();
+      setRevised((m) => new Map(m).set(change.subject, { by: change.actor, at }));
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        setRevised((m) => {
+          if (m.get(change.subject)?.at !== at) return m;
+          const next = new Map(m);
+          next.delete(change.subject);
+          return next;
+        });
+      }, 20_000);
+      timers.add(timer);
+    };
+    const onChange = async (change: Change) => {
+      if (!change.type.startsWith("work.task.")) return reload();
+      if (change.actor !== me) mark(change);
+      const known = client
+        .getQueryData(tasksQuery(org, project).queryKey)
+        ?.find((t) => t.id === change.subject);
+      if (known && known.version >= change.version) return;
+      try {
+        const task = await data(
+          api.GET("/v1/orgs/{org_id}/tasks/{task_id}", {
+            params: { path: { org_id: org, task_id: change.subject } },
+          }),
+        );
+        saveTask(org, task);
+      } catch {
+        reload();
+      }
+    };
+    const stop = live.listen(org, project, { onChange: (c) => void onChange(c), onReload: reload });
+    return () => {
+      stop();
+      for (const t of timers) clearTimeout(t);
+    };
+  }, [client, org, project, me]);
+  return revised;
+}
+
+export const useLiveState = () => useSyncExternalStore(live.watch, () => live.state);
