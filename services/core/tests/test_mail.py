@@ -1,0 +1,95 @@
+import smtplib
+from uuid import uuid7
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from core.identity import mails
+from core.kit.db import Module
+from core.kit.events import Relay
+from core.notification import service
+from core.notification.service import MailSender
+from tests.world import World
+
+
+async def queued(world: World, relay_engine: AsyncEngine, to: str, **params: str) -> MailSender:
+    async with world.run.db.transaction(Module.IDENTITY, org_id=None) as tx:
+        await mails.queue(tx, "organization_approved", to, **({"org": "Acme"} | params))
+    while await Relay(relay_engine).run_once():
+        pass
+    sender = MailSender(relay_engine, world.run.db)
+    sender.runtime = world.run
+    sender.retries = (0.0,)  # type: ignore[misc]
+    return sender
+
+
+@pytest.fixture
+def sent(monkeypatch: pytest.MonkeyPatch) -> list[mails.Mail]:
+    box: list[mails.Mail] = []
+    monkeypatch.setattr(service, "_send", lambda mail, _: box.append(mail))
+    return box
+
+
+async def drain(sender: MailSender) -> None:
+    while await sender.run_once():
+        pass
+
+
+async def test_each_mail_is_sent_once(
+    world: World, relay_engine: AsyncEngine, sent: list[mails.Mail]
+) -> None:
+    to = f"{uuid7()}@example.test"
+    sender = await queued(world, relay_engine, to)
+    await drain(sender)
+    await drain(sender)
+    assert [m.subject for m in sent if m.to == to] == ["Acme is ready on Stratum"]
+
+
+async def test_names_cannot_add_headers_or_markup(world: World) -> None:
+    mail = mails.render(
+        "organization_approved", "a@example.test", {"org": "Acme\r\nBcc: x@y.test <b>hi</b>"}
+    )
+    assert mail.subject.splitlines() == [mail.subject]
+    assert "<b>hi" not in mail.html
+
+
+async def test_a_bad_address_does_not_hold_up_the_rest(
+    world: World, relay_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    never, busy, fine = (f"{n}-{uuid7()}@example.test" for n in ("never", "busy", "fine"))
+    answers = {never: 550, busy: 451}
+    tried: list[str] = []
+
+    def send(mail: mails.Mail, _: str) -> None:
+        tried.append(mail.to)
+        if code := answers.get(mail.to):
+            raise smtplib.SMTPRecipientsRefused({mail.to: (code, b"")})
+
+    monkeypatch.setattr(service, "_send", send)
+    for to in (never, busy, fine):
+        sender = await queued(world, relay_engine, to)
+    await drain(sender)
+    assert (tried.count(never), tried.count(fine)) == (1, 1)
+    del answers[busy]
+    tried.clear()
+    await sender.retry()
+    await sender.retry()
+    assert tried == [busy]
+
+
+async def test_mail_waits_while_the_server_is_down(
+    world: World, relay_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    to = f"{uuid7()}@example.test"
+    sender = await queued(world, relay_engine, to)
+
+    def down(*_: object) -> None:
+        raise ConnectionRefusedError
+
+    monkeypatch.setattr(service, "_send", down)
+    with pytest.raises(ConnectionRefusedError):
+        await drain(sender)
+    box: list[str] = []
+    monkeypatch.setattr(service, "_send", lambda mail, _: box.append(mail.to))
+    await drain(sender)
+    assert box.count(to) == 1

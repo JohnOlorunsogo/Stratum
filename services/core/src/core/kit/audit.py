@@ -1,0 +1,84 @@
+"""What goes on the audit log. Modules record; the platform module keeps.
+
+    await audit.record(tx, "member.removed", target=user_id)
+
+The record is an event in the same transaction as the change, so neither exists without the other.
+"""
+
+from typing import Literal
+from uuid import UUID
+
+from core.kit import events
+from core.kit.caller import current_caller, device_name
+from core.kit.db import Tx
+from core.kit.events import EventData
+
+Action = Literal[
+    "session.started",
+    "session.failed",
+    "session.ended",
+    "method.added",
+    "method.removed",
+    "recovery_codes.created",
+    "account.reset_started",
+    "account.reset",
+    "organization.created",
+    "organization.changed",
+    "organization.approved",
+    "ownership.transferred",
+    "member.added",
+    "member.changed",
+    "member.removed",
+    "member.unlocked",
+    "invitation.sent",
+    "invitation.withdrawn",
+    "domain.added",
+    "domain.verified",
+    "domain.failed",
+    "domain.changed",
+    "domain.removed",
+    "join.requested",
+    "join.approved",
+    "join.refused",
+    "project.members_changed",
+    "audit.exported",
+]
+Target = Literal["user", "organization", "invitation", "domain", "session", "project"]
+
+
+class AuditData(EventData):
+    version: int = 1
+    action: Action
+    target_kind: Target
+    ip: str | None
+    device: str | None
+    # Short facts such as a role or a sign-in method. Never names, addresses or content.
+    detail: dict[str, str]
+
+
+RECORDED = events.define("audit.action.recorded", "audit.events", AuditData)
+
+
+async def record(
+    tx: Tx,
+    action: Action,
+    *,
+    target: UUID,
+    kind: Target = "user",
+    **detail: str | None,
+) -> None:
+    assert tx.org_id is not None  # noqa: S101
+    caller = current_caller.get()
+    await events.emit(
+        tx,
+        RECORDED,
+        subject=target,
+        key=tx.org_id,
+        data=AuditData(
+            action=action,
+            target_kind=kind,
+            ip=caller.ip,
+            device=device_name(caller.agent) if caller.agent else None,
+            detail={k: v for k, v in detail.items() if v is not None},
+        ),
+    )

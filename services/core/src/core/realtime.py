@@ -10,7 +10,7 @@ import valkey.asyncio as valkey
 from fastapi import APIRouter, Header
 from pydantic import BaseModel
 
-from core.identity.public import org_for_session
+from core.identity.public import ends_access, org_for_access
 from core.kit.api import Body
 from core.kit.config import settings
 from core.kit.db import Module, Tx
@@ -23,13 +23,16 @@ router = APIRouter(prefix="/internal/realtime", include_in_schema=False)
 
 
 class ListenRequest(Body):
-    session: str
+    # The cookie the first time, then the session it stood for: the cookie runs out in 10 minutes
+    access: str | None = None
+    session_id: UUID | None = None
     org_id: UUID
     project_id: UUID
 
 
 class ListenAnswer(BaseModel):
     user_id: UUID
+    session_id: UUID
     seq: int
 
 
@@ -38,8 +41,11 @@ async def authorize(
     body: ListenRequest, run: Run, x_realtime_secret: Annotated[str, Header()] = ""
 ) -> ListenAnswer:
     if not hmac.compare_digest(x_realtime_secret.encode(), settings().realtime_secret.encode()):
-        raise Problem(401, "wrong_secret", "Only the Realtime service may ask")
-    org = await org_for_session(run, body.session, body.org_id)
+        raise Problem(403, "wrong_secret", "Only the Realtime service may ask")
+    found = await org_for_access(run, body.org_id, access=body.access, session_id=body.session_id)
+    if found is None:
+        raise Problem(401, "sign_in_required", "The session has ended")
+    session_id, org = found
     if org is None:
         raise not_found()
     # The feed reveals internal activity, so clients cannot listen to it
@@ -47,7 +53,7 @@ async def authorize(
     seq = await last_event_number(run, org.org_id, body.project_id)
     if seq is None:
         raise not_found()
-    return ListenAnswer(user_id=org.user_id, seq=seq)
+    return ListenAnswer(user_id=org.user_id, session_id=session_id, seq=seq)
 
 
 class RealtimeFeed(Reader):
@@ -68,3 +74,6 @@ class RealtimeFeed(Reader):
             **event.data,
         }
         await self.bus.publish(f"events:{event.orgid}:{event.partitionkey}", json.dumps(message))
+        if event.type in ends_access:
+            # Realtime checks the screens this may concern at once, instead of within 25 seconds
+            await self.bus.publish("access", json.dumps({"subject": event.subject}))

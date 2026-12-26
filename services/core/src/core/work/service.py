@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from core.kit import events
+from core.kit import audit, events
 from core.kit.authz import Authz, Grant
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem
@@ -151,6 +151,10 @@ async def add_project_member(
     await events.emit(
         tx, MEMBERS_CHANGED, subject=project_id, key=project_id, data=EventData(version=version)
     )
+    await audit.record(
+        tx, "project.members_changed", target=project_id, kind="project", person=str(user_id),
+        role=role,
+    )  # fmt: skip
     await _sync_after_commit(tx, authz, project_id)
 
 

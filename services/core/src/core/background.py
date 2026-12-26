@@ -12,13 +12,18 @@ from collections.abc import Awaitable, Callable
 
 import valkey.asyncio as valkey
 
-from core.identity.service import MembershipGrants
+from core.identity import operator_view
+from core.identity.joining import recheck_domains
+from core.identity.organizations import MembershipGrants
 from core.kit import logs, tracing
 from core.kit.config import settings
 from core.kit.db import engine
 from core.kit.events import Reader, Relay, clean_up
 from core.kit.logs import log
 from core.kit.runtime import Runtime
+from core.notification.service import MailSender
+from core.platform import audit_log
+from core.platform.audit_log import AuditWriter
 from core.realtime import RealtimeFeed
 from core.work.service import ProjectGrants
 
@@ -26,6 +31,11 @@ from core.work.service import ProjectGrants
 RELAY_IDLE = 0.02
 # Readers are woken by the relay. They also look by themselves, in case another process relayed.
 READER_IDLE = 1.0
+# Every reader and the topics it follows
+READERS = {
+    r.name: r.topics
+    for r in (MembershipGrants, ProjectGrants, RealtimeFeed, MailSender, AuditWriter)
+}
 
 
 async def _forever(
@@ -70,7 +80,16 @@ async def main(argv: list[str]) -> None:
     membership.authz = projects.authz = run.authz
     feed = RealtimeFeed(relay_engine, run.db)
     feed.bus = bus
-    readers: list[Reader] = [membership, projects, feed]
+    mail = MailSender(relay_engine, run.db)
+    mail.runtime = run
+    readers: list[Reader] = [
+        membership,
+        projects,
+        feed,
+        mail,
+        AuditWriter(relay_engine, run.db),
+    ]
+    assert {r.name for r in readers} == set(READERS)  # noqa: S101
 
     if argv[:1] == ["replay"]:
         reader = next(r for r in readers if r.name == argv[1])
@@ -80,6 +99,16 @@ async def main(argv: list[str]) -> None:
 
     async def clean() -> int:
         await clean_up(relay_engine)
+        await operator_view.forget_old(run.db)
+        return 0
+
+    async def check_audit_log() -> int:
+        if await audit_log.check_is_due(relay_engine):
+            await audit_log.check(relay_engine)
+        return 0
+
+    async def check_domains() -> int:
+        await recheck_domains(run.db, await operator_view.domains_due(relay_engine))
         return 0
 
     log.info("background started")
@@ -98,7 +127,15 @@ async def main(argv: list[str]) -> None:
         asyncio.create_task(_forever(r.name, r.run_once, idle=READER_IDLE, wake=wakes[r.name]))
         for r in readers
     ]
-    tasks.append(asyncio.create_task(_forever("clean up", clean, idle=3600)))
+    tasks += [
+        asyncio.create_task(_forever(name, job, idle=idle))
+        for name, job, idle in (
+            ("clean up", clean, 3600),
+            ("audit check", check_audit_log, 3600),
+            ("domain check", check_domains, 3600),
+            ("mail retry", mail.retry, 300),
+        )
+    ]
     stop = asyncio.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         asyncio.get_running_loop().add_signal_handler(sig, stop.set)

@@ -1,32 +1,68 @@
 """What other modules may use: who is asking, and whether they belong to the organization."""
 
+import asyncio
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Cookie, Depends
+from fastapi import Depends, Request, Response
 
-from core.identity import service
-from core.identity.service import OrgRole, User
+from core.identity import mails, sessions
+from core.identity.mails import MAIL_REQUESTED, Mail
+from core.identity.organizations import MEMBER_CHANGED, MEMBER_ENDED, ORG_CHANGED
+from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
+from core.kit.config import settings
+from core.kit.db import Module
 from core.kit.errors import Problem, not_found
+from core.kit.keys import keys
+from core.kit.limits import ORGANIZATION, PERSON
 from core.kit.logs import current_org
-from core.kit.runtime import Run
+from core.kit.runtime import Run, Runtime
 
-SESSION_COOKIE = "session"
+__all__ = [
+    "MAIL_REQUESTED", "CurrentUser", "InOrg", "Mail", "OrgContext", "Recently", "Session",
+    "ends_access", "find_mail", "names", "org_for_access",
+]  # fmt: skip
+
+
+def access_cookie() -> str:
+    # Browsers accept a __Host- cookie only over https, from this exact host
+    return "__Host-access" if settings().secure_cookies else "access"
 
 
 def _sign_in_required() -> Problem:
     return Problem(401, "sign_in_required", "Sign in to continue")
 
 
-async def _user(run: Run, session: Annotated[str | None, Cookie()] = None) -> User:
-    user = await service.user_for_session(run.db, session) if session else None
-    if user is None:
+async def _session(request: Request, response: Response, run: Run) -> SignedIn:
+    token = request.cookies.get(access_cookie())
+    found = await sessions.who(run.db, token) if token else None
+    if found is None:
         raise _sign_in_required()
-    return user
+    left = await run.limits.hit(PERSON, str(found.user.id))
+    response.headers.update(left.headers)
+    return found
+
+
+Session = Annotated[SignedIn, Depends(_session)]
+
+
+async def _user(session: Session) -> User:
+    return session.user
 
 
 CurrentUser = Annotated[User, Depends(_user)]
+
+
+async def _recently(session: Session) -> SignedIn:
+    if not session.recent:
+        raise Problem(403, "confirm_sign_in", "Confirm it is you to continue")
+    return session
+
+
+# For sensitive changes: the person proved who they are in the last 10 minutes
+Recently = Annotated[SignedIn, Depends(_recently)]
 
 
 @dataclass(frozen=True)
@@ -36,22 +72,77 @@ class OrgContext:
     role: OrgRole
 
 
-async def _org(
-    org_id: UUID, run: Run, session: Annotated[str | None, Cookie()] = None
-) -> OrgContext:
-    found = await service.member_for_session(run.db, session, org_id) if session else None
-    if found is None:
+_NEEDS: dict[Need, str] = {
+    "held": "We are still checking this organization",
+    "locked": "An administrator must let you back in after your account was reset",
+    "second_factor": "This organization asks for a second factor",
+    "sign_in_again": "This organization asks you to sign in again",
+}
+
+
+async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> OrgContext:
+
+    token = request.cookies.get(access_cookie())
+    read = keys().read_access_token(token) if token else None
+    entry = await sessions.enter(run.db, read[1], org_id) if read else None
+    if entry is None:
         raise _sign_in_required()
-    user_id, role = found
-    if role is None:
+    if entry.role is None:
+        # Counted too, so guessing organizations is as limited as anything else
+        await run.limits.hit(PERSON, str(entry.user_id))
         raise not_found()
+    left, _ = await asyncio.gather(
+        run.limits.hit(PERSON, str(entry.user_id)), run.limits.hit(ORGANIZATION, str(org_id))
+    )
+    response.headers.update(left.headers)
+    if entry.need:
+        raise Problem(403, entry.need, _NEEDS[entry.need])
     current_org.set(org_id)
-    return OrgContext(org_id, user_id, role)
+    return OrgContext(org_id, entry.user_id, entry.role)
 
 
 InOrg = Annotated[OrgContext, Depends(_org)]
 
 
-async def org_for_session(run: Run, token: str, org_id: UUID) -> OrgContext | None:
-    found = await service.member_for_session(run.db, token, org_id)
-    return OrgContext(org_id, found[0], found[1]) if found and found[1] else None
+async def org_for_access(
+    run: Runtime, org_id: UUID, *, access: str | None, session_id: UUID | None
+) -> tuple[UUID, OrgContext | None] | None:
+    """For Realtime: the session, and the organization if it may be entered now.
+
+    An access token opens the first time. After that the session's id is enough, because only
+    Realtime can ask, and the token runs out while a screen stays open.
+    """
+
+    if session_id is None:
+        read = keys().read_access_token(access or "")
+        if read is None:
+            return None
+        session_id = read[1]
+    entry = await sessions.enter(run.db, session_id, org_id)
+    if entry is None:
+        return None
+    if entry.role is None or entry.need:
+        return session_id, None
+    return session_id, OrgContext(org_id, entry.user_id, entry.role)
+
+
+# Events after which someone may have lost access to a screen that is open
+ends_access = frozenset(
+    {SESSION_ENDED.name, MEMBER_CHANGED.name, MEMBER_ENDED.name, ORG_CHANGED.name}
+)
+
+
+async def find_mail(run: Runtime, mail_id: UUID) -> Mail | None:
+    return await mails.find(run.db, mail_id)
+
+
+async def names(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, str]:
+    """Names of people who are or were in the organization."""
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        rows = await tx.all(
+            "SELECT u.id, u.name FROM identity.membership m"
+            " JOIN identity.user_account u ON u.id = m.user_id"
+            " WHERE m.org_id = :org AND u.id = ANY(:ids)",
+            org=org_id, ids=list(ids),
+        )  # fmt: skip
+    return {r.id: r.name for r in rows}

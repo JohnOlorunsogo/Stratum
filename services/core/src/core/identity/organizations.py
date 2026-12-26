@@ -1,0 +1,441 @@
+"""Organizations, who belongs to them, and in which role."""
+
+from datetime import datetime
+from typing import Literal
+from uuid import UUID, uuid7
+
+from pydantic import BaseModel
+from sqlalchemy import text
+
+from core.identity import accounts, flows, mails
+from core.identity.lists import words
+from core.identity.sessions import Need, OrgRole, SignedIn, need_of
+from core.kit import audit, events
+from core.kit.authz import Authz, Grant
+from core.kit.caller import current_caller
+from core.kit.db import Database, Module, Tx
+from core.kit.errors import Problem, not_found
+from core.kit.events import Envelope, EventData, Reader
+
+Extra = Literal["finance", "billing", "auditor"]
+HoldReason = Literal["disposable_email", "many_from_person", "many_from_network"]
+
+ORG_CREATED = events.define("identity.organization.created", "identity.events", EventData)
+ORG_CHANGED = events.define("identity.organization.changed", "identity.events", EventData)
+MEMBER_ADDED = events.define("identity.membership.added", "identity.events", EventData)
+MEMBER_CHANGED = events.define("identity.membership.changed", "identity.events", EventData)
+MEMBER_ENDED = events.define("identity.membership.ended", "identity.events", EventData)
+
+# Addresses made to be thrown away. A short list of the best known; a new one only means that
+# nobody looks at the organization first.
+_DISPOSABLE = words("disposable_domains.txt")
+_PER_PERSON, _PER_NETWORK = 3, 5  # in 24 hours
+
+
+class Organization(BaseModel):
+    id: UUID
+    name: str
+    role: OrgRole
+    extras: list[Extra]
+    need: Need | None = None
+
+
+class OrganizationDetail(BaseModel):
+    id: UUID
+    name: str
+    require_second_factor: bool
+    max_session_secs: int | None
+    version: int
+
+
+class Member(BaseModel):
+    user_id: UUID
+    name: str
+    role: OrgRole
+
+
+class MemberDetail(Member):
+    email: str
+    extras: list[Extra]
+    strong: bool
+    locked: bool
+    joined_at: datetime
+    version: int
+
+
+def org_of(tx: Tx) -> UUID:
+    assert tx.org_id is not None  # noqa: S101
+    return tx.org_id
+
+
+# --- organizations ----------------------------------------------------------
+
+
+async def of_person(db: Database, signed_in: SignedIn) -> list[Organization]:
+    async with db.transaction(Module.IDENTITY, org_id=None, user_id=signed_in.user.id) as tx:
+        rows = await tx.all(
+            "SELECT o.id, o.name, o.status, m.role, m.extras, m.locked_at, o.require_second_factor,"
+            "       o.max_session_secs"
+            " FROM identity.membership m JOIN identity.organization o ON o.id = m.org_id"
+            " WHERE m.user_id = :user AND m.ended_at IS NULL AND o.status IN ('active', 'held')"
+            " ORDER BY o.name, o.id",
+            user=signed_in.user.id,
+        )
+    return [
+        Organization(
+            id=r.id, name=r.name, role=r.role, extras=r.extras,
+            need=need_of(
+                status=r.status, locked=r.locked_at is not None, strong=signed_in.strong,
+                confirmed_at=signed_in.confirmed_at, max_session_secs=r.max_session_secs,
+                require_second_factor=r.require_second_factor,
+            ),
+        )
+        for r in rows
+    ]  # fmt: skip
+
+
+async def _why_hold(tx: Tx, owner: UUID) -> HoldReason | None:
+    domain = (await accounts.email_of(tx, owner)).rpartition("@")[2]
+    if domain in _DISPOSABLE:
+        return "disposable_email"
+    # Counted by a function that sees every organization but returns only numbers
+    counts = await tx.one(
+        "SELECT * FROM identity.recent_organizations(:owner, :network)",
+        owner=owner, network=current_caller.get().network,
+    )  # fmt: skip
+    assert counts is not None  # noqa: S101
+    if counts.by_person >= _PER_PERSON:
+        return "many_from_person"
+    if counts.by_network >= _PER_NETWORK:
+        return "many_from_network"
+    return None
+
+
+async def create(
+    db: Database, authz: Authz, *, name: str, owner: UUID, check: bool = True
+) -> Organization:
+    org_id = uuid7()
+    async with db.transaction(Module.IDENTITY, org_id=org_id, user_id=owner) as tx:
+        # One at a time for each person, so the count below is right
+        await tx.run("SELECT FROM identity.user_account WHERE id = :id FOR UPDATE", id=owner)
+        hold = await _why_hold(tx, owner) if check else None
+        await tx.run(
+            "INSERT INTO identity.organization"
+            " (id, name, status, held_reason, created_by, created_from)"
+            " VALUES (:id, :name, :status, :reason, :owner, :network)",
+            id=org_id, name=name, status="held" if hold else "active", reason=hold, owner=owner,
+            network=current_caller.get().network if check else None,
+        )  # fmt: skip
+        await events.emit(tx, ORG_CREATED, subject=org_id, key=org_id, data=EventData(version=1))
+        await audit.record(
+            tx, "organization.created", target=org_id, kind="organization", held=hold
+        )
+        # Someone must be able to read the audit log from the first day
+        await add_member(tx, authz, owner, "owner", ["auditor"])
+    return Organization(
+        id=org_id, name=name, role="owner", extras=["auditor"], need="held" if hold else None
+    )
+
+
+async def detail(tx: Tx) -> OrganizationDetail:
+    row = await tx.one(
+        "SELECT id, name, require_second_factor, max_session_secs, version"
+        " FROM identity.organization WHERE id = :org",
+        org=org_of(tx),
+    )
+    if row is None:
+        raise not_found()
+    return OrganizationDetail.model_validate(row, from_attributes=True)
+
+
+async def change(tx: Tx, version: int, values: dict[str, object]) -> OrganizationDetail | None:
+    """None when someone else changed it first."""
+    await _one_change_at_a_time(tx)
+    now = await detail(tx)
+    if now.version != version:
+        return None
+    changed = sorted(k for k, v in values.items() if getattr(now, k) != v)
+    if not changed:
+        return now
+    after = now.model_copy(update={**values, "version": version + 1})
+    await tx.run(
+        "UPDATE identity.organization SET name = :name, version = :version,"
+        " require_second_factor = :strong, max_session_secs = :longest WHERE id = :org",
+        name=after.name, version=after.version, strong=after.require_second_factor,
+        longest=after.max_session_secs, org=org_of(tx),
+    )  # fmt: skip
+    await events.emit(
+        tx, ORG_CHANGED, subject=org_of(tx), key=org_of(tx),
+        data=EventData(version=after.version, changed=changed),
+    )  # fmt: skip
+    facts = {k: str(getattr(after, k)).lower() for k in changed if k != "name"}
+    await audit.record(
+        tx, "organization.changed", target=org_of(tx), kind="organization",
+        changed=",".join(changed), **facts,
+    )  # fmt: skip
+    return after
+
+
+async def _one_change_at_a_time(tx: Tx) -> None:
+    await tx.run("SELECT FROM identity.organization WHERE id = :org FOR UPDATE", org=org_of(tx))
+
+
+# --- members ----------------------------------------------------------------
+
+
+async def members(tx: Tx) -> list[Member]:
+    rows = await tx.all(
+        "SELECT m.user_id, u.name, m.role FROM identity.membership m"
+        " JOIN identity.user_account u ON u.id = m.user_id"
+        " WHERE m.org_id = :org AND m.ended_at IS NULL ORDER BY u.name, u.id LIMIT 500",
+        org=org_of(tx),
+    )
+    return [Member.model_validate(r, from_attributes=True) for r in rows]
+
+
+_DETAIL = (
+    "SELECT m.user_id, u.name, u.email, m.role, m.extras, m.version, m.created_at AS joined_at,"
+    " m.locked_at IS NOT NULL AS locked,"
+    " EXISTS (SELECT FROM identity.credential c WHERE c.user_id = u.id"
+    "         AND c.kind IN ('totp', 'passkey')) AS strong"
+    " FROM identity.membership m JOIN identity.user_account u ON u.id = m.user_id"
+    " WHERE m.org_id = :org AND m.ended_at IS NULL"
+)
+
+
+async def people(tx: Tx, after: tuple[str, UUID] | None, limit: int) -> list[MemberDetail]:
+    """With emails and security details, for administrators."""
+    rows = await tx.all(
+        _DETAIL + " AND (u.name, u.id) > (:name, CAST(:id AS uuid)) ORDER BY u.name, u.id LIMIT :n",
+        org=org_of(tx), name=after[0] if after else "", id=after[1] if after else UUID(int=0),
+        n=limit,
+    )  # fmt: skip
+    return [MemberDetail.model_validate(r, from_attributes=True) for r in rows]
+
+
+async def person(tx: Tx, user_id: UUID) -> MemberDetail:
+    row = await tx.one(_DETAIL + " AND m.user_id = :user", org=org_of(tx), user=user_id)
+    if row is None:
+        raise not_found()
+    return MemberDetail.model_validate(row, from_attributes=True)
+
+
+async def add_member(
+    tx: Tx, authz: Authz, user_id: UUID, role: OrgRole, extras: list[Extra], how: str = "created"
+) -> None:
+    org_id = org_of(tx)
+    version = await tx.value(
+        "INSERT INTO identity.membership (org_id, user_id, role, extras)"
+        " VALUES (:org, :user, :role, :extras) ON CONFLICT (org_id, user_id) DO UPDATE"
+        " SET role = excluded.role, extras = excluded.extras, ended_at = NULL, locked_at = NULL,"
+        "     created_at = now(), version = membership.version + 1"
+        " WHERE membership.ended_at IS NOT NULL RETURNING version",
+        org=org_id, user=user_id, role=role, extras=extras,
+    )  # fmt: skip
+    if version is None:
+        return  # Already a member: joining again must not change their role
+    await events.emit(
+        tx, MEMBER_ADDED, subject=user_id, key=org_id, data=EventData(version=version)
+    )
+    await audit.record(tx, "member.added", target=user_id, role=role, how=how)
+    _write_after_commit(tx, authz, user_id, role, extras)
+
+
+async def change_member(
+    tx: Tx, authz: Authz, by: OrgRole, user_id: UUID, version: int,
+    role: OrgRole | None, extras: list[Extra] | None,
+) -> MemberDetail | None:  # fmt: skip
+    """None when someone else changed it first."""
+    await _one_change_at_a_time(tx)
+    now = await person(tx, user_id)
+    if now.version != version:
+        return None
+    role = role or now.role
+    extras = sorted(set(now.extras if extras is None else extras))
+    if role == now.role and extras == sorted(now.extras):
+        return now
+    if "owner" in (role, now.role) and role != now.role:
+        _only_owners(by)
+    if now.role == "owner" and role != "owner":
+        await _not_the_last_owner(tx, user_id)
+    if "guest" in (role, now.role) and role != now.role:
+        raise Problem(422, "guest_role", "Guests are invited to a project, not given a role here")
+    await tx.run(
+        "UPDATE identity.membership SET role = :role, extras = :extras, version = version + 1"
+        " WHERE org_id = :org AND user_id = :user",
+        role=role, extras=extras, org=org_of(tx), user=user_id,
+    )  # fmt: skip
+    await events.emit(
+        tx, MEMBER_CHANGED, subject=user_id, key=org_of(tx),
+        data=EventData(version=version + 1, changed=["role", "extras"]),
+    )  # fmt: skip
+    await audit.record(
+        tx, "member.changed", target=user_id, role_before=now.role, role=role,
+        extras_before=",".join(sorted(now.extras)), extras=",".join(extras),
+    )  # fmt: skip
+    _write_after_commit(tx, authz, user_id, role, extras)
+    return await person(tx, user_id)
+
+
+def _only_owners(by: OrgRole) -> None:
+    if by != "owner":
+        raise Problem(403, "owners_only", "Only an owner can do that")
+
+
+async def _not_the_last_owner(tx: Tx, user_id: UUID) -> None:
+    """Call with the organization locked, so two owners cannot leave at the same moment."""
+    others = await tx.value(
+        "SELECT count(*) FROM identity.membership WHERE org_id = :org AND role = 'owner'"
+        " AND ended_at IS NULL AND user_id <> :user",
+        org=org_of(tx), user=user_id,
+    )  # fmt: skip
+    if not others:
+        raise Problem(409, "last_owner", "An organization needs an owner. Make someone else one"
+                      " first")  # fmt: skip
+
+
+async def remove_member(tx: Tx, authz: Authz, by: OrgRole, user_id: UUID) -> None:
+    await _one_change_at_a_time(tx)
+    now = await person(tx, user_id)
+    if now.role == "owner":
+        if user_id != tx.user_id:
+            _only_owners(by)
+        await _not_the_last_owner(tx, user_id)
+    version = await tx.value(
+        "UPDATE identity.membership SET ended_at = now(), version = version + 1"
+        " WHERE org_id = :org AND user_id = :user RETURNING version",
+        org=org_of(tx), user=user_id,
+    )  # fmt: skip
+    await events.emit(
+        tx, MEMBER_ENDED, subject=user_id, key=org_of(tx), data=EventData(version=version)
+    )
+    await audit.record(
+        tx, "member.removed", target=user_id, role=now.role,
+        how="left" if user_id == tx.user_id else "removed",
+    )  # fmt: skip
+    _write_after_commit(tx, authz, user_id, None, [])
+
+
+async def transfer(tx: Tx, authz: Authz, to: UUID) -> None:
+    """The caller is an owner. They become an administrator, and `to` becomes an owner."""
+    assert tx.user_id is not None  # noqa: S101
+    await _one_change_at_a_time(tx)
+    me, them = await person(tx, tx.user_id), await person(tx, to)
+    if me.role != "owner":
+        raise Problem(403, "owners_only", "Only an owner can do that")
+    if to == tx.user_id or them.role == "guest" or them.locked:
+        raise Problem(422, "cannot_own", "Choose another member of the organization")
+    for who, role in ((them, "owner"), (me, "administrator")):
+        await tx.run(
+            "UPDATE identity.membership SET role = :role, version = version + 1"
+            " WHERE org_id = :org AND user_id = :user",
+            role=role, org=org_of(tx), user=who.user_id,
+        )  # fmt: skip
+        await events.emit(
+            tx, MEMBER_CHANGED, subject=who.user_id, key=org_of(tx),
+            data=EventData(version=who.version + 1, changed=["role"]),
+        )  # fmt: skip
+        _write_after_commit(tx, authz, who.user_id, role, who.extras)
+    await audit.record(tx, "ownership.transferred", target=to)
+
+
+# --- lost access ------------------------------------------------------------
+
+
+async def start_reset(tx: Tx, by: OrgRole | None, user_id: UUID) -> None:
+    """`by` is None when the operator starts it. The person must still confirm by email."""
+    them = await person(tx, user_id)
+    if by is not None:
+        if user_id == tx.user_id:
+            raise Problem(422, "own_reset", "Someone else has to start a reset for you")
+        if them.role == "owner":
+            _only_owners(by)
+    if them.locked:
+        raise Problem(409, "locked", "Unlock this person first")
+    await flows.cancel(tx, "enrol", user_id)
+    flow = await flows.begin(
+        tx, "enrol", user_id=user_id, lasts=flows.LONG,
+        purpose="reset", email=them.email, org=str(org_of(tx)),
+    )  # fmt: skip
+    name = (await detail(tx)).name
+    await mails.queue(tx, "account_reset", them.email, flow=str(flow.id), org=name)
+    await audit.record(tx, "account.reset_started", target=user_id)
+
+
+async def finish_reset(tx: Tx, user_id: UUID, approved_by: UUID) -> None:
+    """Every old way in is gone. Other organizations did not approve this, so they stay closed
+    until one of their own administrators does."""
+    rows = await tx.all(
+        "SELECT org_id FROM identity.membership WHERE user_id = :user AND ended_at IS NULL",
+        user=user_id,
+    )
+    if approved_by not in {r.org_id for r in rows}:
+        raise flows.expired()  # They were removed after the reset was started
+    for row in rows:
+        async with tx.within(row.org_id):
+            lock = row.org_id != approved_by
+            await tx.run(
+                "UPDATE identity.membership SET version = version + 1,"
+                " locked_at = CASE WHEN :lock THEN now() END WHERE org_id = :org AND user_id = :u",
+                lock=lock, org=row.org_id, u=user_id,
+            )  # fmt: skip
+            await audit.record(tx, "account.reset", target=user_id, locked="yes" if lock else "no")
+
+
+async def unlock(tx: Tx, by: OrgRole, user_id: UUID) -> MemberDetail:
+    them = await person(tx, user_id)
+    if them.role == "owner":
+        _only_owners(by)
+    if user_id == tx.user_id or not them.locked:
+        raise Problem(409, "not_locked", "This person is not locked")
+    await tx.run(
+        "UPDATE identity.membership SET locked_at = NULL, version = version + 1"
+        " WHERE org_id = :org AND user_id = :user",
+        org=org_of(tx), user=user_id,
+    )  # fmt: skip
+    await audit.record(tx, "member.unlocked", target=user_id)
+    return await person(tx, user_id)
+
+
+# --- grants in the permission engine ----------------------------------------
+
+
+def _grants(org_id: UUID, user_id: UUID, role: str, extras: list[Extra]) -> list[Grant]:
+    return [Grant(f"user:{user_id}", r, f"organization:{org_id}") for r in (role, *extras)]
+
+
+def _write_after_commit(
+    tx: Tx, authz: Authz, user_id: UUID, role: str | None, extras: list[Extra]
+) -> None:
+    org_id = org_of(tx)
+    wanted = _grants(org_id, user_id, role, extras) if role else []
+    tx.after_commit(lambda: _write_grants(authz, org_id, user_id, wanted))
+
+
+async def _write_grants(authz: Authz, org_id: UUID, user_id: UUID, wanted: list[Grant]) -> None:
+    await authz.replace_grants(f"organization:{org_id}", wanted, user=f"user:{user_id}")
+
+
+class MembershipGrants(Reader):
+    """Keeps the permission engine equal to the membership table, whatever happened before."""
+
+    name = "identity.membership_grants"
+    topics = ("identity.events",)
+    module = Module.IDENTITY
+    authz: Authz
+
+    async def handle(self, tx: Tx, event: Envelope) -> None:
+        if event.type not in (MEMBER_ADDED.name, MEMBER_CHANGED.name, MEMBER_ENDED.name):
+            return
+        user_id = UUID(event.subject)
+        row = (
+            await tx.conn.execute(
+                text(
+                    "SELECT role, extras FROM identity.membership"
+                    " WHERE org_id = :org AND user_id = :user AND ended_at IS NULL"
+                ),
+                {"org": event.orgid, "user": user_id},
+            )
+        ).one_or_none()
+        wanted = _grants(event.orgid, user_id, row.role, list(row.extras)) if row else []
+        await _write_grants(self.authz, event.orgid, user_id, wanted)

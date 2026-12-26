@@ -1,0 +1,171 @@
+"""Emails that identity asks for. The notification module sends them.
+
+`queue` stores what a mail needs in the same transaction as the change. `render` turns it into
+words when it is sent, and works out the link then, so no working link is ever stored.
+"""
+
+import json
+from collections.abc import Callable
+from html import escape
+from typing import Any, Literal
+from uuid import UUID, uuid7
+
+from pydantic import BaseModel
+from sqlalchemy import text
+
+from core.kit import events
+from core.kit.config import settings
+from core.kit.db import Database, Module, Tx
+from core.kit.events import NO_ORG, EventData
+from core.kit.keys import keys
+
+MAIL_REQUESTED = events.define("identity.mail.requested", "identity.events", EventData)
+
+Kind = Literal[
+    "sign_up",
+    "already_registered",
+    "recover",
+    "account_reset",
+    "invitation",
+    "new_device",
+    "refresh_reused",
+    "methods_changed",
+    "organization_approved",
+    "join_approved",
+    "domain_failing",
+]
+
+
+class Mail(BaseModel):
+    kind: str
+    to: str
+    subject: str
+    text: str
+    html: str
+
+
+async def queue(tx: Tx, kind: Kind, to: str, **params: str) -> None:
+    mail_id = uuid7()
+    await tx.conn.execute(
+        text(
+            "INSERT INTO identity.mail (id, kind, recipient, params)"
+            " VALUES (:id, :kind, :to, CAST(:params AS jsonb))"
+        ),
+        {"id": mail_id, "kind": kind, "to": to, "params": json.dumps(params)},
+    )
+    await events.emit(
+        tx, MAIL_REQUESTED, subject=mail_id, key=tx.org_id or NO_ORG, data=EventData(version=1)
+    )
+
+
+async def find(db: Database, mail_id: UUID) -> Mail | None:
+    async with db.transaction(Module.IDENTITY, org_id=None) as tx:
+        row = await tx.one(
+            "SELECT kind, recipient, params FROM identity.mail WHERE id = :id", id=mail_id
+        )
+    return render(row.kind, row.recipient, row.params) if row else None
+
+
+def link(path: str, purpose: str, *ids: UUID) -> str:
+    # After the #, so the token stays out of server logs and is not passed on to other sites
+    return f"{settings().web_url}{path}#{keys().link(purpose, *ids)}"
+
+
+Words = tuple[str, list[str], tuple[str, str] | None]
+SECURITY = "/account"
+
+
+def _not_you(p: dict[str, Any]) -> str:
+    return "If this was not you, end that session and change how you sign in."
+
+
+_WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
+    "sign_up": lambda p: (
+        "Finish creating your Stratum account",
+        ["Confirm this email address to finish creating your account.",
+         "The link works once, for 24 hours. If you did not ask for it, ignore this email."],
+        ("Confirm email", link("/start", "flow/enrol", UUID(p["flow"]))),
+    ),
+    "already_registered": lambda p: (
+        "You already have a Stratum account",
+        ["Someone, probably you, tried to create an account with this email address.",
+         "You already have one, so you can sign in. If you did not ask, ignore this email."],
+        ("Sign in", f"{settings().web_url}/sign-in"),
+    ),
+    "recover": lambda p: (
+        "Get back into your Stratum account",
+        ["Use this link to set up a new way to sign in. You also need a code from your"
+         " authenticator app, or one of your recovery codes.",
+         "The link works once, for 1 hour. If you did not ask for it, ignore this email."],
+        ("Continue", link("/recover", "flow/recover", UUID(p["flow"]))),
+    ),
+    "account_reset": lambda p: (
+        "Set up your Stratum sign-in again",
+        [f"An administrator of {p['org']} started a reset of your sign-in.",
+         "Continuing removes every way you sign in today and ends all your sessions. Then you"
+         " set up a new one.",
+         "The link works once, for 24 hours. If you did not ask for a reset, do not use it, and"
+         " tell your administrator."],
+        ("Set up sign-in", link("/start", "flow/enrol", UUID(p["flow"]))),
+    ),
+    "invitation": lambda p: (
+        f"{p['by']} invited you to {p['org']} on Stratum",
+        [f"{p['by']} invited you to join {p['org']}.",
+         "The invitation is for this email address and works for 7 days."],
+        ("Join", link("/invitation", "invitation", UUID(p["org_id"]), UUID(p["invitation"]))),
+    ),
+    "new_device": lambda p: (
+        "New sign-in to your Stratum account",
+        [f"Your account was used to sign in on a new device: {p['device']}, at {p['at']} UTC.",
+         _not_you(p)],
+        ("Check your sessions", settings().web_url + SECURITY),
+    ),
+    "refresh_reused": lambda p: (
+        "We ended a session on your Stratum account",
+        [f"The session on {p['device']} was used from two places at once. That can mean someone"
+         " copied it, so we ended it.",
+         "Sign in again to continue. If you see sessions you do not know, end them."],
+        ("Check your sessions", settings().web_url + SECURITY),
+    ),
+    "methods_changed": lambda p: (
+        f"{p['what']} on your Stratum account",
+        [f"{p['what']} on your account at {p['at']} UTC, from {p['device']}.", _not_you(p)],
+        ("Check your sign-in methods", settings().web_url + SECURITY),
+    ),
+    "organization_approved": lambda p: (
+        f"{p['org']} is ready on Stratum",
+        [f"We finished checking {p['org']}. You can start using it now."],
+        ("Open Stratum", settings().web_url),
+    ),
+    "join_approved": lambda p: (
+        f"You can now open {p['org']} on Stratum",
+        [f"An administrator approved your request to join {p['org']}."],
+        ("Open Stratum", settings().web_url),
+    ),
+    "domain_failing": lambda p: (
+        f"We can no longer confirm that {p['org']} owns {p['domain']}",
+        [f"The DNS record that proves {p['org']} owns {p['domain']} is missing.",
+         "Put it back within 7 days. After that, people with this domain can no longer join by"
+         " themselves. Nobody loses access."],
+        ("Open domain settings", settings().web_url),
+    ),
+}  # fmt: skip
+
+
+def render(kind: Kind, to: str, params: dict[str, Any]) -> Mail:
+    subject, lines, button = _WORDS[kind](params)
+    subject = " ".join(subject.split())  # A line break here could add headers
+    body = "\n\n".join(lines)
+    html = "".join(f"<p>{escape(line)}</p>" for line in lines)
+    if button:
+        label, url = button
+        body += f"\n\n{label}: {url}"
+        html += (
+            f'<p><a href="{escape(url)}" style="display:inline-block;padding:10px 16px;'
+            f'background:#1f4e8c;color:#fff;text-decoration:none">{escape(label)}</a></p>'
+        )
+    page = (
+        '<!doctype html><html lang="en"><body style="font:16px/1.5 sans-serif;color:#22262b;'
+        f'max-width:34em;margin:24px auto;padding:0 16px">{html}</body></html>'
+    )
+    return Mail(kind=kind, to=to, subject=subject, text=body + "\n", html=page)

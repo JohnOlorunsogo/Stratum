@@ -8,22 +8,27 @@ from fastapi import Depends, Request
 from core.kit.authz import Authz
 from core.kit.config import settings
 from core.kit.db import Database
+from core.kit.limits import Limits
 
 
 @dataclass
 class Runtime:
     db: Database
     authz: Authz
+    limits: Limits
 
     @classmethod
     async def start(cls) -> Runtime:
         s = settings()
-        runtime = cls(Database(s.database_url), Authz(s.openfga_url, s.openfga_store))
+        runtime = cls(
+            Database(s.database_url), Authz(s.openfga_url, s.openfga_store), Limits(s.valkey_url)
+        )
         await runtime.authz.start()
         return runtime
 
     async def close(self) -> None:
         await self.authz.close()
+        await self.limits.close()
         await self.db.close()
 
 

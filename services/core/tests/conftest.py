@@ -17,6 +17,7 @@ from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncEngine  # noqa: E402
+from valkey import Valkey  # noqa: E402
 
 from core.app import create_app  # noqa: E402
 from core.kit.config import settings  # noqa: E402
@@ -27,6 +28,9 @@ from tests.world import World  # noqa: E402
 @pytest.fixture(scope="session", autouse=True)
 def _migrated() -> None:
     command.upgrade(Config("alembic.ini"), "head")
+    # Attempts counted by an earlier run would refuse this one
+    with Valkey.from_url(settings().valkey_url) as valkey:
+        valkey.flushdb()
     # Readers start from the beginning, so events left by earlier runs would slow every test
     with create_engine(settings().owner_database_url).begin() as conn:
         conn.execute(

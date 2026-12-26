@@ -1,0 +1,238 @@
+"""A person's own account: how they sign in, where they are signed in, what they may join."""
+
+from contextlib import AbstractAsyncContextManager
+from uuid import UUID
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
+from core.identity import accounts, flows, joining, organizations, passkeys, passwords, totp
+from core.identity import sessions as session_service
+from core.identity.accounts import Methods, New
+from core.identity.auth_api import (
+    CODES,
+    AppSetup,
+    Code,
+    Credential,
+    Name,
+    PasskeyOffer,
+    Password,
+    Token,
+    Welcome,
+    new_passkey,
+    wrong_code,
+)
+from core.identity.browser import Here
+from core.identity.joining import Offer
+from core.identity.organizations import Organization
+from core.identity.public import Recently, Session
+from core.identity.sessions import SessionInfo, SignedIn, User
+from core.kit.api import Body
+from core.kit.db import Module, Tx
+from core.kit.errors import Problem, not_found
+from core.kit.keys import keys
+from core.kit.runtime import Run, Runtime
+
+router = APIRouter(prefix="/v1/me", tags=["account"])
+
+
+def acting(run: Runtime, me: SignedIn) -> AbstractAsyncContextManager[Tx]:
+    return run.db.transaction(Module.IDENTITY, org_id=None, user_id=me.user.id)
+
+
+class Me(BaseModel):
+    user: User
+    organizations: list[Organization]
+    offers: list[Offer]
+    # Signed in with two factors, and within the last 10 minutes
+    strong: bool
+    recent: bool
+
+
+class NewName(Body):
+    name: Name
+
+
+class AddPasskey(Body):
+    flow: Token
+    credential: Credential
+    name: str = Field(default="Passkey", min_length=1, max_length=100)
+
+
+class NewPassword(Body):
+    password: Password
+
+
+class AppCode(Body):
+    flow: Token
+    code: Code
+
+
+class OneCode(Body):
+    code: Code
+
+
+@router.get("", operation_id="getMe")
+async def get_me(me: Session, run: Run) -> Me:
+    async with acting(run, me) as tx:
+        offers = await joining.offers(tx)
+    return Me(
+        user=me.user, organizations=await organizations.of_person(run.db, me), offers=offers,
+        strong=me.strong, recent=me.recent,
+    )  # fmt: skip
+
+
+@router.patch("", operation_id="changeMyName")
+async def change_my_name(body: NewName, me: Session, run: Run) -> User:
+    """No version needed: only the person themself changes this, and the last one wins."""
+    async with acting(run, me) as tx:
+        await tx.run(
+            "UPDATE identity.user_account SET name = :name, version = version + 1 WHERE id = :id",
+            name=body.name, id=me.user.id,
+        )  # fmt: skip
+    return me.user.model_copy(update={"name": body.name})
+
+
+@router.post("/join/{org_id}", operation_id="joinOrganization")
+async def join(org_id: UUID, me: Session, run: Run) -> list[Offer]:
+    """Take up an invitation or join through the email domain. Returns what is still open."""
+    async with acting(run, me) as tx:
+        await joining.join(tx, run.authz, org_id)
+        return await joining.offers(tx)
+
+
+# --- ways to sign in --------------------------------------------------------
+
+
+@router.get("/methods", operation_id="listMethods")
+async def list_methods(me: Session, run: Run) -> Methods:
+    async with acting(run, me) as tx:
+        return await accounts.methods_of(tx, me.user.id)
+
+
+@router.delete("/methods/{method_id}", operation_id="removeMethod")
+async def remove_method(method_id: UUID, me: Recently, run: Run) -> Methods:
+    async with acting(run, me) as tx:
+        await accounts.remove_method(tx, me.user.id, method_id)
+        return await accounts.methods_of(tx, me.user.id)
+
+
+@router.post("/passkeys/options", operation_id="offerPasskey")
+async def offer_passkey(me: Recently, run: Run) -> PasskeyOffer:
+    async with acting(run, me) as tx:
+        flow, options = await passkeys.offer_new(
+            tx, email=me.user.email, name=me.user.name, account=me.user.id, user_id=me.user.id,
+            existing=await accounts.passkeys_of(tx, me.user.id),
+        )  # fmt: skip
+        return PasskeyOffer(flow=flows.handle(flow), options=options)
+
+
+@router.post("/passkeys", status_code=201, operation_id="addPasskey")
+async def add_passkey(body: AddPasskey, me: Recently, run: Run) -> Welcome:
+    async with acting(run, me) as tx:
+        new = await new_passkey(tx, body.flow, body.credential, me.user.id)
+        new.name = body.name
+        await accounts.add_method(tx, me.user.id, new)
+        # The new passkey was just used, with a check of the person: that is two factors
+        await session_service.confirm(tx, me.session_id, ["passkey"], strong=True)
+        await accounts.announce_change(tx, me.user.id, "method.added", "passkey")
+        return Welcome(recovery_codes=await _first_codes(tx, me.user.id))
+
+
+async def _first_codes(tx: Tx, user_id: UUID) -> list[str]:
+    """New codes only for someone who never had any, so the ones they keep go on working."""
+    had = await tx.value(
+        "SELECT EXISTS (SELECT FROM identity.recovery_code WHERE user_id = :user)", user=user_id
+    )
+    return [] if had else await accounts.new_recovery_codes(tx, user_id)
+
+
+@router.put("/password", status_code=204, operation_id="setPassword")
+async def set_password(body: NewPassword, me: Recently, run: Run) -> None:
+    passwords.check(body.password, email=me.user.email, name=me.user.name)
+    made = await passwords.make(body.password)
+    async with acting(run, me) as tx:
+        methods = await accounts.methods_of(tx, me.user.id)
+        if not any(m.kind == "totp" for m in methods.items):
+            raise Problem(409, "app_first", "Set up an authenticator app before a password")
+        await accounts.add_method(tx, me.user.id, New("password", secret_hash=made))
+        await session_service.end_all(tx, me.user.id, "changed", keep=me.session_id)
+        await accounts.announce_change(tx, me.user.id, "method.added", "password")
+
+
+@router.post("/app", operation_id="offerApp")
+async def offer_app(me: Recently, run: Run) -> AppSetup:
+    secret = totp.new_secret()
+    async with acting(run, me) as tx:
+        flow = await flows.begin(tx, "totp", user_id=me.user.id)
+        flow.data["secret"] = keys().seal("totp", secret, flow.id).hex()
+        await flows.keep(tx, flow)
+    return AppSetup(
+        secret=totp.readable(secret), flow=flows.handle(flow),
+        picture=totp.picture(totp.uri(secret, me.user.email)),
+    )  # fmt: skip
+
+
+@router.post("/app/confirm", operation_id="addApp")
+async def add_app(body: AppCode, me: Recently, run: Run) -> Welcome:
+    async with acting(run, me) as tx:
+        flow = await flows.resume(tx, "totp", body.flow)
+        if flow.user_id != me.user.id:
+            raise flows.expired()
+        secret = keys().unseal("totp", bytes.fromhex(flow.data["secret"]), flow.id)
+        step = totp.matching_step(secret, totp.plain(body.code), None)
+        if step is not None:
+            await flows.finish(tx, flow)
+            await accounts.add_method(
+                tx, me.user.id, New("totp", totp_secret=secret, totp_step=step)
+            )
+            await session_service.confirm(tx, me.session_id, ["totp"], strong=True)
+            await accounts.announce_change(tx, me.user.id, "method.added", "totp")
+            return Welcome(recovery_codes=await _first_codes(tx, me.user.id))
+        await flows.fail(tx, flow)
+    raise wrong_code()
+
+
+@router.post("/second-factor", status_code=204, operation_id="addSecondFactor")
+async def add_second_factor(body: OneCode, me: Session, run: Run) -> None:
+    """For someone who signed in with Google or Microsoft and needs more to go on."""
+    await run.limits.hit(CODES, str(me.user.id))
+    async with acting(run, me) as tx:
+        used = await accounts.check_code(tx, me.user.id, body.code)
+        if used:
+            # Two factors only together with the sign-in this session began with
+            await session_service.confirm(tx, me.session_id, [used], strong=True)
+            return
+        await session_service.audit_everywhere(tx, me.user.id, "session.failed", method="code")
+    raise wrong_code()
+
+
+@router.post("/recovery-codes", operation_id="makeRecoveryCodes")
+async def make_recovery_codes(me: Recently, run: Run) -> Welcome:
+    """Replaces the old ones."""
+    async with acting(run, me) as tx:
+        codes = await accounts.new_recovery_codes(tx, me.user.id)
+        await accounts.announce_change(tx, me.user.id, "recovery_codes.created", "recovery_codes")
+        return Welcome(recovery_codes=codes)
+
+
+# --- sessions ---------------------------------------------------------------
+
+
+@router.get("/sessions", operation_id="listSessions")
+async def list_sessions(me: Session, run: Run) -> list[SessionInfo]:
+    return await session_service.of(run.db, me)
+
+
+@router.delete("/sessions/{session_id}", status_code=204, operation_id="endSession")
+async def end_session(session_id: UUID, me: Session, run: Run, here: Here) -> None:
+    if not await session_service.end(run.db, me.user.id, session_id, "ended_by_user"):
+        raise not_found()
+    if session_id == me.session_id:
+        here.clear()
+
+
+@router.post("/sessions/end-others", status_code=204, operation_id="endOtherSessions")
+async def end_other_sessions(me: Session, run: Run) -> None:
+    async with acting(run, me) as tx:
+        await session_service.end_all(tx, me.user.id, "ended_by_user", keep=me.session_id)

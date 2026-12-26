@@ -6,20 +6,34 @@ from uuid import UUID, uuid7
 
 import httpx
 from fastapi import FastAPI
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
-from core.identity import service as identity
-from core.identity.public import SESSION_COOKIE
+from core.identity import accounts, mails, organizations, passwords, sessions, totp
+from core.identity.accounts import New
+from core.identity.sessions import Method, OrgRole
+from core.kit.config import settings
 from core.kit.db import Module
+from core.kit.events import Relay
+from core.kit.keys import keys
 from core.kit.runtime import Runtime
 from core.work import service as work
 
-PASSWORD = "correct horse battery"
+PASSWORD = "violet kettle marches past nine"
+SECRET = b"twenty bytes exactly"
 
 
 @dataclass
 class Person:
     id: UUID
+    email: str
     http: httpx.AsyncClient
+
+    @property
+    def session_id(self) -> UUID:
+        read = keys().read_access_token(self.http.cookies["access"])
+        assert read
+        return read[1]
 
 
 @dataclass
@@ -28,6 +42,10 @@ class Org:
     owner: Person
     project: dict[str, Any] = field(default_factory=dict)
     task: dict[str, Any] = field(default_factory=dict)
+    member: Person = field(init=False)
+    invitation: UUID = field(init=False)
+    domain: UUID = field(init=False)
+    request: UUID = field(init=False)
 
     @property
     def path(self) -> str:
@@ -41,24 +59,63 @@ class World:
         self.a: Org
         self.b: Org
 
-    async def person(self, name: str) -> Person:
-        email = f"{name}-{uuid7()}@example.test"
-        user_id = await identity.create_user(self.run.db, email=email, name=name, password=PASSWORD)
-        http = httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=self.app, raise_app_exceptions=False),
+    def browser(self) -> httpx.AsyncClient:
+        """A new browser, at an address of its own so tests do not share attempt limits."""
+        raw = uuid7().bytes[-3:]
+        return httpx.AsyncClient(
+            transport=httpx.ASGITransport(
+                app=self.app,
+                raise_app_exceptions=False,
+                client=(f"10.{raw[0]}.{raw[1]}.{raw[2]}", 1),
+            ),
             base_url="http://core.test",
         )
-        done = await http.post("/v1/auth/dev-sign-in", json={"email": email, "password": PASSWORD})
-        assert done.status_code == 204, done.text
-        assert SESSION_COOKIE in http.cookies
-        return Person(user_id, http)
+
+    async def account(self, name: str = "Pat", domain: str = "example.test") -> tuple[UUID, str]:
+        """Someone with a password and an authenticator app."""
+        email = f"{name.lower()}-{uuid7()}@{domain}"
+        async with self.run.db.transaction(Module.IDENTITY, org_id=None) as tx:
+            user_id = await accounts.create(tx, email=email, name=name)
+            for new in (
+                New("password", secret_hash=await self._password()),
+                New("totp", totp_secret=SECRET),
+            ):
+                await accounts.add_method(tx, user_id, new)
+        return user_id, email
+
+    async def _password(self) -> str:
+        # Hashing is slow on purpose, so everyone shares one
+        self._hash = getattr(self, "_hash", None) or await passwords.make(PASSWORD)
+        return self._hash
+
+    async def signed_in(
+        self, user_id: UUID, email: str, methods: tuple[Method, ...] = ("password", "totp")
+    ) -> Person:
+        """A session made directly. The sign-in tests go through the API instead."""
+        async with self.run.db.transaction(Module.IDENTITY, org_id=None, user_id=user_id) as tx:
+            tokens = await sessions.start(
+                tx, user_id, list(methods), strong=len(methods) > 1, device=None
+            )
+        http = self.browser()
+        http.cookies.set("access", tokens.access, domain="core.test")
+        http.cookies.set("refresh", tokens.refresh, domain="core.test", path="/v1/auth/refresh")
+        return Person(user_id, email, http)
+
+    async def person(self, name: str = "Pat", domain: str = "example.test") -> Person:
+        return await self.signed_in(*await self.account(name, domain))
+
+    async def add(self, org: Org, person: Person, role: OrgRole = "member") -> None:
+        async with self.run.db.transaction(
+            Module.IDENTITY, org_id=org.id, user_id=org.owner.id
+        ) as tx:
+            await organizations.add_member(tx, self.run.authz, person.id, role, [])
 
     async def org(self, name: str) -> Org:
         owner = await self.person(f"{name}-owner")
-        org_id = await identity.create_organization(
-            self.run.db, self.run.authz, name=name, owner=owner.id
+        made = await organizations.create(
+            self.run.db, self.run.authz, name=name, owner=owner.id, check=False
         )
-        org = Org(org_id, owner)
+        org = Org(made.id, owner)
         r = await owner.http.post(f"{org.path}/projects", json={"name": "Website", "code": "WEB"})
         assert r.status_code == 201, r.text
         org.project = r.json()
@@ -67,18 +124,28 @@ class World:
         )
         assert r.status_code == 201, r.text
         org.task = r.json()
+        org.member = await self.join(org)
+        asking = await self.person("asking")
+        org.invitation, org.domain, org.request = uuid7(), uuid7(), uuid7()
+        async with self.run.db.transaction(Module.IDENTITY, org_id=org.id, user_id=owner.id) as tx:
+            await tx.run(
+                "INSERT INTO identity.invitation (id, org_id, email, role, invited_by, expires_at)"
+                " VALUES (:id, :org, :email, 'member', :by, now() + interval '7 days')",
+                id=org.invitation, org=org.id, email=f"{org.invitation}@example.test", by=owner.id,
+            )  # fmt: skip
+            await tx.run(
+                "INSERT INTO identity.domain (id, org_id, name) VALUES (:id, :org, :name)",
+                id=org.domain, org=org.id, name=f"{org.domain}.test",
+            )  # fmt: skip
+            await tx.run(
+                "INSERT INTO identity.join_request (id, org_id, user_id) VALUES (:id, :org, :who)",
+                id=org.request, org=org.id, who=asking.id,
+            )  # fmt: skip
         return org
 
-    async def join(self, org: Org, org_role: str = "member", project_role: str = "") -> Person:
+    async def join(self, org: Org, org_role: OrgRole = "member", project_role: str = "") -> Person:
         p = await self.person(project_role or org_role)
-        await identity.add_member(
-            self.run.db,
-            self.run.authz,
-            org_id=org.id,
-            actor=org.owner.id,
-            user_id=p.id,
-            role=org_role,  # type: ignore[arg-type]
-        )
+        await self.add(org, p, org_role)
         if project_role:
             async with self.run.db.transaction(
                 Module.WORK, org_id=org.id, user_id=org.owner.id
@@ -91,3 +158,57 @@ class World:
                     role=project_role,
                 )
         return p
+
+
+@dataclass
+class Letter:
+    kind: str
+    text: str
+
+    @property
+    def token(self) -> str:
+        return self.text.rpartition("#")[2].strip()
+
+
+async def letters(world: World, email: str) -> list[Letter]:
+    """What was written to this address, oldest first, as it would be sent."""
+    async with world.run.db.transaction(Module.IDENTITY, org_id=None) as tx:
+        rows = await tx.all(
+            "SELECT id FROM identity.mail WHERE recipient = :to ORDER BY id", to=email.lower()
+        )
+    found = [await mails.find(world.run.db, r.id) for r in rows]
+    return [Letter(m.kind, m.text) for m in found if m]
+
+
+async def newest(world: World, email: str, kind: str) -> Letter:
+    letter = (await letters(world, email))[-1]
+    assert letter.kind == kind, letter
+    return letter
+
+
+async def audited(world: World, org: Org) -> list[tuple[str, dict[str, Any]]]:
+    """What this organization's audit log will hold, once Background has caught up."""
+    relay = create_async_engine(settings().relay_database_url)
+    while await Relay(relay).run_once():
+        pass
+    async with relay.connect() as conn:
+        rows = await conn.execute(
+            text(
+                "SELECT envelope FROM events.event_log WHERE org_id = :o"
+                " AND topic = 'audit.events' ORDER BY position"
+            ),
+            {"o": org.id},
+        )
+        found = [r.envelope for r in rows]
+    await relay.dispose()
+    return [(e["data"]["action"], e) for e in found]
+
+
+def app_code() -> str:
+    """A code from the authenticator app everyone here has. Each works once, so tests that need
+    two for one person use `later`."""
+    return totp.code(SECRET, totp.now())
+
+
+def later_code() -> str:
+    return totp.code(SECRET, totp.now() + 1)

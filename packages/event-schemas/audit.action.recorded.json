@@ -1,0 +1,194 @@
+{
+  "description": "Published on audit.events",
+  "properties": {
+    "actorid": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Actorid"
+    },
+    "cellid": {
+      "title": "Cellid",
+      "type": "integer"
+    },
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "session.started",
+            "session.failed",
+            "session.ended",
+            "method.added",
+            "method.removed",
+            "recovery_codes.created",
+            "account.reset_started",
+            "account.reset",
+            "organization.created",
+            "organization.changed",
+            "organization.approved",
+            "ownership.transferred",
+            "member.added",
+            "member.changed",
+            "member.removed",
+            "member.unlocked",
+            "invitation.sent",
+            "invitation.withdrawn",
+            "domain.added",
+            "domain.verified",
+            "domain.failed",
+            "domain.changed",
+            "domain.removed",
+            "join.requested",
+            "join.approved",
+            "join.refused",
+            "project.members_changed",
+            "audit.exported"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "changed": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Changed",
+          "type": "array"
+        },
+        "detail": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Detail",
+          "type": "object"
+        },
+        "device": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Device"
+        },
+        "ip": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ip"
+        },
+        "target_kind": {
+          "enum": [
+            "user",
+            "organization",
+            "invitation",
+            "domain",
+            "session",
+            "project"
+          ],
+          "title": "Target Kind",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "action",
+        "target_kind",
+        "ip",
+        "device",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json",
+      "default": "application/json",
+      "title": "Datacontenttype",
+      "type": "string"
+    },
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "orgid": {
+      "format": "uuid",
+      "title": "Orgid",
+      "type": "string"
+    },
+    "partitionkey": {
+      "title": "Partitionkey",
+      "type": "string"
+    },
+    "sequence": {
+      "title": "Sequence",
+      "type": "integer"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Specversion",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "time": {
+      "title": "Time",
+      "type": "string"
+    },
+    "traceparent": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Traceparent"
+    },
+    "type": {
+      "const": "audit.action.recorded"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "source",
+    "subject",
+    "time",
+    "partitionkey",
+    "sequence",
+    "orgid",
+    "cellid",
+    "actorid",
+    "data"
+  ],
+  "title": "audit.action.recorded",
+  "type": "object"
+}

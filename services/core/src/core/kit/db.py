@@ -5,13 +5,14 @@ another's tables; the organization feeds row security. Both use SET LOCAL semant
 connection cannot carry them into the next request.
 """
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
 from core.kit.logs import log
@@ -38,6 +39,32 @@ class Tx:
     def after_commit(self, action: Callable[[], Awaitable[None]]) -> None:
         """Run once the change is safe. Best effort: an event reader must reach the same result."""
         self._after.append(action)
+
+    # Short forms, so the SQL stands out
+    async def run(self, sql: str, **values: Any) -> int:
+        """Returns how many rows changed."""
+        return (await self.conn.execute(text(sql), values)).rowcount
+
+    async def one(self, sql: str, **values: Any) -> Row[Any] | None:
+        return (await self.conn.execute(text(sql), values)).one_or_none()
+
+    async def all(self, sql: str, **values: Any) -> Sequence[Row[Any]]:
+        return (await self.conn.execute(text(sql), values)).all()
+
+    async def value(self, sql: str, **values: Any) -> Any:
+        return await self.conn.scalar(text(sql), values)
+
+    @asynccontextmanager
+    async def within(self, org_id: UUID) -> AsyncIterator[None]:
+        """Act inside an organization for a moment, for a change that touches several."""
+        before = self.org_id
+        await self._set_org(org_id)
+        yield
+        await self._set_org(before)
+
+    async def _set_org(self, org_id: UUID | None) -> None:
+        self.org_id = org_id
+        await self.run("SELECT set_config('app.org_id', :org, true)", org=str(org_id or ""))
 
 
 def engine(url: str, *, pool_size: int = 10) -> AsyncEngine:

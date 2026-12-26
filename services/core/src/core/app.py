@@ -12,9 +12,11 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from core import realtime
 from core.identity import api as identity_api
 from core.kit import errors, logs, tracing
+from core.kit.caller import Caller, current_caller
 from core.kit.config import settings
 from core.kit.errors import problem_response
 from core.kit.runtime import Runtime
+from core.platform import api as platform_api
 from core.work import api as work_api
 
 
@@ -34,8 +36,11 @@ class Guard:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return await self._app(scope, receive, send)
+        sent = Headers(scope=scope)
+        client = scope.get("client")
+        current_caller.set(Caller(client[0] if client else None, sent.get("user-agent")))
         # The session travels in a cookie, so changes must come from our own pages
-        origin = Headers(scope=scope).get("origin")
+        origin = sent.get("origin")
         if (
             scope["method"] not in ("GET", "HEAD", "OPTIONS")
             and origin is not None
@@ -60,7 +65,7 @@ def create_app() -> FastAPI:
     tracing.configure("core", s.otlp_endpoint if s.env != "test" else None)
     app = FastAPI(title="Stratum API", version="1", lifespan=_lifespan)
     errors.install(app)
-    for module in (identity_api, work_api, realtime):
+    for module in (identity_api, work_api, platform_api, realtime):
         app.include_router(module.router)
 
     app.add_middleware(Guard, origins=frozenset(s.web_origins))

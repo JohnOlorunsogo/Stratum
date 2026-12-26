@@ -10,40 +10,134 @@ import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute, iter_route_contexts
 
+from core.identity import joining
 from core.kit.config import settings
 from tests.world import Org, World
 
 # Endpoints outside any organization, each with the reason it is safe
+STRANGER = "needs no account, and names no organization"
+OWN = "reaches only the caller's own account"
 NOT_TENANT = {
-    "POST /v1/auth/dev-sign-in": "no organization yet",
-    "POST /v1/auth/sign-out": "ends only the caller's session",
+    **dict.fromkeys(
+        (
+            "POST /v1/auth/sign-up",
+            "POST /v1/auth/enrol",
+            "POST /v1/auth/enrol/passkey/options",
+            "POST /v1/auth/enrol/passkey",
+            "POST /v1/auth/enrol/password",
+            "POST /v1/auth/enrol/code",
+            "POST /v1/auth/enrol/provider",
+            "POST /v1/auth/password",
+            "POST /v1/auth/second-factor",
+            "POST /v1/auth/passkey/options",
+            "POST /v1/auth/passkey",
+            "POST /v1/auth/refresh",
+            "POST /v1/auth/recover",
+            "POST /v1/auth/recover/prove",
+            "GET /v1/auth/providers",
+            "POST /v1/auth/provider/{name}",
+            "GET /v1/auth/callback/{name}",
+        ),
+        STRANGER,
+    ),
+    **dict.fromkeys(
+        (
+            "POST /v1/auth/sign-out",
+            "PATCH /v1/me",
+            "GET /v1/me/methods",
+            "DELETE /v1/me/methods/{method_id}",
+            "POST /v1/me/passkeys/options",
+            "POST /v1/me/passkeys",
+            "PUT /v1/me/password",
+            "POST /v1/me/app",
+            "POST /v1/me/app/confirm",
+            "POST /v1/me/second-factor",
+            "POST /v1/me/recovery-codes",
+            "GET /v1/me/sessions",
+            "DELETE /v1/me/sessions/{session_id}",
+            "POST /v1/me/sessions/end-others",
+        ),
+        OWN,
+    ),
+    "POST /v1/auth/invitation": "needs a signed link; covered in test_joining",
+    "POST /v1/me/join/{org_id}": "covered by test_joining_uninvited",
+    "POST /v1/orgs": "makes a new one",
     "GET /v1/me": "covered by test_me_lists_only_own_organizations",
     "POST /internal/realtime/authorize": "covered by test_listening_to_another_organization",
     "GET /health": "holds no data",
 }
 
 Call = dict[str, Any]
+VERSION = {"If-Match": '"1"'}
+
+
+def on(path: str, **call: Any) -> Call:
+    return {"path": path, **call}
+
+
 # Given the organization whose records to name, the call to make under /v1/orgs/{org_id}.
 # None: the endpoint names no record, so only the organization in the path can be foreign.
 CASES: dict[str, Callable[[Org], Call] | None] = {
+    "GET ": None,
+    "PATCH ": None,
     "GET /members": None,
+    "GET /people": None,
+    "PATCH /members/{user_id}": lambda o: on(
+        f"/members/{o.member.id}", json={"extras": ["billing"]}, headers=VERSION
+    ),
+    "DELETE /members/{user_id}": lambda o: on(f"/members/{o.member.id}"),
+    "POST /members/{user_id}/reset": lambda o: on(f"/members/{o.member.id}/reset"),
+    "POST /members/{user_id}/unlock": lambda o: on(f"/members/{o.member.id}/unlock"),
+    "POST /ownership": lambda o: on("/ownership", json={"user_id": str(o.member.id)}),
+    "GET /invitations": None,
+    "POST /invitations": None,
+    "POST /invitations/import": None,
+    "POST /invitations/{invitation_id}/resend": lambda o: on(f"/invitations/{o.invitation}/resend"),
+    "DELETE /invitations/{invitation_id}": lambda o: on(f"/invitations/{o.invitation}"),
+    "GET /domains": None,
+    "POST /domains": None,
+    "POST /domains/{domain_id}/verify": lambda o: on(f"/domains/{o.domain}/verify"),
+    "PATCH /domains/{domain_id}": lambda o: on(
+        f"/domains/{o.domain}", json={"joining": "off"}, headers=VERSION
+    ),
+    "DELETE /domains/{domain_id}": lambda o: on(f"/domains/{o.domain}"),
+    "GET /join-requests": None,
+    "POST /join-requests/{request_id}/decide": lambda o: on(
+        f"/join-requests/{o.request}/decide", json={"approve": True}
+    ),
+    "GET /audit-events": None,
+    "POST /audit-events/export": None,
     "GET /projects": None,
     "POST /projects": None,
-    "GET /projects/{project_id}": lambda o: {"path": f"/projects/{o.project['id']}"},
-    "GET /tasks": lambda o: {"path": "/tasks", "params": {"project_id": o.project["id"]}},
-    "POST /tasks": lambda o: {
-        "path": "/tasks",
-        "json": {"project_id": o.project["id"], "title": "Intruder"},
-    },
-    "GET /tasks/{task_id}": lambda o: {"path": f"/tasks/{o.task['id']}"},
-    "PATCH /tasks/{task_id}": lambda o: {
-        "path": f"/tasks/{o.task['id']}",
-        "json": {"title": "Changed by an intruder"},
-        "headers": {"If-Match": '"1"'},
-    },
+    "GET /projects/{project_id}": lambda o: on(f"/projects/{o.project['id']}"),
+    "GET /tasks": lambda o: on("/tasks", params={"project_id": o.project["id"]}),
+    "POST /tasks": lambda o: on(
+        "/tasks", json={"project_id": o.project["id"], "title": "Intruder"}
+    ),
+    "GET /tasks/{task_id}": lambda o: on(f"/tasks/{o.task['id']}"),
+    "PATCH /tasks/{task_id}": lambda o: on(
+        f"/tasks/{o.task['id']}", json={"title": "Changed by an intruder"}, headers=VERSION
+    ),
 }
-PLAIN: dict[str, Call] = {"POST /projects": {"json": {"name": "Intruder", "code": "BAD"}}}
+PLAIN: dict[str, Call] = {
+    "PATCH ": {"json": {"name": "Intruder"}, "headers": VERSION},
+    "POST /projects": {"json": {"name": "Intruder", "code": "BAD"}},
+    "POST /invitations": {"json": {"email": "intruder@example.test"}},
+    "POST /invitations/import": {"json": {"csv": "intruder2@example.test"}},
+    "POST /domains": {"json": {"name": "intruder.test"}},
+    "POST /audit-events/export": {"json": {}},
+}
+# Refused for the owner too, but for a reason that shows they reached the record
+REACHED = {"POST /members/{user_id}/unlock": "not_locked"}
 ORG = "/v1/orgs/{org_id}"
+
+
+@pytest.fixture(autouse=True)
+def _dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def there(name: str, domain_id: object) -> bool:
+        return True
+
+    monkeypatch.setattr(joining, "has_record", there)
 
 
 def endpoints(app: FastAPI) -> set[str]:
@@ -56,12 +150,12 @@ def endpoints(app: FastAPI) -> set[str]:
 
 
 def test_every_endpoint_is_covered(world: World) -> None:
-    covered = set(NOT_TENANT) | {f"{c.split()[0]} {ORG}{c.split()[1]}" for c in CASES}
+    covered = set(NOT_TENANT) | {c.replace(" ", f" {ORG}", 1) for c in CASES}
     assert endpoints(world.app) == covered
 
 
 async def send(world: World, case: str, call: Call, path_org: Org) -> int:
-    method, template = case.split()
+    method, template = case.split(" ")
     path = call.pop("path", template)
     r = await world.a.owner.http.request(method, path_org.path + path, **call)
     assert str(world.b.task["title"]) not in r.text or r.status_code == 404
@@ -86,12 +180,15 @@ async def test_own_organization_with_anothers_record(world: World, case: str) ->
 async def test_the_same_calls_work_for_the_owner(world: World, case: str) -> None:
     """Without this, a broken endpoint that always answers 404 would look safe."""
     fresh = await world.org("Gamma")
-    method, template = case.split()
+    method, template = case.split(" ")
     build = CASES[case]
     call = build(fresh) if build else dict(PLAIN.get(case, {}))
     path = call.pop("path", template)
     r = await fresh.owner.http.request(method, fresh.path + path, **call)
-    assert r.status_code in (200, 201), r.text
+    if case in REACHED:
+        assert r.json()["code"] == REACHED[case]
+    else:
+        assert r.status_code in (200, 201, 202, 204), r.text
 
 
 async def test_nothing_changed_in_the_other_organization(world: World) -> None:
@@ -110,7 +207,7 @@ async def test_listening_to_another_organization(world: World) -> None:
             "/internal/realtime/authorize",
             headers={"X-Realtime-Secret": secret},
             json={
-                "session": world.a.owner.http.cookies["session"],
+                "access": world.a.owner.http.cookies["access"],
                 "org_id": str(org.id),
                 "project_id": project.project["id"],
             },
@@ -120,4 +217,9 @@ async def test_listening_to_another_organization(world: World) -> None:
     assert await ask(world.a, world.a) == 200
     assert await ask(world.b, world.b) == 404
     assert await ask(world.a, world.b) == 404
-    assert await ask(world.a, world.a, secret="guess") == 401
+    assert await ask(world.a, world.a, secret="guess") == 403
+
+
+async def test_joining_uninvited(world: World) -> None:
+    r = await world.a.owner.http.post(f"/v1/me/join/{world.b.id}")
+    assert r.status_code == 404

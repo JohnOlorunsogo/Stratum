@@ -169,22 +169,19 @@ async def test_who_may_read_inside_the_organization(world: World, role: str, see
     assert [p["id"] for p in listed] == ([project] if sees else [])
     r = await who.http.post(
         "/internal/realtime/authorize",
-        json={"session": who.http.cookies["session"], "org_id": str(org.id), "project_id": project},
+        json={"access": who.http.cookies["access"], "org_id": str(org.id), "project_id": project},
         headers={"X-Realtime-Secret": settings().realtime_secret},
     )
     assert r.status_code == wanted
 
 
 async def test_removing_a_person_works_at_once(world: World) -> None:
-    from core.identity import service as identity
-
     org = world.a
     who = await world.join(org, "member", "manager")
     path = f"{org.path}/tasks/{org.task['id']}"
     assert (await who.http.get(path)).status_code == 200
-    await identity.end_membership(
-        world.run.db, world.run.authz, org_id=org.id, actor=org.owner.id, user_id=who.id
-    )
+    r = await org.owner.http.delete(f"{org.path}/members/{who.id}")
+    assert r.status_code == 204, r.text
     assert (await who.http.get(path)).status_code == 404
 
 
@@ -192,7 +189,7 @@ async def test_sign_out_and_foreign_origins(world: World) -> None:
     who = await world.join(world.a)
     r = await who.http.post("/v1/auth/sign-out", headers={"Origin": "https://evil.example"})
     assert (r.status_code, r.json()["code"]) == (403, "wrong_origin")
-    token = who.http.cookies["session"]
+    token = who.http.cookies["access"]
     assert (await who.http.post("/v1/auth/sign-out")).status_code == 204
-    who.http.cookies.set("session", token)
+    who.http.cookies.set("access", token, domain="core.test")
     assert (await who.http.get("/v1/me")).status_code == 401

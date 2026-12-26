@@ -26,7 +26,16 @@ from core.kit.db import Database, Module, Tx
 from core.kit.logs import current_org, log
 from core.kit.tracing import context_from, traceparent, tracer
 
-Topic = Literal["identity.events", "work.events", "time.events", "collab.events", "file.events"]
+Topic = Literal[
+    "identity.events",
+    "work.events",
+    "time.events",
+    "collab.events",
+    "file.events",
+    "audit.events",
+]
+# On events about a person that belong to no organization
+NO_ORG = UUID(int=0)
 
 
 class EventData(BaseModel):
@@ -78,8 +87,8 @@ class Envelope(BaseModel):
 async def emit[D: EventData](
     tx: Tx, kind: EventType[D], *, subject: UUID, key: UUID, data: D
 ) -> None:
-    """`key` is the project, or the organization for events without one. It fixes the order."""
-    assert tx.org_id is not None  # noqa: S101
+    """`key` is the project, or the organization for events without one. It fixes the order.
+    Outside any organization, it is the person."""
     payload = {
         "type": kind.name,
         "source": f"/core/{tx.module.value}",
@@ -95,7 +104,7 @@ async def emit[D: EventData](
             " VALUES (:org, :topic, :key, CAST(:payload AS jsonb))"
         ),
         {
-            "org": tx.org_id,
+            "org": tx.org_id or NO_ORG,
             "topic": kind.topic,
             "key": str(key),
             "payload": json.dumps(payload),
