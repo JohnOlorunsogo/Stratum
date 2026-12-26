@@ -9,7 +9,17 @@ Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 24 with corepack.
 ```bash
 make setup   # install dependencies, start the stack, migrate, seed
 make dev     # run Core, Background, Realtime and the web app
-make check   # everything the pipeline runs
+make check   # what the pipeline runs, apart from journeys and faults
 ```
+
+Then open <http://localhost:55173>. You can create an account of your own: every email the local stack sends arrives at <http://localhost:58025>. To use the sample data instead, sign in as `ada@northwind.test` with the password in `services/core/src/core/seed.py` and the code that `make code` prints.
+
+Sign-in with Google and Microsoft appears once their client ids and secrets are in `services/core/.env`; see `.env.example` there.
+
+## Run it for others
+
+- Core refuses to start outside local use without its own `CORE_SECRET_KEYS`
+- Core counts sign-in attempts by address. Behind a proxy, set uvicorn's `FORWARDED_ALLOW_IPS` to that proxy, or everyone counts as one caller
+- `make operator` lists what an operator can do: review new organizations, reset a sole owner, check the audit log
 
 The local stack uses ports in the 5xxxx range so it does not collide with a Postgres or Redis you already run.

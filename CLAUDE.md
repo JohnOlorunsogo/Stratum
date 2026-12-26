@@ -38,7 +38,7 @@ Read `docs/plan.md` for the current phase and `docs/blueprint/blueprint.md` for 
 
 ## Commands
 
-`make dev` runs everything. `make check` before each commit; `make journeys` (needs `make dev`) and `make faults` before finishing a phase. After changing an endpoint or event run `make generate`
+`make dev` runs everything. `make check` before each commit; `make journeys` (needs `make dev`) and `make faults` before finishing a phase. After changing an endpoint or event run `make generate`. `make code` prints the sign-in code for the sample people; local mail arrives at http://localhost:58025; `make operator` runs operator commands
 
 ## Commits
 

@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f infra/compose/compose.yaml
 
-.PHONY: setup up down dev migrate seed generate lint types unit journeys faults check
+.PHONY: setup up down dev migrate seed code operator generate lint types unit journeys faults check
 
 setup: ## Everything a clean clone needs
 	corepack enable pnpm
@@ -23,6 +23,12 @@ migrate:
 
 seed:
 	cd services/core && uv run python -m core.seed
+
+code: ## The current sign-in code of everyone in the sample data
+	@cd services/core && uv run python -m core.seed code
+
+operator: ## For example: make operator do="held"
+	@cd services/core && uv run python -m core.operator $(do)
 
 generate: ## Rebuild the API description, the API client and the event schemas
 	cd services/core && uv run python -m core.contracts
