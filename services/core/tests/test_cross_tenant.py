@@ -110,6 +110,29 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "GET /projects": None,
     "POST /projects": None,
     "GET /projects/{project_id}": lambda o: on(f"/projects/{o.project['id']}"),
+    "GET /teams": None,
+    # A stranger put into a team is refused: test_teams.py
+    "POST /teams": None,
+    "PATCH /teams/{team_id}": lambda o: on(
+        f"/teams/{o.team['id']}", json={"name": "Taken over"}, headers=VERSION
+    ),
+    "DELETE /teams/{team_id}": lambda o: on(f"/teams/{o.team['id']}"),
+    "GET /closed-projects": None,
+    "GET /projects/{project_id}/members": lambda o: on(f"/projects/{o.project['id']}/members"),
+    "POST /projects/{project_id}/members": lambda o: on(
+        f"/projects/{o.project['id']}/members", json={"id": str(o.member.id), "role": "lead"}
+    ),
+    "PATCH /projects/{project_id}/members/{principal_id}": lambda o: on(
+        f"/projects/{o.project['id']}/members/{o.viewer.id}",
+        json={"role": "manager"},
+        headers=VERSION,
+    ),
+    "DELETE /projects/{project_id}/members/{principal_id}": lambda o: on(
+        f"/projects/{o.project['id']}/members/{o.viewer.id}"
+    ),
+    "POST /projects/{project_id}/take-access": lambda o: on(
+        f"/projects/{o.project['id']}/take-access"
+    ),
     "GET /tasks": lambda o: on("/tasks", params={"project_id": o.project["id"]}),
     "POST /tasks": lambda o: on(
         "/tasks", json={"project_id": o.project["id"], "title": "Intruder"}
@@ -122,6 +145,7 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
 }
 PLAIN: dict[str, Call] = {
     "PATCH ": {"json": {"name": "Intruder"}, "headers": VERSION},
+    "POST /teams": {"json": {"name": "Intruders"}},
     "POST /projects": {"json": {"name": "Intruder", "code": "BAD"}},
     "POST /invitations": {"json": {"email": "intruder@example.test"}},
     "POST /invitations/import": {"json": {"csv": "intruder2@example.test"}},
@@ -129,7 +153,10 @@ PLAIN: dict[str, Call] = {
     "POST /audit-events/export": {"json": {}},
 }
 # Refused for the owner too, but for a reason that shows they reached the record
-REACHED = {"POST /members/{user_id}/unlock": "not_locked"}
+REACHED = {
+    "POST /members/{user_id}/unlock": "not_locked",
+    "POST /projects/{project_id}/take-access": "already_there",
+}
 ORG = "/v1/orgs/{org_id}"
 
 

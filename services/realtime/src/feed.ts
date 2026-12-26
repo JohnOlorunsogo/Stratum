@@ -12,7 +12,7 @@ export class Feed {
 
   /**
    * `onGap` runs after a lost connection returns, because messages may have been missed.
-   * `onAccess` names a session, person or organization whose access may have just ended.
+   * `onAccess` names a session, person, project or organization whose access may have just ended.
    */
   constructor(url: string, onGap: () => void, onAccess: (subject: string) => void) {
     this.#redis = new Redis(url, {

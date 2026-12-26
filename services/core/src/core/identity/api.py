@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
-from core.identity import auth_api, me_api, orgs_api
+from core.identity import auth_api, me_api, orgs_api, teams_api
 
 router = APIRouter()
-for part in (auth_api, me_api, orgs_api):
+for part in (auth_api, me_api, orgs_api, teams_api):
     router.include_router(part.router)

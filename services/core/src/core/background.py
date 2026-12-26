@@ -15,6 +15,7 @@ import valkey.asyncio as valkey
 from core.identity import operator_view
 from core.identity.joining import recheck_domains
 from core.identity.organizations import MembershipGrants
+from core.identity.teams import TeamGrants
 from core.kit import logs, tracing
 from core.kit.config import settings
 from core.kit.db import engine
@@ -36,7 +37,15 @@ READER_IDLE = 1.0
 # Every reader and the topics it follows
 READERS = {
     r.name: r.topics
-    for r in (MembershipGrants, Leavers, ProjectGrants, RealtimeFeed, MailSender, AuditWriter)
+    for r in (
+        MembershipGrants,
+        TeamGrants,
+        Leavers,
+        ProjectGrants,
+        RealtimeFeed,
+        MailSender,
+        AuditWriter,
+    )
 }
 
 
@@ -79,13 +88,15 @@ async def main(argv: list[str]) -> None:
 
     membership = MembershipGrants(relay_engine, run.db)
     projects = ProjectGrants(relay_engine, run.db)
-    membership.authz = projects.authz = run.authz
+    teams = TeamGrants(relay_engine, run.db)
+    membership.authz = projects.authz = teams.authz = run.authz
     feed = RealtimeFeed(relay_engine, run.db)
     feed.bus = bus
     mail = MailSender(relay_engine, run.db)
     mail.runtime = run
     readers: list[Reader] = [
         membership,
+        teams,
         Leavers(relay_engine, run.db),
         projects,
         feed,

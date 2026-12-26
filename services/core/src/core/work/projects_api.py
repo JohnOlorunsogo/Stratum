@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import Field
 
-from core.identity.public import InOrg, OrgContext
+from core.identity.public import InOrg, OrgContext, teams_of
 from core.kit.api import Body, Limit, Page, decode_cursor, encode_cursor
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
@@ -27,7 +27,7 @@ class ProjectView(ProjectDetail):
     actions: list[str]
 
 
-SCREEN_ACTIONS = ("can_create_task", "can_edit_any_task", "can_edit_own_task")
+SCREEN_ACTIONS = ("can_create_task", "can_edit_any_task", "can_edit_own_task", "can_manage")
 
 
 async def may_create_projects(org: OrgContext, run: Runtime) -> None:
@@ -57,11 +57,12 @@ async def list_projects(
 ) -> Page[Project]:
     start = decode_cursor(cursor, (str, UUID)) if cursor else None
     after = (start[0], start[1]) if start else None
+    teams = await teams_of(run, org.org_id, org.user_id)
     items: list[Project] = []
     while True:
         async with work(run, org) as tx:
             found = await projects.candidates(
-                tx, teams=(), open_too=org.role != "guest", after=after, limit=limit + 1
+                tx, teams=teams, open_too=org.role != "guest", after=after, limit=limit + 1
             )
         seen = await run.authz.which(
             org.user_id, "can_view_internal", [f"project:{p.id}" for p in found]

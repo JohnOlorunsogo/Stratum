@@ -46,6 +46,9 @@ class Org:
     invitation: UUID = field(init=False)
     domain: UUID = field(init=False)
     request: UUID = field(init=False)
+    team: dict[str, Any] = field(init=False)
+    # On the project as a viewer. `member` is only in the organization
+    viewer: Person = field(init=False)
 
     @property
     def path(self) -> str:
@@ -125,6 +128,12 @@ class World:
         assert r.status_code == 201, r.text
         org.task = r.json()
         org.member = await self.join(org)
+        r = await owner.http.post(
+            f"{org.path}/teams", json={"name": "Design", "member_ids": [str(org.member.id)]}
+        )
+        assert r.status_code == 201, r.text
+        org.team = r.json()
+        org.viewer = await self.join(org, project_role="viewer")
         asking = await self.person("asking")
         org.invitation, org.domain, org.request = uuid7(), uuid7(), uuid7()
         async with self.run.db.transaction(Module.IDENTITY, org_id=org.id, user_id=owner.id) as tx:
@@ -150,13 +159,7 @@ class World:
             async with self.run.db.transaction(
                 Module.WORK, org_id=org.id, user_id=org.owner.id
             ) as tx:
-                await members.add(
-                    tx,
-                    self.run.authz,
-                    project_id=UUID(org.project["id"]),
-                    user_id=p.id,
-                    role=project_role,
-                )
+                await members.add(tx, self.run.authz, UUID(org.project["id"]), p.id, project_role)
         return p
 
 

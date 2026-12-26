@@ -8,22 +8,25 @@ from uuid import UUID
 
 from fastapi import Depends, Request, Response
 
-from core.identity import accounts, mails, sessions
+from core.identity import accounts, mails, sessions, teams
 from core.identity.mails import MAIL_REQUESTED, Mail
 from core.identity.organizations import MEMBER_CHANGED, MEMBER_ENDED, ORG_CHANGED
 from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
+from core.identity.teams import TEAM_CHANGED, TEAM_ENDED
 from core.kit.config import settings
 from core.kit.db import Module
 from core.kit.errors import Problem, not_found
+from core.kit.events import Envelope
 from core.kit.keys import keys
 from core.kit.limits import ORGANIZATION, PERSON
 from core.kit.logs import current_org
 from core.kit.runtime import Run, Runtime
 
 __all__ = [
-    "MAIL_REQUESTED", "MEMBER_ENDED", "CurrentUser", "InOrg", "Mail", "OrgContext", "Recently",
-    "Session",
+    "MAIL_REQUESTED", "MEMBER_ENDED", "TEAM_ENDED", "CurrentUser", "InOrg", "Mail", "OrgContext",
+    "Recently", "Session",
     "ends_access", "ensure_recent", "ensure_strong", "find_mail", "names", "org_for_access",
+    "roles_of", "team_names", "team_people", "teams_of",
 ]  # fmt: skip
 
 
@@ -150,10 +153,15 @@ async def org_for_access(
     return session_id, _context(org_id, entry)
 
 
-# Events after which someone may have lost access to a screen that is open
-ends_access = frozenset(
-    {SESSION_ENDED.name, MEMBER_CHANGED.name, MEMBER_ENDED.name, ORG_CHANGED.name}
-)
+def ends_access(event: Envelope) -> str | None:
+    """The session, person or organization that may have lost access to a screen that is open."""
+    if event.type in (TEAM_CHANGED.name, TEAM_ENDED.name):
+        return str(event.orgid)
+    if event.type in (
+        SESSION_ENDED.name, MEMBER_CHANGED.name, MEMBER_ENDED.name, ORG_CHANGED.name,
+    ):  # fmt: skip
+        return event.subject
+    return None
 
 
 async def find_mail(run: Runtime, mail_id: UUID) -> Mail | None:
@@ -167,6 +175,43 @@ async def names(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID,
             "SELECT u.id, u.name FROM identity.membership m"
             " JOIN identity.user_account u ON u.id = m.user_id"
             " WHERE m.org_id = :org AND u.id = ANY(:ids)",
+            org=org_id, ids=list(ids),
+        )  # fmt: skip
+    return {r.id: r.name for r in rows}
+
+
+async def roles_of(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, OrgRole]:
+    """Those of these people who belong to the organization now."""
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        rows = await tx.all(
+            "SELECT user_id, role FROM identity.membership"
+            " WHERE org_id = :org AND user_id = ANY(:ids) AND ended_at IS NULL",
+            org=org_id, ids=list(ids),
+        )  # fmt: skip
+    return {r.user_id: r.role for r in rows}
+
+
+async def teams_of(run: Runtime, org_id: UUID, user_id: UUID) -> list[UUID]:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await teams.of_person(tx, user_id)
+
+
+async def team_people(
+    run: Runtime, org_id: UUID, team_ids: Collection[UUID]
+) -> dict[UUID, set[UUID]]:
+    if not team_ids:
+        return {}
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await teams.people_of(tx, team_ids)
+
+
+async def team_names(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, str]:
+    """Those of these teams that exist."""
+    if not ids:
+        return {}
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        rows = await tx.all(
+            "SELECT id, name FROM identity.team WHERE org_id = :org AND id = ANY(:ids)",
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.id: r.name for r in rows}

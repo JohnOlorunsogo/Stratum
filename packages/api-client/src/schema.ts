@@ -671,6 +671,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/closed-projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Closed Projects
+         * @description Private projects the administrator is not on: their name and leads, nothing else.
+         */
+        get: operations["listClosedProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/domains": {
         parameters: {
             query?: never;
@@ -980,6 +1000,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/projects/{project_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Project Members */
+        get: operations["listProjectMembers"];
+        put?: never;
+        /** Add Project Member */
+        post: operations["addProjectMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/members/{principal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Project Member
+         * @description Leads remove others. Anyone may leave.
+         */
+        delete: operations["removeProjectMember"];
+        options?: never;
+        head?: never;
+        /** Change Project Member */
+        patch: operations["changeProjectMember"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/take-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Project Access
+         * @description The administrator becomes a lead. It goes on the audit log, and the leads see it.
+         */
+        post: operations["takeProjectAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/tasks": {
         parameters: {
             query?: never;
@@ -1034,6 +1113,48 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Teams */
+        get: operations["listTeams"];
+        put?: never;
+        /** Create Team */
+        post: operations["createTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Team
+         * @description Its people lose what the team gave them on projects, unless they are there themselves.
+         */
+        delete: operations["removeTeam"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Team
+         * @description Send only what changes. `member_ids` is the whole team as it should be.
+         */
+        patch: operations["changeTeam"];
         trace?: never;
     };
 }
@@ -1138,6 +1259,22 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** ClosedProject */
+        ClosedProject: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lead Ids */
+            lead_ids: string[];
+            /** Leads */
+            leads: string[];
+            /** Name */
+            name: string;
         };
         /** Decision */
         Decision: {
@@ -1449,6 +1586,25 @@ export interface components {
              */
             role?: "owner" | "administrator" | "member";
         };
+        /** NewMember */
+        NewMember: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @default user
+             * @enum {string}
+             */
+            kind?: "user" | "team";
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "lead" | "manager" | "contributor" | "viewer";
+        };
         /** NewName */
         NewName: {
             /** Name */
@@ -1650,6 +1806,16 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** Person */
+        Person: {
+            /** Name */
+            name: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** Project */
         Project: {
             /** Code */
@@ -1690,6 +1856,34 @@ export interface components {
              */
             visibility: "private" | "organization";
         };
+        /** ProjectMember */
+        ProjectMember: {
+            /** Name */
+            name: string;
+            /**
+             * Principal Id
+             * Format: uuid
+             */
+            principal_id: string;
+            /**
+             * Principal Kind
+             * @enum {string}
+             */
+            principal_kind: "user" | "team";
+            /** Role */
+            role: string;
+            /** Took Access At */
+            took_access_at: string | null;
+            /** Version */
+            version: number;
+        };
+        /** ProjectMembers */
+        ProjectMembers: {
+            /** Members */
+            members: components["schemas"]["ProjectMember"][];
+            /** People */
+            people: components["schemas"]["Person"][];
+        };
         /**
          * ProjectView
          * @description `actions` lists what the caller may do, so screens offer only what will work.
@@ -1722,6 +1916,14 @@ export interface components {
             code: string;
             /** Token */
             token: string;
+        };
+        /** RoleChange */
+        RoleChange: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "lead" | "manager" | "contributor" | "viewer";
         };
         /** SecondFactor */
         SecondFactor: {
@@ -1858,6 +2060,49 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** Team */
+        Team: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lead Id */
+            lead_id: string | null;
+            /** Member Ids */
+            member_ids: string[];
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
+        /** TeamBody */
+        TeamBody: {
+            /** Lead Id */
+            lead_id?: string | null;
+            /**
+             * Member Ids
+             * @default []
+             */
+            member_ids?: string[];
+            /** Name */
+            name: string;
+        };
+        /** TeamChange */
+        TeamChange: {
+            /** Lead Id */
+            lead_id?: string | null;
+            /**
+             * Member Ids
+             * @default []
+             */
+            member_ids?: string[];
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+        };
         /** UsePasskey */
         UsePasskey: {
             /**
@@ -1920,6 +2165,7 @@ export type AppSetup = components['schemas']['AppSetup'];
 export type AuditFilter = components['schemas']['AuditFilter'];
 export type AuditRecord = components['schemas']['AuditRecord'];
 export type Change = components['schemas']['Change'];
+export type ClosedProject = components['schemas']['ClosedProject'];
 export type Decision = components['schemas']['Decision'];
 export type Domain = components['schemas']['Domain'];
 export type DomainChange = components['schemas']['DomainChange'];
@@ -1947,6 +2193,7 @@ export type MethodInfo = components['schemas']['MethodInfo'];
 export type Methods = components['schemas']['Methods'];
 export type NewDomain = components['schemas']['NewDomain'];
 export type NewInvitation = components['schemas']['NewInvitation'];
+export type NewMember = components['schemas']['NewMember'];
 export type NewName = components['schemas']['NewName'];
 export type NewOrganization = components['schemas']['NewOrganization'];
 export type NewOwner = components['schemas']['NewOwner'];
@@ -1965,10 +2212,14 @@ export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageProject = components['schemas']['Page_Project_'];
 export type PageTask = components['schemas']['Page_Task_'];
 export type PasskeyOffer = components['schemas']['PasskeyOffer'];
+export type Person = components['schemas']['Person'];
 export type Project = components['schemas']['Project'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
+export type ProjectMember = components['schemas']['ProjectMember'];
+export type ProjectMembers = components['schemas']['ProjectMembers'];
 export type ProjectView = components['schemas']['ProjectView'];
 export type Prove = components['schemas']['Prove'];
+export type RoleChange = components['schemas']['RoleChange'];
 export type SecondFactor = components['schemas']['SecondFactor'];
 export type SessionInfo = components['schemas']['SessionInfo'];
 export type SignIn = components['schemas']['SignIn'];
@@ -1976,6 +2227,9 @@ export type StartProvider = components['schemas']['StartProvider'];
 export type Status = components['schemas']['Status'];
 export type Task = components['schemas']['Task'];
 export type TaskChange = components['schemas']['TaskChange'];
+export type Team = components['schemas']['Team'];
+export type TeamBody = components['schemas']['TeamBody'];
+export type TeamChange = components['schemas']['TeamChange'];
 export type UsePasskey = components['schemas']['UsePasskey'];
 export type User = components['schemas']['User'];
 export type ValidationError = components['schemas']['ValidationError'];
@@ -3115,6 +3369,37 @@ export interface operations {
             };
         };
     };
+    listClosedProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosedProject"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listDomains: {
         parameters: {
             query?: never;
@@ -3848,6 +4133,176 @@ export interface operations {
             };
         };
     };
+    listProjectMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMembers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addProjectMember: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMember"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMembers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeProjectMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                principal_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeProjectMember: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                project_id: string;
+                principal_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMembers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    takeProjectAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listTasks: {
         parameters: {
             query: {
@@ -4012,6 +4467,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_Change_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listTeams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createTeam: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeTeam: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                team_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
                 };
             };
             /** @description Validation Error */

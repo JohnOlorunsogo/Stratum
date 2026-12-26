@@ -304,6 +304,58 @@ textarea.input {
   font-weight: 600;
 }
 
+.menu-long {
+  max-height: 280px;
+  overflow-y: auto;
+}
+.menu-empty {
+  padding: 8px;
+  color: var(--graphite-3);
+}
+
+/* --- find: a field that narrows a list as you type --- */
+.find {
+  position: relative;
+}
+.find .input {
+  padding-right: 32px;
+}
+.find-open {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 32px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.find-open::after {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: -4px auto 0;
+  border: solid var(--graphite-3);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.pick-many .count {
+  color: var(--graphite-3);
+  font-weight: 400;
+}
+.many {
+  max-height: 220px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  outline: none;
+}
+.option[data-selected] .check-box {
+  border-color: transparent;
+  background: var(--blueprint);
+  color: var(--on-blueprint);
+}
+
 /* --- status: shape and fill say the category, so it never rests on color alone --- */
 .status {
   display: inline-flex;

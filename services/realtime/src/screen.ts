@@ -124,10 +124,10 @@ export class Screen {
     return answer;
   }
 
-  /** Whether a session, person or organization that just changed has to do with this screen. */
+  /** Whether a session, person, project or organization that just changed has to do with this screen. */
   concerns(subject: string): boolean {
     if (subject === this.#who?.session_id || subject === this.#who?.user_id) return true;
-    return [...this.#projects.values()].some((item) => item.org === subject);
+    return [...this.#projects.values()].some((p) => p.org === subject || p.project === subject);
   }
 
   async #beat(): Promise<void> {

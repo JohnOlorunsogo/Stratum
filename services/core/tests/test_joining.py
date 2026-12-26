@@ -377,7 +377,10 @@ async def test_handing_over_ownership(world: World) -> None:
     assert (await org.owner.http.post(path, json=body)).status_code == 204
     roles = {m["user_id"]: m["role"] for m in
              (await org.owner.http.get(f"{org.path}/people")).json()["items"]}  # fmt: skip
-    assert roles == {str(org.member.id): "owner", str(org.owner.id): "administrator"}
+    assert roles == {
+        str(org.member.id): "owner", str(org.owner.id): "administrator",
+        str(org.viewer.id): "member",
+    }  # fmt: skip
     assert (await org.owner.http.post(path, json=body)).json()["code"] == "owners_only"
 
 
@@ -386,7 +389,8 @@ async def test_anyone_may_leave(world: World) -> None:
     assert (await org.member.http.delete(f"{org.path}/members/{org.member.id}")).status_code == 204
     assert (await org.member.http.get(f"{org.path}/projects")).status_code == 404
     actions = await audited(world, org)
-    assert actions[-1][1]["data"]["detail"] == {"role": "member", "how": "left"}
+    left = [e["data"]["detail"] for action, e in actions if action == "member.removed"]
+    assert left == [{"role": "member", "how": "left"}]
 
 
 # --- resets -----------------------------------------------------------------

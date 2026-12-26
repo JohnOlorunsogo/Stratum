@@ -50,6 +50,10 @@
             "join.approved",
             "join.refused",
             "project.members_changed",
+            "project.access_taken",
+            "team.created",
+            "team.changed",
+            "team.removed",
             "audit.exported"
           ],
           "title": "Action",
@@ -99,7 +103,8 @@
             "invitation",
             "domain",
             "session",
-            "project"
+            "project",
+            "team"
           ],
           "title": "Target Kind",
           "type": "string"

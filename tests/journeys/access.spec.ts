@@ -47,7 +47,14 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page.getByRole("option", { name: "Done" })).toBeVisible();
     await noProblems(page, "status menu");
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.getByRole("link", { name: "Members", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Add to project" })).toBeVisible();
+    await noProblems(page, "project members");
+    await shot(page, `Members ${colorScheme}`);
     for (const [link, heading] of [
+      ["All projects", "Projects"],
+      ["Teams", "Teams"],
       ["New project", "New project"],
       ["People", "People"],
       ["Settings", "Organization settings"],

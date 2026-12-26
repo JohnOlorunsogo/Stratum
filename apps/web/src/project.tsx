@@ -1,13 +1,14 @@
 import { ApiError, newKey, type ProjectView, type Task } from "@stratum/api-client";
 import { Button, Input, Notice, Revision, StatusMark } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { Cell, Column, Row, Table, TableBody, TableHeader } from "react-aria-components";
 import {
   createTask,
   membersQuery,
   meQuery,
+  projectPeopleQuery,
   projectQuery,
   tasksQuery,
   useLiveProject,
@@ -24,6 +25,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   const view = useQuery(projectQuery(org, project));
   const tasks = useQuery(tasksQuery(org, project));
   const members = useQuery(membersQuery(org));
+  const { data: on } = useQuery(projectPeopleQuery(org, project));
   const { task: openId } = useSearch({ from: "/o/$org/p/$project" });
   const navigate = useNavigate({ from: "/o/$org/p/$project" });
 
@@ -49,11 +51,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   return (
     <div className="project" data-panel={opened ? "" : undefined}>
       <section aria-labelledby="project-name" className="sheet">
-        <header className="sheet-head">
-          <span className="code">{view.data.code}</span>
-          <h1 id="project-name">{view.data.name}</h1>
-          <LiveNote />
-        </header>
+        <ProjectHead org={org} view={view.data} />
         {view.data.actions.includes("can_create_task") && <NewTask org={org} project={project} />}
         <TaskTable
           view={view.data}
@@ -73,11 +71,35 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
           view={view.data}
           task={opened}
           me={me.user.id}
+          people={on?.people ?? []}
           nameOf={nameOf}
           onClose={close}
         />
       )}
     </div>
+  );
+}
+
+/** The title block on each page of a project, and the way between them. */
+export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
+  const params = { org, project: view.id };
+  return (
+    <>
+      <title>{`${view.name} · Stratum`}</title>
+      <header className="sheet-head">
+        <span className="code">{view.code}</span>
+        <h1 id="project-name">{view.name}</h1>
+        <LiveNote />
+      </header>
+      <nav aria-label="Project" className="leaves">
+        <Link to="/o/$org/p/$project" params={params} activeOptions={{ exact: true }}>
+          Tasks
+        </Link>
+        <Link to="/o/$org/p/$project/members" params={params}>
+          Members
+        </Link>
+      </nav>
+    </>
   );
 }
 
@@ -200,7 +222,7 @@ function TaskTable({ view, tasks, nameOf, revisedBy, onOpen }: TaskTableProps) {
   );
 }
 
-function Loading() {
+export function Loading() {
   return (
     <div className="project">
       <section className="sheet" aria-busy="true">

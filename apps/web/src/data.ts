@@ -86,6 +86,37 @@ export const projectQuery = (org_id: string, project_id: string) =>
       ),
   });
 
+/** Who is on a project, and everyone who can be given a task there. Starts with the project's own
+ * key, so whatever reloads the project reloads this too. */
+export const projectPeopleQuery = (org_id: string, project_id: string) =>
+  queryOptions({
+    queryKey: ["project", org_id, project_id, "people"],
+    queryFn: () =>
+      data(
+        api.GET("/v1/orgs/{org_id}/projects/{project_id}/members", {
+          params: { path: { org_id, project_id } },
+        }),
+      ),
+  });
+
+/** Lists that change slowly and are not followed live. */
+const SLOW = { refetchInterval: 30_000 };
+
+export const teamsQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["teams", org_id],
+    queryFn: () => data(api.GET("/v1/orgs/{org_id}/teams", { params: { path: { org_id } } })),
+    ...SLOW,
+  });
+
+export const closedProjectsQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["closed-projects", org_id],
+    queryFn: () =>
+      data(api.GET("/v1/orgs/{org_id}/closed-projects", { params: { path: { org_id } } })),
+    ...SLOW,
+  });
+
 export const tasksQuery = (org_id: string, project_id: string) =>
   queryOptions({
     queryKey: ["tasks", org_id, project_id],

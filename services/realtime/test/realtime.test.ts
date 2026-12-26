@@ -166,6 +166,7 @@ test.each([
   ["session", () => who.session_id, 401],
   ["person", () => who.user_id, 404],
   ["organization", () => org, 404],
+  ["project", (project: string) => project, 404],
 ])("news about its %s makes a screen check at once", async (_, subject, status) => {
   answer = { status: 200, seq: 0 };
   // Far apart, so only the news can be what triggers the check
@@ -179,7 +180,7 @@ test.each([
   await bus.publish("access", JSON.stringify({ subject: randomUUID() }));
   await new Promise((r) => setTimeout(r, 50));
   expect(s.got).toHaveLength(1);
-  await bus.publish("access", JSON.stringify({ subject: subject() }));
+  await bus.publish("access", JSON.stringify({ subject: subject(project) }));
   if (status === 401) await vi.waitFor(() => expect(s.closed()).toBe(4401));
   else await vi.waitFor(() => expect(s.got.at(-1)).toEqual({ op: "refused", project }));
   await publish(project, 1);

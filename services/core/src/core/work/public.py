@@ -3,8 +3,10 @@
 from uuid import UUID
 
 from core.kit.db import Module
+from core.kit.events import Envelope
 from core.kit.runtime import Runtime
 from core.work import projects
+from core.work.happenings import MEMBERS_CHANGED
 
 
 async def last_event_number(run: Runtime, org_id: UUID, project_id: UUID) -> int | None:
@@ -13,3 +15,8 @@ async def last_event_number(run: Runtime, org_id: UUID, project_id: UUID) -> int
         if await projects.get(tx, project_id) is None:
             return None
         return await projects.last_event_number(tx, project_id)
+
+
+def project_ends_access(event: Envelope) -> str | None:
+    """The project that someone may just have been taken off."""
+    return event.subject if event.type == MEMBERS_CHANGED.name else None

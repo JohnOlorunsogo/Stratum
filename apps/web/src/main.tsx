@@ -23,10 +23,13 @@ import { Invitation, Recover, Start } from "./enrol.tsx";
 import { NewProject, Organizations } from "./organizations.tsx";
 import { People } from "./people.tsx";
 import { ProjectPage } from "./project.tsx";
+import { ProjectMembers } from "./project-members.tsx";
+import { Projects } from "./projects.tsx";
 import { whenSessionEnds } from "./session.ts";
 import { Settings } from "./settings.tsx";
 import { Gate, Inside } from "./shell.tsx";
 import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
+import { Teams } from "./teams.tsx";
 
 const root = createRootRoute({ component: Outlet });
 
@@ -151,6 +154,29 @@ const projectRoute = createRoute({
   },
 });
 
+const projectMembers = createRoute({
+  getParentRoute: () => org,
+  path: "/p/$project/members",
+  component: function Route() {
+    const { org, project } = projectMembers.useParams();
+    return <ProjectMembers key={project} org={org} project={project} />;
+  },
+});
+const projects = createRoute({
+  getParentRoute: () => org,
+  path: "/projects",
+  component: function Route() {
+    return <Projects org={projects.useRouteContext().here} />;
+  },
+});
+const teams = createRoute({
+  getParentRoute: () => org,
+  path: "/teams",
+  component: function Route() {
+    return <Teams org={teams.useRouteContext().here} />;
+  },
+});
+
 const newProject = createRoute({
   getParentRoute: () => org,
   path: "/new-project",
@@ -223,7 +249,17 @@ const router = createRouter({
     invitation,
     home,
     inside.addChildren([organizations, account]),
-    org.addChildren([orgHome, projectRoute, newProject, people, settings, audit]),
+    org.addChildren([
+      orgHome,
+      projects,
+      projectRoute,
+      projectMembers,
+      newProject,
+      people,
+      teams,
+      settings,
+      audit,
+    ]),
   ]),
   defaultErrorComponent: Failed,
   defaultNotFoundComponent: () => <Failed error={new ApiError(404, {})} reset={() => {}} />,

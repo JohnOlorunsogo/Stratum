@@ -9,7 +9,7 @@ from core.identity.public import InOrg, OrgContext
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
-from core.work import history, tasks
+from core.work import history, members, tasks
 from core.work.base import Repeatable, Stale, Version, work
 from core.work.history import Change
 from core.work.tasks import Task
@@ -75,8 +75,11 @@ async def create_task(
             org.user_id, "can_edit_any_task", project, visible="can_view_internal"
         )
     values = body.model_dump(exclude={"project_id"}) | {"owner_id": owner}
+    staff = await members.staff_of(run, org.org_id, body.project_id)
     async with work(run, org) as tx:
-        task = await once.run(tx, body, Task, lambda: tasks.create(tx, body.project_id, values))
+        task = await once.run(
+            tx, body, Task, lambda: tasks.create(tx, body.project_id, values, staff)
+        )
     response.headers["ETag"] = etag(task.version)
     return task
 
@@ -139,9 +142,10 @@ async def change_task(
         lead_only = {f for f in LEAD_FIELDS & values.keys() if values[f] != getattr(task, f)}
         if task.owner_id != org.user_id or lead_only:
             raise Problem(403, "not_allowed", "Your role does not allow this")
+    staff = await members.staff_of(run, org.org_id, task.project_id)
     try:
         async with work(run, org) as tx:
-            new = await tasks.change(tx, task, version, values)
+            new = await tasks.change(tx, task, version, values, staff)
     except Stale as e:
         raise conflict(e.current, e.version) from e
     response.headers["ETag"] = etag(new.version)

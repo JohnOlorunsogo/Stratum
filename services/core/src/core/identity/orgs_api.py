@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
-from core.identity import joining, organizations
+from core.identity import joining, organizations, teams
 from core.identity.auth_api import Email, Name, _email, slow_mail_to
 from core.identity.joining import Domain, Invitation, InvitedRole, Joining, JoinRequest
 from core.identity.organizations import (
@@ -182,6 +182,7 @@ async def remove_member(user_id: UUID, org: InOrg, me: Session, run: Run) -> Non
         ensure_recent(me)
     async with _in(run, org) as tx:
         await organizations.remove_member(tx, run.authz, user_id)
+        await teams.leave_all(tx, run.authz, user_id)
 
 
 @router.post(f"{ORG}/ownership", status_code=204, operation_id="transferOwnership")

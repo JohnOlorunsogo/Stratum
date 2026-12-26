@@ -17,7 +17,7 @@ from core.kit.db import Module, Tx
 from core.kit.errors import Problem, not_found
 from core.kit.events import Envelope, Reader
 from core.kit.runtime import Run
-from core.work.public import last_event_number
+from core.work.public import last_event_number, project_ends_access
 
 router = APIRouter(prefix="/internal/realtime", include_in_schema=False)
 
@@ -74,6 +74,6 @@ class RealtimeFeed(Reader):
             **event.data,
         }
         await self.bus.publish(f"events:{event.orgid}:{event.partitionkey}", json.dumps(message))
-        if event.type in ends_access:
+        if subject := ends_access(event) or project_ends_access(event):
             # Realtime checks the screens this may concern at once, instead of within 25 seconds
-            await self.bus.publish("access", json.dumps({"subject": event.subject}))
+            await self.bus.publish("access", json.dumps({"subject": subject}))

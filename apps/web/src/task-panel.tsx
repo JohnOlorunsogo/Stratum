@@ -1,4 +1,10 @@
-import { ApiError, type ProjectView, type Task, type TaskChange } from "@stratum/api-client";
+import {
+  ApiError,
+  type Person,
+  type ProjectView,
+  type Task,
+  type TaskChange,
+} from "@stratum/api-client";
 import { Button, type Choice, DateInput, Field, Notice, Pick, StatusMark } from "@stratum/ui";
 import { useEffect, useRef, useState } from "react";
 import { Clash, changeTask } from "./data.ts";
@@ -10,16 +16,20 @@ const PRIORITIES: Choice<"0" | "1" | "2" | "3">[] = [
   { id: "3", text: "Low" },
 ];
 
+const NOBODY = "nobody";
+
 interface Props {
   org: string;
   view: ProjectView;
   task: Task;
   me: string;
+  /** Who can be given the task. */
+  people: Person[];
   nameOf: (id: string | null | undefined) => string;
   onClose: () => void;
 }
 
-export function TaskPanel({ org, view, task, me, nameOf, onClose }: Props) {
+export function TaskPanel({ org, view, task, me, people, nameOf, onClose }: Props) {
   const [title, setTitle] = useState(task.title);
   // The task as it was when typing began. Saving against a newer one would hide a conflict.
   const base = useRef<Task | null>(null);
@@ -65,6 +75,14 @@ export function TaskPanel({ org, view, task, me, nameOf, onClose }: Props) {
   }
 
   const inline = (id: string) => (id === me ? "you" : nameOf(id));
+  const owners = [
+    { id: NOBODY, text: "No owner" },
+    ...people.map((p) => ({ id: p.user_id, text: p.user_id === me ? "You" : p.name })),
+  ];
+  // Someone may still own a task after leaving the project
+  if (task.owner_id && !owners.some((o) => o.id === task.owner_id)) {
+    owners.push({ id: task.owner_id, text: nameOf(task.owner_id) });
+  }
   const status = view.statuses.find((s) => s.id === task.status_id);
   return (
     <aside
@@ -160,10 +178,17 @@ export function TaskPanel({ org, view, task, me, nameOf, onClose }: Props) {
           isDisabled={!leads}
         />
       </div>
-      <p className="panel-note">
-        Owner: {task.owner_id ? inline(task.owner_id) : "none"}. Created by{" "}
-        {inline(task.created_by)}.
-      </p>
+      <Pick
+        label="Owner"
+        value={task.owner_id ?? NOBODY}
+        choices={owners}
+        onChange={(id) => {
+          const owner_id = id === NOBODY ? null : id;
+          if (owner_id !== task.owner_id) void save(task, { owner_id });
+        }}
+        isDisabled={!leads}
+      />
+      <p className="panel-note">Created by {inline(task.created_by)}.</p>
     </aside>
   );
 }

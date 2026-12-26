@@ -73,7 +73,7 @@ async def main() -> None:
                     tx, run.authz, name=project_name, code=code, visibility="private", lead=owner
                 )
                 for user, role in people:
-                    await members.add(tx, run.authz, project_id=project.id, user_id=user, role=role)
+                    await members.add(tx, run.authz, project.id, user, role)
                 for title in titles:
                     await tasks.create(
                         tx,
@@ -87,6 +87,7 @@ async def main() -> None:
                             "due_on": None,
                             "estimate_secs": None,
                         },
+                        {owner},
                     )
             print(f"Seeded {name}: {email}")
     finally:

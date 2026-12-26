@@ -1,5 +1,6 @@
 """Tasks. Every change goes through `create` or `change`, so none misses its rules or history."""
 
+from collections.abc import Collection
 from datetime import date, datetime
 from typing import Any
 from uuid import UUID
@@ -49,13 +50,8 @@ async def _status(tx: Tx, project_id: UUID, status_id: UUID) -> Status:
     return read(Status, row)
 
 
-async def _check_owner(tx: Tx, project_id: UUID, owner_id: UUID) -> None:
-    """The accountable owner must be on the project, and a client never owns internal work."""
-    if not await tx.value(
-        "SELECT true FROM work.project_member WHERE project_id = :p"
-        " AND principal_kind = 'user' AND principal_id = :u AND role <> 'client'",
-        p=project_id, u=owner_id,
-    ):  # fmt: skip
+def _check_owner(owner_id: UUID, staff: Collection[UUID]) -> None:
+    if owner_id not in staff:
         raise Problem(422, "owner_not_on_project", "The owner must be a member of the project")
 
 
@@ -65,7 +61,8 @@ def _dates(e: IntegrityError) -> Problem | None:
     return None
 
 
-async def create(tx: Tx, project_id: UUID, values: dict[str, Any]) -> Task:
+async def create(tx: Tx, project_id: UUID, values: dict[str, Any], staff: Collection[UUID]) -> Task:
+    """`staff` is everyone who works on the project, from `members.staff_of`."""
     # Locks the project row, so numbers, ranks and event order all agree
     number = await tx.value(
         "UPDATE work.project SET next_task_number = next_task_number + 1"
@@ -81,7 +78,7 @@ async def create(tx: Tx, project_id: UUID, values: dict[str, Any]) -> Task:
         )
     status = await _status(tx, project_id, values["status_id"])
     if values.get("owner_id") is not None:
-        await _check_owner(tx, project_id, values["owner_id"])
+        _check_owner(values["owner_id"], staff)
     last = await tx.value(
         "SELECT rank FROM work.task WHERE project_id = :p AND deleted_at IS NULL"
         " ORDER BY rank DESC, id DESC LIMIT 1",
@@ -132,7 +129,9 @@ async def in_project(
 EDITABLE = ("title", "status_id", "priority", "owner_id", "start_on", "due_on", "estimate_secs")
 
 
-async def change(tx: Tx, task: Task, version: int, values: dict[str, Any]) -> Task:
+async def change(
+    tx: Tx, task: Task, version: int, values: dict[str, Any], staff: Collection[UUID]
+) -> Task:
     """Raises Stale when someone else changed the task first."""
     fields = [f for f in EDITABLE if f in values and values[f] != getattr(task, f)]
     if task.version != version:
@@ -152,7 +151,7 @@ async def change(tx: Tx, task: Task, version: int, values: dict[str, Any]) -> Ta
         # With its name, because a status can be renamed or removed later
         changes.append(Changed("status_id", before.model_dump(), status.model_dump()))
     if "owner_id" in fields and values["owner_id"] is not None:
-        await _check_owner(tx, task.project_id, values["owner_id"])
+        _check_owner(values["owner_id"], staff)
     try:
         row = await tx.one(
             f"UPDATE work.task SET {', '.join(sets)}, version = version + 1"  # noqa: S608

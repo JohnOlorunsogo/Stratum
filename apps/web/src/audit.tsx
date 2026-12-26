@@ -36,6 +36,10 @@ const ACTIONS: Record<string, string> = {
   "join.approved": "Request to join approved",
   "join.refused": "Request to join refused",
   "project.members_changed": "Project members changed",
+  "project.access_taken": "Administrator took access to a project",
+  "team.created": "Team created",
+  "team.changed": "Team changed",
+  "team.removed": "Team removed",
   "audit.exported": "Audit log exported",
 };
 
@@ -50,6 +54,8 @@ const WORDS: Record<string, string> = {
   person: "about",
   role_before: "role before",
 };
+/** Details that hold the ids of people. */
+const PEOPLE = new Set(["person", "added", "removed"]);
 const say = (word: string) => WORDS[word] ?? word.replaceAll("_", " ");
 
 /** "method: password+totp" as "method: password and authenticator app". Ids become names. */
@@ -57,7 +63,7 @@ function detailOf(r: AuditRecord, nameOf: (id: string) => string): string {
   return Object.entries(r.detail)
     .filter(([key, value]) => value && key !== "how")
     .map(([key, value]) => {
-      if (key === "person") return `${say(key)}: ${nameOf(value)}`;
+      if (PEOPLE.has(key)) return `${say(key)}: ${value.split(",").map(nameOf).join(", ")}`;
       const parts = value.split(key === "method" ? "+" : ",").map(say);
       return `${say(key)}: ${parts.join(" and ")}`;
     })

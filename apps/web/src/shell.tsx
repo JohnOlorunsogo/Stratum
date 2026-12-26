@@ -161,6 +161,11 @@ function Shell({ org }: { org: string }) {
                   </Link>
                 </li>
               ))}
+              <li>
+                <Link to="/o/$org/projects" params={{ org }} className="rail-link rail-plain">
+                  All projects
+                </Link>
+              </li>
               {creates && (
                 <li>
                   <Link to="/o/$org/new-project" params={{ org }} className="rail-link rail-plain">
@@ -173,6 +178,13 @@ function Shell({ org }: { org: string }) {
           <nav aria-label="Organization">
             <h2 className="rail-title">Organization</h2>
             <ul>
+              {here?.role !== "guest" && (
+                <li>
+                  <Link to="/o/$org/teams" params={{ org }} className="rail-link rail-plain">
+                    Teams
+                  </Link>
+                </li>
+              )}
               {administers && (
                 <>
                   <li>

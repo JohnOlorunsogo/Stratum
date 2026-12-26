@@ -56,7 +56,7 @@ async def test_changes_reach_the_log_and_can_be_searched(
         return len((await org.owner.http.get(path, params=params)).json()["items"])
 
     assert await count(action="member.changed") == 1
-    assert await count(action="member") == 3, "two people added, one changed"
+    assert await count(action="member") == 4, "three people added, one changed"
     assert await count(actor=str(org.member.id)) == 0
     assert await count(since="2100-01-01T00:00:00Z") == 0
     assert await count(until="2100-01-01T00:00:00Z") == len(everything)
