@@ -2,9 +2,13 @@ import asyncio
 from typing import Any
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.kit.config import settings
-from tests.world import Org, Person, World
+from core.kit.db import Database
+from core.kit.events import Relay
+from core.work.service import Leavers, ProjectGrants
+from tests.world import Org, Person, World, audited
 
 
 async def new_task(org: Org, who: Person | None = None, **values: Any) -> dict[str, Any]:
@@ -193,3 +197,27 @@ async def test_sign_out_and_foreign_origins(world: World) -> None:
     assert (await who.http.post("/v1/auth/sign-out")).status_code == 204
     who.http.cookies.set("access", token, domain="core.test")
     assert (await who.http.get("/v1/me")).status_code == 401
+
+
+async def test_project_roles_end_with_the_membership(
+    world: World, db: Database, relay_engine: AsyncEngine
+) -> None:
+    """Someone invited back later must not find their old roles waiting."""
+    org = await world.org("Came back")
+    lead = await world.join(org, project_role="lead")
+    path = f"{org.path}/projects/{org.project['id']}"
+    assert (await lead.http.get(path)).status_code == 200
+    assert (await org.owner.http.delete(f"{org.path}/members/{lead.id}")).status_code == 204
+    while await Relay(relay_engine).run_once():
+        pass
+    leavers, grants = Leavers(relay_engine, db), ProjectGrants(relay_engine, db)
+    grants.authz = world.run.authz
+    while await leavers.run_once():
+        pass
+    detail = [e["data"]["detail"] for a, e in await audited(world, org)
+              if a == "project.members_changed"][-1]  # fmt: skip
+    assert detail == {"person": str(lead.id), "role_before": "lead", "role": "none"}
+    while await grants.run_once():
+        pass
+    await world.add(org, lead)
+    assert (await lead.http.get(path)).status_code == 404

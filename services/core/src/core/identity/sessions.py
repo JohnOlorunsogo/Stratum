@@ -64,6 +64,7 @@ class Entry:
     session_id: UUID
     role: OrgRole | None
     need: Need | None
+    extras: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -137,9 +138,13 @@ async def start(
     )
 
 
+def device_hash(token: str | None) -> bytes:
+    return hashlib.sha256((token or "").encode()).digest()
+
+
 async def _remember_device(tx: Tx, user_id: UUID, token: str | None, name: str) -> str | None:
     """Returns a new cookie when this browser has not signed this person in before."""
-    digest = hashlib.sha256((token or "").encode()).digest()
+    digest = device_hash(token)
     known = await tx.run(
         "UPDATE identity.device SET seen_at = now() WHERE user_id = :user AND token_hash = :hash",
         user=user_id, hash=digest,
@@ -158,7 +163,7 @@ async def _remember_device(tx: Tx, user_id: UUID, token: str | None, name: str) 
     token = token or secrets.token_urlsafe(32)
     await tx.run(
         "INSERT INTO identity.device (user_id, token_hash) VALUES (:user, :hash)",
-        user=user_id, hash=hashlib.sha256(token.encode()).digest(),
+        user=user_id, hash=device_hash(token),
     )  # fmt: skip
     return token
 
@@ -168,12 +173,23 @@ def clock() -> str:
 
 
 async def confirm(tx: Tx, session_id: UUID, methods: list[Method], *, strong: bool) -> None:
-    """The person proved again who they are, without starting a new session."""
+    """The person proved again who they are, without starting a new session. The session is then
+    as strong as this proof: an earlier second factor does not make up for a weaker one now."""
     await tx.run(
-        "UPDATE identity.session SET confirmed_at = now(), strong = strong OR :strong,"
+        "UPDATE identity.session SET confirmed_at = now(), strong = :strong,"
         " methods = ARRAY(SELECT DISTINCT unnest(methods || CAST(:methods AS text[])))"
         " WHERE id = :id AND ended_at IS NULL",
         id=session_id, strong=strong, methods=methods,
+    )  # fmt: skip
+
+
+async def strengthen(tx: Tx, session_id: UUID, method: Method) -> None:
+    """A second factor on top of a recent first one. Not a new sign-in, so the clock runs on."""
+    await tx.run(
+        "UPDATE identity.session SET strong = true,"
+        " methods = ARRAY(SELECT DISTINCT unnest(methods || CAST(:method AS text)))"
+        " WHERE id = :id AND ended_at IS NULL",
+        id=session_id, method=method,
     )  # fmt: skip
 
 
@@ -258,7 +274,7 @@ async def enter(db: Database, session_id: UUID, org_id: UUID) -> Entry | None:
     """The session's owner and their role in the organization. Runs on every request."""
     async with db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         row = await tx.one(
-            "SELECT s.user_id, s.strong, s.confirmed_at, m.role, m.locked_at, o.status,"
+            "SELECT s.user_id, s.strong, s.confirmed_at, m.role, m.extras, m.locked_at, o.status,"
             "       o.require_second_factor, o.max_session_secs"
             " FROM identity.live_session s"
             " LEFT JOIN identity.membership m"
@@ -271,13 +287,13 @@ async def enter(db: Database, session_id: UUID, org_id: UUID) -> Entry | None:
     if row is None:
         return None
     if row.role is None or row.status is None:
-        return Entry(row.user_id, session_id, None, None)
+        return Entry(row.user_id, session_id, None, None, ())
     need = need_of(
         status=row.status, locked=row.locked_at is not None, strong=row.strong,
         confirmed_at=row.confirmed_at, require_second_factor=row.require_second_factor,
         max_session_secs=row.max_session_secs,
     )  # fmt: skip
-    return Entry(row.user_id, session_id, row.role, need)
+    return Entry(row.user_id, session_id, row.role, need, tuple(row.extras))
 
 
 # --- ending -----------------------------------------------------------------

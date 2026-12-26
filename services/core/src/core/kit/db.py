@@ -34,6 +34,7 @@ class Tx:
     module: Module
     org_id: UUID | None
     user_id: UUID | None
+    db: Database
     _after: list[Callable[[], Awaitable[None]]] = field(default_factory=list)
 
     def after_commit(self, action: Callable[[], Awaitable[None]]) -> None:
@@ -75,6 +76,8 @@ def engine(url: str, *, pool_size: int = 10) -> AsyncEngine:
         pool_timeout=5,
         # No ping before each use: the first failure after a failover empties the whole pool
         pool_recycle=300,
+        # An error must not carry emails or hashes into the logs
+        hide_parameters=True,
         connect_args={
             "connect_timeout": 5,
             "options": "-c statement_timeout=5000 -c lock_timeout=3000"
@@ -105,7 +108,7 @@ class Database:
                     "user": str(user_id or ""),
                 },
             )
-            tx = Tx(conn, module, org_id, user_id)
+            tx = Tx(conn, module, org_id, user_id, self)
             yield tx
         for action in tx._after:
             try:

@@ -31,7 +31,7 @@ class Left:
     def headers(self) -> dict[str, str]:
         return {
             "RateLimit-Limit": str(self.limit),
-            "RateLimit-Remaining": str(self.remaining),
+            "RateLimit-Remaining": str(max(0, self.remaining)),
             "RateLimit-Reset": str(self.reset),
         }
 
@@ -72,11 +72,7 @@ class Limits:
         digest = hashlib.sha256(who.encode()).hexdigest()[:32]
         count = await self._count(f"limit:{rule.name}:{digest}:{window}", rule.seconds, amount)
         reset = (window + 1) * rule.seconds - int(time.time())
-        return (
-            Left(rule.limit, max(0, rule.limit - count), reset)
-            if count <= rule.limit
-            else Left(rule.limit, -1, reset)
-        )
+        return Left(rule.limit, rule.limit - count, reset)
 
     async def hit(self, rule: Rule, who: str) -> Left:
         """Count one, and refuse when it is one too many."""
@@ -84,6 +80,10 @@ class Limits:
         if left.remaining < 0:
             raise too_many(left)
         return left
+
+    async def count(self, rule: Rule, who: str) -> int:
+        """Count one and say how many that makes, without refusing."""
+        return rule.limit - (await self._use(rule, who, 1)).remaining
 
     async def check(self, rule: Rule, who: str) -> None:
         """Refuse if the limit is already used up, without counting."""

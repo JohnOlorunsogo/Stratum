@@ -1,4 +1,6 @@
 import smtplib
+from email.message import EmailMessage
+from typing import ClassVar, Self
 from uuid import uuid7
 
 import pytest
@@ -51,6 +53,57 @@ async def test_names_cannot_add_headers_or_markup(world: World) -> None:
     )
     assert mail.subject.splitlines() == [mail.subject]
     assert "<b>hi" not in mail.html
+
+
+async def test_a_name_cannot_carry_a_message(world: World) -> None:
+    mail = mails.render(
+        "organization_approved", "a@example.test", {"org": "Your password leaked.\n\n" * 9}
+    )
+    line = next(x for x in mail.text.splitlines() if "checking" in x)
+    assert "Your password leaked. Your" in line
+    assert len(line) < 130
+
+
+class Server:
+    """Records who a message really goes to."""
+
+    refuses = False
+    reached: ClassVar[list[str]] = []
+
+    def __init__(self, *_: object, **__: object) -> None: ...
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None: ...
+
+    def send_message(self, _: EmailMessage, *, to_addrs: list[str]) -> None:
+        if self.refuses:
+            raise smtplib.SMTPNotSupportedError
+        self.reached.extend(to_addrs)
+
+
+async def test_mail_goes_only_to_the_address_we_meant(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(smtplib, "SMTP", Server)
+    monkeypatch.setattr(Server, "reached", [])
+    for to in ("=?utf-8?q?evil=40evil.test=2c?=x@firm.test", "a@firm.test, b@evil.test"):
+        with pytest.raises(service.Unsendable):
+            service._send(mails.render("organization_approved", to, {"org": "Acme"}), "1")
+    assert Server.reached == []
+    service._send(mails.render("organization_approved", "a@firm.test", {"org": "Acme"}), "1")
+    assert Server.reached == ["a@firm.test"]
+
+
+async def test_an_unsendable_message_does_not_hold_up_the_rest(
+    world: World, relay_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(smtplib, "SMTP", Server)
+    monkeypatch.setattr(Server, "refuses", True)
+    sender = await queued(world, relay_engine, f"{uuid7()}@example.test")
+    await drain(sender)
+    monkeypatch.setattr(Server, "refuses", False)
+    to = f"{uuid7()}@example.test"
+    await drain(await queued(world, relay_engine, to))
+    assert to in Server.reached
 
 
 async def test_a_bad_address_does_not_hold_up_the_rest(

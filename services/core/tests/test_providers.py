@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import httpx
 import jwt
@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from core.identity import providers
 from core.kit.config import settings
 from tests.world import Person, World, letters, newest
 
@@ -112,7 +113,8 @@ def someone(provider: str, email: str | None = None, **claims: Any) -> dict[str,
     email = email or f"{uuid7()}@example.test"
     who = {"sub": secrets.token_hex(8), "email": email, "name": "Robin Vale"}
     if provider == "google":
-        return who | {"email_verified": True} | claims
+        # A company account: Google runs the domain, so it answers for the address
+        return who | {"email_verified": True, "hd": email.rpartition("@")[2]} | claims
     return who | {"tid": str(uuid7()), "oid": str(uuid7())} | claims
 
 
@@ -185,7 +187,7 @@ async def test_an_unproven_email_must_be_confirmed(
     """Otherwise anyone could register someone else's address through their own tenant."""
     person = someone(provider)
     if provider == "google":
-        person["email_verified"] = False
+        del person["hd"]  # A private account that once proved a work address, perhaps long ago
     http = world.browser()
     assert await visit(http, stand_in, provider, person) == "/check-email"
     assert (await http.get("/v1/me")).status_code == 401
@@ -235,15 +237,49 @@ async def test_adding_needs_a_recent_sign_in_and_the_same_person(
     assert r.headers["location"].endswith("problem=other_person")
 
 
+@pytest.mark.parametrize(
+    ("claims", "proven"),
+    [
+        ({"email": "a@gmail.com", "email_verified": True}, True),
+        ({"email": "a@gmail.com"}, False),
+        ({"email": "a@firm.test", "email_verified": True}, False),
+        ({"email": "a@firm.test", "email_verified": True, "hd": "firm.test"}, True),
+        ({"email": "a@firm.test", "email_verified": True, "hd": "other.test"}, False),
+        ({"email_verified": True}, False),
+    ],
+)
+def test_which_addresses_google_can_answer_for(claims: dict[str, Any], proven: bool) -> None:
+    read = providers.Provider("google", "id", "secret", "https://issuer.test")._read
+    assert read({"sub": "1"} | claims).email_proven is proven
+
+
+async def test_it_does_not_stand_in_for_a_passkey_or_password(
+    world: World, stand_in: StandIn, provider: str
+) -> None:
+    """The browser may still be signed in over there, so it would confirm for anyone."""
+    who = await world.person()
+    r = await who.http.post(f"/v1/auth/provider/{provider}", json={"purpose": "confirm"})
+    assert (r.status_code, r.json()["code"]) == (409, "use_your_own")
+
+
 async def test_confirming(world: World, stand_in: StandIn, provider: str) -> None:
-    who, person = await world.person(), someone(provider)
-    await add(world, stand_in, provider, who, person)
+    person = someone(provider)
+    http = await signed_up(world, stand_in, provider, person)
+    who = Person(UUID((await http.get("/v1/me")).json()["user"]["id"]), person["email"], http)
     before = who.session_id
     page = await visit(who.http, stand_in, provider, person, purpose="confirm", back="/account")
     assert (page, who.session_id) == ("/account", before)
     stranger = someone(provider)
     page = await visit(who.http, stand_in, provider, stranger, purpose="confirm", back="/account")
     assert page == "/account?problem=other_person"
+
+
+async def test_adding_needs_the_second_factor_too(
+    world: World, stand_in: StandIn, provider: str
+) -> None:
+    weak = await world.signed_in(*await world.account(), methods=("google",))
+    r = await weak.http.post(f"/v1/auth/provider/{provider}", json={"purpose": "link"})
+    assert (r.status_code, r.json()["code"]) == (403, "second_factor_first")
 
 
 async def test_a_sign_in_begun_elsewhere_cannot_be_finished_here(

@@ -1,6 +1,7 @@
 """Creating organizations, inviting, joining by domain, roles, ownership and resets."""
 
 import asyncio
+import csv
 from typing import Any
 from uuid import uuid7
 
@@ -8,7 +9,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from core.identity import joining, operator_view
+from core.identity import joining, operator_view, organizations
 from core.kit.db import Module
 from tests.authenticator import Authenticator
 from tests.test_sign_in import later, passkey_for
@@ -66,6 +67,8 @@ async def test_a_refused_one_disappears(world: World, relay_engine: AsyncEngine)
     await operator_view.decide(world.run.db, held.id, approve=False)
     assert (await me(who))["organizations"] == []
     assert (await who.http.get(f"/v1/orgs/{org['id']}/projects")).status_code == 404
+    gone = Org(held.id, who)
+    assert (await audited(world, gone))[-1][0] == "organization.refused"
 
 
 # --- invitations ------------------------------------------------------------
@@ -143,6 +146,95 @@ async def test_who_may_invite(world: World) -> None:
     assert (await invite(org, org.member.email)).json()["code"] == "already_member"
 
 
+async def test_an_invitation_ends_with_the_right_to_send_it(world: World) -> None:
+    """Otherwise someone about to be removed could first invite another address of theirs."""
+    org = await world.org("Fired")
+    admin, owner = await world.join(org, "administrator"), await world.join(org, "owner")
+    guests = [await world.person() for _ in range(3)]
+    for by, who, role in (
+        (admin, guests[0], "administrator"), (owner, guests[1], "owner"),
+        (owner, guests[2], "member"),
+    ):  # fmt: skip
+        r = await by.http.post(f"{org.path}/invitations", json={"email": who.email, "role": role})
+        assert r.status_code == 201, r.text
+    assert (await change(org, org.owner, owner, role="administrator")).status_code == 200
+    assert (await org.owner.http.delete(f"{org.path}/members/{admin.id}")).status_code == 204
+    joined = [(await g.http.post(f"/v1/me/join/{org.id}")).status_code for g in guests]
+    assert joined == [404, 404, 200], "an administrator may still invite members"
+    actions = [a for a, _ in await audited(world, org)]
+    assert actions.count("invitation.withdrawn") == 2
+
+
+async def test_an_invitation_checks_its_sender_when_it_is_used(world: World) -> None:
+    org, who = await world.org("Sender"), await world.person()
+    admin = await world.join(org, "administrator")
+    await admin.http.post(f"{org.path}/invitations", json={"email": who.email})
+    async with world.run.db.transaction(Module.IDENTITY, org_id=org.id) as tx:
+        await tx.run(
+            "UPDATE identity.membership SET locked_at = now() WHERE org_id = :o AND user_id = :u",
+            o=org.id, u=admin.id,
+        )  # fmt: skip
+    assert (await who.http.post(f"/v1/me/join/{org.id}")).status_code == 404
+
+
+async def test_leaving_ends_an_open_invitation_to_the_same_person(world: World) -> None:
+    org, who = await world.org("Way back"), await world.person()
+    await invite(org, who.email, "administrator")
+    await world.add(org, who)  # Let in another way, such as a request to join
+    assert (await org.owner.http.delete(f"{org.path}/members/{who.id}")).status_code == 204
+    assert (await who.http.post(f"/v1/me/join/{org.id}")).status_code == 404
+
+
+async def test_only_an_owner_renews_an_owner_invitation(world: World) -> None:
+    org = await world.org("Renewal")
+    admin = await world.join(org, "administrator")
+    made = (await invite(org, f"{uuid7()}@example.test", "owner")).json()
+    path = f"{org.path}/invitations/{made['id']}/resend"
+    assert (await admin.http.post(path)).json()["code"] == "owners_only"
+    assert (await org.owner.http.post(path)).status_code == 200
+
+
+async def test_one_address_is_not_flooded(world: World) -> None:
+    org, email = await world.org("Flood"), f"{uuid7()}@example.test"
+    made = await invite(org, email)
+    path = f"{org.path}/invitations/{made.json()['id']}/resend"
+    codes = [(await org.owner.http.post(path)).status_code for _ in range(5)]
+    assert codes == [200] * 4 + [429]
+    assert len(await letters(world, email)) == 5
+
+
+async def test_changes_to_people_need_a_recent_sign_in(world: World) -> None:
+    org = await world.org("Unattended")
+    await later(world, org.owner.session_id)
+    new = f"{uuid7()}@example.test"
+    for method, path, body in (
+        ("POST", "invitations", {"email": new, "role": "administrator"}),
+        ("POST", "invitations/import", {"csv": new}),
+        ("POST", f"invitations/{org.invitation}/resend", None),
+        ("DELETE", f"members/{org.member.id}", None),
+        ("POST", f"join-requests/{org.request}/decide", {"approve": True}),
+        ("POST", "domains", {"name": "firm.test"}),
+        ("POST", f"domains/{org.domain}/verify", None),
+        ("DELETE", f"domains/{org.domain}", None),
+    ):
+        r = await org.owner.http.request(method, f"{org.path}/{path}", json=body)
+        assert (r.status_code, r.json()["code"]) == (403, "confirm_sign_in"), path
+    assert (await invite(org, new)).status_code == 201, "a plain member is no risk"
+
+
+async def test_a_file_that_is_not_csv(world: World) -> None:
+    org = await world.org("Broken file")
+    text = "a@example.test," + "x" * 90_000
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr("csv.reader", _broken)
+        r = await org.owner.http.post(f"{org.path}/invitations/import", json={"csv": text})
+    assert (r.status_code, r.json()["code"]) == (422, "csv_broken")
+
+
+def _broken(*_: object) -> Any:
+    raise csv.Error
+
+
 async def test_a_file_of_invitations(world: World) -> None:
     org = await world.org("Import")
     good = [f"{uuid7()}@example.test" for _ in range(3)]
@@ -196,6 +288,67 @@ async def test_roles_take_effect_and_have_limits(world: World) -> None:
         assert (r.status_code, r.json()["code"]) == (403, "owners_only")
     r = await admin.http.delete(f"{org.path}/members/{org.owner.id}")
     assert r.json()["code"] == "owners_only"
+
+
+async def test_only_owners_give_extra_permissions(world: World) -> None:
+    org = await world.org("Extras")
+    admin = await world.join(org, "administrator")
+    for who in (admin, org.member, org.owner):
+        r = await change(org, admin, who, extras=["billing"])
+        assert (r.status_code, r.json()["code"]) == (403, "owners_only")
+    assert (await change(org, org.owner, admin, extras=["auditor"])).status_code == 200
+    assert (await admin.http.get(f"{org.path}/audit-events")).status_code == 200
+
+
+async def test_a_lost_role_counts_before_the_permission_engine_knows(world: World) -> None:
+    org = await world.org("Lagging")
+    admin = await world.join(org, "administrator")
+    assert (await change(org, org.owner, admin, extras=["auditor"])).status_code == 200
+    # As when the engine is down at the moment of the change: it still has the old grants
+    async with world.run.db.transaction(Module.IDENTITY, org_id=org.id) as tx:
+        await tx.run(
+            "UPDATE identity.membership SET role = 'member', extras = '{}'"
+            " WHERE org_id = :o AND user_id = :u",
+            o=org.id, u=admin.id,
+        )  # fmt: skip
+    r = await change(org, admin, admin, 2, role="administrator")
+    assert (r.status_code, r.json()["code"]) == (403, "not_allowed")
+    assert (await admin.http.get(f"{org.path}/people")).status_code == 404
+    assert (await admin.http.get(f"{org.path}/audit-events")).status_code == 404
+
+
+async def test_a_role_is_looked_up_again_once_it_is_our_turn(world: World) -> None:
+    """Requests that were let through before a demotion must not act after it."""
+    org = await world.org("Turns")
+    admin = await world.join(org, "administrator")
+    async with world.run.db.transaction(Module.IDENTITY, org_id=org.id, user_id=org.owner.id) as tx:
+        await organizations.one_change_at_a_time(tx)
+        waiting = asyncio.create_task(
+            admin.http.post(f"{org.path}/invitations", json={"email": f"{uuid7()}@example.test"})
+        )
+        await asyncio.sleep(0.4)
+        assert not waiting.done()
+        await organizations.change_member(tx, world.run.authz, admin.id, 1, "member", None)
+    assert (await waiting).json()["code"] == "not_allowed"
+
+
+async def test_a_locked_owner_does_not_count_as_one(world: World) -> None:
+    org = await world.org("Locked owner")
+    other = await world.join(org, "owner")
+    await lock(world, org, other)
+    r = await org.owner.http.delete(f"{org.path}/members/{org.owner.id}")
+    assert r.json()["code"] == "last_owner"
+    await lock(world, org, org.member)
+    r = await change(org, org.owner, org.member, role="owner")
+    assert (r.status_code, r.json()["code"]) == (409, "locked")
+
+
+async def lock(world: World, org: Org, who: Person) -> None:
+    async with world.run.db.transaction(Module.IDENTITY, org_id=org.id) as tx:
+        await tx.run(
+            "UPDATE identity.membership SET locked_at = now() WHERE org_id = :o AND user_id = :u",
+            o=org.id, u=who.id,
+        )  # fmt: skip
 
 
 async def test_the_last_owner_stays(world: World) -> None:
@@ -305,6 +458,27 @@ async def test_the_operator_helps_a_sole_owner(world: World) -> None:
     http = world.browser()
     assert (await passkey_for(http, token)).status_code == 200
     assert (await http.get(f"{org.path}/people")).status_code == 200
+
+
+async def test_the_operator_lets_a_sole_owner_back_in(world: World) -> None:
+    org = await world.org("Shut out")
+    await lock(world, org, org.owner)
+    assert (await org.owner.http.get(f"{org.path}/people")).status_code == 403
+    await operator_view.unlock(world.run.db, org.id, org.owner.email)
+    assert (await org.owner.http.get(f"{org.path}/people")).status_code == 200
+    action, event = (await audited(world, org))[-1]
+    assert (action, event["actorid"]) == ("member.unlocked", None)
+
+
+async def test_one_organization_does_not_cancel_anothers_reset(world: World) -> None:
+    first, second = await world.org("First asks"), await world.org("Second asks")
+    who = first.member
+    await world.add(second, who)
+    await first.owner.http.post(f"{first.path}/members/{who.id}/reset")
+    token = (await newest(world, who.email, "account_reset")).token
+    await second.owner.http.post(f"{second.path}/members/{who.id}/reset")
+    r = await world.browser().post("/v1/auth/enrol", json={"token": token})
+    assert r.status_code == 200
 
 
 # --- domains ----------------------------------------------------------------

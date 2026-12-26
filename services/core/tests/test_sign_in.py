@@ -1,13 +1,15 @@
 """Signing up, signing in and getting back in, through the API as a browser would."""
 
+import time
 from typing import Any
 from uuid import uuid7
 
 import httpx
 import pytest
 
-from core.identity import passwords
+from core.identity import auth_api, passwords
 from core.kit.db import Module
+from core.kit.limits import Rule
 from tests.authenticator import Authenticator
 from tests.world import PASSWORD, SECRET, World, app_code, audited, later_code, letters, newest
 
@@ -129,7 +131,12 @@ async def test_two_links_for_one_address_make_one_account(world: World) -> None:
 
 
 @pytest.mark.parametrize("email", ["kim", "kim@", "kim@localhost", "a b@example.test", "@x.test",
-                                   "kim@example.test\nBcc: all@example.test"])  # fmt: skip
+                                   "kim@example.test\nBcc: all@example.test",
+                                   # Mail software reads this as another address, then a second one
+                                   "=?utf-8?q?evil=40evil.test=2c?=x@example.test",
+                                   "kim%evil.test@example.test", "ü@example.test",
+                                   "k..m@example.test",
+                                   f"{'k' * 65}@example.test"])  # fmt: skip
 async def test_unusable_addresses(world: World, email: str) -> None:
     r = await world.browser().post("/v1/auth/sign-up", json={"email": email})
     assert r.status_code == 422
@@ -153,6 +160,35 @@ async def test_a_copied_passkey_that_counts_is_refused(world: World) -> None:
     assert await use_passkey(world.browser(), device) == 401
     device.count = 6
     assert await use_passkey(world.browser(), device) == 204
+
+
+async def test_a_refused_passkey_is_on_the_audit_log(world: World) -> None:
+    who, device = await world.join(world.a), Authenticator(count=5)
+    offer = (await who.http.post("/v1/me/passkeys/options")).json()
+    body = {"flow": offer["flow"], "credential": device.create(offer["options"])}
+    assert (await who.http.post("/v1/me/passkeys", json=body)).status_code == 201
+    assert await use_passkey(world.browser(), device) == 401
+    action, event = (await audited(world, world.a))[-1]
+    assert (action, event["data"]["detail"]) == ("session.failed", {"method": "passkey"})
+
+
+@pytest.mark.parametrize("name", ["Confirm at https://evil.test", "See www.evil.test now",
+                                  "evil.test/login", "Kim\u202egpj", "Kim\x1b[2J"])  # fmt: skip
+async def test_names_that_could_mislead_are_refused(world: World, name: str) -> None:
+    who = await world.person()
+    for method, path in (("PATCH", "/v1/me"), ("POST", "/v1/orgs")):
+        r = await who.http.request(method, path, json={"name": name})
+        assert (r.status_code, r.json()["code"]) == (422, "name_not_allowed"), path
+
+
+async def test_ordinary_names_are_fine(world: World) -> None:
+    who = await world.person()
+    for typed, kept in (
+        ("  Ann\n Lee ", "Ann Lee"), ("Booking.com", "Booking.com"), ("José d'Arc-Ōe", None),
+        ("می\u200cخواهم", None),  # noqa: RUF001
+    ):  # fmt: skip
+        assert (await who.http.patch("/v1/me", json={"name": typed})).status_code in (200, 204)
+        assert (await who.http.get("/v1/me")).json()["user"]["name"] == (kept or typed)
 
 
 async def test_a_passkey_answer_works_once(world: World) -> None:
@@ -212,13 +248,50 @@ async def test_codes_run_out_of_tries(world: World) -> None:
 
 
 async def test_guessing_passwords_is_limited_but_does_not_lock_the_owner_out(
-    world: World,
+    world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # Few tries in a long window, so a run rarely crosses into the next window
+    monkeypatch.setattr(auth_api, "ACCOUNT_HERE", Rule("test-account-here", 3, 24 * 3600))
     _, email = await world.account()
     guesser = world.browser()
-    seen = {(await first_step(guesser, email, "wrong password")).status_code for _ in range(21)}
-    assert seen == {401, 429}
+    seen = [(await first_step(guesser, email, "wrong password")).status_code for _ in range(4)]
+    assert seen == [401, 401, 401, 429]
     assert (await first_step(world.browser(), email)).status_code == 200
+
+
+async def test_a_known_browser_is_not_locked_out_by_strangers(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, email = await world.account()
+    mine = world.browser()
+    flow = (await first_step(mine, email)).json()["flow"]
+    r = await mine.post("/v1/auth/second-factor", json={"flow": flow, "code": app_code()})
+    assert r.status_code == 204
+    monkeypatch.setattr(auth_api, "ACCOUNT", Rule("test-account", 2, 24 * 3600))
+    codes = [(await first_step(world.browser(), email, "wrong")).status_code for _ in range(3)]
+    assert codes == [401, 401, 429]
+    assert (await first_step(world.browser(), email)).status_code == 429
+    assert (await first_step(mine, email)).status_code == 200
+
+
+async def test_wrong_codes_are_reported_once(world: World) -> None:
+    _, email = await world.account()
+    http = world.browser()
+    for _ in range(2):
+        flow = (await first_step(http, email)).json()["flow"]
+        for _ in range(4):
+            await http.post("/v1/auth/second-factor", json={"flow": flow, "code": "000000"})
+    assert [m.kind for m in await letters(world, email)] == ["wrong_codes"]
+
+
+async def test_replies_take_the_same_time(world: World) -> None:
+    """Whether there is an account must not show in how long the answer takes."""
+    who = await world.person()
+    for path in ("sign-up", "recover"):
+        for email in (who.email, fresh()):
+            began = time.monotonic()
+            await world.browser().post(f"/v1/auth/{path}", json={"email": email})
+            assert time.monotonic() - began >= auth_api.LEAST
 
 
 async def test_recovery_codes_work_once_however_they_are_typed(world: World) -> None:
@@ -328,6 +401,47 @@ async def test_sensitive_changes_need_a_recent_sign_in(world: World) -> None:
     assert r.status_code == 204
     assert who.session_id == before, "the same session goes on"
     assert (await who.http.post("/v1/me/recovery-codes")).status_code == 200
+
+
+async def test_one_factor_cannot_make_itself_two(world: World) -> None:
+    """Whoever holds someone's Google account must not be able to add a passkey of their own."""
+    user_id, email = await world.account()
+    weak = await world.signed_in(user_id, email, methods=("google",))
+    calls = [
+        ("POST", "/v1/me/passkeys/options", None),
+        ("PUT", "/v1/me/password", {"password": STRONG}),
+        ("POST", "/v1/me/app", None),
+        ("POST", "/v1/me/recovery-codes", None),
+        ("DELETE", f"/v1/me/methods/{uuid7()}", None),
+    ]
+    for method, path, body in calls:
+        r = await weak.http.request(method, path, json=body)
+        assert (r.status_code, r.json()["code"]) == (403, "second_factor_first"), path
+    r = await weak.http.post("/v1/me/second-factor", json={"code": app_code()})
+    assert r.status_code == 204
+    assert (await weak.http.post("/v1/me/recovery-codes")).status_code == 200
+
+
+async def test_a_second_factor_counts_only_beside_a_recent_first(world: World) -> None:
+    user_id, email = await world.account()
+    weak = await world.signed_in(user_id, email, methods=("google",))
+    await later(world, weak.session_id)
+    r = await weak.http.post("/v1/me/second-factor", json={"code": app_code()})
+    assert (r.status_code, r.json()["code"]) == (403, "confirm_sign_in")
+    await later(world, weak.session_id, "-2 minutes")  # Now 9 minutes ago
+    r = await weak.http.post("/v1/me/second-factor", json={"code": app_code()})
+    assert r.status_code == 204
+    await later(world, weak.session_id, "2 minutes")
+    assert (await weak.http.get("/v1/me")).json()["recent"] is False, "it was not a new sign-in"
+
+
+async def test_steps_begun_before_a_change_do_not_finish_after_it(world: World) -> None:
+    who = await world.person()
+    thief = world.browser()
+    flow = (await first_step(thief, who.email)).json()["flow"]
+    assert (await who.http.put("/v1/me/password", json={"password": STRONG})).status_code == 204
+    r = await thief.post("/v1/auth/second-factor", json={"flow": flow, "code": app_code()})
+    assert (r.status_code, r.json()["code"]) == (410, "expired")
 
 
 async def test_confirming_as_someone_else_is_refused(world: World) -> None:

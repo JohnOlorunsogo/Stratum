@@ -14,8 +14,15 @@ from sqlalchemy.exc import IntegrityError
 
 from core.identity import accounts, mails
 from core.identity.lists import words
-from core.identity.organizations import add_member, detail, org_of
-from core.identity.sessions import OrgRole, User
+from core.identity.organizations import (
+    ADMINS,
+    add_member,
+    administer,
+    detail,
+    one_change_at_a_time,
+    org_of,
+)
+from core.identity.sessions import User
 from core.kit import audit
 from core.kit.authz import Authz
 from core.kit.db import Database, Module, Tx
@@ -73,10 +80,14 @@ class JoinRequest(BaseModel):
 # --- invitations ------------------------------------------------------------
 
 
-async def invite(tx: Tx, by: User, by_role: OrgRole, email: str, role: InvitedRole) -> Invitation:
-    email = email.lower()
-    if role == "owner" and by_role != "owner":
+async def _may_invite(tx: Tx, role: InvitedRole) -> None:
+    if await administer(tx) != "owner" and role == "owner":
         raise Problem(403, "owners_only", "Only an owner can invite an owner")
+
+
+async def invite(tx: Tx, by: User, email: str, role: InvitedRole) -> Invitation:
+    await _may_invite(tx, role)
+    email = email.lower()
     if await tx.value(
         "SELECT EXISTS (SELECT FROM identity.membership m JOIN identity.user_account u"
         " ON u.id = m.user_id WHERE m.org_id = :org AND u.email = :email AND m.ended_at IS NULL)",
@@ -126,10 +137,11 @@ async def invitations(tx: Tx) -> list[Invitation]:
 
 async def resend(tx: Tx, by: User, invitation_id: UUID) -> Invitation:
     found = await _invitation(tx, invitation_id)
+    await _may_invite(tx, found.role)
     await tx.run(
-        "UPDATE identity.invitation SET sent_at = now(), expires_at = now() + :valid"
-        " WHERE id = :id",
-        valid=VALID, id=invitation_id,
+        "UPDATE identity.invitation SET sent_at = now(), expires_at = now() + :valid,"
+        " invited_by = :by WHERE id = :id",
+        valid=VALID, by=by.id, id=invitation_id,
     )  # fmt: skip
     await _send(tx, by, invitation_id, found.email)
     await audit.record(
@@ -174,11 +186,16 @@ async def accept(tx: Tx, authz: Authz, org_id: UUID, invitation_id: UUID) -> Non
     assert tx.user_id is not None  # noqa: S101
     email = await accounts.email_of(tx, tx.user_id)
     async with tx.within(org_id):
+        await one_change_at_a_time(tx)
+        # Whoever sent it must still be allowed to
         row = await tx.one(
-            "UPDATE identity.invitation SET accepted_at = now() WHERE id = :id AND org_id = :org"
-            " AND email = :email AND accepted_at IS NULL AND withdrawn_at IS NULL"
-            " AND expires_at > now() RETURNING role",
-            id=invitation_id, org=org_id, email=email,
+            "UPDATE identity.invitation i SET accepted_at = now() FROM identity.membership m"
+            " WHERE i.id = :id AND i.org_id = :org"
+            " AND i.email = :email AND i.accepted_at IS NULL AND i.withdrawn_at IS NULL"
+            " AND i.expires_at > now() AND m.org_id = i.org_id AND m.user_id = i.invited_by"
+            " AND m.ended_at IS NULL AND m.locked_at IS NULL AND m.role = ANY(:admins)"
+            " AND (i.role <> 'owner' OR m.role = 'owner') RETURNING i.role",
+            id=invitation_id, org=org_id, email=email, admins=list(ADMINS),
         )  # fmt: skip
         if row is None:
             raise not_found()
@@ -239,13 +256,13 @@ async def join(tx: Tx, authz: Authz, org_id: UUID) -> Offer | None:
             await add_member(tx, authz, tx.user_id, "member", [], how="domain")
             return None
         if offer.how != "requested":
-            request_id = uuid7()
-            await tx.run(
+            asked = await tx.run(
                 "INSERT INTO identity.join_request (id, org_id, user_id) VALUES (:id, :org, :user)"
                 " ON CONFLICT DO NOTHING",
-                id=request_id, org=org_id, user=tx.user_id,
+                id=uuid7(), org=org_id, user=tx.user_id,
             )  # fmt: skip
-            await audit.record(tx, "join.requested", target=tx.user_id)
+            if asked:
+                await audit.record(tx, "join.requested", target=tx.user_id)
     return offer.model_copy(update={"how": "requested"})
 
 
@@ -267,6 +284,7 @@ async def requests(tx: Tx) -> list[JoinRequest]:
 
 
 async def decide(tx: Tx, authz: Authz, request_id: UUID, *, approve: bool) -> None:
+    await administer(tx)
     row = await tx.one(
         "UPDATE identity.join_request SET decided_at = now(), decided_by = :by, approved = :ok"
         " WHERE id = :id AND org_id = :org AND decided_at IS NULL RETURNING user_id",

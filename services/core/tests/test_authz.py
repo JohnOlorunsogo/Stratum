@@ -8,6 +8,7 @@ from core.kit.authz import Authz, AuthzUnavailable, Grant
 from core.kit.authz_model import MODEL, ORG_ACTIONS, PROJECT_ACTIONS, PROJECT_ROLES
 from core.kit.config import settings
 from core.kit.errors import Problem
+from core.kit.events import TRANSIENT
 
 # The blueprint's project role table: lead, manager, contributor, viewer, client
 TABLE = {
@@ -52,6 +53,18 @@ async def authz() -> AsyncIterator[Authz]:
 def test_the_tables_cover_every_action() -> None:
     assert set(TABLE) == set(PROJECT_ACTIONS)
     assert set().union(*ORG_TABLE.values()) == set(ORG_ACTIONS)
+
+
+async def test_an_overloaded_engine_is_waited_for(authz: Authz) -> None:
+    """Held events are for events at fault, and this is not the event's."""
+    busy = Authz("http://engine.test", "x")
+    for status in (409, 429, 500, 503):
+        busy._http = httpx.AsyncClient(
+            base_url="http://engine.test",
+            transport=httpx.MockTransport(lambda _, s=status: httpx.Response(s)),
+        )
+        with pytest.raises(TRANSIENT):
+            await busy.set_grants(add=[Grant("user:a", "member", "organization:b")], remove=[])
 
 
 async def test_starting_again_reuses_the_model(authz: Authz) -> None:

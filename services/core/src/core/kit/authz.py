@@ -26,6 +26,10 @@ class Grant(NamedTuple):
     object: str
 
 
+class EngineBusy(httpx.TransportError):
+    """It answered, but not about our question. Worth trying again, like no answer at all."""
+
+
 class AuthzUnavailable(Problem):
     def __init__(self) -> None:
         super().__init__(
@@ -79,6 +83,8 @@ class Authz:
 
     async def _call(self, method: str, path: str, **kw: Any) -> Any:
         response = await self._http.request(method, path, **kw)
+        if response.is_server_error or response.status_code in (409, 429):
+            raise EngineBusy(f"permission engine answered {response.status_code}")
         if response.is_client_error:
             log.error("permission engine refused a call", extra={"answer": response.text[:500]})
         response.raise_for_status()

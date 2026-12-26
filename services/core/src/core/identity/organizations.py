@@ -5,7 +5,6 @@ from typing import Literal
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel
-from sqlalchemy import text
 
 from core.identity import accounts, flows, mails
 from core.identity.lists import words
@@ -29,6 +28,7 @@ MEMBER_ENDED = events.define("identity.membership.ended", "identity.events", Eve
 # Addresses made to be thrown away. A short list of the best known; a new one only means that
 # nobody looks at the organization first.
 _DISPOSABLE = words("disposable_domains.txt")
+ADMINS: tuple[OrgRole, ...] = ("owner", "administrator")
 _PER_PERSON, _PER_NETWORK = 3, 5  # in 24 hours
 
 
@@ -150,7 +150,7 @@ async def detail(tx: Tx) -> OrganizationDetail:
 
 async def change(tx: Tx, version: int, values: dict[str, object]) -> OrganizationDetail | None:
     """None when someone else changed it first."""
-    await _one_change_at_a_time(tx)
+    await administer(tx)
     now = await detail(tx)
     if now.version != version:
         return None
@@ -176,8 +176,22 @@ async def change(tx: Tx, version: int, values: dict[str, object]) -> Organizatio
     return after
 
 
-async def _one_change_at_a_time(tx: Tx) -> None:
+async def one_change_at_a_time(tx: Tx) -> None:
     await tx.run("SELECT FROM identity.organization WHERE id = :org FOR UPDATE", org=org_of(tx))
+
+
+async def administer(tx: Tx) -> OrgRole:
+    """Call first in every change by an administrator. Their role was checked before this
+    transaction began, and someone may have taken it away since."""
+    await one_change_at_a_time(tx)
+    role: OrgRole | None = await tx.value(
+        "SELECT role FROM identity.membership WHERE org_id = :org AND user_id = :user"
+        " AND ended_at IS NULL AND locked_at IS NULL",
+        org=org_of(tx), user=tx.user_id,
+    )  # fmt: skip
+    if role not in ADMINS:
+        raise Problem(403, "not_allowed", "Your role does not allow this")
+    return role
 
 
 # --- members ----------------------------------------------------------------
@@ -238,15 +252,15 @@ async def add_member(
         tx, MEMBER_ADDED, subject=user_id, key=org_id, data=EventData(version=version)
     )
     await audit.record(tx, "member.added", target=user_id, role=role, how=how)
-    _write_after_commit(tx, authz, user_id, role, extras)
+    _write_after_commit(tx, authz, user_id)
 
 
 async def change_member(
-    tx: Tx, authz: Authz, by: OrgRole, user_id: UUID, version: int,
+    tx: Tx, authz: Authz, user_id: UUID, version: int,
     role: OrgRole | None, extras: list[Extra] | None,
 ) -> MemberDetail | None:  # fmt: skip
     """None when someone else changed it first."""
-    await _one_change_at_a_time(tx)
+    by = await administer(tx)
     now = await person(tx, user_id)
     if now.version != version:
         return None
@@ -254,8 +268,11 @@ async def change_member(
     extras = sorted(set(now.extras if extras is None else extras))
     if role == now.role and extras == sorted(now.extras):
         return now
-    if "owner" in (role, now.role) and role != now.role:
+    if ("owner" in (role, now.role) and role != now.role) or extras != sorted(now.extras):
+        # Finance, billing and the audit log are more than an administrator has
         _only_owners(by)
+    if role == "owner" and now.locked:
+        raise Problem(409, "locked", "Unlock this person first")
     if now.role == "owner" and role != "owner":
         await _not_the_last_owner(tx, user_id)
     if "guest" in (role, now.role) and role != now.role:
@@ -273,7 +290,8 @@ async def change_member(
         tx, "member.changed", target=user_id, role_before=now.role, role=role,
         extras_before=",".join(sorted(now.extras)), extras=",".join(extras),
     )  # fmt: skip
-    _write_after_commit(tx, authz, user_id, role, extras)
+    await _withdraw_from(tx, user_id, role)
+    _write_after_commit(tx, authz, user_id)
     return await person(tx, user_id)
 
 
@@ -286,7 +304,7 @@ async def _not_the_last_owner(tx: Tx, user_id: UUID) -> None:
     """Call with the organization locked, so two owners cannot leave at the same moment."""
     others = await tx.value(
         "SELECT count(*) FROM identity.membership WHERE org_id = :org AND role = 'owner'"
-        " AND ended_at IS NULL AND user_id <> :user",
+        " AND ended_at IS NULL AND locked_at IS NULL AND user_id <> :user",
         org=org_of(tx), user=user_id,
     )  # fmt: skip
     if not others:
@@ -294,11 +312,29 @@ async def _not_the_last_owner(tx: Tx, user_id: UUID) -> None:
                       " first")  # fmt: skip
 
 
-async def remove_member(tx: Tx, authz: Authz, by: OrgRole, user_id: UUID) -> None:
-    await _one_change_at_a_time(tx)
+async def _withdraw_from(tx: Tx, user_id: UUID, role: OrgRole | None) -> None:
+    """Open invitations end with the right to send them. Otherwise someone about to lose their
+    role could invite another address of theirs first. `role` is None when they have left; then
+    invitations to them end too."""
+    may = {"owner": ["owner", "administrator", "member"],
+           "administrator": ["administrator", "member"]}.get(role or "", [])  # fmt: skip
+    for row in await tx.all(
+        "UPDATE identity.invitation SET withdrawn_at = now()"
+        " WHERE org_id = :org AND accepted_at IS NULL AND withdrawn_at IS NULL"
+        " AND ((invited_by = :user AND role <> ALL(CAST(:may AS text[])))"
+        "   OR (:gone AND email = (SELECT email FROM identity.user_account WHERE id = :user)))"
+        " RETURNING id",
+        org=org_of(tx), user=user_id, may=may, gone=role is None,
+    ):  # fmt: skip
+        await audit.record(tx, "invitation.withdrawn", target=row.id, kind="invitation")
+
+
+async def remove_member(tx: Tx, authz: Authz, user_id: UUID) -> None:
+    await one_change_at_a_time(tx)
+    by = await administer(tx) if user_id != tx.user_id else None
     now = await person(tx, user_id)
     if now.role == "owner":
-        if user_id != tx.user_id:
+        if by:
             _only_owners(by)
         await _not_the_last_owner(tx, user_id)
     version = await tx.value(
@@ -313,13 +349,14 @@ async def remove_member(tx: Tx, authz: Authz, by: OrgRole, user_id: UUID) -> Non
         tx, "member.removed", target=user_id, role=now.role,
         how="left" if user_id == tx.user_id else "removed",
     )  # fmt: skip
-    _write_after_commit(tx, authz, user_id, None, [])
+    await _withdraw_from(tx, user_id, None)
+    _write_after_commit(tx, authz, user_id)
 
 
 async def transfer(tx: Tx, authz: Authz, to: UUID) -> None:
     """The caller is an owner. They become an administrator, and `to` becomes an owner."""
     assert tx.user_id is not None  # noqa: S101
-    await _one_change_at_a_time(tx)
+    await one_change_at_a_time(tx)
     me, them = await person(tx, tx.user_id), await person(tx, to)
     if me.role != "owner":
         raise Problem(403, "owners_only", "Only an owner can do that")
@@ -335,24 +372,27 @@ async def transfer(tx: Tx, authz: Authz, to: UUID) -> None:
             tx, MEMBER_CHANGED, subject=who.user_id, key=org_of(tx),
             data=EventData(version=who.version + 1, changed=["role"]),
         )  # fmt: skip
-        _write_after_commit(tx, authz, who.user_id, role, who.extras)
+        _write_after_commit(tx, authz, who.user_id)
+    await _withdraw_from(tx, tx.user_id, "administrator")
     await audit.record(tx, "ownership.transferred", target=to)
 
 
 # --- lost access ------------------------------------------------------------
 
 
-async def start_reset(tx: Tx, by: OrgRole | None, user_id: UUID) -> None:
-    """`by` is None when the operator starts it. The person must still confirm by email."""
+async def start_reset(tx: Tx, user_id: UUID, *, operator: bool = False) -> MemberDetail:
+    """The person must still confirm by email."""
+    by = None if operator else await administer(tx)
     them = await person(tx, user_id)
-    if by is not None:
+    if by:
         if user_id == tx.user_id:
             raise Problem(422, "own_reset", "Someone else has to start a reset for you")
         if them.role == "owner":
             _only_owners(by)
     if them.locked:
         raise Problem(409, "locked", "Unlock this person first")
-    await flows.cancel(tx, "enrol", user_id)
+    # Only our own earlier link. Another organization's, or their own recovery, is not ours to end
+    await flows.cancel(tx, "enrol", user_id, org=org_of(tx))
     flow = await flows.begin(
         tx, "enrol", user_id=user_id, lasts=flows.LONG,
         purpose="reset", email=them.email, org=str(org_of(tx)),
@@ -360,6 +400,7 @@ async def start_reset(tx: Tx, by: OrgRole | None, user_id: UUID) -> None:
     name = (await detail(tx)).name
     await mails.queue(tx, "account_reset", them.email, flow=str(flow.id), org=name)
     await audit.record(tx, "account.reset_started", target=user_id)
+    return them
 
 
 async def finish_reset(tx: Tx, user_id: UUID, approved_by: UUID) -> None:
@@ -382,17 +423,20 @@ async def finish_reset(tx: Tx, user_id: UUID, approved_by: UUID) -> None:
             await audit.record(tx, "account.reset", target=user_id, locked="yes" if lock else "no")
 
 
-async def unlock(tx: Tx, by: OrgRole, user_id: UUID) -> MemberDetail:
+async def unlock(tx: Tx, user_id: UUID, *, operator: bool = False) -> MemberDetail:
+    by = None if operator else await administer(tx)
     them = await person(tx, user_id)
-    if them.role == "owner":
+    if by and them.role == "owner":
         _only_owners(by)
     if user_id == tx.user_id or not them.locked:
         raise Problem(409, "not_locked", "This person is not locked")
-    await tx.run(
+    if not await tx.run(
         "UPDATE identity.membership SET locked_at = NULL, version = version + 1"
-        " WHERE org_id = :org AND user_id = :user",
-        org=org_of(tx), user=user_id,
-    )  # fmt: skip
+        " WHERE org_id = :org AND user_id = :user AND version = :version",
+        org=org_of(tx), user=user_id, version=them.version,
+    ):  # fmt: skip
+        # Perhaps locked again by a second reset, which nobody here has looked at
+        raise Problem(409, "changed", "This person changed just now. Look again, then retry")
     await audit.record(tx, "member.unlocked", target=user_id)
     return await person(tx, user_id)
 
@@ -404,15 +448,25 @@ def _grants(org_id: UUID, user_id: UUID, role: str, extras: list[Extra]) -> list
     return [Grant(f"user:{user_id}", r, f"organization:{org_id}") for r in (role, *extras)]
 
 
-def _write_after_commit(
-    tx: Tx, authz: Authz, user_id: UUID, role: str | None, extras: list[Extra]
-) -> None:
+def _write_after_commit(tx: Tx, authz: Authz, user_id: UUID) -> None:
+    db, org_id = tx.db, org_of(tx)
+
+    async def write() -> None:
+        async with db.transaction(Module.IDENTITY, org_id=org_id) as after:
+            await _write_grants(after, authz, user_id)
+
+    tx.after_commit(write)
+
+
+async def _write_grants(tx: Tx, authz: Authz, user_id: UUID) -> None:
+    """The row stays locked while the engine is told, so an older state never arrives last."""
     org_id = org_of(tx)
-    wanted = _grants(org_id, user_id, role, extras) if role else []
-    tx.after_commit(lambda: _write_grants(authz, org_id, user_id, wanted))
-
-
-async def _write_grants(authz: Authz, org_id: UUID, user_id: UUID, wanted: list[Grant]) -> None:
+    row = await tx.one(
+        "SELECT role, extras, ended_at FROM identity.membership"
+        " WHERE org_id = :org AND user_id = :user FOR UPDATE",
+        org=org_id, user=user_id,
+    )  # fmt: skip
+    wanted = _grants(org_id, user_id, row.role, row.extras) if row and not row.ended_at else []
     await authz.replace_grants(f"organization:{org_id}", wanted, user=f"user:{user_id}")
 
 
@@ -425,17 +479,5 @@ class MembershipGrants(Reader):
     authz: Authz
 
     async def handle(self, tx: Tx, event: Envelope) -> None:
-        if event.type not in (MEMBER_ADDED.name, MEMBER_CHANGED.name, MEMBER_ENDED.name):
-            return
-        user_id = UUID(event.subject)
-        row = (
-            await tx.conn.execute(
-                text(
-                    "SELECT role, extras FROM identity.membership"
-                    " WHERE org_id = :org AND user_id = :user AND ended_at IS NULL"
-                ),
-                {"org": event.orgid, "user": user_id},
-            )
-        ).one_or_none()
-        wanted = _grants(event.orgid, user_id, row.role, list(row.extras)) if row else []
-        await _write_grants(self.authz, event.orgid, user_id, wanted)
+        if event.type in (MEMBER_ADDED.name, MEMBER_CHANGED.name, MEMBER_ENDED.name):
+            await _write_grants(tx, self.authz, UUID(event.subject))

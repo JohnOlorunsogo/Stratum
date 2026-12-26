@@ -25,7 +25,7 @@ from core.notification.service import MailSender
 from core.platform import audit_log
 from core.platform.audit_log import AuditWriter
 from core.realtime import RealtimeFeed
-from core.work.service import ProjectGrants
+from core.work.service import Leavers, ProjectGrants
 
 # How often the relay looks for new events. The look is one small index read.
 RELAY_IDLE = 0.02
@@ -34,7 +34,7 @@ READER_IDLE = 1.0
 # Every reader and the topics it follows
 READERS = {
     r.name: r.topics
-    for r in (MembershipGrants, ProjectGrants, RealtimeFeed, MailSender, AuditWriter)
+    for r in (MembershipGrants, Leavers, ProjectGrants, RealtimeFeed, MailSender, AuditWriter)
 }
 
 
@@ -84,6 +84,7 @@ async def main(argv: list[str]) -> None:
     mail.runtime = run
     readers: list[Reader] = [
         membership,
+        Leavers(relay_engine, run.db),
         projects,
         feed,
         mail,
@@ -133,8 +134,13 @@ async def main(argv: list[str]) -> None:
             ("clean up", clean, 3600),
             ("audit check", check_audit_log, 3600),
             ("domain check", check_domains, 3600),
-            ("mail retry", mail.retry, 300),
         )
+    ]
+    # Not the live feed: screens have long since loaded what an old message would tell them
+    tasks += [
+        asyncio.create_task(_forever(f"{r.name} retry", r.retry, idle=300))
+        for r in readers
+        if r is not feed
     ]
     stop = asyncio.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):

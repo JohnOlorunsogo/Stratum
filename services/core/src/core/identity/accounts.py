@@ -8,8 +8,15 @@ from uuid import UUID, uuid7
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
-from core.identity import mails, passwords, totp
-from core.identity.sessions import Method, act_as, audit_everywhere, clock, end_all
+from core.identity import flows, mails, passwords, totp
+from core.identity.sessions import (
+    Method,
+    act_as,
+    audit_everywhere,
+    clock,
+    device_hash,
+    end_all,
+)
 from core.kit import audit
 from core.kit.caller import current_caller, device_name
 from core.kit.db import Database, Module, Tx
@@ -142,6 +149,29 @@ async def passkeys_of(tx: Tx, user_id: UUID) -> list[str]:
     return [r.external_id for r in rows]
 
 
+async def has_second_factor(tx: Tx, user_id: UUID) -> bool:
+    return bool(
+        await tx.value(
+            "SELECT EXISTS (SELECT FROM identity.credential"
+            "  WHERE user_id = :user AND kind IN ('passkey', 'totp'))"
+            " OR EXISTS (SELECT FROM identity.recovery_code"
+            "  WHERE user_id = :user AND used_at IS NULL)",
+            user=user_id,
+        )
+    )
+
+
+async def knows_device(tx: Tx, email: str, token: str | None) -> bool:
+    """Whether this browser has signed this person in before."""
+    return bool(
+        await tx.value(
+            "SELECT EXISTS (SELECT FROM identity.device d JOIN identity.user_account u"
+            " ON u.id = d.user_id WHERE u.email = :email AND d.token_hash = :hash)",
+            email=email.lower(), hash=device_hash(token),
+        )
+    )  # fmt: skip
+
+
 async def remove_method(tx: Tx, user_id: UUID, method_id: UUID) -> None:
     # Locks the person's methods, so two removals cannot leave them with none
     rows = await tx.all(
@@ -157,11 +187,13 @@ async def remove_method(tx: Tx, user_id: UUID, method_id: UUID) -> None:
         )
     if not left - {"totp"}:
         raise Problem(409, "last_method", "This is your only way to sign in. Add another first")
+    await flows.cancel_all(tx, user_id)
     await tx.run("DELETE FROM identity.credential WHERE id = :id", id=method_id)
     await announce_change(tx, user_id, "method.removed", gone.kind)
 
 
 async def forget_methods(tx: Tx, user_id: UUID) -> None:
+    await flows.cancel_all(tx, user_id)
     await tx.run("DELETE FROM identity.credential WHERE user_id = :user", user=user_id)
     await tx.run("DELETE FROM identity.recovery_code WHERE user_id = :user", user=user_id)
     await tx.run("DELETE FROM identity.device WHERE user_id = :user", user=user_id)

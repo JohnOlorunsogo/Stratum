@@ -1,5 +1,6 @@
 import csv
 import io
+import re
 from collections.abc import Iterable
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
@@ -12,6 +13,7 @@ from core.identity.public import InOrg, OrgContext, names
 from core.kit import audit
 from core.kit.api import Body, Limit, Page, decode_cursor, encode_cursor
 from core.kit.db import Module, Tx
+from core.kit.errors import not_found
 from core.kit.runtime import Run, Runtime
 from core.platform import audit_log
 from core.platform.audit_log import AuditRecord
@@ -22,6 +24,13 @@ MOST_EXPORTED = 50_000
 
 def _platform(run: Runtime, org: OrgContext) -> AbstractAsyncContextManager[Tx]:
     return run.db.transaction(Module.PLATFORM, org_id=org.org_id, user_id=org.user_id)
+
+
+async def _auditor(org: OrgContext, run: Runtime) -> None:
+    await run.authz.require_read(org.user_id, "can_read_audit", f"organization:{org.org_id}")
+    # The permission engine may lag a moment behind a lost permission. The database does not.
+    if "auditor" not in org.extras:
+        raise not_found()
 
 
 class AuditFilter(Body):
@@ -47,7 +56,7 @@ async def list_audit_events(
     actor: UUID | None = None, action: Annotated[str | None, Query(max_length=60)] = None,
     since: datetime | None = None, until: datetime | None = None,
 ) -> Page[AuditRecord]:  # fmt: skip
-    await run.authz.require_read(org.user_id, "can_read_audit", f"organization:{org.org_id}")
+    await _auditor(org, run)
     before = decode_cursor(cursor, (int,))[0] if cursor else None
     async with _platform(run, org) as tx:
         found = await audit_log.search(
@@ -60,14 +69,16 @@ async def list_audit_events(
 
 
 def _safe(value: object) -> str:
-    """A spreadsheet runs a cell that starts like a formula, so it is made plain text."""
+    """A spreadsheet runs a cell that starts like a formula, so it is made plain text. Some split
+    cells at other signs than a comma, so what follows those is made plain too."""
     cell = "" if value is None else str(value)
+    cell = re.sub(r"([;,|\t\r\n]\s*)(?=[=+@-])", r"\1'", cell)
     return f"'{cell}" if cell[:1] in ("=", "+", "-", "@", "\t", "\r") else cell
 
 
 def _csv(records: Iterable[AuditRecord]) -> str:
     out = io.StringIO()
-    w = csv.writer(out)
+    w = csv.writer(out, quoting=csv.QUOTE_ALL)
     w.writerow(["number", "time_utc", "person_id", "person", "action", "target_kind", "target_id",
                 "target", "address", "device", "detail"])  # fmt: skip
     for r in records:
@@ -82,7 +93,7 @@ def _csv(records: Iterable[AuditRecord]) -> str:
 @router.post("/audit-events/export", operation_id="exportAuditEvents")
 async def export_audit_events(body: AuditFilter, org: InOrg, run: Run) -> Response:
     """The newest 50,000 matching records as CSV. The export itself goes on the log."""
-    await run.authz.require_read(org.user_id, "can_read_audit", f"organization:{org.org_id}")
+    await _auditor(org, run)
     async with _platform(run, org) as tx:
         found = await audit_log.search(tx, before=None, limit=MOST_EXPORTED, **body.model_dump())
         await audit.record(

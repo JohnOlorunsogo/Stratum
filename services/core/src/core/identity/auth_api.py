@@ -1,7 +1,11 @@
 """Signing up, signing in and getting back in. None of these needs a session."""
 
+import asyncio
 import re
-from contextlib import AbstractAsyncContextManager
+import time
+import unicodedata
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid7
 
@@ -25,10 +29,10 @@ from core.identity.accounts import New
 from core.identity.browser import Browser, Here
 from core.identity.flows import Flow
 from core.identity.providers import NAMES, Profile, ProviderName
-from core.identity.public import Session
+from core.identity.public import Session, ensure_recent, ensure_strong
 from core.identity.sessions import Method, SignedIn
 from core.kit.api import Body
-from core.kit.caller import current_caller
+from core.kit.caller import current_caller, device_name
 from core.kit.config import settings
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem
@@ -41,22 +45,42 @@ router = APIRouter(prefix="/v1/auth", tags=["sign-in"])
 NETWORK = Rule("sign-in-network", 100, 900)
 ACCOUNT_HERE = Rule("sign-in-account-network", 20, 900)
 ACCOUNT = Rule("sign-in-account", 200, 3600)
-CODES = Rule("codes-account", 20, 900)
+# A browser that signed this person in before counts apart. Strangers cannot use up its tries.
+DEVICE = Rule("sign-in-device", 20, 900)
+CODES = Rule("codes", 20, 900)
+# Codes are short: without this, a year of patient guessing would find one
+CODES_DAY = Rule("codes-day", 60, 24 * 3600)
+WRONG_CODES = Rule("codes-wrong", 5, 24 * 3600)
 MAIL_TO = Rule("mail-to", 5, 3600)
 MAIL_FROM = Rule("mail-from-network", 60, 3600)
 
-_EMAIL = re.compile(r"^[^\s@\"<>(),:;\\\[\]]{1,64}@([a-z0-9-]+\.)+[a-z][a-z0-9-]+$")
+# Fewer characters than the standard allows. Mail software reads some of the others, such as
+# "=?", as instructions, and then delivers to an address other than the one we see here.
+_ATOM = r"[a-z0-9#$&'*+/^_{|}~-]+"
+_EMAIL = re.compile(rf"(?=[^@]{{1,64}}@){_ATOM}(\.{_ATOM})*@([a-z0-9-]+\.)+[a-z][a-z0-9-]+")
+_WEB = re.compile(r"://|\bwww\.|\w\.\w+/")
 
 
 def _email(value: str) -> str:
     value = value.lower()
-    if len(value) > 254 or not _EMAIL.match(value):
+    if len(value) > 254 or not _EMAIL.fullmatch(value):
         raise ValueError("Write an email address such as name@example.com")
     return value
 
 
+def _name(value: str) -> str:
+    """Names go into emails that we send, so they may not look like part of the message."""
+    value = " ".join(value.split())
+    hidden = any(unicodedata.category(c)[0] == "C" and c not in "\u200c\u200d" for c in value)
+    if not value or hidden or _WEB.search(value.lower()):
+        raise Problem(
+            422, "name_not_allowed", "A name cannot hold a web address or hidden characters"
+        )
+    return value
+
+
 Email = Annotated[str, AfterValidator(_email)]
-Name = Annotated[str, Field(min_length=1, max_length=200)]
+Name = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_name)]
 Token = Annotated[str, Field(max_length=200)]
 Password = Annotated[str, Field(max_length=256)]
 Code = Annotated[str, Field(min_length=6, max_length=40)]
@@ -67,17 +91,58 @@ def nobody(run: Runtime) -> AbstractAsyncContextManager[Tx]:
     return run.db.transaction(Module.IDENTITY, org_id=None)
 
 
-async def _slow_down(run: Runtime, email: str | None = None) -> None:
+# Known and unknown addresses take different work. Replies wait until this many seconds have
+# passed, so nobody can tell the two apart by timing.
+LEAST = 0.4
+
+
+@asynccontextmanager
+async def _same_time() -> AsyncIterator[None]:
+    start = time.monotonic()
+    try:
+        yield
+    finally:
+        await asyncio.sleep(max(0.0, LEAST - (time.monotonic() - start)))
+
+
+async def _slow_down(run: Runtime, email: str | None = None, device: str | None = None) -> None:
     network = current_caller.get().network
     await run.limits.hit(NETWORK, network)
-    if email:
+    if not email:
+        return
+    async with nobody(run) as tx:
+        known = await accounts.knows_device(tx, email, device)
+    if known:
+        await run.limits.hit(DEVICE, f"{email} {device}")
+    else:
         await run.limits.hit(ACCOUNT_HERE, f"{email} {network}")
         await run.limits.hit(ACCOUNT, email)
 
 
-async def _slow_mail(run: Runtime, email: str) -> None:
+async def _slow_mail(run: Runtime, email: str, why: Literal["sign-up", "recover"]) -> None:
     await run.limits.hit(MAIL_FROM, current_caller.get().network)
-    await run.limits.hit(MAIL_TO, email)
+    await slow_mail_to(run, email, why)
+
+
+async def slow_mail_to(
+    run: Runtime, email: str, why: Literal["sign-up", "recover", "invite", "reset"]
+) -> None:
+    # Apart, so nobody can block someone's recovery by signing them up over and over
+    await run.limits.hit(MAIL_TO, f"{why} {email}")
+
+
+async def count_code(run: Runtime, who: str) -> None:
+    await run.limits.hit(CODES, who)
+    await run.limits.hit(CODES_DAY, who)
+
+
+async def tell_of_wrong_codes(run: Runtime, tx: Tx, user_id: UUID) -> None:
+    """Whoever types codes already got past the first step, so the person should know."""
+    if await run.limits.count(WRONG_CODES, str(user_id)) == WRONG_CODES.limit:
+        await mails.queue(
+            tx, "wrong_codes", await accounts.email_of(tx, user_id),
+            device=device_name(current_caller.get().agent), at=sessions.clock(),
+        )  # fmt: skip
 
 
 # --- sign-up ----------------------------------------------------------------
@@ -90,8 +155,8 @@ class EmailOnly(Body):
 @router.post("/sign-up", status_code=202, operation_id="signUp")
 async def sign_up(body: EmailOnly, run: Run) -> None:
     """Always the same answer. The email says whether there is already an account."""
-    await _slow_mail(run, body.email)
-    async with nobody(run) as tx:
+    await _slow_mail(run, body.email, "sign-up")
+    async with _same_time(), nobody(run) as tx:
         await _mail_sign_up(tx, body.email)
 
 
@@ -291,6 +356,7 @@ async def _enrolled(
         assert flow.user_id is not None  # noqa: S101
         user_id = flow.user_id
         await sessions.act_as(tx, user_id)
+        await flows.cancel_all(tx, user_id)
         if purpose == "reset":
             await organizations.finish_reset(tx, user_id, UUID(flow.data["org"]))
             await accounts.forget_methods(tx, user_id)
@@ -340,9 +406,14 @@ class UsePasskey(Body):
 
 
 @router.post("/password", operation_id="signInWithPassword")
-async def sign_in_with_password(body: SignIn, run: Run) -> NextStep:
+async def sign_in_with_password(body: SignIn, run: Run, here: Here) -> NextStep:
     """The first of two steps. Every account with a password also has a second factor."""
-    await _slow_down(run, body.email)
+    async with _same_time():
+        await _slow_down(run, body.email, here.device)
+        return await _check_password(run, body)
+
+
+async def _check_password(run: Runtime, body: SignIn) -> NextStep:
     user_id = await accounts.check_password(run.db, body.email, body.password)
     async with nobody(run) as tx:
         if user_id:
@@ -362,7 +433,11 @@ async def finish_with_code(body: SecondFactor, run: Run, here: Here) -> None:
     async with nobody(run) as tx:
         flow = await flows.resume(tx, "second_factor", body.flow)
         assert flow.user_id is not None  # noqa: S101
-        await run.limits.hit(CODES, str(flow.user_id))
+        # Whoever knows the password can use up a stranger's tries, but not a known browser's
+        known = await accounts.knows_device(
+            tx, await accounts.email_of(tx, flow.user_id), here.device
+        )
+        await count_code(run, f"{flow.user_id} {here.device if known else ''}")
         used = await accounts.check_code(tx, flow.user_id, body.code)
         if used:
             await flows.finish(tx, flow)
@@ -375,6 +450,7 @@ async def finish_with_code(body: SecondFactor, run: Run, here: Here) -> None:
         await flows.fail(tx, flow)
         await sessions.act_as(tx, flow.user_id)
         await sessions.audit_everywhere(tx, flow.user_id, "session.failed", method="code")
+        await tell_of_wrong_codes(run, tx, flow.user_id)
     raise wrong_code()
 
 
@@ -392,11 +468,18 @@ async def sign_in_with_passkey(body: UsePasskey, run: Run, here: Here) -> None:
     before = await here.current()
     async with nobody(run) as tx:
         flow = await flows.resume(tx, "passkey_use", body.flow)
-        user_id = await passkeys.check_use(tx, flow, body.credential)
-        await flows.finish(tx, flow)
-        await here.sign_in(
-            tx, user_id, ["passkey"], strong=True, before=before, confirm=body.confirm
-        )
+        found = await passkeys.owner(tx, body.credential)
+        if found and await passkeys.check_use(tx, flow, body.credential, found):
+            await flows.finish(tx, flow)
+            await here.sign_in(
+                tx, found.user_id, ["passkey"], strong=True, before=before, confirm=body.confirm
+            )
+            return
+        await flows.fail(tx, flow)
+        if found:
+            await sessions.act_as(tx, found.user_id)
+            await sessions.audit_everywhere(tx, found.user_id, "session.failed", method="passkey")
+    raise passkeys.refused()
 
 
 @router.post("/refresh", status_code=204, operation_id="refreshSession")
@@ -424,8 +507,8 @@ class Prove(EnrolToken):
 @router.post("/recover", status_code=202, operation_id="recover")
 async def recover(body: EmailOnly, run: Run) -> None:
     """Always the same answer, whether or not there is an account."""
-    await _slow_mail(run, body.email)
-    async with nobody(run) as tx:
+    await _slow_mail(run, body.email, "recover")
+    async with _same_time(), nobody(run) as tx:
         user_id = await accounts.id_for_email(tx, body.email)
         if user_id:
             await flows.cancel(tx, "recover", user_id)
@@ -440,7 +523,7 @@ async def prove_recovery(body: Prove, run: Run) -> NextStep:
     async with nobody(run) as tx:
         flow = await flows.resume(tx, "recover", body.token)
         assert flow.user_id is not None  # noqa: S101
-        await run.limits.hit(CODES, str(flow.user_id))
+        await count_code(run, f"{flow.user_id} recover")
         if await accounts.check_code(tx, flow.user_id, body.code):
             await flows.finish(tx, flow)
             step = await flows.begin(
@@ -449,6 +532,9 @@ async def prove_recovery(body: Prove, run: Run) -> NextStep:
             )  # fmt: skip
             return NextStep(flow=flows.handle(step))
         await flows.fail(tx, flow)
+        await sessions.act_as(tx, flow.user_id)
+        await sessions.audit_everywhere(tx, flow.user_id, "session.failed", method="code")
+        await tell_of_wrong_codes(run, tx, flow.user_id)
     raise wrong_code()
 
 
@@ -512,8 +598,15 @@ async def start_provider(name: ProviderName, body: StartProvider, run: Run, here
     me = await here.current()
     if body.purpose != "sign_in" and me is None:
         raise Problem(401, "sign_in_required", "Sign in to continue")
-    if body.purpose == "link" and me and not me.recent:
-        raise Problem(403, "confirm_sign_in", "Confirm it is you to continue")
+    if body.purpose == "link" and me:
+        ensure_recent(me)
+        await ensure_strong(run, me)
+    if body.purpose == "confirm" and me:
+        async with nobody(run) as tx:
+            kinds = {m.kind for m in (await accounts.methods_of(tx, me.user.id)).items}
+        # A browser that is still signed in over there proves little. Only for want of better
+        if kinds & {"passkey", "password"}:
+            raise Problem(409, "use_your_own", "Confirm with your passkey or password")
     made = providers.new_secrets()
     async with nobody(run) as tx:
         flow = await flows.begin(
@@ -521,7 +614,11 @@ async def start_provider(name: ProviderName, body: StartProvider, run: Run, here
             provider=name, purpose=body.purpose, back=body.back, tie=here.tie(),
             nonce=made["nonce"], verifier=made["verifier"],
         )  # fmt: skip
-    return GoTo(url=await provider.address(flows.handle(flow), made["nonce"], made["verifier"]))
+    return GoTo(
+        url=await provider.address(
+            flows.handle(flow), made["nonce"], made["verifier"], fresh=body.purpose == "confirm"
+        )
+    )
 
 
 @router.get(
@@ -604,7 +701,7 @@ async def _known_or_new(
                 account=str(uuid7()), provider=waiting, tie=flow.data["tie"],
             )  # fmt: skip
             return RedirectResponse(f"{settings().web_url}/start#{flows.handle(enrol)}", 303)
-    await _slow_mail(run, email)
+    await _slow_mail(run, email, "sign-up")
     async with nobody(run) as tx:
         await _mail_sign_up(tx, email, name=profile.name, provider=waiting, tie=flow.data["tie"])
     return RedirectResponse(f"{settings().web_url}/check-email", 303)

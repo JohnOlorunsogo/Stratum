@@ -1,16 +1,16 @@
 """A person's own account: how they sign in, where they are signed in, what they may join."""
 
 from contextlib import AbstractAsyncContextManager
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from core.identity import accounts, flows, joining, organizations, passkeys, passwords, totp
 from core.identity import sessions as session_service
 from core.identity.accounts import Methods, New
 from core.identity.auth_api import (
-    CODES,
     AppSetup,
     Code,
     Credential,
@@ -19,13 +19,15 @@ from core.identity.auth_api import (
     Password,
     Token,
     Welcome,
+    count_code,
     new_passkey,
+    tell_of_wrong_codes,
     wrong_code,
 )
 from core.identity.browser import Here
 from core.identity.joining import Offer
 from core.identity.organizations import Organization
-from core.identity.public import Recently, Session
+from core.identity.public import Recently, Session, ensure_recent, ensure_strong
 from core.identity.sessions import SessionInfo, SignedIn, User
 from core.kit.api import Body
 from core.kit.db import Module, Tx
@@ -104,6 +106,14 @@ async def join(org_id: UUID, me: Session, run: Run) -> list[Offer]:
 # --- ways to sign in --------------------------------------------------------
 
 
+async def _trusted(me: Recently, run: Run) -> SignedIn:
+    await ensure_strong(run, me)
+    return me
+
+
+Trusted = Annotated[SignedIn, Depends(_trusted)]
+
+
 @router.get("/methods", operation_id="listMethods")
 async def list_methods(me: Session, run: Run) -> Methods:
     async with acting(run, me) as tx:
@@ -111,14 +121,14 @@ async def list_methods(me: Session, run: Run) -> Methods:
 
 
 @router.delete("/methods/{method_id}", operation_id="removeMethod")
-async def remove_method(method_id: UUID, me: Recently, run: Run) -> Methods:
+async def remove_method(method_id: UUID, me: Trusted, run: Run) -> Methods:
     async with acting(run, me) as tx:
         await accounts.remove_method(tx, me.user.id, method_id)
         return await accounts.methods_of(tx, me.user.id)
 
 
 @router.post("/passkeys/options", operation_id="offerPasskey")
-async def offer_passkey(me: Recently, run: Run) -> PasskeyOffer:
+async def offer_passkey(me: Trusted, run: Run) -> PasskeyOffer:
     async with acting(run, me) as tx:
         flow, options = await passkeys.offer_new(
             tx, email=me.user.email, name=me.user.name, account=me.user.id, user_id=me.user.id,
@@ -128,7 +138,7 @@ async def offer_passkey(me: Recently, run: Run) -> PasskeyOffer:
 
 
 @router.post("/passkeys", status_code=201, operation_id="addPasskey")
-async def add_passkey(body: AddPasskey, me: Recently, run: Run) -> Welcome:
+async def add_passkey(body: AddPasskey, me: Trusted, run: Run) -> Welcome:
     async with acting(run, me) as tx:
         new = await new_passkey(tx, body.flow, body.credential, me.user.id)
         new.name = body.name
@@ -148,10 +158,11 @@ async def _first_codes(tx: Tx, user_id: UUID) -> list[str]:
 
 
 @router.put("/password", status_code=204, operation_id="setPassword")
-async def set_password(body: NewPassword, me: Recently, run: Run) -> None:
+async def set_password(body: NewPassword, me: Trusted, run: Run) -> None:
     passwords.check(body.password, email=me.user.email, name=me.user.name)
     made = await passwords.make(body.password)
     async with acting(run, me) as tx:
+        await flows.cancel_all(tx, me.user.id)
         methods = await accounts.methods_of(tx, me.user.id)
         if not any(m.kind == "totp" for m in methods.items):
             raise Problem(409, "app_first", "Set up an authenticator app before a password")
@@ -161,7 +172,7 @@ async def set_password(body: NewPassword, me: Recently, run: Run) -> None:
 
 
 @router.post("/app", operation_id="offerApp")
-async def offer_app(me: Recently, run: Run) -> AppSetup:
+async def offer_app(me: Trusted, run: Run) -> AppSetup:
     secret = totp.new_secret()
     async with acting(run, me) as tx:
         flow = await flows.begin(tx, "totp", user_id=me.user.id)
@@ -174,7 +185,7 @@ async def offer_app(me: Recently, run: Run) -> AppSetup:
 
 
 @router.post("/app/confirm", operation_id="addApp")
-async def add_app(body: AppCode, me: Recently, run: Run) -> Welcome:
+async def add_app(body: AppCode, me: Trusted, run: Run) -> Welcome:
     async with acting(run, me) as tx:
         flow = await flows.resume(tx, "totp", body.flow)
         if flow.user_id != me.user.id:
@@ -196,19 +207,20 @@ async def add_app(body: AppCode, me: Recently, run: Run) -> Welcome:
 @router.post("/second-factor", status_code=204, operation_id="addSecondFactor")
 async def add_second_factor(body: OneCode, me: Session, run: Run) -> None:
     """For someone who signed in with Google or Microsoft and needs more to go on."""
-    await run.limits.hit(CODES, str(me.user.id))
+    ensure_recent(me)  # Two factors count together only when both were shown now
+    await count_code(run, f"{me.user.id} {me.session_id}")
     async with acting(run, me) as tx:
         used = await accounts.check_code(tx, me.user.id, body.code)
         if used:
-            # Two factors only together with the sign-in this session began with
-            await session_service.confirm(tx, me.session_id, [used], strong=True)
+            await session_service.strengthen(tx, me.session_id, used)
             return
+        await tell_of_wrong_codes(run, tx, me.user.id)
         await session_service.audit_everywhere(tx, me.user.id, "session.failed", method="code")
     raise wrong_code()
 
 
 @router.post("/recovery-codes", operation_id="makeRecoveryCodes")
-async def make_recovery_codes(me: Recently, run: Run) -> Welcome:
+async def make_recovery_codes(me: Trusted, run: Run) -> Welcome:
     """Replaces the old ones."""
     async with acting(run, me) as tx:
         codes = await accounts.new_recovery_codes(tx, me.user.id)

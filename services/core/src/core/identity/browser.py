@@ -25,6 +25,10 @@ def _name(base: str) -> str:
     return f"__Secure-{base}" if settings().secure_cookies else base
 
 
+def _tie() -> str:
+    return "__Host-tie" if settings().secure_cookies else "tie"
+
+
 class Browser:
     def __init__(self, request: Request, response: Response, run: Run) -> None:
         self._cookies, self._response, self._run = request.cookies, response, run
@@ -32,6 +36,10 @@ class Browser:
     @property
     def refresh_token(self) -> str | None:
         return self._cookies.get(_name("refresh"))
+
+    @property
+    def device(self) -> str | None:
+        return self._cookies.get(_name("device"))
 
     def _set(
         self, name: str, value: str, *, path: str, age: int, strict: bool, to: Response | None
@@ -66,11 +74,12 @@ class Browser:
     def tie(self) -> str:
         """Returns a hash to store. Only this browser can later show the value behind it."""
         value = secrets.token_urlsafe(32)
-        self._set(_name("tie"), value, path=_AUTH, age=24 * 3600, strict=False, to=None)
+        # Only this exact host can set a __Host- cookie, not a neighbour under the same domain
+        self._set(_tie(), value, path="/", age=24 * 3600, strict=False, to=None)
         return hashlib.sha256(value.encode()).hexdigest()
 
     def tied(self, stored: str) -> bool:
-        value = self._cookies.get(_name("tie"), "")
+        value = self._cookies.get(_tie(), "")
         return secrets.compare_digest(hashlib.sha256(value.encode()).hexdigest(), stored)
 
     # --- finishing a sign-in ------------------------------------------------
@@ -96,9 +105,7 @@ class Browser:
             await sessions.end_in(tx, before.user.id, before.session_id, "sign_out")
             await sessions.act_as(tx, user_id)
         self.keep(
-            await sessions.start(
-                tx, user_id, methods, strong=strong, device=self._cookies.get(_name("device"))
-            ),
+            await sessions.start(tx, user_id, methods, strong=strong, device=self.device),
             to,
         )
 

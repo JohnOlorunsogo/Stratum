@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import Depends, Request, Response
 
-from core.identity import mails, sessions
+from core.identity import accounts, mails, sessions
 from core.identity.mails import MAIL_REQUESTED, Mail
 from core.identity.organizations import MEMBER_CHANGED, MEMBER_ENDED, ORG_CHANGED
 from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
@@ -21,8 +21,9 @@ from core.kit.logs import current_org
 from core.kit.runtime import Run, Runtime
 
 __all__ = [
-    "MAIL_REQUESTED", "CurrentUser", "InOrg", "Mail", "OrgContext", "Recently", "Session",
-    "ends_access", "find_mail", "names", "org_for_access",
+    "MAIL_REQUESTED", "MEMBER_ENDED", "CurrentUser", "InOrg", "Mail", "OrgContext", "Recently",
+    "Session",
+    "ends_access", "ensure_recent", "ensure_strong", "find_mail", "names", "org_for_access",
 ]  # fmt: skip
 
 
@@ -55,9 +56,23 @@ async def _user(session: Session) -> User:
 CurrentUser = Annotated[User, Depends(_user)]
 
 
-async def _recently(session: Session) -> SignedIn:
+def ensure_recent(session: SignedIn) -> None:
     if not session.recent:
         raise Problem(403, "confirm_sign_in", "Confirm it is you to continue")
+
+
+async def ensure_strong(run: Runtime, session: SignedIn) -> None:
+    """To change how someone signs in, a session must be as strong as the account can be.
+    Otherwise whoever holds their Google account alone could give themself a second factor."""
+    if session.strong:
+        return
+    async with run.db.transaction(Module.IDENTITY, org_id=None, user_id=session.user.id) as tx:
+        if await accounts.has_second_factor(tx, session.user.id):
+            raise Problem(403, "second_factor_first", "Use your second factor to continue")
+
+
+async def _recently(session: Session) -> SignedIn:
+    ensure_recent(session)
     return session
 
 
@@ -70,6 +85,7 @@ class OrgContext:
     org_id: UUID
     user_id: UUID
     role: OrgRole
+    extras: tuple[str, ...]
 
 
 _NEEDS: dict[Need, str] = {
@@ -98,7 +114,7 @@ async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> 
     if entry.need:
         raise Problem(403, entry.need, _NEEDS[entry.need])
     current_org.set(org_id)
-    return OrgContext(org_id, entry.user_id, entry.role)
+    return OrgContext(org_id, entry.user_id, entry.role, entry.extras)
 
 
 InOrg = Annotated[OrgContext, Depends(_org)]
@@ -123,7 +139,7 @@ async def org_for_access(
         return None
     if entry.role is None or entry.need:
         return session_id, None
-    return session_id, OrgContext(org_id, entry.user_id, entry.role)
+    return session_id, OrgContext(org_id, entry.user_id, entry.role, entry.extras)
 
 
 # Events after which someone may have lost access to a screen that is open

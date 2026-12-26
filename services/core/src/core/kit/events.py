@@ -323,6 +323,11 @@ class Reader:
                 )
         return len(rows)
 
+    async def retry(self) -> int:
+        """A scheduled job, so that nothing stays held once its cause has passed."""
+        await self.replay_held()
+        return 0
+
     async def replay_held(self) -> tuple[int, int]:
         """Try held events again. Returns how many worked and how many still fail."""
         async with self._engine.connect() as conn:

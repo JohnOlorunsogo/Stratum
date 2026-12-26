@@ -19,7 +19,7 @@ Sign-in with Google and Microsoft appears once their client ids and secrets are 
 ## Run it for others
 
 - Core refuses to start outside local use without its own `CORE_SECRET_KEYS`
-- Core counts sign-in attempts by address. Behind a proxy, set uvicorn's `FORWARDED_ALLOW_IPS` to that proxy, or everyone counts as one caller
-- `make operator` lists what an operator can do: review new organizations, reset a sole owner, check the audit log
+- Core counts sign-in attempts by address. Behind a proxy, `FORWARDED_ALLOW_IPS` must name that proxy, and Core refuses to start without it
+- `make operator` lists what an operator can do: review new organizations, reset or let back in a sole owner, check the audit log
 
 The local stack uses ports in the 5xxxx range so it does not collide with a Postgres or Redis you already run.

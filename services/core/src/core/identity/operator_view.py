@@ -41,7 +41,9 @@ async def decide(db: Database, org_id: UUID, *, approve: bool) -> str:
         )  # fmt: skip
         if row is None:
             raise not_found()
-        if approve:
+        if not approve:
+            await audit.record(tx, "organization.refused", target=org_id, kind="organization")
+        else:
             await audit.record(tx, "organization.approved", target=org_id, kind="organization")
             email = await accounts.email_of(tx, row.created_by)
             await mails.queue(tx, "organization_approved", email, org=row.name)
@@ -54,7 +56,17 @@ async def reset(db: Database, org_id: UUID, email: str) -> None:
         user_id = await accounts.id_for_email(tx, email)
         if user_id is None:
             raise not_found()
-        await organizations.start_reset(tx, None, user_id)
+        await organizations.start_reset(tx, user_id, operator=True)
+
+
+async def unlock(db: Database, org_id: UUID, email: str) -> None:
+    """For a sole owner closed out by a reset that another organization approved. Nobody inside
+    can let them back in."""
+    async with db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        user_id = await accounts.id_for_email(tx, email)
+        if user_id is None:
+            raise not_found()
+        await organizations.unlock(tx, user_id, operator=True)
 
 
 async def domains_due(engine: AsyncEngine) -> list[tuple[UUID, UUID, str]]:

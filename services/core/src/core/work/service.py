@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from core.identity.public import MEMBER_ENDED
 from core.kit import audit, events
 from core.kit.authz import Authz, Grant
 from core.kit.db import Module, Tx
@@ -142,20 +143,19 @@ async def add_project_member(
         ),
         {"org": _org(tx), "project": project_id, "user": user_id, "role": role},
     )
-    version: int = (
-        await tx.conn.execute(
-            text("UPDATE work.project SET version = version + 1 WHERE id = :id RETURNING version"),
-            {"id": project_id},
-        )
-    ).scalar_one()
+    await _members_changed(tx, project_id, person=str(user_id), role=role)
+    await _sync_after_commit(tx, authz, project_id)
+
+
+async def _members_changed(tx: Tx, project_id: UUID, **facts: str) -> None:
+    version: int = await tx.value(
+        "UPDATE work.project SET version = version + 1 WHERE id = :id RETURNING version",
+        id=project_id,
+    )
     await events.emit(
         tx, MEMBERS_CHANGED, subject=project_id, key=project_id, data=EventData(version=version)
     )
-    await audit.record(
-        tx, "project.members_changed", target=project_id, kind="project", person=str(user_id),
-        role=role,
-    )  # fmt: skip
-    await _sync_after_commit(tx, authz, project_id)
+    await audit.record(tx, "project.members_changed", target=project_id, kind="project", **facts)
 
 
 async def get_project(tx: Tx, project_id: UUID) -> ProjectDetail | None:
@@ -384,6 +384,29 @@ async def change_task(tx: Tx, task: Task, version: int, values: dict[str, Any]) 
         data=EventData(version=new.version, changed=changed),
     )
     return new
+
+
+class Leavers(Reader):
+    """Leaving the organization ends every project role too. Otherwise someone invited back later
+    would quietly have them all again."""
+
+    name = "work.leavers"
+    topics = ("identity.events",)
+    module = Module.WORK
+
+    async def handle(self, tx: Tx, event: Envelope) -> None:
+        if event.type != MEMBER_ENDED.name:
+            return
+        # Not what they were given after coming back, if this runs late
+        for row in await tx.all(
+            "DELETE FROM work.project_member WHERE org_id = :org AND principal_kind = 'user'"
+            " AND principal_id = :user AND created_at <= CAST(:at AS timestamptz)"
+            " RETURNING project_id, role",
+            org=_org(tx), user=UUID(event.subject), at=event.time,
+        ):  # fmt: skip
+            await _members_changed(
+                tx, row.project_id, person=event.subject, role_before=row.role, role="none"
+            )
 
 
 # --- grants in the permission engine ----------------------------------------

@@ -1,10 +1,12 @@
 """The Core API."""
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.trace import Span
 from sqlalchemy import text
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -59,8 +61,19 @@ class Guard:
         await self._app(scope, receive, with_headers)
 
 
+def _without_codes(span: Span, scope: Scope) -> None:
+    """Google and Microsoft put a sign-in code in the address. It must not be kept in traces."""
+    if span.is_recording() and scope["path"].startswith("/v1/auth/callback/"):
+        for name in ("http.url", "http.target", "url.full", "url.query"):
+            if name in (getattr(span, "attributes", None) or {}):
+                span.set_attribute(name, scope["path"])
+
+
 def create_app() -> FastAPI:
     s = settings()
+    if s.env in ("staging", "production") and not os.environ.get("FORWARDED_ALLOW_IPS"):
+        # Without it every visitor seems to come from the proxy, and they share one set of limits
+        raise RuntimeError("FORWARDED_ALLOW_IPS must name the proxy in front of Core")
     logs.configure(s.cell)
     tracing.configure("core", s.otlp_endpoint if s.env != "test" else None)
     app = FastAPI(title="Stratum API", version="1", lifespan=_lifespan)
@@ -76,5 +89,7 @@ def create_app() -> FastAPI:
             await conn.execute(text("SELECT 1"))
         return {"status": "ok"}
 
-    FastAPIInstrumentor.instrument_app(app, excluded_urls="health")
+    FastAPIInstrumentor.instrument_app(
+        app, excluded_urls="health", server_request_hook=_without_codes
+    )
     return app

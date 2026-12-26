@@ -28,6 +28,7 @@ Kind = Literal[
     "account_reset",
     "invitation",
     "new_device",
+    "wrong_codes",
     "refresh_reused",
     "methods_changed",
     "organization_approved",
@@ -127,6 +128,13 @@ _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
          "Sign in again to continue. If you see sessions you do not know, end them."],
         ("Check your sessions", settings().web_url + SECURITY),
     ),
+    "wrong_codes": lambda p: (
+        "Someone is trying codes on your Stratum account",
+        [f"Several wrong codes were typed for your account, the last on {p['device']} at"
+         f" {p['at']} UTC. Whoever did it already got past the first step, such as your password.",
+         "If this was not you, change your password now."],
+        ("Change how you sign in", settings().web_url + SECURITY),
+    ),
     "methods_changed": lambda p: (
         f"{p['what']} on your Stratum account",
         [f"{p['what']} on your account at {p['at']} UTC, from {p['device']}.", _not_you(p)],
@@ -152,8 +160,15 @@ _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
 }  # fmt: skip
 
 
+def _short(name: str) -> str:
+    name = " ".join(name.split())
+    return name if len(name) <= 60 else f"{name[:59]}…"
+
+
 def render(kind: Kind, to: str, params: dict[str, Any]) -> Mail:
-    subject, lines, button = _WORDS[kind](params)
+    # Names are chosen by whoever sends the mail. Kept short, so they cannot carry a message
+    names = {k: _short(params[k]) for k in ("org", "by") if k in params}
+    subject, lines, button = _WORDS[kind](params | names)
     subject = " ".join(subject.split())  # A line break here could add headers
     body = "\n\n".join(lines)
     html = "".join(f"<p>{escape(line)}</p>" for line in lines)

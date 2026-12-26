@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 import webauthn
+from sqlalchemy import Row
 from webauthn.helpers import base64url_to_bytes
 from webauthn.helpers.exceptions import WebAuthnException
 from webauthn.helpers.structs import (
@@ -82,16 +83,17 @@ async def offer_use(tx: Tx) -> tuple[Flow, dict[str, Any]]:
     return flow, json.loads(webauthn.options_to_json(options))
 
 
-async def check_use(tx: Tx, flow: Flow, credential: dict[str, Any]) -> UUID:
-    """Returns whose passkey it is."""
-    row = await tx.one(
+async def owner(tx: Tx, credential: dict[str, Any]) -> Row[Any] | None:
+    """The stored passkey this answer claims to come from. Nothing is proven yet."""
+    return await tx.one(
         "SELECT c.id, c.user_id, c.public_key, c.sign_count FROM identity.credential c"
         " JOIN identity.user_account u ON u.id = c.user_id AND u.deleted_at IS NULL"
         " WHERE c.kind = 'passkey' AND c.external_id = :id FOR UPDATE OF c",
         id=str(credential.get("id", "")),
     )
-    if row is None:
-        raise refused()
+
+
+async def check_use(tx: Tx, flow: Flow, credential: dict[str, Any], row: Row[Any]) -> bool:
     try:
         seen = webauthn.verify_authentication_response(
             credential=credential,
@@ -103,10 +105,10 @@ async def check_use(tx: Tx, flow: Flow, credential: dict[str, Any]) -> UUID:
             credential_current_sign_count=row.sign_count,
             require_user_verification=True,
         )
-    except (WebAuthnException, ValueError, KeyError, TypeError) as e:
-        raise refused() from e
+    except WebAuthnException, ValueError, KeyError, TypeError:
+        return False
     await tx.run(
         "UPDATE identity.credential SET sign_count = :n, last_used_at = now() WHERE id = :id",
         n=seen.new_sign_count, id=row.id,
     )  # fmt: skip
-    return UUID(str(row.user_id))
+    return True

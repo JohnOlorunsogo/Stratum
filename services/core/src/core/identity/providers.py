@@ -69,7 +69,7 @@ class Provider:
         self._about, self._keys = about, jwt.PyJWKSet.from_dict(found)
         self._loaded = time.monotonic()
 
-    async def address(self, state: str, nonce: str, verifier: str) -> str:
+    async def address(self, state: str, nonce: str, verifier: str, *, fresh: bool) -> str:
         """Where to send the browser."""
         try:
             await self._load()
@@ -84,7 +84,8 @@ class Provider:
             "nonce": nonce,
             "code_challenge": _b64(hashlib.sha256(verifier.encode()).digest()),
             "code_challenge_method": "S256",
-            "prompt": "select_account",
+            # Google has no way to ask for the password again; Microsoft does
+            "prompt": "login" if fresh and self.name == "microsoft" else "select_account",
         }
         return f"{self._about['authorization_endpoint']}?{urlencode(query)}"
 
@@ -142,7 +143,13 @@ class Provider:
         name = str(claims.get("name") or "").strip()[:200]
         if self.name == "microsoft":
             return Profile(f"{claims['tid']}.{claims['oid']}", email, False, name)
-        return Profile(str(claims["sub"]), email, claims.get("email_verified") is True, name)
+        # Google answers for addresses it runs itself. Any other was checked once, long ago perhaps
+        domain = (email or "").rpartition("@")[2]
+        runs_it = (
+            domain in ("gmail.com", "googlemail.com") or str(claims.get("hd", "")).lower() == domain
+        )
+        proven = bool(domain) and runs_it and claims.get("email_verified") is True
+        return Profile(str(claims["sub"]), email, proven, name)
 
 
 _made: dict[tuple[str, ...], Provider] = {}

@@ -77,10 +77,23 @@ async def finish(tx: Tx, flow: Flow) -> None:
     await tx.run("UPDATE identity.flow SET used_at = now() WHERE id = :id", id=flow.id)
 
 
-async def cancel(tx: Tx, kind: Kind, user_id: UUID) -> None:
+async def cancel_all(tx: Tx, user_id: UUID) -> None:
+    """Steps begun under the old ways to sign in must not finish after those have changed.
+
+    Call before changing them. The lock waits for whoever is storing a step right now, so that
+    step is seen and cancelled too."""
+    await tx.run("SELECT FROM identity.user_account WHERE id = :user FOR UPDATE", user=user_id)
+    await tx.run(
+        "UPDATE identity.flow SET used_at = now() WHERE user_id = :user AND used_at IS NULL",
+        user=user_id,
+    )
+
+
+async def cancel(tx: Tx, kind: Kind, user_id: UUID, *, org: UUID | None = None) -> None:
     """A newer flow of the same kind replaces the ones before it."""
     await tx.run(
         "UPDATE identity.flow SET used_at = now()"
-        " WHERE user_id = :user AND kind = :kind AND used_at IS NULL",
-        user=user_id, kind=kind,
+        " WHERE user_id = :user AND kind = :kind AND used_at IS NULL"
+        " AND (CAST(:org AS text) IS NULL OR data->>'org' = :org)",
+        user=user_id, kind=kind, org=str(org) if org else None,
     )  # fmt: skip
