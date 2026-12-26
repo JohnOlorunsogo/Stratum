@@ -31,11 +31,13 @@ Read `docs/plan.md` for the current phase and `docs/blueprint/blueprint.md` for 
 - UUIDv7 ids, money in minor units plus currency, durations in seconds, moments in UTC, due dates as plain dates
 
 ## Interface rules
+
 - The look is a drawing sheet: vellum surfaces, graphite text, one blueprint accent. Use the tokens in `packages/ui/src/styles.css`, never raw colors
 - Controls come from `@dp/ui`, built on React Aria. Do not hand-roll one
 - Color never carries meaning alone. Every screen passes the axe checks in both themes and works by keyboard
 
 ## Commands
+
 `make dev` runs everything. `make check` before each commit; `make journeys` (needs `make dev`) and `make faults` before finishing a phase. After changing an endpoint or event run `make generate`
 
 ## Commits
