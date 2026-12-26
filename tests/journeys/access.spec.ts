@@ -59,11 +59,11 @@ test("the whole slice works with only a keyboard", async ({ browser }) => {
   await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.type("Done");
   await page.keyboard.press("Enter");
-  await expect(row(page, title)).toContainText("Done");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
+  // At once, as a fast typist would
   await page.keyboard.press("Escape");
   await expect(titleField(page)).toHaveCount(0);
   await expect(row(page, title)).toBeFocused();
+  await expect(row(page, title)).toContainText("Done");
 });
 
 test("nothing is cut off on a phone", async ({ browser }) => {

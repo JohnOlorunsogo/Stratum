@@ -28,6 +28,14 @@ export function TaskPanel({ org, view, task, me, nameOf, onClose }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), []);
+  // For a frame after a menu closes, focus is on the page body, outside the panel
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && e.target === document.body) onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
   // Follow other people's edits, except over words being typed here
   useEffect(() => {
     if (!base.current) setTitle(task.title);
