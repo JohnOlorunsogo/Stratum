@@ -71,6 +71,10 @@ Call = dict[str, Any]
 VERSION = {"If-Match": '"1"'}
 
 
+def picked(o: Org) -> dict[str, Any]:
+    return {"tasks": [{"id": o.task["id"], "version": 2}]}
+
+
 def on(path: str, **call: Any) -> Call:
     return {"path": path, **call}
 
@@ -166,6 +170,28 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "DELETE /projects/{project_id}/views/{view_id}": lambda o: on(
         f"/projects/{o.project['id']}/views/{o.view['id']}"
     ),
+    "POST /projects/{project_id}/bulk-edit": lambda o: on(
+        f"/projects/{o.project['id']}/bulk-edit", json=picked(o) | {"values": {"priority": 1}}
+    ),
+    "POST /projects/{project_id}/bulk-trash": lambda o: on(
+        f"/projects/{o.project['id']}/bulk-trash", json=picked(o)
+    ),
+    "POST /projects/{project_id}/bulk-fit": lambda o: on(
+        f"/projects/{o.project['id']}/bulk-fit",
+        json={"task_ids": [o.task["id"]], "to_project_id": o.project["id"]},
+    ),
+    "POST /projects/{project_id}/bulk-move": lambda o: on(
+        f"/projects/{o.project['id']}/bulk-move",
+        json=picked(o) | {"to_project_id": o.project["id"]},
+    ),
+    "POST /projects/{project_id}/bulk-copy": lambda o: on(
+        f"/projects/{o.project['id']}/bulk-copy",
+        json=picked(o) | {"to_project_id": o.project["id"]},
+    ),
+    "GET /projects/{project_id}/bulk-changes": lambda o: on(
+        f"/projects/{o.project['id']}/bulk-changes"
+    ),
+    "POST /bulk-changes/{change_id}/undo": lambda o: on(f"/bulk-changes/{o.bulk['id']}/undo"),
     "POST /projects/{project_id}/archive": lambda o: on(f"/projects/{o.project['id']}/archive"),
     "POST /projects/{project_id}/unarchive": lambda o: on(f"/projects/{o.project['id']}/unarchive"),
     "DELETE /projects/{project_id}": lambda o: on(f"/projects/{o.project['id']}"),
@@ -231,6 +257,7 @@ PLAIN: dict[str, Call] = {
 REACHED = {
     "POST /members/{user_id}/unlock": "not_locked",
     "POST /projects/{project_id}/take-access": "already_there",
+    "POST /projects/{project_id}/bulk-move": "same_project",
 }
 ORG = "/v1/orgs/{org_id}"
 
@@ -289,7 +316,7 @@ async def test_own_organization_with_anothers_record(world: World, case: str) ->
 async def test_the_same_calls_work_for_the_owner(world: World, case: str) -> None:
     """Without this, a broken endpoint that always answers 404 would look safe."""
     fresh = await world.org("Gamma")
-    if "restore" in case:
+    if "restore" in case or "undo" in case:
         await world.throw_away(fresh)
     method, template = case.split(" ")
     build = CASES[case]

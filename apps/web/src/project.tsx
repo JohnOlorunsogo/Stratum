@@ -4,6 +4,7 @@ import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useMemo, useRef, useState } from "react";
 import { words } from "./action.ts";
+import { BulkBar } from "./bulk-bar.tsx";
 import {
   createTask,
   matchingQuery,
@@ -62,6 +63,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   const asks = narrows(look) || (look.sort !== undefined && show !== "board");
   const matching = useQuery({ ...matchingQuery(org, project, look), enabled: asks });
   const [added, setAdded] = useState<Task | null>(null);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
 
   const sorted = useMemo(() => outline(tasks.data ?? []), [tasks.data]);
   /** What the look shows, in its order. */
@@ -85,6 +87,10 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
     return { groups: outlined, levels: new Map(outlined.flatMap((g) => [...g.levels])) };
   }, [shown, look, view.data, nameOf]);
 
+  // Only what is on screen: nobody should change a task that a filter hides from them
+  const chosen = useMemo(() => shown.filter((t) => ticked.has(t.id)), [shown, ticked]);
+  const picked = useMemo(() => new Set(chosen.map((t) => t.id)), [chosen]);
+
   const failed = view.error ?? tasks.error;
   // Access can end while the page is open. Then what is on screen must go too.
   if (
@@ -94,6 +100,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
     throw failed;
   if (!view.data || !tasks.data) return <Loading />;
 
+  const picks = view.data.actions.includes("can_edit_own_task");
   // A saved view waits for what it says
   if (search.view && !search.look && views.isPending) return <Loading />;
   const go = (change: { [K in keyof typeof search]?: (typeof search)[K] | undefined }) =>
@@ -153,6 +160,16 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
         >
           <Ways org={org} project={project} />
         </ViewBar>
+        {picks && show !== "board" && (
+          <BulkBar
+            org={org}
+            view={view.data}
+            tasks={chosen}
+            people={on?.people ?? []}
+            nameOf={nameOf}
+            onClear={() => setTicked(new Set())}
+          />
+        )}
         {matching.error && asks && (
           <Notice tone="problem">
             <p>{words(matching.error)}</p>
@@ -182,6 +199,8 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
                   groups={list.groups}
                   chosen={look.columns ?? USUAL}
                   sort={look.sort ?? null}
+                  picked={picks ? picked : null}
+                  onPick={(ids) => setTicked(new Set(ids))}
                   onSort={(sort) => setLook({ ...look, sort })}
                   empty={
                     narrows(look) ? (

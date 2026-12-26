@@ -1,12 +1,19 @@
-import { type Browser, test as setup } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { type Browser, expect, test as setup } from "@playwright/test";
 import { ADA, kept, open, PASSWORD, SEEDED, signIn, visitor } from "./people.ts";
 
 // Once for all journeys: each code from an authenticator app works only once
 for (const email of SEEDED) {
   setup(`${email} signs in with a password and a code`, async ({ browser }) => {
     setup.setTimeout(60_000);
-    const page = await visitor(browser);
-    await signIn(page, email, PASSWORD);
+    // A person gets 60 codes a day, so the session of the last run is used while it lasts
+    const page = existsSync(kept(email))
+      ? await visitor(browser, { storageState: kept(email) })
+      : await visitor(browser);
+    await page.goto("/organizations");
+    const inside = page.getByRole("heading", { name: "Your organizations" });
+    await expect(inside.or(page.getByRole("heading", { name: "Sign in" }))).toBeVisible();
+    if (!(await inside.isVisible())) await signIn(page, email, PASSWORD);
     await page.context().storageState({ path: kept(email) });
     if (email === ADA) await tidy(browser);
   });

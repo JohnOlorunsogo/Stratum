@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { ADA, addTask, BEN, CLEO, kept, open, row, titleField, unique, visitor } from "./people.ts";
+import {
+  ADA,
+  addTask,
+  BEN,
+  CLEO,
+  kept,
+  open,
+  reach,
+  row,
+  titleField,
+  unique,
+  visitor,
+} from "./people.ts";
 
 test("edits travel both ways and carry a revision mark", async ({ browser }) => {
   const [ada, ben] = await Promise.all([open(browser, ADA), open(browser, BEN)]);
@@ -78,5 +90,5 @@ test("without live updates the screen says so, still saves, and recovers", async
   await addTask(ben, missed);
   block = false;
   await expect(ada.getByText("Live", { exact: true })).toBeVisible({ timeout: 25_000 });
-  await expect(row(ada, missed)).toBeVisible();
+  await reach(ada, missed);
 });

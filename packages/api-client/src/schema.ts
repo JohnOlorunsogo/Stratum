@@ -671,6 +671,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/bulk-changes/{change_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Bulk Change
+         * @description Your own, within 24 hours. What someone changed since stays, and the answer names it.
+         */
+        post: operations["undoBulkChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/clients": {
         parameters: {
             query?: never;
@@ -1145,6 +1165,124 @@ export interface paths {
          * @description Everyone keeps seeing it, and nobody can change it. Its members can still be managed.
          */
         post: operations["archiveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bulk Changes
+         * @description What you can still undo here, newest first.
+         */
+        get: operations["listBulkChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy Tasks
+         * @description Into the same project or another one, subtasks included. Without the right to assign work
+         *     there, the copies belong to whoever makes them.
+         */
+        post: operations["copyTasks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Edit Tasks */
+        post: operations["editTasks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-fit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Fit
+         * @description What would become of these tasks in another project. Changes nothing.
+         */
+        post: operations["checkFit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Tasks
+         * @description Subtasks go along, and each task gets a new number there.
+         */
+        post: operations["moveTasks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trash Tasks
+         * @description Subtasks go along. All can be restored for 30 days.
+         */
+        post: operations["trashTasks"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1706,6 +1844,99 @@ export interface components {
              */
             task_id: string;
         };
+        /** BulkChange */
+        BulkChange: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["core__work__bulk__Kind"];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Tasks */
+            tasks: number;
+            /** To Project Id */
+            to_project_id: string | null;
+        };
+        /** BulkEdit */
+        BulkEdit: {
+            /** Tasks */
+            tasks: components["schemas"]["Picked"][];
+            values: components["schemas"]["BulkValues"];
+        };
+        /** BulkMove */
+        BulkMove: {
+            /**
+             * Statuses
+             * @description Which status becomes which there. Others go by name, then by kind
+             * @default {}
+             */
+            statuses?: {
+                [key: string]: string;
+            };
+            /** Tasks */
+            tasks: components["schemas"]["Picked"][];
+            /**
+             * To Project Id
+             * Format: uuid
+             */
+            to_project_id: string;
+        };
+        /**
+         * BulkValues
+         * @description Send only the fields to change. A null clears an optional field.
+         */
+        BulkValues: {
+            /**
+             * Add Contributor Ids
+             * @default []
+             */
+            add_contributor_ids?: string[];
+            /**
+             * Add Label Ids
+             * @default []
+             */
+            add_label_ids?: string[];
+            /**
+             * Custom
+             * @description Values of the project's own fields, by field
+             * @default {}
+             */
+            custom?: {
+                [key: string]: components["schemas"]["Value"];
+            };
+            /** Due On */
+            due_on?: string | null;
+            /** Estimate Secs */
+            estimate_secs?: number | null;
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Priority */
+            priority?: number | null;
+            /**
+             * Remove Contributor Ids
+             * @default []
+             */
+            remove_contributor_ids?: string[];
+            /**
+             * Remove Label Ids
+             * @default []
+             */
+            remove_label_ids?: string[];
+            /** Start On */
+            start_on?: string | null;
+            /** Status Id */
+            status_id?: string | null;
+        };
         /**
          * Change
          * @description One field of one change. Entries saved together share the same moment and person.
@@ -1822,7 +2053,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            kind: components["schemas"]["Kind"];
+            kind: components["schemas"]["core__work__fields__Kind"];
             /** Name */
             name: string;
             /** Version */
@@ -1965,6 +2196,34 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * Fit
+         * @description What becomes of tasks in another project.
+         */
+        Fit: {
+            /** Contributors */
+            contributors: components["schemas"]["LostPerson"][];
+            /** Fields */
+            fields: components["schemas"]["Lost"][];
+            /** Labels */
+            labels: components["schemas"]["Lost"][];
+            /** Owners */
+            owners: components["schemas"]["LostPerson"][];
+            /** Statuses */
+            statuses: components["schemas"]["StatusMatch"][];
+            /** Tasks */
+            tasks: number;
+        };
+        /** FitQuestion */
+        FitQuestion: {
+            /** Task Ids */
+            task_ids: string[];
+            /**
+             * To Project Id
+             * Format: uuid
+             */
+            to_project_id: string;
+        };
         /** GoTo */
         GoTo: {
             /** Url */
@@ -2077,7 +2336,7 @@ export interface components {
             name: string;
         };
         /** @enum {string} */
-        Kind: "text" | "number" | "money" | "date" | "person" | "choice" | "link";
+        "Kind-Input": "text" | "number" | "money" | "date" | "person" | "choice" | "link";
         /** Label */
         Label: {
             /**
@@ -2092,6 +2351,31 @@ export interface components {
         LabelName: {
             /** Name */
             name: string;
+        };
+        /**
+         * Lost
+         * @description Something that cannot come along, and how many tasks have it.
+         */
+        Lost: {
+            /** Name */
+            name: string;
+            /** Tasks */
+            tasks: number;
+        };
+        /** LostPerson */
+        LostPerson: {
+            /** Tasks */
+            tasks: number;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** Many */
+        Many: {
+            /** Tasks */
+            tasks: components["schemas"]["Picked"][];
         };
         /**
          * Matching
@@ -2227,7 +2511,7 @@ export interface components {
              * @description For money only
              */
             currency?: string | null;
-            kind: components["schemas"]["Kind"];
+            kind: components["schemas"]["Kind-Input"];
             /** Name */
             name: string;
         };
@@ -2469,6 +2753,18 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * Outcome
+         * @description `id` undoes it, for 24 hours. None when nothing changed.
+         */
+        Outcome: {
+            /** Id */
+            id: string | null;
+            /** Skipped */
+            skipped: components["schemas"]["Skipped"][];
+            /** Tasks */
+            tasks: number;
+        };
         /** Page[AuditRecord] */
         Page_AuditRecord_: {
             /** Items */
@@ -2543,6 +2839,19 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** Picked */
+        Picked: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Version
+             * @description As the person saw it. A task changed since is left alone
+             */
+            version: number;
         };
         Place: components["schemas"]["Beside"] | null;
         /** Project */
@@ -2866,6 +3175,25 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * Skipped
+         * @description A task that stayed as it was. Without a number when it is not there any more.
+         */
+        Skipped: {
+            /** Code */
+            code: string;
+            /** Detail */
+            detail: string;
+            /** Number */
+            number?: number | null;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Title */
+            title?: string | null;
+        };
         /** StartProvider */
         StartProvider: {
             /**
@@ -2894,6 +3222,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** StatusMatch */
+        StatusMatch: {
+            after: components["schemas"]["Status"];
+            before: components["schemas"]["Status"];
         };
         /** StatusName */
         StatusName: {
@@ -3298,6 +3631,10 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** @enum {string} */
+        core__work__bulk__Kind: "edit" | "move" | "copy" | "trash";
+        /** @enum {string} */
+        core__work__fields__Kind: "text" | "number" | "money" | "date" | "person" | "choice" | "link";
     };
     responses: never;
     parameters: never;
@@ -3311,6 +3648,10 @@ export type AppSetup = components['schemas']['AppSetup'];
 export type AuditFilter = components['schemas']['AuditFilter'];
 export type AuditRecord = components['schemas']['AuditRecord'];
 export type Beside = components['schemas']['Beside'];
+export type BulkChange = components['schemas']['BulkChange'];
+export type BulkEdit = components['schemas']['BulkEdit'];
+export type BulkMove = components['schemas']['BulkMove'];
+export type BulkValues = components['schemas']['BulkValues'];
 export type Change = components['schemas']['Change'];
 export type Client = components['schemas']['Client'];
 export type ClientChange = components['schemas']['ClientChange'];
@@ -3331,6 +3672,8 @@ export type EnrolToken = components['schemas']['EnrolToken'];
 export type Enrolment = components['schemas']['Enrolment'];
 export type FieldChange = components['schemas']['FieldChange'];
 export type FieldChoice = components['schemas']['FieldChoice'];
+export type Fit = components['schemas']['Fit'];
+export type FitQuestion = components['schemas']['FitQuestion'];
 export type GoTo = components['schemas']['GoTo'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
 export type Imported = components['schemas']['Imported'];
@@ -3341,9 +3684,12 @@ export type InvitationState = components['schemas']['InvitationState'];
 export type JoinRequest = components['schemas']['JoinRequest'];
 export type JsonValue = components['schemas']['JsonValue'];
 export type KeptChoice = components['schemas']['KeptChoice'];
-export type Kind = components['schemas']['Kind'];
+export type KindInput = components['schemas']['Kind-Input'];
 export type Label = components['schemas']['Label'];
 export type LabelName = components['schemas']['LabelName'];
+export type Lost = components['schemas']['Lost'];
+export type LostPerson = components['schemas']['LostPerson'];
+export type Many = components['schemas']['Many'];
 export type Matching = components['schemas']['Matching'];
 export type Me = components['schemas']['Me'];
 export type Member = components['schemas']['Member'];
@@ -3371,6 +3717,7 @@ export type OpenTasks = components['schemas']['OpenTasks'];
 export type Organization = components['schemas']['Organization'];
 export type OrganizationChange = components['schemas']['OrganizationChange'];
 export type OrganizationDetail = components['schemas']['OrganizationDetail'];
+export type Outcome = components['schemas']['Outcome'];
 export type PageAuditRecord = components['schemas']['Page_AuditRecord_'];
 export type PageChange = components['schemas']['Page_Change_'];
 export type PageClient = components['schemas']['Page_Client_'];
@@ -3381,6 +3728,7 @@ export type PageUpdate = components['schemas']['Page_Update_'];
 export type PageWorkItem = components['schemas']['Page_WorkItem_'];
 export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
+export type Picked = components['schemas']['Picked'];
 export type Place = components['schemas']['Place'];
 export type Project = components['schemas']['Project'];
 export type ProjectChange = components['schemas']['ProjectChange'];
@@ -3395,8 +3743,10 @@ export type SecondFactor = components['schemas']['SecondFactor'];
 export type SessionInfo = components['schemas']['SessionInfo'];
 export type Settings = components['schemas']['Settings'];
 export type SignIn = components['schemas']['SignIn'];
+export type Skipped = components['schemas']['Skipped'];
 export type StartProvider = components['schemas']['StartProvider'];
 export type Status = components['schemas']['Status'];
+export type StatusMatch = components['schemas']['StatusMatch'];
 export type StatusName = components['schemas']['StatusName'];
 export type StatusOrder = components['schemas']['StatusOrder'];
 export type Task = components['schemas']['Task'];
@@ -3415,6 +3765,8 @@ export type Value = components['schemas']['Value'];
 export type View = components['schemas']['View'];
 export type Welcome = components['schemas']['Welcome'];
 export type WorkItem = components['schemas']['WorkItem'];
+export type CoreWorkBulkKind = components['schemas']['core__work__bulk__Kind'];
+export type CoreWorkFieldsKind = components['schemas']['core__work__fields__Kind'];
 export type $defs = Record<string, never>;
 export interface operations {
     finishProvider: {
@@ -4537,6 +4889,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undoBulkChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
                 };
             };
             /** @description Validation Error */
@@ -5727,6 +6111,226 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listBulkChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkChange"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copyTasks: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editTasks: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkFit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FitQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    moveTasks: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trashTasks: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Many"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
                 };
             };
             /** @description Validation Error */

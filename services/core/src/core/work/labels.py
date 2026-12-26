@@ -87,6 +87,8 @@ async def rename(tx: Tx, project_id: UUID, label_id: UUID, name: str) -> Label:
 
 async def remove(tx: Tx, project_id: UUID, label_id: UUID) -> None:
     """Also takes it off every task that has it."""
+    # First, because a change to many tasks holds the project and then its labels
+    await hold(tx, project_id)
     now = await _one(tx, project_id, label_id)
     # Before the event, in the order a task's change goes too: label, then event. The other way
     # round, the two could wait for each other

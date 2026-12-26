@@ -256,6 +256,251 @@
         "title": "Beside",
         "type": "object"
       },
+      "BulkChange": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/core__work__bulk__Kind"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          },
+          "to_project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Project Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "project_id",
+          "to_project_id",
+          "at",
+          "tasks"
+        ],
+        "title": "BulkChange",
+        "type": "object"
+      },
+      "BulkEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Picked"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Tasks",
+            "type": "array"
+          },
+          "values": {
+            "$ref": "#/components/schemas/BulkValues"
+          }
+        },
+        "required": [
+          "tasks",
+          "values"
+        ],
+        "title": "BulkEdit",
+        "type": "object"
+      },
+      "BulkMove": {
+        "additionalProperties": false,
+        "properties": {
+          "statuses": {
+            "additionalProperties": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "default": {},
+            "description": "Which status becomes which there. Others go by name, then by kind",
+            "maxProperties": 50,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Statuses",
+            "type": "object"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Picked"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Tasks",
+            "type": "array"
+          },
+          "to_project_id": {
+            "format": "uuid",
+            "title": "To Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tasks",
+          "to_project_id"
+        ],
+        "title": "BulkMove",
+        "type": "object"
+      },
+      "BulkValues": {
+        "additionalProperties": false,
+        "description": "Send only the fields to change. A null clears an optional field.",
+        "properties": {
+          "add_contributor_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Add Contributor Ids",
+            "type": "array"
+          },
+          "add_label_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Add Label Ids",
+            "type": "array"
+          },
+          "custom": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Value"
+            },
+            "default": {},
+            "description": "Values of the project's own fields, by field",
+            "maxProperties": 30,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Custom",
+            "type": "object"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "estimate_secs": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Secs"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "remove_contributor_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Remove Contributor Ids",
+            "type": "array"
+          },
+          "remove_label_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Remove Label Ids",
+            "type": "array"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          },
+          "status_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Id"
+          }
+        },
+        "title": "BulkValues",
+        "type": "object"
+      },
       "Change": {
         "description": "One field of one change. Entries saved together share the same moment and person.",
         "properties": {
@@ -529,7 +774,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind"
+            "$ref": "#/components/schemas/core__work__fields__Kind"
           },
           "name": {
             "title": "Name",
@@ -919,6 +1164,86 @@
         "title": "FieldChoice",
         "type": "object"
       },
+      "Fit": {
+        "description": "What becomes of tasks in another project.",
+        "properties": {
+          "contributors": {
+            "items": {
+              "$ref": "#/components/schemas/LostPerson"
+            },
+            "title": "Contributors",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/Lost"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/Lost"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "owners": {
+            "items": {
+              "$ref": "#/components/schemas/LostPerson"
+            },
+            "title": "Owners",
+            "type": "array"
+          },
+          "statuses": {
+            "items": {
+              "$ref": "#/components/schemas/StatusMatch"
+            },
+            "title": "Statuses",
+            "type": "array"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tasks",
+          "statuses",
+          "fields",
+          "labels",
+          "owners",
+          "contributors"
+        ],
+        "title": "Fit",
+        "type": "object"
+      },
+      "FitQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "task_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Task Ids",
+            "type": "array"
+          },
+          "to_project_id": {
+            "format": "uuid",
+            "title": "To Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_ids",
+          "to_project_id"
+        ],
+        "title": "FitQuestion",
+        "type": "object"
+      },
       "GoTo": {
         "properties": {
           "url": {
@@ -1158,7 +1483,7 @@
         "title": "KeptChoice",
         "type": "object"
       },
-      "Kind": {
+      "Kind-Input": {
         "enum": [
           "text",
           "number",
@@ -1203,6 +1528,63 @@
           "name"
         ],
         "title": "LabelName",
+        "type": "object"
+      },
+      "Lost": {
+        "description": "Something that cannot come along, and how many tasks have it.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "tasks"
+        ],
+        "title": "Lost",
+        "type": "object"
+      },
+      "LostPerson": {
+        "properties": {
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "tasks"
+        ],
+        "title": "LostPerson",
+        "type": "object"
+      },
+      "Many": {
+        "additionalProperties": false,
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Picked"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "title": "Many",
         "type": "object"
       },
       "Matching": {
@@ -1552,7 +1934,7 @@
             "title": "Currency"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind"
+            "$ref": "#/components/schemas/Kind-Input"
           },
           "name": {
             "maxLength": 60,
@@ -2168,6 +2550,41 @@
         "title": "OrganizationDetail",
         "type": "object"
       },
+      "Outcome": {
+        "description": "`id` undoes it, for 24 hours. None when nothing changed.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/Skipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tasks",
+          "skipped"
+        ],
+        "title": "Outcome",
+        "type": "object"
+      },
       "Page_AuditRecord_": {
         "properties": {
           "items": {
@@ -2428,6 +2845,27 @@
           "name"
         ],
         "title": "Person",
+        "type": "object"
+      },
+      "Picked": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "description": "As the person saw it. A task changed since is left alone",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "Picked",
         "type": "object"
       },
       "Place": {
@@ -3376,6 +3814,53 @@
         "title": "SignIn",
         "type": "object"
       },
+      "Skipped": {
+        "description": "A task that stayed as it was. Without a number when it is not there any more.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "task_id",
+          "code",
+          "detail"
+        ],
+        "title": "Skipped",
+        "type": "object"
+      },
       "StartProvider": {
         "additionalProperties": false,
         "properties": {
@@ -3429,6 +3914,22 @@
           "category"
         ],
         "title": "Status",
+        "type": "object"
+      },
+      "StatusMatch": {
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "before": {
+            "$ref": "#/components/schemas/Status"
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ],
+        "title": "StatusMatch",
         "type": "object"
       },
       "StatusName": {
@@ -4557,6 +5058,27 @@
         ],
         "title": "WorkItem",
         "type": "object"
+      },
+      "core__work__bulk__Kind": {
+        "enum": [
+          "edit",
+          "move",
+          "copy",
+          "trash"
+        ],
+        "type": "string"
+      },
+      "core__work__fields__Kind": {
+        "enum": [
+          "text",
+          "number",
+          "money",
+          "date",
+          "person",
+          "choice",
+          "link"
+        ],
+        "type": "string"
       }
     }
   },
@@ -6093,6 +6615,60 @@
         "summary": "Export Audit Events",
         "tags": [
           "audit"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/bulk-changes/{change_id}/undo": {
+      "post": {
+        "description": "Your own, within 24 hours. What someone changed since stays, and the answer names it.",
+        "operationId": "undoBulkChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Bulk Change",
+        "tags": [
+          "work"
         ]
       }
     },
@@ -8405,6 +8981,455 @@
           }
         },
         "summary": "Archive Project",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-changes": {
+      "get": {
+        "description": "What you can still undo here, newest first.",
+        "operationId": "listBulkChanges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkChange"
+                  },
+                  "title": "Response Listbulkchanges",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Bulk Changes",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-copy": {
+      "post": {
+        "description": "Into the same project or another one, subtasks included. Without the right to assign work\nthere, the copies belong to whoever makes them.",
+        "operationId": "copyTasks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Copy Tasks",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-edit": {
+      "post": {
+        "operationId": "editTasks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Tasks",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-fit": {
+      "post": {
+        "description": "What would become of these tasks in another project. Changes nothing.",
+        "operationId": "checkFit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Fit",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-move": {
+      "post": {
+        "description": "Subtasks go along, and each task gets a new number there.",
+        "operationId": "moveTasks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Tasks",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/bulk-trash": {
+      "post": {
+        "description": "Subtasks go along. All can be restored for 30 days.",
+        "operationId": "trashTasks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Many"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trash Tasks",
         "tags": [
           "work"
         ]

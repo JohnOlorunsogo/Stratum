@@ -18,6 +18,8 @@ PROJECT_CHANGED = events.define("work.project.changed", "work.events", EventData
 MEMBERS_CHANGED = events.define("work.project.members_changed", "work.events", EventData)
 TASK_CREATED = events.define("work.task.created", "work.events", TaskData)
 TASK_CHANGED = events.define("work.task.changed", "work.events", TaskData)
+# To another project. Told to the one it left; the other hears of a changed task
+TASK_MOVED = events.define("work.task.moved", "work.events", TaskData)
 TASK_TRASHED = events.define("work.task.trashed", "work.events", TaskData)
 TASK_RESTORED = events.define("work.task.restored", "work.events", TaskData)
 CLIENT_CHANGED = events.define("work.client.changed", "work.events", EventData)

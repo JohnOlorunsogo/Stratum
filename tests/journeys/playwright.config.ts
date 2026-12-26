@@ -11,7 +11,12 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: "http://localhost:55173", trace: process.env.CI ? "retain-on-failure" : "off" },
+  use: {
+    baseURL: "http://localhost:55173",
+    trace: process.env.CI ? "retain-on-failure" : "off",
+    // A step that cannot be done fails with its name, not with the whole journey's time
+    actionTimeout: 15_000,
+  },
   projects: [
     { name: "setup", testMatch: "sample.setup.ts", use: devices["Desktop Chrome"] },
     {

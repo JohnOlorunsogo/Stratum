@@ -54,6 +54,7 @@ class Org:
     # Only after `World.throw_away`
     trashed: dict[str, Any] = field(init=False)
     deleted: dict[str, Any] = field(init=False)
+    bulk: dict[str, Any] = field(init=False)
     # On the project as a viewer. `member` is only in the organization
     viewer: Person = field(init=False)
 
@@ -183,7 +184,7 @@ class World:
         return org
 
     async def throw_away(self, org: Org) -> None:
-        """Gives the organization a task in the trash and a deleted project."""
+        """Gives the organization a task in the trash, a deleted project and a bulk change."""
         http = org.owner.http
         r = await http.post(
             f"{org.path}/tasks", json={"project_id": org.project["id"], "title": "Binned"}
@@ -194,6 +195,13 @@ class World:
         for path in (f"tasks/{org.trashed['id']}", f"projects/{org.deleted['id']}"):
             r = await http.delete(f"{org.path}/{path}")
             assert r.status_code == 204, r.text
+        project = f"{org.path}/projects/{org.project['id']}"
+        picked = {"tasks": [{"id": org.task["id"], "version": 1}]}
+        r = await http.post(
+            f"{project}/bulk-copy", json=picked | {"to_project_id": org.project["id"]}
+        )
+        assert r.status_code == 200, r.text
+        org.bulk = r.json()
 
     async def join(self, org: Org, org_role: OrgRole = "member", project_role: str = "") -> Person:
         p = await self.person(project_role or org_role)

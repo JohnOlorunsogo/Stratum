@@ -26,6 +26,7 @@ from core.notification.service import MailSender
 from core.platform import audit_log
 from core.platform.audit_log import AuditWriter
 from core.realtime import RealtimeFeed
+from core.work.bulk import forget_old
 from core.work.grants import ProjectGrants
 from core.work.history import prepare_months
 from core.work.leaving import Leavers
@@ -126,6 +127,9 @@ async def main(argv: list[str]) -> None:
     async def empty_trash() -> int:
         return await empty(relay_engine)
 
+    async def forget_bulk_changes() -> int:
+        return await forget_old(relay_engine)
+
     async def check_audit_log() -> int:
         if await audit_log.check_is_due(relay_engine):
             await audit_log.check(relay_engine)
@@ -156,6 +160,7 @@ async def main(argv: list[str]) -> None:
         for name, job, idle in (
             ("clean up", clean, 3600),
             ("trash", empty_trash, 24 * 3600),
+            ("bulk changes", forget_bulk_changes, 3600),
             ("history months", prepare_history, 24 * 3600),
             ("audit check", check_audit_log, 3600),
             ("domain check", check_domains, 3600),

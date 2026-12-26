@@ -63,7 +63,7 @@ export function forget(): void {
 }
 
 /** Every page of a list, one after the other. */
-async function everything<T>(
+export async function everything<T>(
   page: (cursor: string | null) => Promise<{ items: T[]; next_cursor: string | null }>,
 ): Promise<T[]> {
   const all: T[] = [];
@@ -507,10 +507,14 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
       }, 20_000);
       timers.add(timer);
     };
+    let asking = 0;
+    let crowd: ReturnType<typeof setTimeout> | undefined;
     const onChange = async (change: Change) => {
       if (!change.type.startsWith("work.task.")) return reload();
       // Still loading, so there is no list yet to put the task in
       if (!client.getQueryData(list.queryKey)) return catchUp(change.seq);
+      // The project it went to hears of a changed task
+      if (change.type === "work.task.moved") return dropTask(org, project, change.subject);
       if (change.type === "work.task.trashed") {
         void client.invalidateQueries({ queryKey: ["project", org, project, "trash"] });
         return dropTask(org, project, change.subject);
@@ -519,6 +523,14 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
       const show = () => change.actor !== me && mark(change);
       const known = client.getQueryData(list.queryKey)?.find((t) => t.id === change.subject);
       if (known && known.version >= change.version) return show();
+      // Many at once, such as an import: the whole list in one go
+      if (asking >= 10) {
+        show();
+        clearTimeout(crowd);
+        crowd = setTimeout(() => void catchUp(change.seq), 100);
+        return;
+      }
+      asking++;
       try {
         const task = await data(
           api.GET("/v1/orgs/{org_id}/tasks/{task_id}", {
@@ -529,11 +541,14 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
         show();
       } catch {
         reload();
+      } finally {
+        asking--;
       }
     };
     const stop = live.listen(org, project, { onChange: (c) => void onChange(c), onReload: reload });
     return () => {
       stop();
+      clearTimeout(crowd);
       for (const t of timers) clearTimeout(t);
     };
   }, [client, org, project, me]);

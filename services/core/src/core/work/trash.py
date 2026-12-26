@@ -139,8 +139,17 @@ async def empty(engine: AsyncEngine) -> int:
             )
         ).one_or_none()
         if project:
+            # A task that moved to another project took its history along
+            await conn.execute(
+                text(
+                    "DELETE FROM work.change WHERE org_id = :org AND project_id = :p"
+                    " AND (task_id IS NULL OR task_id IN (SELECT id FROM work.task"
+                    "   WHERE org_id = :org AND project_id = :p))"
+                ),
+                project._asdict(),
+            )
             for table in (
-                "change", "project_update", "task", "label", "custom_field", "saved_view",
+                "project_update", "task", "label", "custom_field", "saved_view",
                 "workflow_status", "project_member",
             ):  # fmt: skip
                 await conn.execute(

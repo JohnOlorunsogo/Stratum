@@ -95,14 +95,33 @@ interface CheckProps {
   children: ReactNode;
 }
 
+const Mark = () => (
+  <span className="check-box">
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <path
+        className="mark-all"
+        d="M2.5 6.3 5 8.8l4.5-5.3"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path className="mark-some" d="M2.5 6h7" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  </span>
+);
+
+/** Ticks a row of a table, or in its head all of them. The table gives it its name. */
+export function Tick() {
+  return (
+    <Checkbox slot="selection" className="check">
+      <Mark />
+    </Checkbox>
+  );
+}
+
 export function Check({ children, ...props }: CheckProps) {
   return (
     <Checkbox {...props} className="check">
-      <span className="check-box">
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-          <path d="M2.5 6.3 5 8.8l4.5-5.3" stroke="currentColor" strokeWidth="1.8" />
-        </svg>
-      </span>
+      <Mark />
       <span>{children}</span>
     </Checkbox>
   );

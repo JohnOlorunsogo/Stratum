@@ -688,6 +688,69 @@ main:focus {
   background: var(--vellum);
   cursor: default;
 }
+.tasks .react-aria-Row[data-selected] {
+  background: var(--blueprint-wash);
+}
+.tasks .col-tick .check {
+  /* All of the cell, so the small box is easy to hit */
+  align-items: center;
+  align-self: stretch;
+  width: 100%;
+}
+.bulk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--blueprint);
+  border-radius: var(--radius-control);
+  background: var(--vellum);
+}
+.bulk-bar,
+.bulk-result {
+  margin-bottom: 8px;
+}
+.bulk-bar > p {
+  margin-right: auto;
+}
+.bulk-result:focus {
+  outline: none;
+}
+.skipped {
+  max-height: 220px;
+  margin: 0;
+  padding-left: 18px;
+  overflow: auto;
+}
+.recent {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recent li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.matches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.matches legend {
+  padding: 0 0 8px;
+  font-weight: 550;
+}
 .title-line[data-level="2"] {
   padding-left: 20px;
 }

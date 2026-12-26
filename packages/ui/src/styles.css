@@ -162,6 +162,10 @@ textarea.input {
 .input:disabled {
   opacity: 0.6;
 }
+/* The control inside shows it */
+.field[data-focus-visible] {
+  outline: none;
+}
 .field-error {
   color: var(--redline);
   font-size: var(--size-note);
@@ -191,6 +195,15 @@ textarea.input {
   color: transparent;
 }
 .check[data-selected] .check-box {
+  border-color: transparent;
+  background: var(--blueprint);
+  color: var(--on-blueprint);
+}
+.check:not([data-indeterminate]) .mark-some,
+.check[data-indeterminate] .mark-all {
+  display: none;
+}
+.check[data-indeterminate] .check-box {
   border-color: transparent;
   background: var(--blueprint);
   color: var(--on-blueprint);

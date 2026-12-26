@@ -1,5 +1,5 @@
 import type { ProjectView, Task } from "@stratum/api-client";
-import { Revision, StatusMark } from "@stratum/ui";
+import { Revision, StatusMark, Tick } from "@stratum/ui";
 import {
   createContext,
   type ReactNode,
@@ -11,7 +11,9 @@ import {
 } from "react";
 import {
   Cell,
+  Collection,
   Column,
+  type Key,
   Row,
   Table,
   TableBody,
@@ -65,6 +67,9 @@ interface Props {
   chosen: string[];
   sort: string | null;
   onSort: (sort: string) => void;
+  /** Ticked, by id. Null for people who can do nothing with them. */
+  picked: Set<string> | null;
+  onPick: (tasks: string[]) => void;
   /** When there is nothing to show. */
   empty: ReactNode;
   nameOf: (id: string | null | undefined) => string;
@@ -156,7 +161,7 @@ const COLUMNS: TaskColumn[] = [
     name: "Due",
     sorts: true,
     width: 118,
-    from: 0,
+    from: 270,
     cell: (t, { view }) => {
       const late = !closed(view, t) && t.due_on !== null && t.due_on < today();
       return (
@@ -206,7 +211,7 @@ function fitting(all: TaskColumn[], room: number, wide: (c: TaskColumn) => numbe
 }
 
 /** Narrower columns for a narrow list, so the title keeps most of the room. */
-const TIGHT: Record<string, number> = { status: 116, due_on: 72 };
+const TIGHT: Record<string, number> = { status: 116, due_on: 76 };
 
 /** A project's code has up to ten letters, all equally wide. */
 const forNumbers = (view: ProjectView, tasks: Task[]) => {
@@ -217,7 +222,7 @@ const forNumbers = (view: ProjectView, tasks: Task[]) => {
 type Line = { id: string; task: Task } | { id: string; task: null; group: Group };
 
 export function TaskTable(props: Props) {
-  const { view, groups, chosen, sort, onSort, empty, nameOf, onOpen } = props;
+  const { view, groups, chosen, sort, onSort, picked, onPick, empty, nameOf, onOpen } = props;
   const frame = useRef<HTMLDivElement>(null);
   const room = useRoom(frame);
   const tight = room < 720;
@@ -239,8 +244,8 @@ export function TaskTable(props: Props) {
   const wanted = [...COLUMNS, ...ownColumns(view)].filter(
     (c) => c.id === "title" || chosen.includes(c.id),
   );
-  const columns = fitting(wanted, room, wide);
-  const hidden = wanted.filter((c) => !columns.includes(c) && !FIRST.includes(c.id));
+  const columns = fitting(wanted, room - (picked ? TICKS : 0), wide);
+  const hidden = wanted.filter((c) => !columns.includes(c) && !["number", "owner"].includes(c.id));
   const heads = columns.map((c) => c.id).join();
   return (
     <div ref={frame}>
@@ -254,6 +259,21 @@ export function TaskTable(props: Props) {
           <Table
             aria-label="Tasks"
             className="tasks"
+            {...(picked
+              ? {
+                  selectionMode: "multiple" as const,
+                  selectedKeys: picked,
+                  // The names of groups can be reached, but not ticked
+                  disabledBehavior: "selection" as const,
+                  disabledKeys: named ? groups.map((g) => `group:${g.id}`) : [],
+                  onSelectionChange: (keys: "all" | Set<Key>) =>
+                    onPick(
+                      lines.flatMap((l) =>
+                        l.task && (keys === "all" || keys.has(l.id)) ? l.id : [],
+                      ),
+                    ),
+                }
+              : {})}
             onRowAction={(id) => String(id).startsWith("group:") || onOpen(String(id))}
             {...(sort
               ? {
@@ -267,23 +287,32 @@ export function TaskTable(props: Props) {
               onSort(`${by.direction === "descending" ? "-" : ""}${String(by.column)}`)
             }
           >
-            <TableHeader columns={columns} dependencies={[tight, numbers, heads]}>
-              {(c) => (
-                <Column
-                  isRowHeader={c.id === "title"}
-                  allowsSorting={c.sorts}
-                  width={c.id === "title" ? "1fr" : wide(c)}
-                >
-                  {({ sortDirection }) => (
-                    <>
-                      <span className="col-name">{c.name}</span>
-                      {sortDirection && (
-                        <span aria-hidden="true">{sortDirection === "ascending" ? "↑" : "↓"}</span>
-                      )}
-                    </>
-                  )}
+            <TableHeader dependencies={[tight, numbers, heads]}>
+              {picked && (
+                <Column width={TICKS} minWidth={TICKS}>
+                  <Tick />
                 </Column>
               )}
+              <Collection items={columns} dependencies={[tight, numbers, heads]}>
+                {(c) => (
+                  <Column
+                    isRowHeader={c.id === "title"}
+                    allowsSorting={c.sorts}
+                    width={c.id === "title" ? "1fr" : wide(c)}
+                  >
+                    {({ sortDirection }) => (
+                      <>
+                        <span className="col-name">{c.name}</span>
+                        {sortDirection && (
+                          <span aria-hidden="true">
+                            {sortDirection === "ascending" ? "↑" : "↓"}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </Column>
+                )}
+              </Collection>
             </TableHeader>
             <TableBody
               items={lines}
@@ -292,12 +321,19 @@ export function TaskTable(props: Props) {
             >
               {(line) =>
                 line.task ? (
-                  <Row columns={columns} data-closed={closed(view, line.task) || undefined}>
-                    {(c) => <Cell className={`col-${c.id}`}>{c.cell(line.task, props)}</Cell>}
+                  <Row data-closed={closed(view, line.task) || undefined}>
+                    {picked && (
+                      <Cell className="col-tick">
+                        <Tick />
+                      </Cell>
+                    )}
+                    <Collection items={columns}>
+                      {(c) => <Cell className={`col-${c.id}`}>{c.cell(line.task, props)}</Cell>}
+                    </Collection>
                   </Row>
                 ) : (
                   <Row className="react-aria-Row group-row" textValue={line.group.text}>
-                    <Cell colSpan={columns.length}>
+                    <Cell colSpan={columns.length + (picked ? 1 : 0)}>
                       <span>
                         <strong>{line.group.text}</strong>{" "}
                         <span className="quiet">{line.group.tasks.length}</span>
@@ -313,6 +349,7 @@ export function TaskTable(props: Props) {
     </div>
   );
 }
+const TICKS = 40;
 const LAYOUT = { estimatedRowHeight: 41, headingHeight: 28 };
 
 /** How wide something is, kept up to date. */

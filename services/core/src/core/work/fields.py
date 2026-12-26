@@ -125,6 +125,21 @@ def _noted(field: CustomField, value: Any) -> dict[str, Any]:
     return {"field": _about(field), "value": value}
 
 
+def said(known: Sequence[CustomField], values: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The values in words that make sense outside this project too, by the name of the field."""
+    return {
+        f"{f.name.casefold()} {f.kind} {f.currency}": _noted(f, values[str(f.id)])
+        for f in known
+        if str(f.id) in values
+    }
+
+
+def plain(noted: Mapping[str, Any]) -> Any:
+    """What it says, whichever project says it."""
+    value = noted["value"]
+    return value["name"].casefold() if isinstance(value, dict) else value
+
+
 # --- the list ---------------------------------------------------------------
 
 

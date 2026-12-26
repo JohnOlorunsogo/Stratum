@@ -21,6 +21,7 @@ export const FIELDS: Record<string, string> = {
   due_on: "Due",
   estimate_secs: "Estimate",
   parent_id: "Part of",
+  project_id: "Moved",
 };
 
 export interface Names {
@@ -70,6 +71,10 @@ export function inWords(field: string, value: unknown, names: Names): ReactNode 
     case "parent_id": {
       const parent = by(names.tasks, value);
       return parent ? `${names.code}-${parent.number} ${parent.title}` : "another task";
+    }
+    case "project_id": {
+      const was = value as { code: string; number: number };
+      return `${was.code}-${was.number}`;
     }
     default:
       return String(value);
