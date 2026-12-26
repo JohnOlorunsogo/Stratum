@@ -1,0 +1,59 @@
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { WebSocketServer } from "ws";
+import type { Config } from "./config.ts";
+import { Feed } from "./feed.ts";
+import { Screen } from "./screen.ts";
+
+function sessionOf(request: IncomingMessage): string | null {
+  const pair = request.headers.cookie?.split(/;\s*/).find((c) => c.startsWith("session="));
+  return pair ? decodeURIComponent(pair.slice("session=".length)) : null;
+}
+
+export interface Running {
+  port: number;
+  feed: Feed;
+  close: () => Promise<void>;
+}
+
+export async function start(config: Config): Promise<Running> {
+  const screens = new Set<Screen>();
+  const feed = new Feed(config.valkeyUrl, () => {
+    for (const s of screens) s.send({ op: "reload" });
+  });
+  const http: Server = createServer((request, response) => {
+    const found = request.url === "/health";
+    response.writeHead(found ? 200 : 404, { "content-type": "application/json" });
+    response.end(JSON.stringify(found ? { status: "ok", screens: screens.size } : {}));
+  });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+
+  http.on("upgrade", (request, socket, head) => {
+    const refuse = (status: string) =>
+      socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
+    // Browsers send cookies from any page, so the page's origin must be ours
+    if (!config.origins.includes(request.headers.origin ?? "")) return refuse("403 Forbidden");
+    if (request.url !== "/v1/realtime") return refuse("404 Not Found");
+    const session = sessionOf(request);
+    if (!session) return refuse("401 Unauthorized");
+    sockets.handleUpgrade(request, socket, head, (ws) => {
+      const screen = new Screen(ws, session, config, feed);
+      screens.add(screen);
+      ws.on("close", () => screens.delete(screen));
+    });
+  });
+
+  await new Promise<void>((resolve) => http.listen(config.port, config.host, resolve));
+  return {
+    port: (http.address() as AddressInfo).port,
+    feed,
+    close: async () => {
+      for (const ws of sockets.clients) ws.close(1001, "restarting");
+      setTimeout(() => {
+        for (const ws of sockets.clients) ws.terminate();
+      }, 1_000).unref();
+      await new Promise((resolve) => http.close(resolve));
+      feed.close();
+    },
+  };
+}

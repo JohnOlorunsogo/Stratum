@@ -1,0 +1,59 @@
+import { Redis } from "iovalkey";
+import type { Change } from "./protocol.ts";
+
+type Listener = (change: Change) => void;
+
+/** One shared connection to the cache. A node hears only the projects its screens are on. */
+export class Feed {
+  readonly #redis: Redis;
+  readonly #listeners = new Map<string, Set<Listener>>();
+  #connectedBefore = false;
+
+  /** `onGap` runs after a lost connection returns, because messages may have been missed. */
+  constructor(url: string, onGap: () => void) {
+    this.#redis = new Redis(url, {
+      maxRetriesPerRequest: null,
+      retryStrategy: (n) => Math.min(100 * 2 ** n, 5_000),
+    });
+    this.#redis.on("error", (e: Error) =>
+      console.error(
+        JSON.stringify({ level: "error", message: "feed connection", error: e.message }),
+      ),
+    );
+    this.#redis.on("ready", () => {
+      if (this.#connectedBefore) onGap();
+      this.#connectedBefore = true;
+    });
+    this.#redis.on("message", (channel: string, raw: string) => {
+      const change = JSON.parse(raw) as Change;
+      for (const listener of this.#listeners.get(channel) ?? []) listener(change);
+    });
+  }
+
+  async add(org: string, project: string, listener: Listener): Promise<void> {
+    const channel = `events:${org}:${project}`;
+    const existing = this.#listeners.get(channel);
+    if (existing) existing.add(listener);
+    else this.#listeners.set(channel, new Set([listener]));
+    // Always wait for the subscription: a second listener may arrive while the first is pending
+    await this.#redis.subscribe(channel);
+  }
+
+  remove(org: string, project: string, listener: Listener): void {
+    const channel = `events:${org}:${project}`;
+    const set = this.#listeners.get(channel);
+    set?.delete(listener);
+    if (set?.size === 0) {
+      this.#listeners.delete(channel);
+      this.#redis.unsubscribe(channel).catch(() => {});
+    }
+  }
+
+  get channels(): number {
+    return this.#listeners.size;
+  }
+
+  close(): void {
+    this.#redis.disconnect();
+  }
+}

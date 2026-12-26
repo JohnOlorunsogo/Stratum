@@ -1,0 +1,177 @@
+import { randomUUID } from "node:crypto";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { Redis } from "iovalkey";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
+import WebSocket from "ws";
+import type { Config } from "../src/config.ts";
+import type { ServerMessage } from "../src/protocol.ts";
+import { type Running, start } from "../src/server.ts";
+
+const valkeyUrl = "redis://127.0.0.1:56380/2";
+const origin = "http://app.test";
+const org = randomUUID();
+let core: Server;
+let bus: Redis;
+let config: Config;
+/** What the stand-in for Core answers. */
+let answer: { status: number; seq: number; before?: () => Promise<unknown> };
+const nodes: Running[] = [];
+const screens: WebSocket[] = [];
+
+beforeAll(async () => {
+  core = createServer(async (_, response) => {
+    await answer.before?.();
+    response.writeHead(answer.status, { "content-type": "application/json" });
+    response.end(JSON.stringify({ seq: answer.seq }));
+  });
+  await new Promise<void>((r) => core.listen(0, "127.0.0.1", r));
+  bus = new Redis(valkeyUrl);
+  config = {
+    host: "127.0.0.1",
+    port: 0,
+    valkeyUrl,
+    coreUrl: `http://127.0.0.1:${(core.address() as AddressInfo).port}`,
+    coreSecret: "s",
+    origins: [origin],
+    recheckMs: 100,
+    unconfirmedMs: 300,
+    otlpEndpoint: null,
+  };
+});
+afterEach(async () => {
+  for (const s of screens.splice(0)) s.terminate();
+  await Promise.all(nodes.splice(0).map((n) => n.close()));
+});
+afterAll(() => {
+  bus.disconnect();
+  core.close();
+});
+
+async function node(): Promise<Running> {
+  const n = await start(config);
+  nodes.push(n);
+  return n;
+}
+
+async function screen(n: Running, headers: Record<string, string> = {}) {
+  const ws = new WebSocket(`ws://127.0.0.1:${n.port}/v1/realtime`, {
+    headers: { origin, cookie: "session=abc", ...headers },
+  });
+  screens.push(ws);
+  const got: ServerMessage[] = [];
+  let closed: number | null = null;
+  ws.on("message", (raw) => got.push(JSON.parse(String(raw)) as ServerMessage));
+  ws.on("close", (code) => {
+    closed = code;
+  });
+  await new Promise<void>((resolve, reject) => ws.once("open", resolve).once("error", reject));
+  return {
+    got,
+    closed: () => closed,
+    listen: (project: string) => ws.send(JSON.stringify({ op: "listen", org, project })),
+    send: (raw: string) => ws.send(raw),
+  };
+}
+
+const change = (seq: number) => ({
+  seq,
+  type: "work.task.changed",
+  subject: randomUUID(),
+  actor: null,
+  version: 1,
+  changed: ["title"],
+  traceparent: null,
+});
+const publish = (project: string, seq: number) =>
+  bus.publish(`events:${org}:${project}`, JSON.stringify(change(seq)));
+const seqs = (got: ServerMessage[]) => got.flatMap((m) => (m.op === "change" ? [m.seq] : []));
+
+test("screens on different nodes both hear a change", async () => {
+  answer = { status: 200, seq: 4 };
+  const project = randomUUID();
+  const [a, b] = [await screen(await node()), await screen(await node())];
+  for (const s of [a, b]) {
+    s.listen(project);
+    await vi.waitFor(() => expect(s.got).toEqual([{ op: "listening", project, seq: 4 }]));
+  }
+  await publish(project, 5);
+  for (const s of [a, b]) await vi.waitFor(() => expect(seqs(s.got)).toEqual([5]));
+});
+
+test("a change that lands while access is being checked is not lost or repeated", async () => {
+  const project = randomUUID();
+  answer = {
+    status: 200,
+    seq: 7,
+    before: async () => {
+      await publish(project, 7);
+      await publish(project, 8);
+      await new Promise((r) => setTimeout(r, 30));
+    },
+  };
+  const s = await screen(await node());
+  s.listen(project);
+  await vi.waitFor(() => expect(seqs(s.got)).toEqual([8]));
+  expect(s.got[0]).toEqual({ op: "listening", project, seq: 7 });
+});
+
+test("without access nothing is heard", async () => {
+  answer = { status: 404, seq: 0 };
+  const project = randomUUID();
+  const n = await node();
+  const s = await screen(n);
+  s.listen(project);
+  await vi.waitFor(() => expect(s.got).toEqual([{ op: "refused", project }]));
+  expect(n.feed.channels).toBe(0);
+  await publish(project, 1);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(s.got).toHaveLength(1);
+});
+
+test("an open screen stops hearing once access ends", async () => {
+  answer = { status: 200, seq: 0 };
+  const project = randomUUID();
+  const s = await screen(await node());
+  s.listen(project);
+  await vi.waitFor(() => expect(s.got).toHaveLength(1));
+  answer = { status: 404, seq: 0 };
+  await vi.waitFor(() => expect(s.got.at(-1)).toEqual({ op: "refused", project }));
+  await publish(project, 1);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(seqs(s.got)).toEqual([]);
+});
+
+test("when Core cannot confirm access the screen is closed in time", async () => {
+  answer = { status: 200, seq: 0 };
+  const s = await screen(await node());
+  s.listen(randomUUID());
+  await vi.waitFor(() => expect(s.got).toHaveLength(1));
+  answer = { status: 503, seq: 0 };
+  await new Promise((r) => setTimeout(r, 150));
+  expect(s.closed()).toBeNull();
+  await vi.waitFor(() => expect(s.closed()).toBe(1013));
+});
+
+test("other origins, missing sessions and unreadable messages are refused", async () => {
+  const n = await node();
+  await expect(screen(n, { origin: "https://evil.example" })).rejects.toThrow("403");
+  await expect(screen(n, { cookie: "" })).rejects.toThrow("401");
+  const s = await screen(n);
+  s.send('{"op":"listen","org":"*","project":"*"}');
+  await vi.waitFor(() => expect(s.closed()).toBe(1008));
+});
+
+test("screens are told to reload after the feed connection drops", async () => {
+  answer = { status: 200, seq: 0 };
+  const project = randomUUID();
+  const s = await screen(await node());
+  s.listen(project);
+  await vi.waitFor(() => expect(s.got).toHaveLength(1));
+  await bus.call("CLIENT", "KILL", "TYPE", "pubsub");
+  await vi.waitFor(() => expect(s.got.at(-1)).toEqual({ op: "reload" }), 3_000);
+  await vi.waitFor(async () => {
+    await publish(project, 1);
+    expect(seqs(s.got)).toContain(1);
+  });
+});

@@ -1,0 +1,135 @@
+import { context, propagation, trace } from "@opentelemetry/api";
+import type { WebSocket } from "ws";
+import type { Config } from "./config.ts";
+import { mayListen } from "./core.ts";
+import type { Feed } from "./feed.ts";
+import { type Change, parseClientMessage, type ServerMessage } from "./protocol.ts";
+
+const MAX_PROJECTS = 50;
+const MAX_WAITING_BYTES = 1_000_000;
+const tracer = trace.getTracer("realtime");
+
+interface Listening {
+  org: string;
+  project: string;
+  /** Null until Core has allowed it. Changes wait here meanwhile. */
+  confirmedAt: number | null;
+  waiting: Change[];
+  listener: (change: Change) => void;
+}
+
+/** One open screen. */
+export class Screen {
+  readonly #projects = new Map<string, Listening>();
+  readonly #socket: WebSocket;
+  readonly #session: string;
+  readonly #config: Config;
+  readonly #feed: Feed;
+  readonly #timer: NodeJS.Timeout;
+  #alive = true;
+
+  constructor(socket: WebSocket, session: string, config: Config, feed: Feed) {
+    this.#socket = socket;
+    this.#session = session;
+    this.#config = config;
+    this.#feed = feed;
+    // Spread the checks out, so screens that reconnect together do not ask Core together
+    const every = config.recheckMs * (0.8 + Math.random() * 0.2);
+    this.#timer = setInterval(() => void this.#recheck(), every);
+    socket.on("message", (raw) => void this.#receive(String(raw)));
+    socket.on("pong", () => {
+      this.#alive = true;
+    });
+    socket.on("close", () => this.#end());
+    socket.on("error", () => socket.terminate());
+  }
+
+  send(message: ServerMessage): void {
+    if (this.#socket.readyState !== this.#socket.OPEN) return;
+    // A screen too slow to keep up is cut off. It reconnects and loads again.
+    if (this.#socket.bufferedAmount > MAX_WAITING_BYTES) this.#socket.terminate();
+    else this.#socket.send(JSON.stringify(message));
+  }
+
+  async #receive(raw: string): Promise<void> {
+    const message = parseClientMessage(raw);
+    if (!message) return this.#socket.close(1008, "unreadable message");
+    if (message.op === "stop") return this.#stop(message.project);
+    if (this.#projects.has(message.project)) return;
+    if (this.#projects.size >= MAX_PROJECTS) return this.#socket.close(1008, "too many projects");
+    await this.#listen(message.org, message.project);
+  }
+
+  async #listen(org: string, project: string): Promise<void> {
+    const item: Listening = {
+      org,
+      project,
+      confirmedAt: null,
+      waiting: [],
+      listener: (change) => {
+        if (item.confirmedAt === null) item.waiting.push(change);
+        else this.#deliver(project, change);
+      },
+    };
+    this.#projects.set(project, item);
+    // Listen first, then ask: anything that happens between the two waits instead of being lost
+    await this.#feed.add(org, project, item.listener);
+    const answer = await mayListen(this.#config, this.#session, org, project);
+    if (this.#projects.get(project) !== item) return;
+    if (answer.ok !== true) {
+      this.#stop(project);
+      // Core could not say: close, and the screen polls until it can connect again
+      if (answer.ok === "unknown") this.#socket.close(1013, "try again later");
+      else this.send({ op: "refused", project });
+      return;
+    }
+    item.confirmedAt = Date.now();
+    this.send({ op: "listening", project, seq: answer.seq });
+    for (const change of item.waiting) {
+      if (change.seq > answer.seq) this.#deliver(project, change);
+    }
+    item.waiting = [];
+  }
+
+  #deliver(project: string, change: Change): void {
+    const parent = propagation.extract(
+      context.active(),
+      change.traceparent ? { traceparent: change.traceparent } : {},
+    );
+    tracer.startActiveSpan(`deliver ${change.type}`, {}, parent, (span) => {
+      this.send({ op: "change", project, ...change });
+      span.end();
+    });
+  }
+
+  #stop(project: string): void {
+    const item = this.#projects.get(project);
+    if (!item) return;
+    this.#projects.delete(project);
+    this.#feed.remove(item.org, project, item.listener);
+  }
+
+  /** Access can end while a screen is open, so ask again for as long as it is. */
+  async #recheck(): Promise<void> {
+    if (!this.#alive) return this.#socket.terminate();
+    this.#alive = false;
+    this.#socket.ping();
+    for (const item of [...this.#projects.values()]) {
+      if (item.confirmedAt === null) continue;
+      const answer = await mayListen(this.#config, this.#session, item.org, item.project);
+      if (this.#projects.get(item.project) !== item) continue;
+      if (answer.ok === true) item.confirmedAt = Date.now();
+      else if (answer.ok === false) {
+        this.#stop(item.project);
+        this.send({ op: "refused", project: item.project });
+      } else if (Date.now() - item.confirmedAt > this.#config.unconfirmedMs) {
+        this.#socket.close(1013, "access could not be confirmed");
+      }
+    }
+  }
+
+  #end(): void {
+    clearInterval(this.#timer);
+    for (const project of [...this.#projects.keys()]) this.#stop(project);
+  }
+}
