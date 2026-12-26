@@ -15,3 +15,5 @@ coverage/
 .env
 .env.*
 !.env.example
+# The blueprint and plan stay on this machine, because the repository is public
+/docs/

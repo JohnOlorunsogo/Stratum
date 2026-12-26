@@ -2,11 +2,6 @@
 
 Plan, time, budget and client approval for firms that deliver projects for clients.
 
-- [Blueprint](docs/blueprint/blueprint.md): what the product is and why
-- [Plan](docs/plan.md): the phases and the gate for each
-- [Roadmap](docs/roadmap.md): every Release 1 requirement and its phase
-- [Decisions](docs/decisions/): where we depart from the blueprint
-
 ## Run it
 
 Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 24 with corepack.

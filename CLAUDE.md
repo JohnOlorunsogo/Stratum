@@ -1,6 +1,6 @@
 # Stratum
 
-Read `docs/plan.md` for the current phase and `docs/blueprint/blueprint.md` for product rules. The blueprint wins on product behaviour; `docs/decisions/` wins on architecture.
+Read `docs/plan.md` for the current phase and `docs/blueprint/blueprint.md` for product rules. The blueprint wins on product behaviour; `docs/decisions/` wins on architecture. `docs/` is not in Git: it exists only on the owner's machine, so never commit it or quote it in tracked files.
 
 ## Layout
 
