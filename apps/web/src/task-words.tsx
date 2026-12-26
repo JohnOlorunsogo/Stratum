@@ -1,0 +1,66 @@
+/** Task fields in words, for the history and for choosing between two versions. */
+import type { Task } from "@stratum/api-client";
+import { type Category, RichText, StatusMark } from "@stratum/ui";
+import type { ReactNode } from "react";
+import { sayDuration } from "./duration.ts";
+import { onDay } from "./projects.tsx";
+
+export const PRIORITY = ["Critical", "High", "Normal", "Low"] as const;
+
+export const FIELDS: Record<string, string> = {
+  title: "Title",
+  description: "Description",
+  status_id: "Status",
+  priority: "Priority",
+  owner_id: "Owner",
+  contributor_ids: "Contributors",
+  label_ids: "Labels",
+  start_on: "Start",
+  due_on: "Due",
+  estimate_secs: "Estimate",
+  parent_id: "Part of",
+};
+
+export interface Names {
+  code: string;
+  statuses: { id: string; name: string; category: Category }[];
+  labels: { id: string; name: string }[];
+  tasks: Task[];
+  nameOf: (id: string) => string;
+}
+
+const by = <T extends { id: string }>(list: T[], value: unknown): T | undefined =>
+  // History keeps names with the ids, because either can be gone by now
+  typeof value === "string" ? list.find((x) => x.id === value) : (value as T);
+
+export function inWords(field: string, value: unknown, names: Names): ReactNode {
+  if (value === null || value === undefined || (Array.isArray(value) && value.length === 0))
+    return "nothing";
+  switch (field) {
+    case "description":
+      return <RichText doc={value as Record<string, unknown>} />;
+    case "status_id": {
+      const status = by(names.statuses, value);
+      return status ? <StatusMark category={status.category} name={status.name} /> : "a status";
+    }
+    case "priority":
+      return PRIORITY[value as number];
+    case "owner_id":
+      return names.nameOf(value as string);
+    case "contributor_ids":
+      return (value as string[]).map(names.nameOf).join(", ");
+    case "label_ids":
+      return (value as unknown[]).map((v) => by(names.labels, v)?.name ?? "a label").join(", ");
+    case "start_on":
+    case "due_on":
+      return onDay(value as string);
+    case "estimate_secs":
+      return sayDuration(value as number);
+    case "parent_id": {
+      const parent = by(names.tasks, value);
+      return parent ? `${names.code}-${parent.number} ${parent.title}` : "another task";
+    }
+    default:
+      return String(value);
+  }
+}

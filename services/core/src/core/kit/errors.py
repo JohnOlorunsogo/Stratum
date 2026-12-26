@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException
 
 from core.kit.logs import current_trace_id, log
@@ -63,6 +64,15 @@ def install(app: FastAPI) -> None:
         code = {404: "not_found", 405: "method_not_allowed"}.get(e.status_code, "http_error")
         headers = dict(e.headers) if e.headers else None
         return problem_response(e.status_code, code, str(e.detail), headers)
+
+    @app.exception_handler(DataError)
+    async def _unsavable(request: Request, e: DataError) -> JSONResponse:
+        # The one character PostgreSQL cannot keep, in any field or address of any request
+        if "NUL (0x00)" in str(e.orig) or "\\u0000" in str(e.orig):
+            return problem_response(
+                422, "invalid_character", "The text holds a character that cannot be saved"
+            )
+        return await _crash(request, e)
 
     @app.exception_handler(Exception)
     async def _crash(request: Request, e: Exception) -> JSONResponse:

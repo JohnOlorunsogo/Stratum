@@ -974,6 +974,41 @@
         "type": "object"
       },
       "JsonValue": {},
+      "Label": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Label",
+        "type": "object"
+      },
+      "LabelName": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LabelName",
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "offers": {
@@ -1441,6 +1476,28 @@
       "NewTask": {
         "additionalProperties": false,
         "properties": {
+          "contributor_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Contributor Ids",
+            "type": "array"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "due_on": {
             "anyOf": [
               {
@@ -1466,6 +1523,16 @@
             ],
             "title": "Estimate Secs"
           },
+          "label_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Label Ids",
+            "type": "array"
+          },
           "owner_id": {
             "anyOf": [
               {
@@ -1477,6 +1544,18 @@
               }
             ],
             "title": "Owner Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
           },
           "priority": {
             "default": 2,
@@ -2271,6 +2350,13 @@
             "title": "Id",
             "type": "string"
           },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/Label"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
           "lead_id": {
             "anyOf": [
               {
@@ -2342,7 +2428,8 @@
           "due_on",
           "version",
           "description",
-          "statuses"
+          "statuses",
+          "labels"
         ],
         "title": "ProjectDetail",
         "type": "object"
@@ -2485,6 +2572,13 @@
             "title": "Id",
             "type": "string"
           },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/Label"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
           "lead_id": {
             "anyOf": [
               {
@@ -2557,6 +2651,7 @@
           "version",
           "description",
           "statuses",
+          "labels",
           "actions"
         ],
         "title": "ProjectView",
@@ -2756,6 +2851,14 @@
       },
       "Task": {
         "properties": {
+          "children": {
+            "title": "Children",
+            "type": "integer"
+          },
+          "children_done": {
+            "title": "Children Done",
+            "type": "integer"
+          },
           "completed_at": {
             "anyOf": [
               {
@@ -2767,6 +2870,14 @@
               }
             ],
             "title": "Completed At"
+          },
+          "contributor_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Contributor Ids",
+            "type": "array"
           },
           "created_by": {
             "format": "uuid",
@@ -2801,6 +2912,14 @@
             "title": "Id",
             "type": "string"
           },
+          "label_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Label Ids",
+            "type": "array"
+          },
           "number": {
             "title": "Number",
             "type": "integer"
@@ -2816,6 +2935,18 @@
               }
             ],
             "title": "Owner Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
           },
           "priority": {
             "title": "Priority",
@@ -2859,15 +2990,20 @@
         "required": [
           "id",
           "project_id",
+          "parent_id",
           "number",
           "title",
           "status_id",
           "priority",
           "owner_id",
+          "contributor_ids",
+          "label_ids",
           "start_on",
           "due_on",
           "estimate_secs",
           "rank",
+          "children",
+          "children_done",
           "created_by",
           "completed_at",
           "version"
@@ -2879,6 +3015,28 @@
         "additionalProperties": false,
         "description": "Send only the fields to change. A null clears an optional field.",
         "properties": {
+          "contributor_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Contributor Ids",
+            "type": "array"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "due_on": {
             "anyOf": [
               {
@@ -2904,6 +3062,16 @@
             ],
             "title": "Estimate Secs"
           },
+          "label_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Label Ids",
+            "type": "array"
+          },
           "owner_id": {
             "anyOf": [
               {
@@ -2915,6 +3083,18 @@
               }
             ],
             "title": "Owner Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
           },
           "priority": {
             "anyOf": [
@@ -2968,6 +3148,181 @@
           }
         },
         "title": "TaskChange",
+        "type": "object"
+      },
+      "TaskDetail": {
+        "properties": {
+          "children": {
+            "title": "Children",
+            "type": "integer"
+          },
+          "children_done": {
+            "title": "Children Done",
+            "type": "integer"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "contributor_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Contributor Ids",
+            "type": "array"
+          },
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "estimate_secs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Secs"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Label Ids",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "string"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          },
+          "status_id": {
+            "format": "uuid",
+            "title": "Status Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "parent_id",
+          "number",
+          "title",
+          "status_id",
+          "priority",
+          "owner_id",
+          "contributor_ids",
+          "label_ids",
+          "start_on",
+          "due_on",
+          "estimate_secs",
+          "rank",
+          "children",
+          "children_done",
+          "created_by",
+          "completed_at",
+          "version",
+          "description"
+        ],
+        "title": "TaskDetail",
         "type": "object"
       },
       "Team": {
@@ -6586,6 +6941,215 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/projects/{project_id}/labels": {
+      "post": {
+        "operationId": "createLabel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Label"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Label",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/labels/{label_id}": {
+      "delete": {
+        "description": "Also takes it off every task that has it.",
+        "operationId": "removeLabel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Label Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Label",
+        "tags": [
+          "work"
+        ]
+      },
+      "put": {
+        "operationId": "renameLabel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Label Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Label"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Label",
+        "tags": [
+          "work"
+        ]
+      }
+    },
     "/v1/orgs/{org_id}/projects/{project_id}/members": {
       "get": {
         "operationId": "listProjectMembers",
@@ -7198,7 +7762,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Task"
+                  "$ref": "#/components/schemas/TaskDetail"
                 }
               }
             },
@@ -7251,7 +7815,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Task"
+                  "$ref": "#/components/schemas/TaskDetail"
                 }
               }
             },
@@ -7328,7 +7892,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Task"
+                  "$ref": "#/components/schemas/TaskDetail"
                 }
               }
             },

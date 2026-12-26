@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Autocomplete,
   Button,
@@ -6,13 +6,20 @@ import {
   Label,
   ListBox,
   ListBoxItem,
+  ListLayout,
   Popover,
   SearchField,
+  Select,
+  SelectValue,
   Text,
   useFilter,
+  Virtualizer,
 } from "react-aria-components";
 import type { Choice } from "./fields.tsx";
 import { Input } from "./fields.tsx";
+
+/** From here on, only the choices in view are drawn. */
+const MANY = 200;
 
 interface FindProps<K extends string> {
   label: string;
@@ -27,6 +34,15 @@ interface FindProps<K extends string> {
  * reaching a field further down scrolls the page, and a scroll closes an open list. */
 export function Find<K extends string>(props: FindProps<K>) {
   const { label, value, choices, onChange, hint, isDisabled } = props;
+  const list = (
+    <ListBox<Choice<K>> renderEmptyState={() => <p className="menu-empty">No match</p>}>
+      {(c) => (
+        <ListBoxItem id={c.id} textValue={c.text} className="option">
+          {c.content ?? c.text}
+        </ListBoxItem>
+      )}
+    </ListBox>
+  );
   return (
     <ComboBox
       className="field"
@@ -46,14 +62,14 @@ export function Find<K extends string>(props: FindProps<K>) {
           {hint}
         </Text>
       )}
-      <Popover className="menu menu-long" offset={4}>
-        <ListBox<Choice<K>> renderEmptyState={() => <p className="menu-empty">No match</p>}>
-          {(c) => (
-            <ListBoxItem id={c.id} textValue={c.text} className="option">
-              {c.content ?? c.text}
-            </ListBoxItem>
-          )}
-        </ListBox>
+      <Popover className="menu menu-long" data-many={choices.length > MANY || undefined} offset={4}>
+        {choices.length > MANY ? (
+          <Virtualizer layout={ListLayout} layoutOptions={{ rowSize: 32 }}>
+            {list}
+          </Virtualizer>
+        ) : (
+          list
+        )}
       </Popover>
     </ComboBox>
   );
@@ -106,3 +122,65 @@ export function PickMany<K extends string>({ label, value, choices, onChange }: 
     </div>
   );
 }
+
+interface PickSomeProps<K extends string> extends PickManyProps<K> {
+  /** Shown when nothing is chosen. */
+  none: string;
+  isDisabled?: boolean;
+}
+
+/** Several out of a list that opens on demand. Reports once, when the list closes. */
+export function PickSome<K extends string>(props: PickSomeProps<K>) {
+  const { label, value, choices, onChange, none, isDisabled } = props;
+  const { contains } = useFilter({ sensitivity: "base" });
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const saved = value.join();
+  useEffect(() => {
+    if (!open) setDraft(value);
+  }, [saved, open]);
+  const names = choices.filter((c) => draft.includes(c.id)).map((c) => c.text);
+  return (
+    <Select
+      className="field"
+      selectionMode="multiple"
+      value={draft}
+      onChange={(keys) => setDraft(keys as K[])}
+      onOpenChange={(now) => {
+        setOpen(now);
+        if (!now && [...draft].sort().join() !== [...value].sort().join()) onChange(draft);
+      }}
+      isDisabled={isDisabled ?? false}
+    >
+      <Label>{label}</Label>
+      <Button className="input select-trigger">
+        <SelectValue className="chosen">{() => names.join(", ") || none}</SelectValue>
+      </Button>
+      <Popover className="menu menu-long" offset={4}>
+        <Autocomplete filter={contains}>
+          {choices.length > 8 && (
+            <SearchField aria-label={`Find in ${label.toLowerCase()}`} className="menu-find">
+              <Input placeholder="Type a name" />
+            </SearchField>
+          )}
+          <ListBox items={choices} renderEmptyState={() => <p className="menu-empty">No match</p>}>
+            {(c) => (
+              <ListBoxItem id={c.id} textValue={c.text} className="option">
+                <span className="check-box">
+                  <Tick />
+                </span>
+                {c.content ?? c.text}
+              </ListBoxItem>
+            )}
+          </ListBox>
+        </Autocomplete>
+      </Popover>
+    </Select>
+  );
+}
+
+const Tick = () => (
+  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+    <path d="M2.5 6.3 5 8.8l4.5-5.3" stroke="currentColor" strokeWidth="1.8" />
+  </svg>
+);

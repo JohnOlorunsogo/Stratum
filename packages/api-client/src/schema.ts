@@ -1044,6 +1044,44 @@ export interface paths {
         patch: operations["changeProject"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/projects/{project_id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Label */
+        post: operations["createLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/labels/{label_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename Label */
+        put: operations["renameLabel"];
+        post?: never;
+        /**
+         * Remove Label
+         * @description Also takes it off every task that has it.
+         */
+        delete: operations["removeLabel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/projects/{project_id}/members": {
         parameters: {
             query?: never;
@@ -1612,6 +1650,21 @@ export interface components {
             user_id: string;
         };
         JsonValue: unknown;
+        /** Label */
+        Label: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** LabelName */
+        LabelName: {
+            /** Name */
+            name: string;
+        };
         /** Me */
         Me: {
             /** Offers */
@@ -1798,12 +1851,28 @@ export interface components {
         };
         /** NewTask */
         NewTask: {
+            /**
+             * Contributor Ids
+             * @default []
+             */
+            contributor_ids?: string[];
+            /** Description */
+            description?: {
+                [key: string]: unknown;
+            } | null;
             /** Due On */
             due_on?: string | null;
             /** Estimate Secs */
             estimate_secs?: number | null;
+            /**
+             * Label Ids
+             * @default []
+             */
+            label_ids?: string[];
             /** Owner Id */
             owner_id?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
             /**
              * Priority
              * @description 0 critical, 3 low
@@ -2079,6 +2148,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Labels */
+            labels: components["schemas"]["Label"][];
             /** Lead Id */
             lead_id: string | null;
             /** Name */
@@ -2150,6 +2221,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Labels */
+            labels: components["schemas"]["Label"][];
             /** Lead Id */
             lead_id: string | null;
             /** Name */
@@ -2260,8 +2333,14 @@ export interface components {
         };
         /** Task */
         Task: {
+            /** Children */
+            children: number;
+            /** Children Done */
+            children_done: number;
             /** Completed At */
             completed_at: string | null;
+            /** Contributor Ids */
+            contributor_ids: string[];
             /**
              * Created By
              * Format: uuid
@@ -2276,10 +2355,14 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Label Ids */
+            label_ids: string[];
             /** Number */
             number: number;
             /** Owner Id */
             owner_id: string | null;
+            /** Parent Id */
+            parent_id: string | null;
             /** Priority */
             priority: number;
             /**
@@ -2306,12 +2389,28 @@ export interface components {
          * @description Send only the fields to change. A null clears an optional field.
          */
         TaskChange: {
+            /**
+             * Contributor Ids
+             * @default []
+             */
+            contributor_ids?: string[];
+            /** Description */
+            description?: {
+                [key: string]: unknown;
+            } | null;
             /** Due On */
             due_on?: string | null;
             /** Estimate Secs */
             estimate_secs?: number | null;
+            /**
+             * Label Ids
+             * @default []
+             */
+            label_ids?: string[];
             /** Owner Id */
             owner_id?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
             /** Priority */
             priority?: number | null;
             /** Start On */
@@ -2320,6 +2419,63 @@ export interface components {
             status_id?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** TaskDetail */
+        TaskDetail: {
+            /** Children */
+            children: number;
+            /** Children Done */
+            children_done: number;
+            /** Completed At */
+            completed_at: string | null;
+            /** Contributor Ids */
+            contributor_ids: string[];
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /** Description */
+            description: {
+                [key: string]: unknown;
+            } | null;
+            /** Due On */
+            due_on: string | null;
+            /** Estimate Secs */
+            estimate_secs: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label Ids */
+            label_ids: string[];
+            /** Number */
+            number: number;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Priority */
+            priority: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Rank */
+            rank: string;
+            /** Start On */
+            start_on: string | null;
+            /**
+             * Status Id
+             * Format: uuid
+             */
+            status_id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
         };
         /** Team */
         Team: {
@@ -2475,6 +2631,8 @@ export type InvitationFile = components['schemas']['InvitationFile'];
 export type InvitationState = components['schemas']['InvitationState'];
 export type JoinRequest = components['schemas']['JoinRequest'];
 export type JsonValue = components['schemas']['JsonValue'];
+export type Label = components['schemas']['Label'];
+export type LabelName = components['schemas']['LabelName'];
 export type Me = components['schemas']['Me'];
 export type Member = components['schemas']['Member'];
 export type MemberChange = components['schemas']['MemberChange'];
@@ -2522,6 +2680,7 @@ export type StartProvider = components['schemas']['StartProvider'];
 export type Status = components['schemas']['Status'];
 export type Task = components['schemas']['Task'];
 export type TaskChange = components['schemas']['TaskChange'];
+export type TaskDetail = components['schemas']['TaskDetail'];
 export type Team = components['schemas']['Team'];
 export type TeamBody = components['schemas']['TeamBody'];
 export type TeamChange = components['schemas']['TeamChange'];
@@ -4645,6 +4804,112 @@ export interface operations {
             };
         };
     };
+    createLabel: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    renameLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                label_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                label_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listProjectMembers: {
         parameters: {
             query?: never;
@@ -4946,7 +5211,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Task"];
+                    "application/json": components["schemas"]["TaskDetail"];
                 };
             };
             /** @description Validation Error */
@@ -4978,7 +5243,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Task"];
+                    "application/json": components["schemas"]["TaskDetail"];
                 };
             };
             /** @description Validation Error */
@@ -5016,7 +5281,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Task"];
+                    "application/json": components["schemas"]["TaskDetail"];
                 };
             };
             /** @description Validation Error */

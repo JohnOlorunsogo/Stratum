@@ -308,6 +308,17 @@ textarea.input {
   max-height: 280px;
   overflow-y: auto;
 }
+.menu-long[data-many] [role="listbox"] {
+  height: 264px;
+}
+.menu-find {
+  padding-bottom: 4px;
+}
+.chosen {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .menu-empty {
   padding: 8px;
   color: var(--graphite-3);
@@ -354,6 +365,138 @@ textarea.input {
   border-color: transparent;
   background: var(--blueprint);
   color: var(--on-blueprint);
+}
+
+/* --- tabs: pages of one panel --- */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.leaf {
+  padding: 6px 0 8px;
+  color: var(--graphite-2);
+  cursor: pointer;
+  outline-offset: 2px;
+}
+.leaf[data-selected] {
+  color: var(--graphite);
+  font-weight: 650;
+  box-shadow: inset 0 -2px var(--blueprint);
+}
+.leaf-page {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+  outline: none;
+}
+
+/* --- rich text --- */
+.rich {
+  overflow-wrap: anywhere;
+}
+.rich > :first-child {
+  margin-top: 0;
+}
+.rich > :last-child {
+  margin-bottom: 0;
+}
+.rich :is(p, ul, ol, blockquote, pre) {
+  margin: 0 0 8px;
+}
+.rich :is(h1, h2, h3, h4, h5) {
+  margin: 14px 0 4px;
+  font-size: var(--size-body);
+  font-weight: 650;
+}
+.rich :is(h1, h3)[data-size="1"],
+.rich h1 {
+  font-size: var(--size-lead);
+}
+.rich :is(ul, ol) {
+  padding-left: 22px;
+}
+.rich li > p {
+  margin-bottom: 2px;
+}
+.rich blockquote {
+  padding-left: 12px;
+  border-left: 2px solid var(--rule-strong);
+  color: var(--graphite-2);
+}
+.rich :is(code, pre) {
+  border-radius: var(--radius-control);
+  background: var(--well);
+  font-family: var(--code);
+  font-size: var(--size-note);
+}
+.rich code {
+  padding: 1px 4px;
+}
+.rich pre {
+  padding: 8px 10px;
+  overflow-x: auto;
+}
+.rich pre code {
+  padding: 0;
+}
+.rich a {
+  color: var(--blueprint);
+}
+.rich hr {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--rule-strong);
+}
+.editor {
+  border: 1px solid var(--rule-control);
+  border-radius: var(--radius-control);
+  background: var(--well);
+}
+.editor:focus-within {
+  outline: 2px solid var(--blueprint);
+  outline-offset: -1px;
+}
+.editor .rich {
+  min-height: 140px;
+  max-height: 50dvh;
+  padding: 10px 12px;
+  overflow-y: auto;
+  outline: none;
+}
+.editor .rich :is(code, pre) {
+  background: var(--sheet);
+}
+.editor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px;
+  border-bottom: 1px solid var(--rule);
+}
+.editor-tool {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--graphite-2);
+  cursor: pointer;
+}
+.editor-tool[data-hovered] {
+  background: var(--blueprint-wash);
+}
+.editor-tool[data-selected] {
+  background: var(--blueprint);
+  color: var(--on-blueprint);
+}
+.editor-tool[data-focus-visible] {
+  outline: 2px solid var(--blueprint);
+  outline-offset: 1px;
 }
 
 /* --- status: shape and fill say the category, so it never rests on color alone --- */

@@ -10,8 +10,9 @@ from core.identity.public import InOrg, OrgContext, teams_of
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
-from core.work import members, projects, updates
+from core.work import labels, members, projects, updates
 from core.work.base import Repeatable, Stale, Version, work
+from core.work.labels import Label
 from core.work.projects import (
     Health,
     Project,
@@ -194,3 +195,44 @@ async def post_project_update(
 
     async with work(run, org) as tx:
         return await once.run(tx, body, Update, put)
+
+
+# --- labels -----------------------------------------------------------------
+
+
+class LabelName(Body):
+    name: str = Field(min_length=1, max_length=50)
+
+
+async def _keeps_labels(run: Runtime, org: OrgContext, project_id: UUID) -> None:
+    await run.authz.require_change(
+        org.user_id, "can_edit_any_task", f"project:{project_id}", visible="can_view_internal"
+    )
+
+
+@router.post("/projects/{project_id}/labels", status_code=201, operation_id="createLabel")
+async def create_label(
+    project_id: UUID, body: LabelName, org: InOrg, run: Run, once: Repeatable
+) -> Label:
+    await _keeps_labels(run, org, project_id)
+    async with work(run, org) as tx:
+        return await once.run(tx, body, Label, lambda: labels.create(tx, project_id, body.name))
+
+
+@router.put("/projects/{project_id}/labels/{label_id}", operation_id="renameLabel")
+async def rename_label(
+    project_id: UUID, label_id: UUID, body: LabelName, org: InOrg, run: Run
+) -> Label:
+    await _keeps_labels(run, org, project_id)
+    async with work(run, org) as tx:
+        return await labels.rename(tx, project_id, label_id, body.name)
+
+
+@router.delete(
+    "/projects/{project_id}/labels/{label_id}", status_code=204, operation_id="removeLabel"
+)
+async def remove_label(project_id: UUID, label_id: UUID, org: InOrg, run: Run) -> None:
+    """Also takes it off every task that has it."""
+    await _keeps_labels(run, org, project_id)
+    async with work(run, org) as tx:
+        await labels.remove(tx, project_id, label_id)

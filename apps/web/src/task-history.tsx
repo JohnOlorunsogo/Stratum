@@ -1,0 +1,89 @@
+/** Who changed what on a task, newest first. */
+import { type Change, data } from "@stratum/api-client";
+import { Button } from "@stratum/ui";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { api } from "./data.ts";
+import { when } from "./parts.tsx";
+import { FIELDS, inWords, type Names } from "./task-words.tsx";
+
+interface Props {
+  org: string;
+  task: { id: string; version: number };
+  names: Names;
+}
+
+export function TaskHistory({ org, task, names }: Props) {
+  const list = useInfiniteQuery({
+    queryKey: ["task", org, task.id, "history", task.version],
+    queryFn: ({ pageParam: cursor }) =>
+      data(
+        api.GET("/v1/orgs/{org_id}/tasks/{task_id}/history", {
+          params: {
+            path: { org_id: org, task_id: task.id },
+            query: { limit: 30, ...(cursor ? { cursor } : {}) },
+          },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    placeholderData: keepPreviousData,
+  });
+  // Changes saved together share their moment
+  const moments: Change[][] = [];
+  for (const change of list.data?.pages.flatMap((p) => p.items) ?? []) {
+    const last = moments.at(-1);
+    if (last?.[0]?.at === change.at && last[0].actor_id === change.actor_id) last.push(change);
+    else moments.push([change]);
+  }
+  if (list.isError && !list.data) return <p role="alert">The history could not be loaded.</p>;
+  return (
+    <>
+      {list.isPending && <p role="status">Loading the history</p>}
+      <ol className="history" aria-label="History">
+        {moments.map((changes) => (
+          <li key={changes[0]?.id}>
+            <p className="quiet">
+              <strong>
+                {changes[0]?.actor_id ? names.nameOf(changes[0].actor_id) : "Stratum"}
+              </strong>
+              , {when(changes[0]?.at ?? "")}
+            </p>
+            {changes.map((c) => (
+              <Line key={c.id} change={c} names={names} />
+            ))}
+          </li>
+        ))}
+      </ol>
+      {list.hasNextPage && (
+        <Button isDisabled={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()}>
+          Show older
+        </Button>
+      )}
+    </>
+  );
+}
+
+function Line({ change: { field, before, after }, names }: { change: Change; names: Names }) {
+  if (field === "created") return <p>Created the task</p>;
+  const name = FIELDS[field] ?? field;
+  if (field === "description") {
+    return (
+      <details>
+        <summary>{name} changed</summary>
+        <div className="versions">
+          <p className="quiet">Before</p>
+          {inWords(field, before, names)}
+          <p className="quiet">After</p>
+          {inWords(field, after, names)}
+        </div>
+      </details>
+    );
+  }
+  return (
+    <p className="history-line">
+      {name}: <span className="was">{inWords(field, before, names)}</span>{" "}
+      <span aria-hidden="true">→</span>
+      <span className="visually-hidden"> became </span> {inWords(field, after, names)}
+    </p>
+  );
+}

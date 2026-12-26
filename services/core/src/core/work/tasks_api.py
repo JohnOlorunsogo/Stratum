@@ -12,7 +12,8 @@ from core.kit.runtime import Run, Runtime
 from core.work import history, members, tasks
 from core.work.base import Repeatable, Stale, Version, work
 from core.work.history import Change
-from core.work.tasks import Task
+from core.work.rich_text import RichText
+from core.work.tasks import Rights, Task, TaskDetail
 
 router = APIRouter()
 
@@ -26,6 +27,10 @@ class NewTask(Body):
     start_on: date | None = None
     due_on: date | None = None
     estimate_secs: int | None = Field(default=None, ge=0, le=2**31 - 1)
+    description: RichText = None
+    parent_id: UUID | None = None
+    contributor_ids: list[UUID] = Field(default=[], max_length=50)
+    label_ids: list[UUID] = Field(default=[], max_length=50)
 
 
 class TaskChange(Body):
@@ -38,6 +43,10 @@ class TaskChange(Body):
     start_on: date | None = None
     due_on: date | None = None
     estimate_secs: int | None = Field(default=None, ge=0, le=2**31 - 1)
+    description: RichText = None
+    parent_id: UUID | None = None
+    contributor_ids: list[UUID] = Field(default=[], max_length=50)
+    label_ids: list[UUID] = Field(default=[], max_length=50)
 
     @model_validator(mode="after")
     def _required_stay_set(self) -> Self:
@@ -47,11 +56,7 @@ class TaskChange(Body):
         return self
 
 
-# Assigning people and changing dates belong to leads and managers
-LEAD_FIELDS = {"owner_id", "start_on", "due_on"}
-
-
-async def readable(run: Runtime, org: OrgContext, task_id: UUID) -> Task:
+async def readable(run: Runtime, org: OrgContext, task_id: UUID) -> TaskDetail:
     async with work(run, org) as tx:
         task = await tasks.get(tx, task_id)
     if task is None:
@@ -60,17 +65,27 @@ async def readable(run: Runtime, org: OrgContext, task_id: UUID) -> Task:
     return task
 
 
+async def rights_in(run: Runtime, org: OrgContext, project_id: UUID) -> Rights:
+    project = f"project:{project_id}"
+    if await run.authz.allowed(org.user_id, "can_edit_any_task", project, change=True):
+        return Rights(any_task=True, own_tasks=True)
+    await run.authz.require_change(
+        org.user_id, "can_edit_own_task", project, visible="can_view_internal"
+    )
+    return Rights(any_task=False, own_tasks=True)
+
+
 @router.post("/tasks", status_code=201, operation_id="createTask")
 async def create_task(
     body: NewTask, org: InOrg, run: Run, once: Repeatable, response: Response
-) -> Task:
+) -> TaskDetail:
     project = f"project:{body.project_id}"
     await run.authz.require_change(
         org.user_id, "can_create_task", project, visible="can_view_internal"
     )
     # Someone is always accountable, so a task without a named owner belongs to its creator
     owner = body.owner_id if "owner_id" in body.model_fields_set else org.user_id
-    if owner not in (None, org.user_id):
+    if owner not in (None, org.user_id) or set(body.contributor_ids) - {org.user_id}:
         await run.authz.require_change(
             org.user_id, "can_edit_any_task", project, visible="can_view_internal"
         )
@@ -78,7 +93,7 @@ async def create_task(
     staff = await members.staff_of(run, org.org_id, body.project_id)
     async with work(run, org) as tx:
         task = await once.run(
-            tx, body, Task, lambda: tasks.create(tx, body.project_id, values, staff)
+            tx, body, TaskDetail, lambda: tasks.create(tx, body.project_id, values, staff)
         )
     response.headers["ETag"] = etag(task.version)
     return task
@@ -102,7 +117,7 @@ async def list_tasks(
 
 
 @router.get("/tasks/{task_id}", operation_id="getTask")
-async def get_task(task_id: UUID, org: InOrg, run: Run, response: Response) -> Task:
+async def get_task(task_id: UUID, org: InOrg, run: Run, response: Response) -> TaskDetail:
     task = await readable(run, org, task_id)
     response.headers["ETag"] = etag(task.version)
     return task
@@ -129,19 +144,15 @@ async def list_task_history(
 @router.patch("/tasks/{task_id}", operation_id="changeTask")
 async def change_task(
     task_id: UUID, body: TaskChange, org: InOrg, run: Run, version: Version, response: Response
-) -> Task:
+) -> TaskDetail:
     async with work(run, org) as tx:
         task = await tasks.get(tx, task_id)
     if task is None:
         raise not_found()
-    project, values = f"project:{task.project_id}", body.model_dump(exclude_unset=True)
-    if not await run.authz.allowed(org.user_id, "can_edit_any_task", project, change=True):
-        await run.authz.require_change(
-            org.user_id, "can_edit_own_task", project, visible="can_view_internal"
-        )
-        lead_only = {f for f in LEAD_FIELDS & values.keys() if values[f] != getattr(task, f)}
-        if task.owner_id != org.user_id or lead_only:
-            raise Problem(403, "not_allowed", "Your role does not allow this")
+    values = body.model_dump(exclude_unset=True)
+    rights = await rights_in(run, org, task.project_id)
+    if not tasks.may_change(rights, org.user_id, task, values):
+        raise Problem(403, "not_allowed", "Your role does not allow this")
     staff = await members.staff_of(run, org.org_id, task.project_id)
     try:
         async with work(run, org) as tx:

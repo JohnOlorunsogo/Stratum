@@ -1,0 +1,27 @@
+import type { ReactNode } from "react";
+import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+
+interface LeavesProps {
+  label: string;
+  leaves: { id: string; text: string; content: ReactNode }[];
+}
+
+/** Pages of one panel, one at a time. */
+export function Leaves({ label, leaves }: LeavesProps) {
+  return (
+    <Tabs>
+      <TabList aria-label={label} className="tabs">
+        {leaves.map((l) => (
+          <Tab key={l.id} id={l.id} className="leaf">
+            {l.text}
+          </Tab>
+        ))}
+      </TabList>
+      {leaves.map((l) => (
+        <TabPanel key={l.id} id={l.id} className="leaf-page">
+          {l.content}
+        </TabPanel>
+      ))}
+    </Tabs>
+  );
+}

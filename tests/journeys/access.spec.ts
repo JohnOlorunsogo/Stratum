@@ -43,6 +43,14 @@ for (const colorScheme of ["light", "dark"] as const) {
     await row(page, title).click();
     await expect(titleField(page)).toBeVisible();
     await noProblems(page, "task panel");
+    await page.getByRole("button", { name: "Add description" }).click();
+    await expect(page.getByRole("textbox", { name: "Description" })).toBeFocused();
+    await noProblems(page, "description editor");
+    await page.getByRole("button", { name: "Discard" }).click();
+    await page.getByRole("tab", { name: "History" }).click();
+    await expect(page.getByText("Created the task")).toBeVisible();
+    await noProblems(page, "task history");
+    await page.getByRole("tab", { name: "Details" }).click();
     await page.getByRole("button", { name: /Status/ }).click();
     await expect(page.getByRole("option", { name: "Done" })).toBeVisible();
     await noProblems(page, "status menu");
@@ -52,6 +60,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page.getByRole("button", { name: "Save details" })).toBeVisible();
     await noProblems(page, "project overview");
     await shot(page, `Overview ${colorScheme}`);
+    await page.getByRole("link", { name: "Setup", exact: true }).click();
+    await expect(page.getByLabel("New label")).toBeVisible();
+    await noProblems(page, "project setup");
+    await shot(page, `Setup ${colorScheme}`);
     await page.getByRole("link", { name: "Members", exact: true }).click();
     await expect(page.getByRole("button", { name: "Add to project" })).toBeVisible();
     await noProblems(page, "project members");
@@ -173,8 +185,11 @@ test("the whole slice works with only a keyboard", async ({ browser }) => {
   }).toPass({ timeout: 5000 });
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: title })).toBeFocused();
-  // Close, title, status
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+  const status = page.getByRole("button", { name: /Status/ });
+  await expect(async () => {
+    await page.keyboard.press("Tab");
+    await expect(status).toBeFocused({ timeout: 50 });
+  }).toPass({ timeout: 5000, intervals: [0] });
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.type("Done");

@@ -1,7 +1,8 @@
 export { Button, type ButtonProps, FileButton } from "./button.tsx";
-export { Find, PickMany } from "./choose.tsx";
+export { Find, PickMany, PickSome } from "./choose.tsx";
 export { Dialog } from "./dialog.tsx";
 export { Area, Check, type Choice, DateInput, Field, Input, Pick } from "./fields.tsx";
+export { Leaves } from "./leaves.tsx";
 export {
   type Category,
   type Health,
@@ -11,3 +12,4 @@ export {
   Revision,
   StatusMark,
 } from "./marks.tsx";
+export { RichText, type RichTextDoc } from "./rich-text.tsx";

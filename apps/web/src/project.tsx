@@ -2,7 +2,15 @@ import { ApiError, newKey, type Person, type ProjectView, type Task } from "@str
 import { Button, Input, Notice, Revision, StatusMark } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { createContext, type FormEvent, useCallback, useContext, useRef, useState } from "react";
+import {
+  createContext,
+  type FormEvent,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Cell, Column, Row, Table, TableBody, TableHeader } from "react-aria-components";
 import {
   createTask,
@@ -14,6 +22,7 @@ import {
   useLiveProject,
   useLiveState,
 } from "./data.ts";
+import { outline } from "./outline.ts";
 import { TaskPanel } from "./task-panel.tsx";
 
 const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
@@ -23,12 +32,36 @@ const today = () => new Date().toLocaleDateString("en-CA");
 export const nameIn = (id: string | null | undefined, ...lists: (Person[] | undefined)[]) =>
   lists.flatMap((l) => l ?? []).find((p) => p.user_id === id)?.name ?? "Someone";
 
-/** Who changed which task a moment ago. A context, so a new mark redraws one cell and not the list. */
-const Marks = createContext<(task: string) => string | null>(() => null);
+/** Who changed which task a moment ago, and how deep each one is. A context, so a new mark redraws
+ * one cell and not the list. */
+interface Beside {
+  changedBy: (task: string) => string | null;
+  levels: Map<string, number>;
+}
+const BesideRows = createContext<Beside>({ changedBy: () => null, levels: new Map() });
 
-function Mark({ task }: { task: string }) {
-  const by = useContext(Marks)(task);
-  return by && <Revision by={by} />;
+function Title({ task, view }: { task: Task; view: ProjectView }) {
+  const { changedBy, levels } = useContext(BesideRows);
+  const [by, level] = [changedBy(task.id), levels.get(task.id) ?? 1];
+  return (
+    <div className="title-line" data-level={level}>
+      {level > 1 && <span className="visually-hidden">Subtask, level {level}: </span>}
+      <span className="title">{task.title}</span>{" "}
+      {task.children > 0 && (
+        <span className="progress">
+          {task.children_done} of {task.children} done
+        </span>
+      )}{" "}
+      {view.labels
+        .filter((l) => task.label_ids.includes(l.id))
+        .map((l) => (
+          <span key={l.id} className="tag">
+            {l.name}
+          </span>
+        ))}{" "}
+      {by && <Revision by={by} />}
+    </div>
+  );
 }
 
 export function ProjectPage({ org, project }: { org: string; project: string }) {
@@ -47,6 +80,8 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
       id === me.user.id ? "You" : nameIn(id, members.data, people),
     [me.user.id, members.data, people],
   );
+
+  const sorted = useMemo(() => outline(tasks.data ?? []), [tasks.data]);
 
   const failed = view.error ?? tasks.error;
   // Access can end while the page is open. Then what is on screen must go too.
@@ -70,14 +105,17 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
       <section aria-labelledby="project-name" className="sheet">
         <ProjectHead org={org} view={view.data} />
         {view.data.actions.includes("can_create_task") && <NewTask org={org} project={project} />}
-        <Marks
-          value={(id) => {
-            const r = revised.get(id);
-            return r ? nameOf(r.by) : null;
+        <BesideRows
+          value={{
+            changedBy: (id) => {
+              const r = revised.get(id);
+              return r ? nameOf(r.by) : null;
+            },
+            levels: sorted.levels,
           }}
         >
-          <TaskTable view={view.data} tasks={tasks.data} nameOf={nameOf} onOpen={open} />
-        </Marks>
+          <TaskTable view={view.data} tasks={sorted.tasks} nameOf={nameOf} onOpen={open} />
+        </BesideRows>
       </section>
       {opened && (
         <TaskPanel
@@ -85,9 +123,12 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
           org={org}
           view={view.data}
           task={opened}
+          tasks={sorted.tasks}
+          levels={sorted.levels}
           me={me.user.id}
           people={on?.people ?? []}
           nameOf={nameOf}
+          onOpen={open}
           onClose={close}
         />
       )}
@@ -116,6 +157,11 @@ export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
         <Link to="/o/$org/p/$project/members" params={params}>
           Members
         </Link>
+        {view.actions.includes("can_edit_any_task") && (
+          <Link to="/o/$org/p/$project/setup" params={params}>
+            Setup
+          </Link>
+        )}
       </nav>
     </>
   );
@@ -218,7 +264,7 @@ function TaskTable({ view, tasks, nameOf, onOpen }: TaskTableProps) {
                 {view.code}-{task.number}
               </Cell>
               <Cell className="col-title">
-                <span className="title">{task.title}</span> <Mark task={task.id} />
+                <Title task={task} view={view} />
               </Cell>
               <Cell className="col-status">
                 {status && <StatusMark category={status.category} name={status.name} />}

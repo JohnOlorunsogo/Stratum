@@ -1,8 +1,9 @@
 """Tasks. Every change goes through `create` or `change`, so none misses its rules or history."""
 
-from collections.abc import Collection
+import json
+from collections.abc import Collection, Mapping
 from datetime import date, datetime
-from typing import Any
+from typing import Any, NamedTuple
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -13,31 +14,62 @@ from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.kit.events import EventData
 from core.kit.rank import after_last
-from core.work import history
+from core.work import history, labels
 from core.work.base import Stale, columns, org_of, read
 from core.work.happenings import TASK_CHANGED, TASK_CREATED
 from core.work.history import Changed
 from core.work.projects import Status
 
+MAX_LEVELS = 3
+
 
 class Task(BaseModel):
     id: UUID
     project_id: UUID
+    parent_id: UUID | None
     number: int
     title: str
     status_id: UUID
     priority: int
     owner_id: UUID | None
+    # People who help. The owner is never among them
+    contributor_ids: list[UUID]
+    label_ids: list[UUID]
     start_on: date | None
     due_on: date | None
     estimate_secs: int | None
     rank: str
+    # Direct subtasks, leaving out the cancelled ones
+    children: int
+    children_done: int
     created_by: UUID
     completed_at: datetime | None
     version: int
 
 
-_TASK = columns(Task)
+class TaskDetail(Task):
+    description: dict[str, Any] | None
+
+
+_OWN = columns(Task, "contributor_ids", "label_ids", "children", "children_done").split(", ")
+_TASK = ", ".join(
+    [
+        *(f"t.{c}" for c in _OWN),
+        "ARRAY(SELECT c.user_id FROM work.task_contributor c"
+        " WHERE c.org_id = t.org_id AND c.task_id = t.id ORDER BY 1) AS contributor_ids",
+        "ARRAY(SELECT l.label_id FROM work.task_label l"
+        " WHERE l.org_id = t.org_id AND l.task_id = t.id ORDER BY 1) AS label_ids",
+        "k.children, k.children_done",
+    ]
+)
+_FROM = (
+    " FROM work.task t CROSS JOIN LATERAL ("
+    "   SELECT count(*) AS children, count(*) FILTER (WHERE s.category = 'done') AS children_done"
+    "   FROM work.task c JOIN work.workflow_status s"
+    "     ON s.org_id = c.org_id AND s.project_id = c.project_id AND s.id = c.status_id"
+    "   WHERE c.org_id = t.org_id AND c.project_id = t.project_id AND c.parent_id = t.id"
+    "     AND c.deleted_at IS NULL AND s.category <> 'cancelled') k"
+)
 
 
 async def _status(tx: Tx, project_id: UUID, status_id: UUID) -> Status:
@@ -50,9 +82,76 @@ async def _status(tx: Tx, project_id: UUID, status_id: UUID) -> Status:
     return read(Status, row)
 
 
-def _check_owner(owner_id: UUID, staff: Collection[UUID]) -> None:
-    if owner_id not in staff:
+def _check_people(
+    owner_id: UUID | None, contributors: Collection[UUID], staff: Collection[UUID]
+) -> None:
+    if owner_id is not None and owner_id not in staff:
         raise Problem(422, "owner_not_on_project", "The owner must be a member of the project")
+    if not set(contributors) <= set(staff):
+        raise Problem(
+            422, "contributor_not_on_project", "Contributors must be members of the project"
+        )
+
+
+async def _hold(tx: Tx, project_id: UUID) -> None:
+    """Makes changes to who is under whom wait for each other. Two at once could each be fine
+    and together make a circle, or a fourth level."""
+    if not await tx.value(
+        "SELECT true FROM work.project WHERE org_id = :org AND id = :p AND deleted_at IS NULL"
+        " FOR NO KEY UPDATE",
+        org=org_of(tx), p=project_id,
+    ):  # fmt: skip
+        raise not_found()
+
+
+async def _fits_under(tx: Tx, project_id: UUID, parent_id: UUID, moving: UUID | None) -> None:
+    """Hold the project first."""
+    above = await tx.all(
+        "WITH RECURSIVE up AS ("
+        "   SELECT id, parent_id, 1 AS n FROM work.task"
+        "   WHERE org_id = :org AND project_id = :p AND id = :id AND deleted_at IS NULL"
+        "   UNION ALL SELECT t.id, t.parent_id, n + 1 FROM work.task t"
+        "   JOIN up ON t.org_id = :org AND t.id = up.parent_id WHERE n < 10)"
+        " SELECT id FROM up",
+        org=org_of(tx), p=project_id, id=parent_id,
+    )  # fmt: skip
+    if not above:
+        raise Problem(422, "unknown_parent", "The project has no such task")
+    if moving in {r.id for r in above}:
+        raise Problem(422, "parent_inside_task", "A task cannot go under itself or its subtasks")
+    height = 1
+    if moving is not None:
+        height = await tx.value(
+            "WITH RECURSIVE down AS ("
+            "   SELECT id, 1 AS n FROM work.task WHERE org_id = :org AND id = :id"
+            "   UNION ALL SELECT t.id, n + 1 FROM work.task t JOIN down"
+            "     ON t.org_id = :org AND t.project_id = :p AND t.parent_id = down.id"
+            "   WHERE t.deleted_at IS NULL AND n < 10)"
+            " SELECT max(n) FROM down",
+            org=org_of(tx), p=project_id, id=moving,
+        )  # fmt: skip
+    if len(above) + height > MAX_LEVELS:
+        raise Problem(422, "too_many_levels", f"Tasks go at most {MAX_LEVELS} levels deep")
+
+
+_LINKS = {
+    "contributor_ids": ("work.task_contributor", "user_id"),
+    "label_ids": ("work.task_label", "label_id"),
+}
+
+
+async def _link(tx: Tx, project_id: UUID, task_id: UUID, field: str, ids: list[UUID]) -> None:
+    table, column = _LINKS[field]
+    await tx.run(
+        f"DELETE FROM {table} WHERE org_id = :org AND task_id = :t"  # noqa: S608
+        f" AND NOT {column} = ANY(:ids)",
+        org=org_of(tx), t=task_id, ids=ids,
+    )  # fmt: skip
+    await tx.run(
+        f"INSERT INTO {table} (org_id, project_id, task_id, {column})"
+        " SELECT :org, :p, :t, unnest(CAST(:ids AS uuid[])) ON CONFLICT DO NOTHING",
+        org=org_of(tx), p=project_id, t=task_id, ids=ids,
+    )  # fmt: skip
 
 
 def _dates(e: IntegrityError) -> Problem | None:
@@ -61,7 +160,9 @@ def _dates(e: IntegrityError) -> Problem | None:
     return None
 
 
-async def create(tx: Tx, project_id: UUID, values: dict[str, Any], staff: Collection[UUID]) -> Task:
+async def create(
+    tx: Tx, project_id: UUID, values: dict[str, Any], staff: Collection[UUID]
+) -> TaskDetail:
     """`staff` is everyone who works on the project, from `members.staff_of`."""
     # Locks the project row, so numbers, ranks and event order all agree
     number = await tx.value(
@@ -77,48 +178,65 @@ async def create(tx: Tx, project_id: UUID, values: dict[str, Any], staff: Collec
             p=project_id,
         )
     status = await _status(tx, project_id, values["status_id"])
-    if values.get("owner_id") is not None:
-        _check_owner(values["owner_id"], staff)
+    owner_id, parent_id = values.get("owner_id"), values.get("parent_id")
+    helpers = sorted(set(values.pop("contributor_ids", ())) - {owner_id})
+    _check_people(owner_id, helpers, staff)
+    used = await labels.pick(tx, project_id, set(values.pop("label_ids", ())))
+    if parent_id is not None:
+        await _fits_under(tx, project_id, parent_id, None)
     last = await tx.value(
         "SELECT rank FROM work.task WHERE project_id = :p AND deleted_at IS NULL"
         " ORDER BY rank DESC, id DESC LIMIT 1",
         p=project_id,
     )
     try:
-        row = await tx.one(
-            "INSERT INTO work.task (org_id, project_id, number, title, status_id,"  # noqa: S608
-            " priority, owner_id, start_on, due_on, estimate_secs, rank, created_by,"
-            " completed_at) VALUES (:org, :project, :number, :title, :status_id, :priority,"
-            " :owner_id, :start_on, :due_on, :estimate_secs, :rank, :by,"
-            f" CASE WHEN :done THEN now() END) RETURNING {_TASK}",
-            **values, org=org_of(tx), project=project_id, number=number, rank=after_last(last),
+        task_id: UUID = await tx.value(
+            "INSERT INTO work.task (org_id, project_id, parent_id, number, title, description,"
+            " status_id, priority, owner_id, start_on, due_on, estimate_secs, rank, created_by,"
+            " completed_at) VALUES (:org, :project, :parent_id, :number, :title,"
+            " CAST(:description AS jsonb), :status_id, :priority, :owner_id, :start_on, :due_on,"
+            " :estimate_secs, :rank, :by, CASE WHEN :done THEN now() END) RETURNING id",
+            **{**values, "parent_id": parent_id, "description": _json(values.get("description"))},
+            org=org_of(tx), project=project_id, number=number, rank=after_last(last),
             by=tx.user_id, done=status.category == "done",
         )  # fmt: skip
     except IntegrityError as e:
         raise _dates(e) or e from e
-    task = read(Task, row)
-    await events.emit(tx, TASK_CREATED, subject=task.id, key=project_id, data=EventData(version=1))
-    await history.note(tx, project_id, task.id, [Changed("created")])
-    return task
+    await _link(tx, project_id, task_id, "contributor_ids", helpers)
+    await _link(tx, project_id, task_id, "label_ids", list(used))
+    await events.emit(tx, TASK_CREATED, subject=task_id, key=project_id, data=EventData(version=1))
+    await history.note(tx, project_id, task_id, [Changed("created")])
+    return await _just_saved(tx, task_id)
 
 
-async def get(tx: Tx, task_id: UUID) -> Task | None:
+def _json(description: dict[str, Any] | None) -> str | None:
+    return None if description is None else json.dumps(description)
+
+
+async def get(tx: Tx, task_id: UUID) -> TaskDetail | None:
     row = await tx.one(
-        f"SELECT {_TASK} FROM work.task WHERE id = :id AND deleted_at IS NULL",  # noqa: S608
-        id=task_id,
-    )
-    return read(Task, row) if row else None
+        f"SELECT {_TASK}, t.description{_FROM}"
+        " WHERE t.org_id = :org AND t.id = :id AND t.deleted_at IS NULL",
+        org=org_of(tx), id=task_id,
+    )  # fmt: skip
+    return read(TaskDetail, row) if row else None
+
+
+async def _just_saved(tx: Tx, task_id: UUID) -> TaskDetail:
+    task = await get(tx, task_id)
+    assert task is not None  # noqa: S101
+    return task
 
 
 async def in_project(
     tx: Tx, project_id: UUID, *, after: tuple[str, UUID] | None, limit: int
 ) -> list[Task]:
     rows = await tx.all(
-        f"SELECT {_TASK} FROM work.task"  # noqa: S608
-        " WHERE org_id = :org AND project_id = :p AND deleted_at IS NULL"
+        f"SELECT {_TASK}{_FROM}"
+        " WHERE t.org_id = :org AND t.project_id = :p AND t.deleted_at IS NULL"
         " AND (CAST(:rank AS text) IS NULL"
-        '      OR (rank, id) > (CAST(:rank AS text) COLLATE "C", CAST(:id AS uuid)))'
-        " ORDER BY rank, id LIMIT :limit",
+        '      OR (t.rank, t.id) > (CAST(:rank AS text) COLLATE "C", CAST(:id AS uuid)))'
+        " ORDER BY t.rank, t.id LIMIT :limit",
         org=org_of(tx), p=project_id, limit=limit,
         rank=after[0] if after else None, id=after[1] if after else None,
     )  # fmt: skip
@@ -126,51 +244,116 @@ async def in_project(
 
 
 # Column names come from this list, never from the request
-EDITABLE = ("title", "status_id", "priority", "owner_id", "start_on", "due_on", "estimate_secs")
+EDITABLE = (
+    "title", "description", "status_id", "priority", "owner_id", "start_on", "due_on",
+    "estimate_secs", "parent_id",
+)  # fmt: skip
 
 
 async def change(
-    tx: Tx, task: Task, version: int, values: dict[str, Any], staff: Collection[UUID]
-) -> Task:
+    tx: Tx, task: TaskDetail, version: int, values: dict[str, Any], staff: Collection[UUID]
+) -> TaskDetail:
     """Raises Stale when someone else changed the task first."""
-    fields = [f for f in EDITABLE if f in values and values[f] != getattr(task, f)]
     if task.version != version:
         raise Stale(task, task.version)
-    if not fields:
+    project_id = task.project_id
+    owner_id = values.get("owner_id", task.owner_id)
+    # Someone made owner stops being a helper
+    helpers = sorted(set(values.get("contributor_ids", task.contributor_ids)) - {owner_id})
+    links = {"contributor_ids": helpers}
+    if "label_ids" in values:
+        links["label_ids"] = sorted(set(values["label_ids"]))
+    links = {f: ids for f, ids in links.items() if ids != getattr(task, f)}
+    fields = [f for f in EDITABLE if f in values and values[f] != getattr(task, f)]
+    if not fields and not links:
         return task
-    sets = [f"{f} = :{f}" for f in fields]
-    changes = [Changed(f, getattr(task, f), values[f]) for f in fields if f != "status_id"]
+
+    # Only who is new must be on the project: others may have left it since
+    _check_people(
+        owner_id if "owner_id" in fields else None, set(helpers) - set(task.contributor_ids), staff
+    )
+    sets = [f"{f} = {'CAST(:description AS jsonb)' if f == 'description' else f':{f}'}"
+            for f in fields]  # fmt: skip
+    seen = {f: (getattr(task, f), values[f]) for f in fields}
+    if "contributor_ids" in links:
+        seen["contributor_ids"] = (task.contributor_ids, helpers)
+    # With names and numbers, because a status, a label or a parent can change or go later
     if "status_id" in fields:
-        status = await _status(tx, task.project_id, values["status_id"])
+        status = await _status(tx, project_id, values["status_id"])
         sets.append(
             "completed_at = coalesce(completed_at, now())"
             if status.category == "done"
             else "completed_at = NULL"
         )
-        before = await _status(tx, task.project_id, task.status_id)
-        # With its name, because a status can be renamed or removed later
-        changes.append(Changed("status_id", before.model_dump(), status.model_dump()))
-    if "owner_id" in fields and values["owner_id"] is not None:
-        _check_owner(values["owner_id"], staff)
+        seen["status_id"] = (await _status(tx, project_id, task.status_id), status)
+    if "parent_id" in fields:
+        await _hold(tx, project_id)
+        if values["parent_id"] is not None:
+            await _fits_under(tx, project_id, values["parent_id"], task.id)
+        seen["parent_id"] = (
+            await _named(tx, task.parent_id), await _named(tx, values["parent_id"])
+        )  # fmt: skip
+    if "label_ids" in links:
+        known = await labels.pick(tx, project_id, set(links["label_ids"]) | set(task.label_ids))
+        seen["label_ids"] = (
+            [known[i] for i in task.label_ids], [known[i] for i in links["label_ids"]]
+        )  # fmt: skip
     try:
-        row = await tx.one(
-            f"UPDATE work.task SET {', '.join(sets)}, version = version + 1"  # noqa: S608
-            " WHERE id = :id AND version = :version AND deleted_at IS NULL"
-            f" RETURNING {_TASK}",
-            **{f: values[f] for f in fields}, id=task.id, version=version,
+        saved = await tx.value(
+            f"UPDATE work.task SET {', '.join([*sets, 'version = version + 1'])}"  # noqa: S608
+            " WHERE org_id = :org AND id = :id AND version = :version AND deleted_at IS NULL"
+            " RETURNING true",
+            **{f: _json(values[f]) if f == "description" else values[f] for f in fields},
+            org=org_of(tx), id=task.id, version=version,
         )  # fmt: skip
     except IntegrityError as e:
         raise _dates(e) or e from e
-    if row is None:
+    if not saved:
         # Changed between our read and our write
         current = await get(tx, task.id)
         if current is None:
             raise not_found()
         raise Stale(current, current.version)
-    new = read(Task, row)
+    for field, ids in links.items():
+        await _link(tx, project_id, task.id, field, ids)
     await events.emit(
-        tx, TASK_CHANGED, subject=task.id, key=task.project_id,
-        data=EventData(version=new.version, changed=fields),
+        tx, TASK_CHANGED, subject=task.id, key=project_id,
+        data=EventData(version=version + 1, changed=[*fields, *links]),
     )  # fmt: skip
-    await history.note(tx, task.project_id, task.id, changes)
-    return new
+    await history.note(
+        tx, project_id, task.id, [Changed(f, old, new) for f, (old, new) in seen.items()]
+    )
+    return await _just_saved(tx, task.id)
+
+
+async def _named(tx: Tx, task_id: UUID | None) -> dict[str, Any] | None:
+    row = await tx.one(
+        "SELECT id, number, title FROM work.task WHERE org_id = :org AND id = :id",
+        org=org_of(tx), id=task_id,
+    )  # fmt: skip
+    return dict(row._mapping) if row else None
+
+
+class Rights(NamedTuple):
+    """What someone may do with the tasks of one project."""
+
+    any_task: bool
+    own_tasks: bool
+
+
+# Assigning people and changing dates belong to leads and managers
+LEAD_FIELDS = frozenset({"owner_id", "contributor_ids", "start_on", "due_on"})
+
+
+def may_change(rights: Rights, person: UUID, task: Task, values: Mapping[str, Any]) -> bool:
+    """The one rule for every way to change a task: alone, many at once, or by an import."""
+    if rights.any_task:
+        return True
+    if not rights.own_tasks or not (task.owner_id == person or person in task.contributor_ids):
+        return False
+    return not any(
+        set(values[f] or ()) != set(task.contributor_ids)
+        if f == "contributor_ids"
+        else values[f] != getattr(task, f)
+        for f in LEAD_FIELDS & values.keys()
+    )

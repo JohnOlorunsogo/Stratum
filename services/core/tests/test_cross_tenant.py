@@ -125,11 +125,20 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     ),
     "DELETE /clients/{client_id}": lambda o: on(f"/clients/{o.client['id']}"),
     "PATCH /projects/{project_id}": lambda o: on(
-        f"/projects/{o.project['id']}", json={"name": "Taken over"}, headers={"If-Match": '"2"'}
+        f"/projects/{o.project['id']}", json={"name": "Taken over"}, headers={"If-Match": '"3"'}
     ),
     "GET /projects/{project_id}/updates": lambda o: on(f"/projects/{o.project['id']}/updates"),
     "POST /projects/{project_id}/updates": lambda o: on(
         f"/projects/{o.project['id']}/updates", json={"health": "at_risk", "reason": "Intruder"}
+    ),
+    "POST /projects/{project_id}/labels": lambda o: on(
+        f"/projects/{o.project['id']}/labels", json={"name": "Intruder"}
+    ),
+    "PUT /projects/{project_id}/labels/{label_id}": lambda o: on(
+        f"/projects/{o.project['id']}/labels/{o.label['id']}", json={"name": "Taken over"}
+    ),
+    "DELETE /projects/{project_id}/labels/{label_id}": lambda o: on(
+        f"/projects/{o.project['id']}/labels/{o.label['id']}"
     ),
     "GET /closed-projects": None,
     "GET /projects/{project_id}/members": lambda o: on(f"/projects/{o.project['id']}/members"),

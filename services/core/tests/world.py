@@ -48,6 +48,7 @@ class Org:
     request: UUID = field(init=False)
     team: dict[str, Any] = field(init=False)
     client: dict[str, Any] = field(init=False)
+    label: dict[str, Any] = field(init=False)
     # On the project as a viewer. `member` is only in the organization
     viewer: Person = field(init=False)
 
@@ -128,6 +129,11 @@ class World:
         )
         assert r.status_code == 201, r.text
         org.task = r.json()
+        r = await owner.http.post(
+            f"{org.path}/projects/{org.project['id']}/labels", json={"name": "Hidden label"}
+        )
+        assert r.status_code == 201, r.text
+        org.label = r.json()
         org.member = await self.join(org)
         r = await owner.http.post(
             f"{org.path}/teams", json={"name": "Design", "member_ids": [str(org.member.id)]}

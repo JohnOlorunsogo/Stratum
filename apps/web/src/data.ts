@@ -8,6 +8,7 @@ import {
   type Project,
   type Task,
   type TaskChange,
+  type TaskDetail,
 } from "@stratum/api-client";
 import {
   infiniteQueryOptions,
@@ -220,18 +221,42 @@ export const tasksQuery = (org_id: string, project_id: string) =>
       ),
   });
 
-/** Put a task into the loaded list, unless the list already has it as new or newer. */
+export const taskQuery = (org_id: string, task_id: string) =>
+  queryOptions({
+    queryKey: ["task", org_id, task_id],
+    queryFn: () =>
+      data(api.GET("/v1/orgs/{org_id}/tasks/{task_id}", { params: { path: { org_id, task_id } } })),
+  });
+
+/** Put a task into the loaded list, unless the list already has it newer. The same version still
+ * counts: a parent's progress changes without the parent itself changing. */
 export function place(tasks: Task[] | undefined, task: Task): Task[] | undefined {
   if (!tasks) return tasks;
   const known = tasks.find((t) => t.id === task.id);
-  if (known && known.version >= task.version) return tasks;
+  if (known && (known.version > task.version || same(known, task))) return tasks;
   const byRank = (a: Task, b: Task) =>
     a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.id < b.id ? -1 : 1;
   return [...tasks.filter((t) => t.id !== task.id), task].sort(byRank);
 }
 
-export function saveTask(org: string, task: Task): void {
-  queries.setQueryData(tasksQuery(org, task.project_id).queryKey, (tasks) => place(tasks, task));
+export function saveTask(org: string, task: TaskDetail): void {
+  const { description: _, ...row } = task;
+  const list = tasksQuery(org, task.project_id).queryKey;
+  const before = queries.getQueryData(list)?.find((t) => t.id === task.id);
+  queries.setQueryData(list, (tasks) => place(tasks, row));
+  queries.setQueryData(taskQuery(org, task.id).queryKey, (known) =>
+    known && known.version <= task.version ? task : known,
+  );
+  // The tasks above count this one in their progress
+  if (before?.status_id === task.status_id && before.parent_id === task.parent_id) return;
+  for (const id of new Set([before?.parent_id, task.parent_id])) {
+    if (id && queries.getQueryData(list)?.some((t) => t.id === id)) {
+      void queries.fetchQuery({ ...taskQuery(org, id), staleTime: 0 }).then(
+        (parent) => saveTask(org, parent),
+        () => queries.invalidateQueries({ queryKey: list }),
+      );
+    }
+  }
 }
 
 export async function createTask(
@@ -239,11 +264,12 @@ export async function createTask(
   project_id: string,
   title: string,
   key = newKey(),
+  parent_id: string | null = null,
 ) {
   const task = await data(
     api.POST("/v1/orgs/{org_id}/tasks", {
       params: { path: { org_id }, header: { "idempotency-key": key } },
-      body: { project_id, title, priority: 2 },
+      body: { project_id, title, priority: 2, parent_id },
     }),
   );
   saveTask(org_id, task);
@@ -289,6 +315,7 @@ export async function merge<T extends { version: number }, C extends object>(
 }
 
 export async function changeTask(org_id: string, base: Task, body: TaskChange): Promise<Task> {
+  const newer = (task: Task) => saveTask(org_id, task as TaskDetail);
   const send = (version: number) =>
     data(
       api.PATCH("/v1/orgs/{org_id}/tasks/{task_id}", {
@@ -296,8 +323,8 @@ export async function changeTask(org_id: string, base: Task, body: TaskChange): 
         body,
       }),
     );
-  const task = await merge(base, body, send, (newer) => saveTask(org_id, newer));
-  saveTask(org_id, task);
+  const task = await merge(base, body, send, newer);
+  newer(task);
   return task;
 }
 
@@ -316,6 +343,7 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     const reload = () => {
       void client.invalidateQueries({ queryKey: ["tasks", org, project] });
       void client.invalidateQueries({ queryKey: ["project", org, project] });
+      void client.invalidateQueries({ queryKey: ["task", org] });
     };
     const mark = (change: Change) => {
       const at = Date.now();

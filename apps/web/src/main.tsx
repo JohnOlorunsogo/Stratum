@@ -33,6 +33,7 @@ import { Overview } from "./overview.tsx";
 import { People } from "./people.tsx";
 import { ProjectPage } from "./project.tsx";
 import { ProjectMembers } from "./project-members.tsx";
+import { ProjectSettings } from "./project-settings.tsx";
 import { Projects } from "./projects.tsx";
 import { whenSessionEnds } from "./session.ts";
 import { Settings } from "./settings.tsx";
@@ -172,6 +173,14 @@ const overview = createRoute({
     return <Overview key={project} org={org} project={project} />;
   },
 });
+const projectSettings = createRoute({
+  getParentRoute: () => org,
+  path: "/p/$project/setup",
+  component: function Route() {
+    const { org, project } = projectSettings.useParams();
+    return <ProjectSettings key={project} org={org} project={project} />;
+  },
+});
 const projectMembers = createRoute({
   getParentRoute: () => org,
   path: "/p/$project/members",
@@ -288,6 +297,7 @@ const router = createRouter({
       projectRoute,
       overview,
       projectMembers,
+      projectSettings,
       newProject,
       people,
       clients,
