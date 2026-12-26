@@ -1,0 +1,25 @@
+{
+	admin off
+}
+:8080 {
+	encode zstd gzip
+	header {
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		Referrer-Policy same-origin
+		X-Content-Type-Options nosniff
+	}
+	# Core's internal paths are never reachable from outside
+	handle /v1/realtime {
+		reverse_proxy {$REALTIME_UPSTREAM}
+	}
+	handle /v1/* {
+		reverse_proxy {$CORE_UPSTREAM}
+	}
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

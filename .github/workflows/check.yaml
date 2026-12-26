@@ -1,0 +1,59 @@
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with: { enable-cache: true }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile && make up
+      - run: make lint types
+      - run: make unit
+      - name: Contracts are up to date
+        run: make generate && git diff --exit-code packages
+
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with: { enable-cache: true }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - run: make setup
+      - run: make journeys
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with: { name: journeys, path: tests/journeys/playwright-report }
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0 }
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --redact
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix: { image: [core, realtime, web] }
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -f infra/images/${{ matrix.image }}.Dockerfile -t ${{ matrix.image }} .

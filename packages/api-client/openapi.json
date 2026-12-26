@@ -27,7 +27,10 @@
             "$ref": "#/components/schemas/User"
           }
         },
-        "required": ["user", "organizations"],
+        "required": [
+          "user",
+          "organizations"
+        ],
         "title": "Me",
         "type": "object"
       },
@@ -38,7 +41,12 @@
             "type": "string"
           },
           "role": {
-            "enum": ["owner", "administrator", "member", "guest"],
+            "enum": [
+              "owner",
+              "administrator",
+              "member",
+              "guest"
+            ],
             "title": "Role",
             "type": "string"
           },
@@ -48,7 +56,11 @@
             "type": "string"
           }
         },
-        "required": ["user_id", "name", "role"],
+        "required": [
+          "user_id",
+          "name",
+          "role"
+        ],
         "title": "Member",
         "type": "object"
       },
@@ -69,12 +81,18 @@
           },
           "visibility": {
             "default": "private",
-            "enum": ["private", "organization"],
+            "enum": [
+              "private",
+              "organization"
+            ],
             "title": "Visibility",
             "type": "string"
           }
         },
-        "required": ["name", "code"],
+        "required": [
+          "name",
+          "code"
+        ],
         "title": "NewProject",
         "type": "object"
       },
@@ -162,7 +180,10 @@
             "type": "string"
           }
         },
-        "required": ["project_id", "title"],
+        "required": [
+          "project_id",
+          "title"
+        ],
         "title": "NewTask",
         "type": "object"
       },
@@ -178,12 +199,21 @@
             "type": "string"
           },
           "role": {
-            "enum": ["owner", "administrator", "member", "guest"],
+            "enum": [
+              "owner",
+              "administrator",
+              "member",
+              "guest"
+            ],
             "title": "Role",
             "type": "string"
           }
         },
-        "required": ["id", "name", "role"],
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
         "title": "Organization",
         "type": "object"
       },
@@ -208,7 +238,10 @@
             "title": "Next Cursor"
           }
         },
-        "required": ["items", "next_cursor"],
+        "required": [
+          "items",
+          "next_cursor"
+        ],
         "title": "Page[Project]",
         "type": "object"
       },
@@ -233,7 +266,10 @@
             "title": "Next Cursor"
           }
         },
-        "required": ["items", "next_cursor"],
+        "required": [
+          "items",
+          "next_cursor"
+        ],
         "title": "Page[Task]",
         "type": "object"
       },
@@ -257,12 +293,21 @@
             "type": "integer"
           },
           "visibility": {
-            "enum": ["private", "organization"],
+            "enum": [
+              "private",
+              "organization"
+            ],
             "title": "Visibility",
             "type": "string"
           }
         },
-        "required": ["id", "code", "name", "visibility", "version"],
+        "required": [
+          "id",
+          "code",
+          "name",
+          "visibility",
+          "version"
+        ],
         "title": "Project",
         "type": "object"
       },
@@ -293,12 +338,22 @@
             "type": "integer"
           },
           "visibility": {
-            "enum": ["private", "organization"],
+            "enum": [
+              "private",
+              "organization"
+            ],
             "title": "Visibility",
             "type": "string"
           }
         },
-        "required": ["id", "code", "name", "visibility", "version", "statuses"],
+        "required": [
+          "id",
+          "code",
+          "name",
+          "visibility",
+          "version",
+          "statuses"
+        ],
         "title": "ProjectDetail",
         "type": "object"
       },
@@ -337,12 +392,23 @@
             "type": "integer"
           },
           "visibility": {
-            "enum": ["private", "organization"],
+            "enum": [
+              "private",
+              "organization"
+            ],
             "title": "Visibility",
             "type": "string"
           }
         },
-        "required": ["id", "code", "name", "visibility", "version", "statuses", "actions"],
+        "required": [
+          "id",
+          "code",
+          "name",
+          "visibility",
+          "version",
+          "statuses",
+          "actions"
+        ],
         "title": "ProjectView",
         "type": "object"
       },
@@ -360,14 +426,23 @@
             "type": "string"
           }
         },
-        "required": ["email", "password"],
+        "required": [
+          "email",
+          "password"
+        ],
         "title": "SignIn",
         "type": "object"
       },
       "Status": {
         "properties": {
           "category": {
-            "enum": ["backlog", "ready", "active", "done", "cancelled"],
+            "enum": [
+              "backlog",
+              "ready",
+              "active",
+              "done",
+              "cancelled"
+            ],
             "title": "Category",
             "type": "string"
           },
@@ -381,7 +456,11 @@
             "type": "string"
           }
         },
-        "required": ["id", "name", "category"],
+        "required": [
+          "id",
+          "name",
+          "category"
+        ],
         "title": "Status",
         "type": "object"
       },
@@ -625,7 +704,13 @@
             "type": "string"
           }
         },
-        "required": ["id", "email", "name", "locale", "time_zone"],
+        "required": [
+          "id",
+          "email",
+          "name",
+          "locale",
+          "time_zone"
+        ],
         "title": "User",
         "type": "object"
       },
@@ -661,7 +746,11 @@
             "type": "string"
           }
         },
-        "required": ["loc", "msg", "type"],
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
         "title": "ValidationError",
         "type": "object"
       }
@@ -703,7 +792,9 @@
           }
         },
         "summary": "Dev Sign In",
-        "tags": ["identity"]
+        "tags": [
+          "identity"
+        ]
       }
     },
     "/v1/auth/sign-out": {
@@ -743,7 +834,9 @@
           }
         },
         "summary": "Sign Out",
-        "tags": ["identity"]
+        "tags": [
+          "identity"
+        ]
       }
     },
     "/v1/me": {
@@ -790,7 +883,9 @@
           }
         },
         "summary": "Me",
-        "tags": ["identity"]
+        "tags": [
+          "identity"
+        ]
       }
     },
     "/v1/orgs/{org_id}/members": {
@@ -851,7 +946,9 @@
           }
         },
         "summary": "List Members",
-        "tags": ["identity"]
+        "tags": [
+          "identity"
+        ]
       }
     },
     "/v1/orgs/{org_id}/projects": {
@@ -936,7 +1033,9 @@
           }
         },
         "summary": "List Projects",
-        "tags": ["work"]
+        "tags": [
+          "work"
+        ]
       },
       "post": {
         "operationId": "createProject",
@@ -1019,7 +1118,9 @@
           }
         },
         "summary": "Create Project",
-        "tags": ["work"]
+        "tags": [
+          "work"
+        ]
       }
     },
     "/v1/orgs/{org_id}/projects/{project_id}": {
@@ -1086,7 +1187,9 @@
           }
         },
         "summary": "Get Project",
-        "tags": ["work"]
+        "tags": [
+          "work"
+        ]
       }
     },
     "/v1/orgs/{org_id}/tasks": {
@@ -1181,7 +1284,9 @@
           }
         },
         "summary": "List Tasks",
-        "tags": ["work"]
+        "tags": [
+          "work"
+        ]
       },
       "post": {
         "operationId": "createTask",
@@ -1264,7 +1369,9 @@
           }
         },
         "summary": "Create Task",
-        "tags": ["work"]
+        "tags": [
+          "work"
+        ]
       }
     },
     "/v1/orgs/{org_id}/tasks/{task_id}": {
@@ -1331,7 +1438,9 @@
           }
         },
         "summary": "Get Task",
-        "tags": ["work"]
+        "tags": [
+          "work"
+        ]
       },
       "patch": {
         "operationId": "changeTask",
@@ -1422,7 +1531,9 @@
           }
         },
         "summary": "Change Task",
-        "tags": ["work"]
+        "tags": [
+          "work"
+        ]
       }
     }
   }

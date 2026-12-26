@@ -5,6 +5,7 @@
     "includes": [
       "**",
       "!packages/api-client/src/schema.ts",
+      "!packages/api-client/openapi.json",
       "!packages/event-schemas",
       "!docs",
       "!services/core"
