@@ -49,6 +49,9 @@ class Org:
     team: dict[str, Any] = field(init=False)
     client: dict[str, Any] = field(init=False)
     label: dict[str, Any] = field(init=False)
+    # Only after `World.throw_away`
+    trashed: dict[str, Any] = field(init=False)
+    deleted: dict[str, Any] = field(init=False)
     # On the project as a viewer. `member` is only in the organization
     viewer: Person = field(init=False)
 
@@ -164,6 +167,19 @@ class World:
                 id=org.request, org=org.id, who=asking.id,
             )  # fmt: skip
         return org
+
+    async def throw_away(self, org: Org) -> None:
+        """Gives the organization a task in the trash and a deleted project."""
+        http = org.owner.http
+        r = await http.post(
+            f"{org.path}/tasks", json={"project_id": org.project["id"], "title": "Binned"}
+        )
+        org.trashed = r.json()
+        r = await http.post(f"{org.path}/projects", json={"name": "Gone", "code": "GONE"})
+        org.deleted = r.json()
+        for path in (f"tasks/{org.trashed['id']}", f"projects/{org.deleted['id']}"):
+            r = await http.delete(f"{org.path}/{path}")
+            assert r.status_code == 204, r.text
 
     async def join(self, org: Org, org_role: OrgRole = "member", project_role: str = "") -> Person:
         p = await self.person(project_role or org_role)

@@ -4,16 +4,18 @@ import { Button, Field, HealthMark, Pick } from "@stratum/ui";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
+import { useAction } from "./action.ts";
 import {
   api,
   clientsQuery,
   closedProjectsQuery,
+  deletedProjectsQuery,
   membersQuery,
   type ProjectStatus,
   projectListQuery,
   queries,
 } from "./data.ts";
-import { Page, Section, Sure } from "./parts.tsx";
+import { Page, Problem, Section, Sure, when } from "./parts.tsx";
 import { nameIn } from "./project.tsx";
 import { surely } from "./prove.tsx";
 
@@ -33,11 +35,14 @@ export const onDay = (date: string) => <time dateTime={date}>{day.format(new Dat
 
 export function Projects({ org }: { org: Organization }) {
   const [typed, setTyped] = useState("");
-  const [status, setStatus] = useState<ProjectStatus | "any">("any");
+  const [status, setStatus] = useState<ProjectStatus | "any" | "archived">("any");
   const q = useDeferredValue(typed.trim());
   const staff = org.role !== "guest";
   const list = useInfiniteQuery(
-    projectListQuery(org.id, { ...(q ? { q } : {}), ...(status === "any" ? {} : { status }) }),
+    projectListQuery(org.id, {
+      ...(q ? { q } : {}),
+      ...(status === "any" ? {} : status === "archived" ? { archived: true } : { status }),
+    }),
   );
   const { data: clients } = useQuery({ ...clientsQuery(org.id), enabled: staff });
   const { data: members } = useQuery({ ...membersQuery(org.id), enabled: staff });
@@ -55,6 +60,7 @@ export function Projects({ org }: { org: Organization }) {
           choices={[
             { id: "any", text: "Any status" },
             ...Object.entries(STATUSES).map(([id, text]) => ({ id: id as ProjectStatus, text })),
+            { id: "archived", text: "Archived" },
           ]}
           onChange={setStatus}
         />
@@ -102,7 +108,7 @@ export function Projects({ org }: { org: Organization }) {
                     </span>
                   )}
                 </th>
-                <td>{STATUSES[p.status]}</td>
+                <td>{p.archived_at ? "Archived" : STATUSES[p.status]}</td>
                 <td>{p.health ? <HealthMark health={p.health} /> : "No update"}</td>
                 <td className="col-from">{p.lead_id ? nameIn(p.lead_id, members) : "No lead"}</td>
                 <td className="col-from">{p.due_on && onDay(p.due_on)}</td>
@@ -118,10 +124,53 @@ export function Projects({ org }: { org: Organization }) {
           </Button>
         </p>
       )}
+      <Deleted org={org.id} />
       {administers && <Closed org={org.id} />}
     </Page>
   );
 }
+
+function Deleted({ org }: { org: string }) {
+  const { data: deleted = [] } = useQuery(deletedProjectsQuery(org));
+  const { busy, problem, run } = useAction();
+  if (deleted.length === 0) return null;
+  return (
+    <Section title="Deleted projects" about="Each is removed for good after 30 days.">
+      <ul className="lines" aria-label="Deleted projects">
+        {deleted.map((p) => (
+          <li key={p.id}>
+            <div>
+              <p className="line-title">
+                <span className="code">{p.code}</span> {p.name}
+              </p>
+              <p className="quiet">Deleted {when(p.deleted_at)}</p>
+            </div>
+            <Button
+              aria-label={`Restore ${p.name}`}
+              isDisabled={busy}
+              onPress={() =>
+                void run(async () => {
+                  await api.POST("/v1/orgs/{org_id}/projects/{project_id}/restore", {
+                    params: { path: { org_id: org, project_id: p.id } },
+                  });
+                  await Promise.all(
+                    ["projects", "deleted-projects", "closed-projects"].map((what) =>
+                      queries.invalidateQueries({ queryKey: [what, org] }),
+                    ),
+                  );
+                })
+              }
+            >
+              Restore
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <Problem>{problem}</Problem>
+    </Section>
+  );
+}
+
 function Closed({ org }: { org: string }) {
   const { data: closed = [] } = useQuery(closedProjectsQuery(org));
   const [taking, setTaking] = useState<ClosedProject | null>(null);

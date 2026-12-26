@@ -16,21 +16,23 @@ def safe(value: object) -> str:
     return f"'{cell}" if cell[:1] in ("=", "+", "-", "@", "\t", "\r") else cell
 
 
-def write(head: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
+def rows(cells: Iterable[Sequence[object]]) -> str:
     out = io.StringIO()
-    w = csv.writer(out, quoting=csv.QUOTE_ALL)
-    w.writerow(head)
-    w.writerows([safe(c) for c in row] for row in rows)
+    csv.writer(out, quoting=csv.QUOTE_ALL).writerows([safe(c) for c in row] for row in cells)
     return out.getvalue()
+
+
+def write(head: Sequence[str], cells: Iterable[Sequence[object]]) -> str:
+    return rows([head]) + rows(cells)
 
 
 def read(raw: str, *, separator: str = ",") -> list[tuple[int, list[str]]]:
     """Rows that hold something, each with its number in the file."""
     try:
-        rows = csv.reader(io.StringIO(raw.lstrip("\ufeff")), delimiter=separator)
+        lines = csv.reader(io.StringIO(raw.lstrip("\ufeff")), delimiter=separator)
         return [
             (n, [c.strip() for c in row])
-            for n, row in enumerate(rows, 1)
+            for n, row in enumerate(lines, 1)
             if any(c.strip() for c in row)
         ]
     except csv.Error as e:

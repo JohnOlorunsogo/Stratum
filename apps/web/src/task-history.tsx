@@ -63,8 +63,14 @@ export function TaskHistory({ org, task, names }: Props) {
   );
 }
 
+const ONCE: Record<string, string> = {
+  created: "Created the task",
+  trashed: "Deleted the task",
+  restored: "Restored the task",
+};
+
 function Line({ change: { field, before, after }, names }: { change: Change; names: Names }) {
-  if (field === "created") return <p>Created the task</p>;
+  if (field in ONCE) return <p>{ONCE[field]}</p>;
   const name = FIELDS[field] ?? field;
   if (field === "description") {
     return (

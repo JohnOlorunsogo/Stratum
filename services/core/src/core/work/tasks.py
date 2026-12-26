@@ -15,7 +15,7 @@ from core.kit.errors import Problem, not_found
 from core.kit.events import EventData
 from core.kit.rank import after_last
 from core.work import history, labels
-from core.work.base import Stale, columns, org_of, read
+from core.work.base import Stale, archived, columns, hold, org_of, read
 from core.work.happenings import TASK_CHANGED, TASK_CREATED
 from core.work.history import Changed
 from core.work.projects import Status
@@ -93,19 +93,9 @@ def _check_people(
         )
 
 
-async def _hold(tx: Tx, project_id: UUID) -> None:
-    """Makes changes to who is under whom wait for each other. Two at once could each be fine
-    and together make a circle, or a fourth level."""
-    if not await tx.value(
-        "SELECT true FROM work.project WHERE org_id = :org AND id = :p AND deleted_at IS NULL"
-        " FOR NO KEY UPDATE",
-        org=org_of(tx), p=project_id,
-    ):  # fmt: skip
-        raise not_found()
-
-
-async def _fits_under(tx: Tx, project_id: UUID, parent_id: UUID, moving: UUID | None) -> None:
-    """Hold the project first."""
+async def fits_under(tx: Tx, project_id: UUID, parent_id: UUID, moving: UUID | None) -> None:
+    """Hold the project first: two such changes at once could each be fine and together make a
+    circle, or a fourth level."""
     above = await tx.all(
         "WITH RECURSIVE up AS ("
         "   SELECT id, parent_id, 1 AS n FROM work.task"
@@ -165,25 +155,29 @@ async def create(
 ) -> TaskDetail:
     """`staff` is everyone who works on the project, from `members.staff_of`."""
     # Locks the project row, so numbers, ranks and event order all agree
-    number = await tx.value(
+    project = await tx.one(
         "UPDATE work.project SET next_task_number = next_task_number + 1"
-        " WHERE id = :id AND deleted_at IS NULL RETURNING next_task_number - 1",
-        id=project_id,
-    )
-    if number is None:
+        " WHERE org_id = :org AND id = :id AND deleted_at IS NULL"
+        " RETURNING next_task_number - 1 AS number, archived_at",
+        org=org_of(tx), id=project_id,
+    )  # fmt: skip
+    if project is None:
         raise not_found()
+    if project.archived_at:
+        raise archived()
     if values.get("status_id") is None:
         values["status_id"] = await tx.value(
-            "SELECT id FROM work.workflow_status WHERE project_id = :p ORDER BY position LIMIT 1",
-            p=project_id,
-        )
+            "SELECT id FROM work.workflow_status WHERE org_id = :org AND project_id = :p"
+            " AND category IN ('backlog', 'ready', 'active') ORDER BY position LIMIT 1",
+            org=org_of(tx), p=project_id,
+        )  # fmt: skip
     status = await _status(tx, project_id, values["status_id"])
     owner_id, parent_id = values.get("owner_id"), values.get("parent_id")
     helpers = sorted(set(values.pop("contributor_ids", ())) - {owner_id})
     _check_people(owner_id, helpers, staff)
     used = await labels.pick(tx, project_id, set(values.pop("label_ids", ())))
     if parent_id is not None:
-        await _fits_under(tx, project_id, parent_id, None)
+        await fits_under(tx, project_id, parent_id, None)
     last = await tx.value(
         "SELECT rank FROM work.task WHERE project_id = :p AND deleted_at IS NULL"
         " ORDER BY rank DESC, id DESC LIMIT 1",
@@ -197,7 +191,7 @@ async def create(
             " CAST(:description AS jsonb), :status_id, :priority, :owner_id, :start_on, :due_on,"
             " :estimate_secs, :rank, :by, CASE WHEN :done THEN now() END) RETURNING id",
             **{**values, "parent_id": parent_id, "description": _json(values.get("description"))},
-            org=org_of(tx), project=project_id, number=number, rank=after_last(last),
+            org=org_of(tx), project=project_id, number=project.number, rank=after_last(last),
             by=tx.user_id, done=status.category == "done",
         )  # fmt: skip
     except IntegrityError as e:
@@ -268,6 +262,7 @@ async def change(
     if not fields and not links:
         return task
 
+    await hold(tx, project_id, "NO KEY UPDATE" if "parent_id" in fields else "KEY SHARE")
     # Only who is new must be on the project: others may have left it since
     _check_people(
         owner_id if "owner_id" in fields else None, set(helpers) - set(task.contributor_ids), staff
@@ -287,11 +282,10 @@ async def change(
         )
         seen["status_id"] = (await _status(tx, project_id, task.status_id), status)
     if "parent_id" in fields:
-        await _hold(tx, project_id)
         if values["parent_id"] is not None:
-            await _fits_under(tx, project_id, values["parent_id"], task.id)
+            await fits_under(tx, project_id, values["parent_id"], task.id)
         seen["parent_id"] = (
-            await _named(tx, task.parent_id), await _named(tx, values["parent_id"])
+            await named(tx, task.parent_id), await named(tx, values["parent_id"])
         )  # fmt: skip
     if "label_ids" in links:
         known = await labels.pick(tx, project_id, set(links["label_ids"]) | set(task.label_ids))
@@ -326,7 +320,7 @@ async def change(
     return await _just_saved(tx, task.id)
 
 
-async def _named(tx: Tx, task_id: UUID | None) -> dict[str, Any] | None:
+async def named(tx: Tx, task_id: UUID | None) -> dict[str, Any] | None:
     row = await tx.one(
         "SELECT id, number, title FROM work.task WHERE org_id = :org AND id = :id",
         org=org_of(tx), id=task_id,

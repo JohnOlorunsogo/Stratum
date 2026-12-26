@@ -25,9 +25,9 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useAction } from "./action.ts";
-import { Clash, changeTask, createTask, taskQuery } from "./data.ts";
+import { api, Clash, changeTask, createTask, dropTask, taskQuery } from "./data.ts";
 import { readDuration, sayDuration } from "./duration.ts";
-import { Problem } from "./parts.tsx";
+import { Problem, Sure } from "./parts.tsx";
 import { TaskHistory } from "./task-history.tsx";
 import { FIELDS, inWords, type Names, PRIORITY } from "./task-words.tsx";
 
@@ -65,6 +65,7 @@ export function TaskPanel(props: Props) {
   const [clash, setClash] = useState<{ from: Task; current: Task; change: TaskChange } | null>(
     null,
   );
+  const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -87,6 +88,9 @@ export function TaskPanel(props: Props) {
     leads ||
     (view.actions.includes("can_edit_own_task") &&
       (task.owner_id === me || task.contributor_ids.includes(me)));
+  const mayDelete =
+    view.actions.includes("can_trash_any_task") ||
+    (view.actions.includes("can_trash_own_task") && task.created_by === me);
   const names: Names = {
     code: view.code,
     statuses: view.statuses,
@@ -126,7 +130,9 @@ export function TaskPanel(props: Props) {
       onKeyDown={(e) => {
         // In the editor, Escape would throw away the place someone is writing in
         const writing = (e.target as HTMLElement).closest(".editor");
-        if (e.key === "Escape" && !writing) onClose();
+        // A dialog opened from here is elsewhere on the page, and closes only itself
+        const inside = e.currentTarget.contains(e.target as Node);
+        if (e.key === "Escape" && inside && !writing) onClose();
       }}
     >
       <header className="panel-head">
@@ -281,6 +287,11 @@ export function TaskPanel(props: Props) {
                 <p className="panel-note">
                   Created by {task.created_by === me ? "you" : nameOf(task.created_by)}.
                 </p>
+                {mayDelete && (
+                  <div className="row">
+                    <Button onPress={() => setDeleting(true)}>Delete task</Button>
+                  </div>
+                )}
               </>
             ),
           },
@@ -291,6 +302,25 @@ export function TaskPanel(props: Props) {
           },
         ]}
       />
+      <Sure
+        title={`Delete ${view.code}-${task.number}?`}
+        button="Delete"
+        isOpen={deleting}
+        onClose={() => setDeleting(false)}
+        onSure={async () => {
+          await api.DELETE("/v1/orgs/{org_id}/tasks/{task_id}", {
+            params: { path: { org_id: org, task_id: task.id } },
+          });
+          drafts.delete(task.id);
+          onClose();
+          dropTask(org, view.id, task.id);
+        }}
+      >
+        <p>
+          {tasks.some((t) => t.parent_id === task.id) && "Its subtasks go with it. "}
+          You can restore it from the project’s trash for 30 days.
+        </p>
+      </Sure>
     </aside>
   );
 }

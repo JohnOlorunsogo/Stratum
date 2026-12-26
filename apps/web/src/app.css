@@ -132,6 +132,7 @@ a.line-title {
 .section-body {
   display: grid;
   gap: 16px;
+  align-content: start;
 }
 :is(.section, .stack, .domain, .dialog, .sheet) > .button,
 .section-body > .button {
@@ -820,6 +821,10 @@ main:focus {
   }
   .lines > li {
     flex-wrap: wrap;
+  }
+  .lines-tools > li > .row {
+    flex-basis: 100%;
+    margin-left: -14px;
   }
   .list :is(td, th) {
     padding-right: 8px;

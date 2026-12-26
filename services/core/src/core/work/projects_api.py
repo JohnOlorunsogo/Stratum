@@ -1,23 +1,30 @@
 import asyncio
-from datetime import date, datetime
+from collections.abc import Iterator
+from datetime import UTC, date, datetime
 from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Query
+from fastapi.responses import StreamingResponse
 from pydantic import Field, model_validator
 
-from core.identity.public import InOrg, OrgContext, teams_of
+from core.identity.public import InOrg, OrgContext, names, team_names, teams_of
+from core.kit import audit
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
-from core.work import labels, members, projects, updates
+from core.work import export, labels, lifecycle, members, projects, updates, workflow
 from core.work.base import Repeatable, Stale, Version, work
 from core.work.labels import Label
+from core.work.lifecycle import DeletedProject
+from core.work.members_api import administrator
 from core.work.projects import (
+    Category,
     Health,
     Project,
     ProjectDetail,
     ProjectStatus,
+    Status,
     Visibility,
     Wanted,
 )
@@ -58,7 +65,10 @@ class ProjectView(ProjectDetail):
     actions: list[str]
 
 
-SCREEN_ACTIONS = ("can_create_task", "can_edit_any_task", "can_edit_own_task", "can_manage")
+SCREEN_ACTIONS = (
+    "can_create_task", "can_edit_any_task", "can_edit_own_task", "can_trash_any_task",
+    "can_trash_own_task", "can_manage",
+)  # fmt: skip
 
 
 async def may_create_projects(org: OrgContext, run: Runtime) -> None:
@@ -114,8 +124,9 @@ async def list_projects(
     org: InOrg, run: Run, limit: Limit = 50, cursor: str | None = None,
     q: Annotated[str | None, Query(max_length=200, description="Part of a name, or a code")] = None,
     status: ProjectStatus | None = None, client_id: UUID | None = None, mine: bool = False,
+    archived: bool = False,
 ) -> Page[Project]:  # fmt: skip
-    wanted = Wanted(q=q, status=status, client_id=client_id, mine=mine)
+    wanted = Wanted(q=q, status=status, client_id=client_id, mine=mine, archived=archived)
     return await visible(run, org, wanted, limit, cursor)
 
 
@@ -130,13 +141,12 @@ async def _view(run: Runtime, org: OrgContext, project_id: UUID) -> ProjectView:
         project = await projects.get(tx, project_id)
     if project is None:
         raise not_found()
+    # An archived project can only be looked after, not worked on
+    asked = ("can_manage",) if project.archived_at else SCREEN_ACTIONS
     held = await asyncio.gather(
-        *(
-            run.authz.allowed(org.user_id, a, f"project:{project_id}", change=False)
-            for a in SCREEN_ACTIONS
-        )
+        *(run.authz.allowed(org.user_id, a, f"project:{project_id}", change=False) for a in asked)
     )
-    actions = [a for a, yes in zip(SCREEN_ACTIONS, held, strict=True) if yes]
+    actions = [a for a, yes in zip(asked, held, strict=True) if yes]
     return ProjectView(**project.model_dump(), actions=actions)
 
 
@@ -154,6 +164,155 @@ async def change_project(
     except Stale as e:
         raise conflict(e.current, e.version) from e
     return await _view(run, org, project_id)
+
+
+# --- archive, trash and export ----------------------------------------------
+
+
+async def _archive(project_id: UUID, org: OrgContext, run: Runtime, wanted: bool) -> ProjectView:
+    teams = await members.require_lead(run, org, project_id)
+    async with work(run, org) as tx:
+        await members.lead(tx, project_id, teams, archived_too=True)
+        await lifecycle.archive(tx, project_id, wanted)
+    return await _view(run, org, project_id)
+
+
+@router.post("/projects/{project_id}/archive", operation_id="archiveProject")
+async def archive_project(project_id: UUID, org: InOrg, run: Run) -> ProjectView:
+    """Everyone keeps seeing it, and nobody can change it. Its members can still be managed."""
+    return await _archive(project_id, org, run, True)
+
+
+@router.post("/projects/{project_id}/unarchive", operation_id="unarchiveProject")
+async def unarchive_project(project_id: UUID, org: InOrg, run: Run) -> ProjectView:
+    return await _archive(project_id, org, run, False)
+
+
+@router.delete("/projects/{project_id}", status_code=204, operation_id="deleteProject")
+async def delete_project(project_id: UUID, org: InOrg, run: Run) -> None:
+    """Closes it to everyone. A lead or an administrator can restore it for 30 days."""
+    teams = await members.require_lead(run, org, project_id)
+    async with work(run, org) as tx:
+        await members.lead(tx, project_id, teams, archived_too=True)
+        await lifecycle.delete(tx, run.authz, project_id)
+
+
+async def _restorer(run: Runtime, org: OrgContext) -> list[UUID] | None:
+    """The caller's teams, or None for an administrator, as `lifecycle.restore` wants it."""
+    if await run.authz.allowed(
+        org.user_id, "can_administer", f"organization:{org.org_id}", change=True
+    ):
+        await administrator(run, org)
+        return None
+    return await teams_of(run, org.org_id, org.user_id)
+
+
+@router.get("/deleted-projects", operation_id="listDeletedProjects")
+async def list_deleted_projects(org: InOrg, run: Run) -> list[DeletedProject]:
+    """Those the caller led, or all of them for an administrator: their names, nothing else."""
+    teams = await _restorer(run, org)
+    async with work(run, org) as tx:
+        return await lifecycle.deleted(tx, teams)
+
+
+@router.post("/projects/{project_id}/restore", status_code=204, operation_id="restoreProject")
+async def restore_project(project_id: UUID, org: InOrg, run: Run) -> None:
+    """Its members have it back as it was. An administrator who was not one still is not."""
+    teams = await _restorer(run, org)
+    async with work(run, org) as tx:
+        await lifecycle.restore(tx, run.authz, project_id, teams)
+
+
+@router.post(
+    "/projects/{project_id}/export", operation_id="exportProject",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"application/zip": {}}}},
+)  # fmt: skip
+async def export_project(project_id: UUID, org: InOrg, run: Run) -> StreamingResponse:
+    """A ZIP file: the project as JSON, its tasks and their history as CSV."""
+    teams = await members.require_lead(run, org, project_id)
+    async with work(run, org) as tx:
+        await members.lead(tx, project_id, teams, archived_too=True)
+        people = await export.people_in(tx, project_id)
+        inside = {
+            m.principal_id for m in await members.rows(tx, project_id) if m.principal_kind == "team"
+        }
+    known = await names(run, org.org_id, people) | await team_names(run, org.org_id, inside)
+    async with work(run, org) as tx:
+        file = await export.write(tx, project_id, known)
+        await audit.record(tx, "project.exported", target=project_id, kind="project")
+
+    def parts() -> Iterator[bytes]:
+        with file:
+            while part := file.read(65_536):
+                yield part
+
+    name = f"project-{datetime.now(UTC):%Y-%m-%d}.zip"
+    return StreamingResponse(
+        parts(), media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )  # fmt: skip
+
+
+# --- statuses of tasks ------------------------------------------------------
+
+
+class StatusName(Body):
+    name: str = Field(min_length=1, max_length=60)
+
+
+class NewStatus(StatusName):
+    category: Category
+
+
+class StatusOrder(Body):
+    ids: list[UUID] = Field(max_length=workflow.MOST)
+
+
+@router.post("/projects/{project_id}/statuses", status_code=201, operation_id="createStatus")
+async def create_status(
+    project_id: UUID, body: NewStatus, org: InOrg, run: Run, once: Repeatable
+) -> Status:
+    teams = await members.require_lead(run, org, project_id)
+
+    async def put() -> Status:
+        await members.lead(tx, project_id, teams)
+        return await workflow.add(tx, project_id, body.name, body.category)
+
+    async with work(run, org) as tx:
+        return await once.run(tx, body, Status, put)
+
+
+@router.put("/projects/{project_id}/statuses/order", operation_id="orderStatuses")
+async def order_statuses(project_id: UUID, body: StatusOrder, org: InOrg, run: Run) -> list[Status]:
+    """Send every status of the project, in the order to show them."""
+    teams = await members.require_lead(run, org, project_id)
+    async with work(run, org) as tx:
+        await members.lead(tx, project_id, teams)
+        return await workflow.reorder(tx, project_id, body.ids)
+
+
+@router.put("/projects/{project_id}/statuses/{status_id}", operation_id="renameStatus")
+async def rename_status(
+    project_id: UUID, status_id: UUID, body: StatusName, org: InOrg, run: Run
+) -> Status:
+    teams = await members.require_lead(run, org, project_id)
+    async with work(run, org) as tx:
+        await members.lead(tx, project_id, teams)
+        return await workflow.rename(tx, project_id, status_id, body.name)
+
+
+@router.delete(
+    "/projects/{project_id}/statuses/{status_id}", status_code=204, operation_id="removeStatus"
+)
+async def remove_status(
+    project_id: UUID, status_id: UUID, org: InOrg, run: Run, move_to: UUID | None = None
+) -> None:
+    """`move_to` is the status its tasks go to. Required when it has any."""
+    teams = await members.require_lead(run, org, project_id)
+    async with work(run, org) as tx:
+        await members.lead(tx, project_id, teams)
+        await workflow.remove(tx, project_id, status_id, move_to)
 
 
 # --- status updates ---------------------------------------------------------

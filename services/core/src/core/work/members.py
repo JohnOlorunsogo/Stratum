@@ -15,7 +15,7 @@ from core.kit.errors import Problem, not_found
 from core.kit.events import Envelope, EventData, Reader
 from core.kit.runtime import Runtime
 from core.work import grants
-from core.work.base import org_of, read
+from core.work.base import hold, org_of, read
 from core.work.happenings import MEMBERS_CHANGED
 
 Kind = Literal["user", "team"]
@@ -78,11 +78,13 @@ async def require_lead(run: Runtime, org: OrgContext, project_id: UUID) -> list[
     return await teams_of(run, org.org_id, org.user_id)
 
 
-async def lead(tx: Tx, project_id: UUID, teams: Collection[UUID]) -> None:
+async def lead(
+    tx: Tx, project_id: UUID, teams: Collection[UUID], *, archived_too: bool = False
+) -> None:
     """Call first in every change that only a lead may make. Their role was checked before this
     transaction began, and someone may have taken it away since. Also makes such changes wait
     for each other, so two leads cannot both be the last to leave."""
-    await _hold(tx, project_id)
+    await hold(tx, project_id, "UPDATE", archived_too=archived_too)
     if not await tx.value(
         "SELECT true FROM work.project_member WHERE org_id = :org AND project_id = :p"
         " AND role = 'lead' AND ((principal_kind = 'user' AND principal_id = :me)"
@@ -90,15 +92,6 @@ async def lead(tx: Tx, project_id: UUID, teams: Collection[UUID]) -> None:
         org=org_of(tx), p=project_id, me=tx.user_id, teams=list(teams),
     ):  # fmt: skip
         raise Problem(403, "not_allowed", "Your role does not allow this")
-
-
-async def _hold(tx: Tx, project_id: UUID) -> None:
-    if not await tx.value(
-        "SELECT true FROM work.project WHERE org_id = :org AND id = :p AND deleted_at IS NULL"
-        " FOR UPDATE",
-        org=org_of(tx), p=project_id,
-    ):  # fmt: skip
-        raise not_found()
 
 
 async def _one(tx: Tx, project_id: UUID, principal_id: UUID) -> Row:
@@ -154,7 +147,7 @@ async def change(
 
 
 async def remove(tx: Tx, authz: Authz, project_id: UUID, principal_id: UUID) -> None:
-    await _hold(tx, project_id)
+    await hold(tx, project_id, "UPDATE", archived_too=True)
     now = await _one(tx, project_id, principal_id)
     if now.role == "lead":
         await _not_the_last_lead(tx, project_id, principal_id)
@@ -224,7 +217,7 @@ async def closed_to(tx: Tx, teams: Collection[UUID]) -> list[PrivateProject]:
 async def take_access(tx: Tx, authz: Authz, project_id: UUID) -> None:
     """An administrator lets themself in as a lead. The other leads see that it happened."""
     assert tx.user_id is not None  # noqa: S101
-    await _hold(tx, project_id)
+    await hold(tx, project_id, "UPDATE", archived_too=True)
     await add(tx, authz, project_id, tx.user_id, "lead", took_access=True)
 
 

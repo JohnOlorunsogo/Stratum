@@ -1,7 +1,7 @@
 """What every part of the work module shares."""
 
 from contextlib import AbstractAsyncContextManager
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import Depends
@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from core.identity.public import OrgContext
 from core.kit.api import Idempotency, if_match
 from core.kit.db import Module, Tx
+from core.kit.errors import Problem, not_found
 from core.kit.runtime import Runtime
 
 Repeatable = Annotated[Idempotency, Depends()]
@@ -23,6 +24,31 @@ def org_of(tx: Tx) -> UUID:
 
 def work(run: Runtime, org: OrgContext) -> AbstractAsyncContextManager[Tx]:
     return run.db.transaction(Module.WORK, org_id=org.org_id, user_id=org.user_id)
+
+
+def archived() -> Problem:
+    return Problem(409, "project_archived", "This project is archived, so it cannot be changed")
+
+
+async def hold(
+    tx: Tx, project_id: UUID,
+    lock: Literal["KEY SHARE", "NO KEY UPDATE", "UPDATE"] = "NO KEY UPDATE",
+    *, archived_too: bool = False,
+) -> None:  # fmt: skip
+    """Call before any change inside a project: it refuses a deleted or archived one, and keeps it
+    from becoming either until the change is saved.
+
+    KEY SHARE lets other changes go on. NO KEY UPDATE makes them wait for each other. UPDATE waits
+    for them all."""
+    row = await tx.one(
+        "SELECT archived_at FROM work.project"  # noqa: S608
+        f" WHERE org_id = :org AND id = :p AND deleted_at IS NULL FOR {lock}",
+        org=org_of(tx), p=project_id,
+    )  # fmt: skip
+    if row is None:
+        raise not_found()
+    if row.archived_at and not archived_too:
+        raise archived()
 
 
 class Stale(Exception):

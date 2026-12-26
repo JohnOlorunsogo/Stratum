@@ -52,6 +52,13 @@
             "project.members_changed",
             "project.access_taken",
             "project.visibility_changed",
+            "project.archived",
+            "project.unarchived",
+            "project.deleted",
+            "project.restored",
+            "project.exported",
+            "task.trashed",
+            "task.restored",
             "client.created",
             "client.changed",
             "client.removed",
@@ -109,7 +116,8 @@
             "session",
             "project",
             "team",
-            "client"
+            "client",
+            "task"
           ],
           "title": "Target Kind",
           "type": "string"

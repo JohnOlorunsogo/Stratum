@@ -64,6 +64,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page.getByLabel("New label")).toBeVisible();
     await noProblems(page, "project setup");
     await shot(page, `Setup ${colorScheme}`);
+    await page.getByRole("link", { name: "Trash", exact: true }).click();
+    await expect(page.getByText("Deleted tasks stay here for 30 days")).toBeVisible();
+    await noProblems(page, "trash");
     await page.getByRole("link", { name: "Members", exact: true }).click();
     await expect(page.getByRole("button", { name: "Add to project" })).toBeVisible();
     await noProblems(page, "project members");

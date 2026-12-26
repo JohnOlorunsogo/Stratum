@@ -1,7 +1,7 @@
 """Projects: what they are, and which ones a person may see."""
 
 from collections.abc import Collection
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid7
 
@@ -46,6 +46,7 @@ class Project(BaseModel):
     health: Health | None
     start_on: date | None
     due_on: date | None
+    archived_at: datetime | None
     version: int
 
 
@@ -203,6 +204,7 @@ class Wanted(BaseModel):
     client_id: UUID | None = None
     # Only those the person is on, alone or in a team
     mine: bool = False
+    archived: bool = False
 
 
 async def candidates(
@@ -218,8 +220,9 @@ async def candidates(
         "      OR strpos(lower(code), :q) = 1)"
         " AND (CAST(:status AS text) IS NULL OR status = :status)"
         " AND (CAST(:client AS uuid) IS NULL OR client_id = :client)"
+        " AND (archived_at IS NOT NULL) = :archived"
         " ORDER BY name, id LIMIT :limit",
-        org=org_of(tx), person=tx.user_id, teams=list(teams), limit=limit,
+        org=org_of(tx), archived=wanted.archived, person=tx.user_id, teams=list(teams), limit=limit,
         open=open_too and not wanted.mine, q=wanted.q.lower() if wanted.q else None,
         status=wanted.status, client=wanted.client_id,
         name=after[0] if after else None, id=after[1] if after else None,

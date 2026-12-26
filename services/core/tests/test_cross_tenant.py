@@ -140,6 +140,29 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "DELETE /projects/{project_id}/labels/{label_id}": lambda o: on(
         f"/projects/{o.project['id']}/labels/{o.label['id']}"
     ),
+    "POST /projects/{project_id}/archive": lambda o: on(f"/projects/{o.project['id']}/archive"),
+    "POST /projects/{project_id}/unarchive": lambda o: on(f"/projects/{o.project['id']}/unarchive"),
+    "DELETE /projects/{project_id}": lambda o: on(f"/projects/{o.project['id']}"),
+    "GET /deleted-projects": None,
+    "POST /projects/{project_id}/restore": lambda o: on(f"/projects/{o.deleted['id']}/restore"),
+    "POST /projects/{project_id}/export": lambda o: on(f"/projects/{o.project['id']}/export"),
+    "GET /projects/{project_id}/trash": lambda o: on(f"/projects/{o.project['id']}/trash"),
+    "DELETE /tasks/{task_id}": lambda o: on(f"/tasks/{o.task['id']}"),
+    "POST /tasks/{task_id}/restore": lambda o: on(f"/tasks/{o.trashed['id']}/restore"),
+    "POST /projects/{project_id}/statuses": lambda o: on(
+        f"/projects/{o.project['id']}/statuses", json={"name": "Intruder", "category": "ready"}
+    ),
+    "PUT /projects/{project_id}/statuses/order": lambda o: on(
+        f"/projects/{o.project['id']}/statuses/order",
+        json={"ids": [s["id"] for s in reversed(o.project["statuses"])]},
+    ),
+    "PUT /projects/{project_id}/statuses/{status_id}": lambda o: on(
+        f"/projects/{o.project['id']}/statuses/{o.project['statuses'][1]['id']}",
+        json={"name": "Taken over"},
+    ),
+    "DELETE /projects/{project_id}/statuses/{status_id}": lambda o: on(
+        f"/projects/{o.project['id']}/statuses/{o.project['statuses'][1]['id']}"
+    ),
     "GET /closed-projects": None,
     "GET /projects/{project_id}/members": lambda o: on(f"/projects/{o.project['id']}/members"),
     "POST /projects/{project_id}/members": lambda o: on(
@@ -182,6 +205,12 @@ REACHED = {
     "POST /projects/{project_id}/take-access": "already_there",
 }
 ORG = "/v1/orgs/{org_id}"
+
+
+@pytest.fixture(autouse=True)
+async def _something_thrown_away(world: World) -> None:
+    if not hasattr(world.b, "trashed"):
+        await world.throw_away(world.b)
 
 
 @pytest.fixture(autouse=True)
@@ -232,6 +261,8 @@ async def test_own_organization_with_anothers_record(world: World, case: str) ->
 async def test_the_same_calls_work_for_the_owner(world: World, case: str) -> None:
     """Without this, a broken endpoint that always answers 404 would look safe."""
     fresh = await world.org("Gamma")
+    if "restore" in case:
+        await world.throw_away(fresh)
     method, template = case.split(" ")
     build = CASES[case]
     call = build(fresh) if build else dict(PLAIN.get(case, {}))

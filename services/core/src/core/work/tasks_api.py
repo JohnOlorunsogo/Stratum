@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Self
+from typing import Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Response
@@ -9,11 +9,12 @@ from core.identity.public import InOrg, OrgContext
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
-from core.work import history, members, tasks
+from core.work import history, members, tasks, trash
 from core.work.base import Repeatable, Stale, Version, work
 from core.work.history import Change
 from core.work.rich_text import RichText
 from core.work.tasks import Rights, Task, TaskDetail
+from core.work.trash import Trashed
 
 router = APIRouter()
 
@@ -65,12 +66,14 @@ async def readable(run: Runtime, org: OrgContext, task_id: UUID) -> TaskDetail:
     return task
 
 
-async def rights_in(run: Runtime, org: OrgContext, project_id: UUID) -> Rights:
+async def rights_in(
+    run: Runtime, org: OrgContext, project_id: UUID, to: Literal["edit", "trash"] = "edit"
+) -> Rights:
     project = f"project:{project_id}"
-    if await run.authz.allowed(org.user_id, "can_edit_any_task", project, change=True):
+    if await run.authz.allowed(org.user_id, f"can_{to}_any_task", project, change=True):
         return Rights(any_task=True, own_tasks=True)
     await run.authz.require_change(
-        org.user_id, "can_edit_own_task", project, visible="can_view_internal"
+        org.user_id, f"can_{to}_own_task", project, visible="can_view_internal"
     )
     return Rights(any_task=False, own_tasks=True)
 
@@ -161,3 +164,47 @@ async def change_task(
         raise conflict(e.current, e.version) from e
     response.headers["ETag"] = etag(new.version)
     return new
+
+
+# --- trash ------------------------------------------------------------------
+
+
+@router.delete("/tasks/{task_id}", status_code=204, operation_id="trashTask")
+async def trash_task(task_id: UUID, org: InOrg, run: Run) -> None:
+    """Its subtasks go along. All can be restored for 30 days."""
+    task = await readable(run, org, task_id)
+    rights = await rights_in(run, org, task.project_id, "trash")
+    async with work(run, org) as tx:
+        await trash.put(tx, rights, task.project_id, task_id)
+
+
+@router.post("/tasks/{task_id}/restore", operation_id="restoreTask")
+async def restore_task(task_id: UUID, org: InOrg, run: Run, response: Response) -> TaskDetail:
+    """The subtasks that went along come back too."""
+    async with work(run, org) as tx:
+        project_id = await trash.project_of(tx, task_id)
+    rights = await rights_in(run, org, project_id, "trash")
+    async with work(run, org) as tx:
+        task = await trash.restore(tx, rights, project_id, task_id)
+    response.headers["ETag"] = etag(task.version)
+    return task
+
+
+@router.get("/projects/{project_id}/trash", operation_id="listTrash")
+async def list_trash(
+    project_id: UUID, org: InOrg, run: Run, limit: Limit = 50, cursor: str | None = None
+) -> Page[Trashed]:
+    """Newest first. Contributors see only what they deleted themselves."""
+    rights = await rights_in(run, org, project_id, "trash")
+    before = decode_cursor(cursor, (datetime.fromisoformat, UUID)) if cursor else None
+    async with work(run, org) as tx:
+        found = await trash.of_project(
+            tx, rights, project_id,
+            before=(before[0], before[1]) if before else None, limit=limit + 1,
+        )  # fmt: skip
+    items = found[:limit]
+    more = len(found) > limit
+    return Page(
+        items=items,
+        next_cursor=encode_cursor(items[-1].deleted_at, items[-1].id) if more else None,
+    )

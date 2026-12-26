@@ -5,13 +5,10 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
-from core.kit import events
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
-from core.kit.events import EventData
-from core.work import history
-from core.work.base import columns, org_of, read
-from core.work.happenings import PROJECT_CHANGED
+from core.work import touch
+from core.work.base import columns, hold, org_of, read
 from core.work.history import Changed
 
 MOST = 100
@@ -47,18 +44,7 @@ async def pick(tx: Tx, project_id: UUID, wanted: set[UUID]) -> dict[UUID, Label]
 
 
 async def _changed(tx: Tx, project_id: UUID, change: Changed) -> None:
-    version: int | None = await tx.value(
-        "UPDATE work.project SET version = version + 1"
-        " WHERE org_id = :org AND id = :p AND deleted_at IS NULL RETURNING version",
-        org=org_of(tx), p=project_id,
-    )  # fmt: skip
-    if version is None:
-        raise not_found()
-    await events.emit(
-        tx, PROJECT_CHANGED, subject=project_id, key=project_id,
-        data=EventData(version=version, changed=["labels"]),
-    )  # fmt: skip
-    await history.note(tx, project_id, None, [change])
+    await touch.project(tx, project_id, "labels", change)
 
 
 def _taken(e: IntegrityError) -> Problem | None:
@@ -68,7 +54,8 @@ def _taken(e: IntegrityError) -> Problem | None:
 
 
 async def create(tx: Tx, project_id: UUID, name: str) -> Label:
-    # First, because it locks the project, so two people cannot pass the limit together
+    # First, so two people cannot pass the limit together
+    await hold(tx, project_id)
     await _changed(tx, project_id, Changed("labels", None, name))
     if len(await of_project(tx, project_id)) >= MOST:
         raise Problem(409, "too_many_labels", f"A project holds at most {MOST} labels")

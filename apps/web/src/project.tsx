@@ -157,12 +157,22 @@ export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
         <Link to="/o/$org/p/$project/members" params={params}>
           Members
         </Link>
-        {view.actions.includes("can_edit_any_task") && (
+        {view.actions.includes("can_trash_own_task") && (
+          <Link to="/o/$org/p/$project/trash" params={params}>
+            Trash
+          </Link>
+        )}
+        {(view.actions.includes("can_edit_any_task") || view.actions.includes("can_manage")) && (
           <Link to="/o/$org/p/$project/setup" params={params}>
             Setup
           </Link>
         )}
       </nav>
+      {view.archived_at && (
+        <Notice>
+          <p>This project is archived. You can read it but not change it.</p>
+        </Notice>
+      )}
     </>
   );
 }

@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAction } from "./action.ts";
 import { api, membersQuery } from "./data.ts";
+import { download } from "./download.ts";
 import { Page, Problem, when } from "./parts.tsx";
 
 const ACTIONS: Record<string, string> = {
@@ -38,6 +39,13 @@ const ACTIONS: Record<string, string> = {
   "project.members_changed": "Project members changed",
   "project.access_taken": "Administrator took access to a project",
   "project.visibility_changed": "Who can see a project changed",
+  "project.archived": "Project archived",
+  "project.unarchived": "Project taken out of the archive",
+  "project.deleted": "Project deleted",
+  "project.restored": "Project restored",
+  "project.exported": "Project exported",
+  "task.trashed": "Task deleted",
+  "task.restored": "Task restored",
   "client.created": "Client added",
   "client.changed": "Client changed",
   "client.removed": "Client removed",
@@ -64,14 +72,17 @@ const say = (word: string) => WORDS[word] ?? word.replaceAll("_", " ");
 
 /** "method: password+totp" as "method: password and authenticator app". Ids become names. */
 function detailOf(r: AuditRecord, nameOf: (id: string) => string): string {
-  return Object.entries(r.detail)
-    .filter(([key, value]) => value && key !== "how")
-    .map(([key, value]) => {
-      if (PEOPLE.has(key)) return `${say(key)}: ${value.split(",").map(nameOf).join(", ")}`;
-      const parts = value.split(key === "method" ? "+" : ",").map(say);
-      return `${say(key)}: ${parts.join(" and ")}`;
-    })
-    .join(" · ");
+  return (
+    Object.entries(r.detail)
+      // An id of a project says nothing here. The exported file has it
+      .filter(([key, value]) => value && key !== "how" && key !== "project")
+      .map(([key, value]) => {
+        if (PEOPLE.has(key)) return `${say(key)}: ${value.split(",").map(nameOf).join(", ")}`;
+        const parts = value.split(key === "method" ? "+" : ",").map(say);
+        return `${say(key)}: ${parts.join(" and ")}`;
+      })
+      .join(" · ")
+  );
 }
 
 /** A date the person picked, as the moment that day begins where they are. */
@@ -110,19 +121,14 @@ export function AuditLog({ org }: { org: string }) {
   const records = log.data?.pages.flatMap((p) => p.items);
 
   const save = async () => {
-    const file = (await data(
+    const file = await data(
       api.POST("/v1/orgs/{org_id}/audit-events/export", {
         params: { path: { org_id: org } },
         body: filter,
         parseAs: "blob",
       }),
-    )) as Blob;
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(file);
-    link.download = "audit-log.csv";
-    link.click();
-    // The download has its own hold on the file by then
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    );
+    download(file, "audit-log.csv");
   };
 
   return (

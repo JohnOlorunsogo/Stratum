@@ -91,7 +91,7 @@ async def add_project_member(
         raise Problem(422, "unknown_team", "The organization has no such team")
 
     async def put() -> RoleChange:
-        await members.lead(tx, project_id, teams)
+        await members.lead(tx, project_id, teams, archived_too=True)
         await members.add(tx, run.authz, project_id, body.id, body.role, kind=body.kind)
         return RoleChange(role=body.role)
 
@@ -106,7 +106,7 @@ async def change_project_member(
 ) -> ProjectMembers:
     teams = await members.require_lead(run, org, project_id)
     async with work(run, org) as tx:
-        await members.lead(tx, project_id, teams)
+        await members.lead(tx, project_id, teams, archived_too=True)
         after = await members.change(tx, run.authz, project_id, principal_id, version, body.role)
         if after is None:
             now = next(
@@ -129,14 +129,14 @@ async def remove_project_member(project_id: UUID, principal_id: UUID, org: InOrg
             return await members.remove(tx, run.authz, project_id, principal_id)
     teams = await members.require_lead(run, org, project_id)
     async with work(run, org) as tx:
-        await members.lead(tx, project_id, teams)
+        await members.lead(tx, project_id, teams, archived_too=True)
         await members.remove(tx, run.authz, project_id, principal_id)
 
 
 # --- private projects, for administrators -----------------------------------
 
 
-async def _administrator(run: Runtime, org: OrgContext) -> None:
+async def administrator(run: Runtime, org: OrgContext) -> None:
     await run.authz.require_read(org.user_id, "can_administer", f"organization:{org.org_id}")
     # The permission engine may lag a moment behind a lost role. The database does not.
     if org.role not in ("owner", "administrator"):
@@ -146,7 +146,7 @@ async def _administrator(run: Runtime, org: OrgContext) -> None:
 @router.get("/closed-projects", operation_id="listClosedProjects")
 async def list_closed_projects(org: InOrg, run: Run) -> list[ClosedProject]:
     """Private projects the administrator is not on: their name and leads, nothing else."""
-    await _administrator(run, org)
+    await administrator(run, org)
     teams = await teams_of(run, org.org_id, org.user_id)
     async with work(run, org) as tx:
         found = await members.closed_to(tx, teams)
@@ -162,6 +162,6 @@ async def list_closed_projects(org: InOrg, run: Run) -> list[ClosedProject]:
 )
 async def take_project_access(project_id: UUID, org: InOrg, _: Recently, run: Run) -> None:
     """The administrator becomes a lead. It goes on the audit log, and the leads see it."""
-    await _administrator(run, org)
+    await administrator(run, org)
     async with work(run, org) as tx:
         await members.take_access(tx, run.authz, project_id)

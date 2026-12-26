@@ -33,13 +33,14 @@ import { Overview } from "./overview.tsx";
 import { People } from "./people.tsx";
 import { ProjectPage } from "./project.tsx";
 import { ProjectMembers } from "./project-members.tsx";
-import { ProjectSettings } from "./project-settings.tsx";
+import { ProjectSetup } from "./project-setup.tsx";
 import { Projects } from "./projects.tsx";
 import { whenSessionEnds } from "./session.ts";
 import { Settings } from "./settings.tsx";
 import { Gate, Inside } from "./shell.tsx";
 import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
 import { Teams } from "./teams.tsx";
+import { Trash } from "./trash.tsx";
 
 const root = createRootRoute({ component: Outlet });
 
@@ -173,12 +174,20 @@ const overview = createRoute({
     return <Overview key={project} org={org} project={project} />;
   },
 });
-const projectSettings = createRoute({
+const projectSetup = createRoute({
   getParentRoute: () => org,
   path: "/p/$project/setup",
   component: function Route() {
-    const { org, project } = projectSettings.useParams();
-    return <ProjectSettings key={project} org={org} project={project} />;
+    const { org, project } = projectSetup.useParams();
+    return <ProjectSetup key={project} org={org} project={project} />;
+  },
+});
+const projectTrash = createRoute({
+  getParentRoute: () => org,
+  path: "/p/$project/trash",
+  component: function Route() {
+    const { org, project } = projectTrash.useParams();
+    return <Trash key={project} org={org} project={project} />;
   },
 });
 const projectMembers = createRoute({
@@ -297,7 +306,8 @@ const router = createRouter({
       projectRoute,
       overview,
       projectMembers,
-      projectSettings,
+      projectTrash,
+      projectSetup,
       newProject,
       people,
       clients,

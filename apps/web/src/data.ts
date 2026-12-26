@@ -109,7 +109,7 @@ export const firstProjectQuery = (org_id: string) =>
       ).items[0] ?? null,
   });
 
-export type ProjectFilter = { q?: string; status?: ProjectStatus };
+export type ProjectFilter = { q?: string; status?: ProjectStatus; archived?: boolean };
 export const projectListQuery = (org_id: string, filter: ProjectFilter) =>
   infiniteQueryOptions({
     queryKey: ["projects", org_id, "list", filter],
@@ -205,6 +205,15 @@ export const closedProjectsQuery = (org_id: string) =>
     ...SLOW,
   });
 
+/** Projects this person may restore. */
+export const deletedProjectsQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["deleted-projects", org_id],
+    queryFn: () =>
+      data(api.GET("/v1/orgs/{org_id}/deleted-projects", { params: { path: { org_id } } })),
+    ...SLOW,
+  });
+
 export const tasksQuery = (org_id: string, project_id: string) =>
   queryOptions({
     queryKey: ["tasks", org_id, project_id],
@@ -247,9 +256,14 @@ export function saveTask(org: string, task: TaskDetail): void {
   queries.setQueryData(taskQuery(org, task.id).queryKey, (known) =>
     known && known.version <= task.version ? task : known,
   );
-  // The tasks above count this one in their progress
   if (before?.status_id === task.status_id && before.parent_id === task.parent_id) return;
-  for (const id of new Set([before?.parent_id, task.parent_id])) {
+  recount(org, task.project_id, [before?.parent_id, task.parent_id]);
+}
+
+/** Load tasks again whose subtasks changed: they show how many of them are done. */
+function recount(org: string, project: string, parents: (string | null | undefined)[]): void {
+  const list = tasksQuery(org, project).queryKey;
+  for (const id of new Set(parents)) {
     if (id && queries.getQueryData(list)?.some((t) => t.id === id)) {
       void queries.fetchQuery({ ...taskQuery(org, id), staleTime: 0 }).then(
         (parent) => saveTask(org, parent),
@@ -257,6 +271,20 @@ export function saveTask(org: string, task: TaskDetail): void {
       );
     }
   }
+}
+
+/** Take a deleted task off the screen, with everything under it. */
+export function dropTask(org: string, project: string, id: string): void {
+  const list = tasksQuery(org, project).queryKey;
+  const tasks = queries.getQueryData(list) ?? [];
+  const gone = new Set([id]);
+  // Parents can come after their subtasks in the list, so look until nothing more turns up
+  for (let before = 0; before !== gone.size; ) {
+    before = gone.size;
+    for (const t of tasks) if (t.parent_id && gone.has(t.parent_id)) gone.add(t.id);
+  }
+  queries.setQueryData(list, (now) => now?.filter((t) => !gone.has(t.id)));
+  recount(org, project, [tasks.find((t) => t.id === id)?.parent_id]);
 }
 
 export async function createTask(
@@ -361,6 +389,10 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     };
     const onChange = async (change: Change) => {
       if (!change.type.startsWith("work.task.")) return reload();
+      if (change.type === "work.task.trashed") {
+        void client.invalidateQueries({ queryKey: ["project", org, project, "trash"] });
+        return dropTask(org, project, change.subject);
+      }
       // Together with the new values, so the screen is drawn once
       const show = () => change.actor !== me && mark(change);
       const known = client

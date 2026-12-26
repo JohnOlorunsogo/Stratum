@@ -137,3 +137,22 @@ def clean(doc: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 RichText = Annotated[dict[str, Any] | None, AfterValidator(clean)]
+
+
+_LINES = frozenset({"paragraph", "heading", "codeBlock", "horizontalRule", "hardBreak"})
+
+
+def plain(doc: dict[str, Any] | None) -> str:
+    """Only the words, a line for each paragraph, for files that hold no formatting."""
+    parts: list[str] = []
+
+    def walk(node: dict[str, Any]) -> None:
+        parts.append(node.get("text", ""))
+        for child in node.get("content", ()):
+            walk(child)
+        if node["type"] in _LINES:
+            parts.append("\n")
+
+    if doc:
+        walk(doc)
+    return "".join(parts).strip()

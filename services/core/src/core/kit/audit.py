@@ -44,6 +44,13 @@ Action = Literal[
     "project.members_changed",
     "project.access_taken",
     "project.visibility_changed",
+    "project.archived",
+    "project.unarchived",
+    "project.deleted",
+    "project.restored",
+    "project.exported",
+    "task.trashed",
+    "task.restored",
     "client.created",
     "client.changed",
     "client.removed",
@@ -53,7 +60,7 @@ Action = Literal[
     "audit.exported",
 ]
 Target = Literal[
-    "user", "organization", "invitation", "domain", "session", "project", "team", "client"
+    "user", "organization", "invitation", "domain", "session", "project", "team", "client", "task"
 ]
 
 
