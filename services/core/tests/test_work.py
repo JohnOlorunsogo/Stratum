@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 
+from core.kit.config import settings
 from tests.world import Org, Person, World
 
 
@@ -150,6 +151,28 @@ async def test_roles(
         assert (await change(org, who, mine, 1, title="Edited")).status_code == edit_own
         r = await change(org, who, mine, 2, owner_id=str(org.owner.id))
         assert r.status_code == assign_own
+
+
+@pytest.mark.parametrize(
+    ("role", "sees"),
+    [("manager", True), ("contributor", True), ("viewer", True), ("client", False), ("", False)],
+)
+async def test_who_may_read_inside_the_organization(world: World, role: str, sees: bool) -> None:
+    """Row security only separates organizations, so these checks are the only barrier here."""
+    org = world.a
+    who = await world.join(org, "guest" if role == "client" else "member", role)
+    project = org.project["id"]
+    wanted = 200 if sees else 404
+    for path in (f"projects/{project}", f"tasks/{org.task['id']}", f"tasks?project_id={project}"):
+        assert (await who.http.get(f"{org.path}/{path}")).status_code == wanted, path
+    listed = (await who.http.get(f"{org.path}/projects")).json()["items"]
+    assert [p["id"] for p in listed] == ([project] if sees else [])
+    r = await who.http.post(
+        "/internal/realtime/authorize",
+        json={"session": who.http.cookies["session"], "org_id": str(org.id), "project_id": project},
+        headers={"X-Realtime-Secret": settings().realtime_secret},
+    )
+    assert r.status_code == wanted
 
 
 async def test_removing_a_person_works_at_once(world: World) -> None:
