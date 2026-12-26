@@ -149,6 +149,44 @@ class Authz:
         if adds or removes:
             await self._call("POST", f"{self._path}/write", json=body)
 
+    async def replace_grants(
+        self, obj: str, wanted: Iterable[Grant], *, user: str | None = None
+    ) -> None:
+        """Make the engine match the database for one object, or one user on it. Because it works
+        from the full current state, running it late or twice still ends in the right place."""
+        found: set[Grant] = set()
+        key = {"object": obj} | ({"user": user} if user else {})
+        token = ""
+        while True:
+            page = await self._call(
+                "POST",
+                f"{self._path}/read",
+                json={
+                    "tuple_key": key,
+                    "page_size": 100,
+                    "continuation_token": token,
+                    "consistency": "HIGHER_CONSISTENCY",
+                },
+            )
+            found |= {Grant(**_plain(t["key"])) for t in page["tuples"]}
+            token = page.get("continuation_token", "")
+            if not token:
+                break
+        want = set(wanted)
+        changes = [(g, True) for g in sorted(want - found)]
+        changes += [(g, False) for g in sorted(found - want)]
+        # Removals go first, so a failure part way leaves less access, not more
+        changes.sort(key=lambda c: c[1])
+        for i in range(0, len(changes), 100):
+            part = changes[i : i + 100]
+            await self.set_grants(
+                add=[g for g, add in part if add], remove=[g for g, add in part if not add]
+            )
+
+
+def _plain(key: dict[str, Any]) -> dict[str, str]:
+    return {k: key[k] for k in ("user", "relation", "object")}
+
 
 def _shape(model: dict[str, Any]) -> str:
     """The meaning of a model, without the empty defaults the server adds."""

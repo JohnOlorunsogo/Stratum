@@ -1,0 +1,70 @@
+"""The two links between Core and the Realtime service: a check before a screen may listen, and a
+feed of what changed."""
+
+import hmac
+import json
+from typing import Annotated
+from uuid import UUID
+
+import valkey.asyncio as valkey
+from fastapi import APIRouter, Header
+from pydantic import BaseModel
+
+from core.identity.public import org_for_session
+from core.kit.api import Body
+from core.kit.config import settings
+from core.kit.db import Module, Tx
+from core.kit.errors import Problem, not_found
+from core.kit.events import Envelope, Reader
+from core.kit.runtime import Run
+from core.work.public import last_event_number
+
+router = APIRouter(prefix="/internal/realtime", include_in_schema=False)
+
+
+class ListenRequest(Body):
+    session: str
+    org_id: UUID
+    project_id: UUID
+
+
+class ListenAnswer(BaseModel):
+    user_id: UUID
+    seq: int
+
+
+@router.post("/authorize")
+async def authorize(
+    body: ListenRequest, run: Run, x_realtime_secret: Annotated[str, Header()] = ""
+) -> ListenAnswer:
+    if not hmac.compare_digest(x_realtime_secret.encode(), settings().realtime_secret.encode()):
+        raise Problem(401, "wrong_secret", "Only the Realtime service may ask")
+    org = await org_for_session(run, body.session, body.org_id)
+    if org is None:
+        raise not_found()
+    # The feed reveals internal activity, so clients cannot listen to it
+    await run.authz.require_read(org.user_id, "can_view_internal", f"project:{body.project_id}")
+    seq = await last_event_number(run, org.org_id, body.project_id)
+    if seq is None:
+        raise not_found()
+    return ListenAnswer(user_id=org.user_id, seq=seq)
+
+
+class RealtimeFeed(Reader):
+    """Publishes to one channel per project. Says what changed, never the content."""
+
+    name = "realtime.feed"
+    topics = ("identity.events", "work.events", "time.events", "collab.events", "file.events")
+    module = Module.PLATFORM
+    bus: valkey.Valkey
+
+    async def handle(self, tx: Tx, event: Envelope) -> None:
+        message = {
+            "seq": event.sequence,
+            "type": event.type,
+            "subject": event.subject,
+            "actor": str(event.actorid) if event.actorid else None,
+            "traceparent": event.traceparent,
+            **event.data,
+        }
+        await self.bus.publish(f"events:{event.orgid}:{event.partitionkey}", json.dumps(message))

@@ -15,15 +15,26 @@ from collections.abc import AsyncIterator  # noqa: E402
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncEngine  # noqa: E402
 
+from core.app import create_app  # noqa: E402
 from core.kit.config import settings  # noqa: E402
 from core.kit.db import Database, engine  # noqa: E402
+from tests.world import World  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _migrated() -> None:
     command.upgrade(Config("alembic.ini"), "head")
+    # Readers start from the beginning, so events left by earlier runs would slow every test
+    with create_engine(settings().owner_database_url).begin() as conn:
+        conn.execute(
+            text(
+                "TRUNCATE events.outbox, events.event_log, events.handled, events.held,"
+                " events.reader_position"
+            )
+        )
 
 
 @pytest.fixture(scope="session")
@@ -38,3 +49,12 @@ async def relay_engine() -> AsyncIterator[AsyncEngine]:
     e = engine(settings().relay_database_url)
     yield e
     await e.dispose()
+
+
+@pytest.fixture(scope="session")
+async def world() -> AsyncIterator[World]:
+    app = create_app()
+    async with app.router.lifespan_context(app):
+        w = World(app)
+        w.a, w.b = await w.org("Alpha"), await w.org("Beta")
+        yield w
