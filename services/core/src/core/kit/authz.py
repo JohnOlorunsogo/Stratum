@@ -1,0 +1,163 @@
+"""The one place that answers "may this person do that?".
+
+When the engine is unreachable, reads continue for up to 60 seconds from recent answers and
+changes are refused. Nothing is ever allowed that cannot be checked.
+"""
+
+import json
+import time
+from collections import OrderedDict
+from collections.abc import Iterable
+from typing import Any, NamedTuple
+from uuid import UUID
+
+import httpx
+
+from core.kit.authz_model import MODEL
+from core.kit.errors import Problem, not_found
+from core.kit.logs import log
+
+STALE_SECONDS = 60
+
+
+class Grant(NamedTuple):
+    user: str
+    relation: str
+    object: str
+
+
+class AuthzUnavailable(Problem):
+    def __init__(self) -> None:
+        super().__init__(
+            503,
+            "permissions_unavailable",
+            "Permissions cannot be checked right now. Try again shortly",
+            headers={"Retry-After": "5"},
+        )
+
+
+class Authz:
+    def __init__(self, url: str, store: str) -> None:
+        self._http = httpx.AsyncClient(
+            base_url=url,
+            timeout=httpx.Timeout(1.0, connect=0.5),
+            transport=httpx.AsyncHTTPTransport(retries=1),
+        )
+        self._store_name = store
+        self._path = ""
+        self._model = ""
+        self._recent: OrderedDict[tuple[str, str, str], tuple[float, bool]] = OrderedDict()
+
+    async def start(self) -> None:
+        """Find or create the store, and publish the model when it has changed."""
+        token, store_id = "", None
+        while store_id is None:
+            page = await self._call(
+                "GET", "/stores", params={"page_size": 100, "continuation_token": token}
+            )
+            store_id = next(
+                (s["id"] for s in page["stores"] if s["name"] == self._store_name), None
+            )
+            token = page.get("continuation_token", "")
+            if not token:
+                break
+        if store_id is None:
+            store_id = (await self._call("POST", "/stores", json={"name": self._store_name}))["id"]
+        self._path = f"/stores/{store_id}"
+        latest = (
+            await self._call("GET", f"{self._path}/authorization-models", params={"page_size": 1})
+        )["authorization_models"]
+        if latest and _shape(latest[0]) == _shape(MODEL):
+            self._model = latest[0]["id"]
+        else:
+            created = await self._call("POST", f"{self._path}/authorization-models", json=MODEL)
+            self._model = created["authorization_model_id"]
+            log.info("permission model published", extra={"model": self._model})
+
+    async def close(self) -> None:
+        await self._http.aclose()
+
+    async def _call(self, method: str, path: str, **kw: Any) -> Any:
+        response = await self._http.request(method, path, **kw)
+        if response.is_client_error:
+            log.error("permission engine refused a call", extra={"answer": response.text[:500]})
+        response.raise_for_status()
+        return response.json()
+
+    async def _ask(self, user: UUID, action: str, obj: str) -> bool:
+        answer = await self._call(
+            "POST",
+            f"{self._path}/check",
+            json={
+                "tuple_key": {"user": f"user:{user}", "relation": action, "object": obj},
+                "authorization_model_id": self._model,
+            },
+        )
+        return bool(answer.get("allowed", False))
+
+    async def allowed(self, user: UUID, action: str, obj: str, *, change: bool) -> bool:
+        key = (str(user), action, obj)
+        try:
+            answer = await self._ask(user, action, obj)
+        except httpx.HTTPError as e:
+            known = self._recent.get(key)
+            if change or known is None or time.monotonic() - known[0] > STALE_SECONDS:
+                log.error("permission check failed", extra={"action": action}, exc_info=e)
+                raise AuthzUnavailable from e
+            return known[1]
+        self._recent[key] = (time.monotonic(), answer)
+        self._recent.move_to_end(key)
+        if len(self._recent) > 50_000:
+            self._recent.popitem(last=False)
+        return answer
+
+    async def require_read(self, user: UUID, action: str, obj: str) -> None:
+        if not await self.allowed(user, action, obj, change=False):
+            raise not_found()
+
+    async def require_change(self, user: UUID, action: str, obj: str, *, visible: str) -> None:
+        """Refuse with 403 only when the person can already see the record through `visible`."""
+        if await self.allowed(user, action, obj, change=True):
+            return
+        if await self.allowed(user, visible, obj, change=False):
+            raise Problem(403, "not_allowed", "Your role does not allow this")
+        raise not_found()
+
+    async def list_objects(self, user: UUID, action: str, kind: str) -> list[UUID]:
+        try:
+            found = await self._call(
+                "POST",
+                f"{self._path}/list-objects",
+                json={
+                    "user": f"user:{user}",
+                    "relation": action,
+                    "type": kind,
+                    "authorization_model_id": self._model,
+                },
+            )
+        except httpx.HTTPError as e:
+            raise AuthzUnavailable from e
+        return [UUID(o.split(":", 1)[1]) for o in found["objects"]]
+
+    async def set_grants(self, *, add: Iterable[Grant], remove: Iterable[Grant]) -> None:
+        """Make these grants present and those absent. Safe to repeat."""
+        body: dict[str, Any] = {"authorization_model_id": self._model}
+        if adds := [g._asdict() for g in add]:
+            body["writes"] = {"tuple_keys": adds, "on_duplicate": "ignore"}
+        if removes := [g._asdict() for g in remove]:
+            body["deletes"] = {"tuple_keys": removes, "on_missing": "ignore"}
+        if adds or removes:
+            await self._call("POST", f"{self._path}/write", json=body)
+
+
+def _shape(model: dict[str, Any]) -> str:
+    """The meaning of a model, without the empty defaults the server adds."""
+
+    def clean(x: Any) -> Any:
+        if isinstance(x, dict):
+            kept = {k: clean(v) for k, v in x.items() if k != "id"}
+            return {k: v for k, v in kept.items() if v not in (None, "", [], {}) or k == "this"}
+        return [clean(v) for v in x] if isinstance(x, list) else x
+
+    types = {t["type"]: clean(t) for t in model["type_definitions"]}
+    return json.dumps(types, sort_keys=True)
