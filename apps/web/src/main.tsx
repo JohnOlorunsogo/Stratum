@@ -12,28 +12,44 @@ import {
   RouterProvider,
   redirect,
 } from "@tanstack/react-router";
-import { StrictMode, useState } from "react";
+import { lazy, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Account } from "./account.tsx";
-import { AuditLog } from "./audit.tsx";
-import { ClientPage, Clients } from "./clients.tsx";
-import { forget, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
+import { forget, loadProject, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
 import { tokenFor } from "./emailed.ts";
 import { Invitation, Recover, Start } from "./enrol.tsx";
 import { MyWork } from "./my-work.tsx";
 import { NewProject, Organizations } from "./organizations.tsx";
-import { Overview } from "./overview.tsx";
-import { People } from "./people.tsx";
-import { ProjectPage } from "./project.tsx";
-import { ProjectMembers } from "./project-members.tsx";
-import { ProjectSetup } from "./project-setup.tsx";
+import { boardQuery, ProjectPage } from "./project.tsx";
 import { Projects } from "./projects.tsx";
 import { whenSessionEnds } from "./session.ts";
-import { Settings } from "./settings.tsx";
 import { Gate, Inside } from "./shell.tsx";
 import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
-import { Teams } from "./teams.tsx";
-import { Trash } from "./trash.tsx";
+
+// Screens that are opened now and then come when they are, so the first one opens sooner
+const AuditLog = lazy(() => import("./audit.tsx").then((m) => ({ default: m.AuditLog })));
+const Clients = lazy(() => import("./clients.tsx").then((m) => ({ default: m.Clients })));
+const ClientPage = lazy(() => import("./clients.tsx").then((m) => ({ default: m.ClientPage })));
+const Overview = lazy(() => import("./overview.tsx").then((m) => ({ default: m.Overview })));
+const People = lazy(() => import("./people.tsx").then((m) => ({ default: m.People })));
+const ProjectMembers = lazy(() =>
+  import("./project-members.tsx").then((m) => ({ default: m.ProjectMembers })),
+);
+const ProjectSetup = lazy(() =>
+  import("./project-setup.tsx").then((m) => ({ default: m.ProjectSetup })),
+);
+const Settings = lazy(() => import("./settings.tsx").then((m) => ({ default: m.Settings })));
+const Teams = lazy(() => import("./teams.tsx").then((m) => ({ default: m.Teams })));
+const Trash = lazy(() => import("./trash.tsx").then((m) => ({ default: m.Trash })));
+
+/** A new version replaces those files. A page opened before then has to start again to find them,
+ * but not over and over when the server is simply gone. */
+addEventListener("vite:preloadError", () => {
+  const last = Number(sessionStorage.getItem("restarted") ?? 0);
+  if (Date.now() - last < 60_000) return;
+  sessionStorage.setItem("restarted", String(Date.now()));
+  location.reload();
+});
 
 const root = createRootRoute({ component: Outlet });
 
@@ -132,8 +148,17 @@ const orgHome = createRoute({
 const projectRoute = createRoute({
   getParentRoute: () => org,
   path: "/p/$project",
-  validateSearch: (s: Record<string, unknown>): { task?: string } =>
-    typeof s.task === "string" ? { task: s.task } : {},
+  validateSearch: (s: Record<string, unknown>): { task?: string; show?: "board" } => ({
+    ...text(s, "task"),
+    ...(s.show === "board" ? { show: "board" } : {}),
+  }),
+  loaderDeps: ({ search }) => ({ show: search.show }),
+  loader: ({ params, context, deps }) => {
+    if (context.here.need) return;
+    // Not waited for: the page shows each part as it comes
+    loadProject(params.org, params.project);
+    if (deps.show === "board") void queries.prefetchQuery(boardQuery);
+  },
   component: function Route() {
     const { org, project } = projectRoute.useParams();
     // A new project is a new page: nothing half typed carries over

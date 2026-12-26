@@ -1,6 +1,17 @@
 /** TSK-1, 2, 3 and 10: what a task holds, who helps, its subtasks and its history. */
 import { expect, type Page, test } from "@playwright/test";
-import { ADA, addTask, BEN, choose, createProject, open, pick, row, unique } from "./people.ts";
+import {
+  ADA,
+  addTask,
+  BEN,
+  choose,
+  createProject,
+  open,
+  pick,
+  reach,
+  row,
+  unique,
+} from "./people.ts";
 
 const editor = (page: Page) => page.getByRole("textbox", { name: "Description" });
 const panel = (page: Page) => page.getByRole("complementary").filter({ hasText: "History" });
@@ -10,6 +21,7 @@ test("a description is written, linked and read by others", async ({ browser }) 
   const title = unique("Described");
   await addTask(ada, title);
   await row(ada, title).click();
+  await reach(ben, title);
   await row(ben, title).click();
   await ada.getByRole("button", { name: "Add description" }).click();
   await ada.getByRole("button", { name: "Heading", exact: true }).click();
@@ -51,6 +63,7 @@ test("two people writing one description: the second chooses", async ({ browser 
   const title = unique("Rewritten");
   await addTask(one, title);
   for (const page of [one, two]) {
+    await reach(page, title);
     await row(page, title).click();
     await page.getByRole("button", { name: "Add description" }).click();
     await editor(page).fill(page === one ? "Version one" : "Version two");

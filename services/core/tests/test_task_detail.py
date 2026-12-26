@@ -3,9 +3,12 @@
 import asyncio
 import json
 from typing import Any
+from uuid import uuid7
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncEngine
 
+from core.kit.events import Relay
 from core.work.rich_text import clean
 from tests.test_work import change, new_task
 from tests.world import Org, Person, World
@@ -322,3 +325,91 @@ async def test_two_moves_at_once_make_no_circle(world: World) -> None:
             change(org, org.owner, b, 1, parent_id=a["id"]),
         )
         assert sorted(r.status_code for r in replies) == [200, 422]
+
+
+async def place(
+    org: Org, who: Person, task: dict[str, Any], side: str, by: Any, **more: Any
+) -> Any:
+    now = (await org.owner.http.get(f"{org.path}/tasks/{task['id']}")).json()
+    return await who.http.patch(
+        f"{org.path}/tasks/{task['id']}",
+        json={"place": {"side": side, "task_id": by["id"]}} | more,
+        headers={"If-Match": f'"{now["version"]}"'},
+    )
+
+
+async def order(org: Org) -> list[str]:
+    r = await org.owner.http.get(f"{org.path}/tasks", params={"project_id": org.project["id"]})
+    return [t["title"] for t in r.json()["items"]]
+
+
+async def test_a_card_goes_where_it_is_put(world: World) -> None:
+    org = await world.org("Order")
+    a = org.task
+    b, c, d = [await new_task(org, title=t) for t in "bcd"]
+    owner = org.owner
+    assert (await place(org, owner, d, "after", a)).status_code == 200
+    assert await order(org) == ["First", "d", "b", "c"]
+    assert (await place(org, owner, c, "before", a)).status_code == 200
+    assert await order(org) == ["c", "First", "d", "b"]
+    # To another column and a place in it, in one change
+    done = next(s["id"] for s in org.project["statuses"] if s["category"] == "done")
+    r = await place(org, owner, c, "after", b, status_id=done)
+    assert (r.json()["status_id"], r.json()["completed_at"] is not None) == (done, True)
+    assert await order(org) == ["First", "d", "b", "c"]
+    # Many times into the same gap
+    for card in (b, c, b, c, d, b):
+        assert (await place(org, owner, card, "after", a)).status_code == 200
+    assert await order(org) == ["First", "b", "d", "c"]
+
+
+async def test_two_cards_put_in_one_place_at_once(world: World) -> None:
+    org = await world.org("Same gap")
+    cards = [await new_task(org, title=str(i)) for i in range(6)]
+    first, *others = cards
+    done = await asyncio.gather(*(place(org, org.owner, c, "after", first) for c in others))
+    assert {r.status_code for r in done} == {200}
+    assert len({r.json()["rank"] for r in done}) == len(others)
+    assert (await order(org))[:2] == ["First", "0"]
+
+
+async def test_where_a_card_cannot_go(world: World) -> None:
+    org = await world.org("Bad places")
+    helper = await world.join(org, project_role="contributor")
+    a, b = await new_task(org), await new_task(org, owner_id=str(helper.id))
+    for by in (a, world.b.task, {"id": str(uuid7())}):
+        r = await place(org, org.owner, a, "after", by)
+        assert (r.status_code, r.json()["code"]) == (422, "unknown_neighbour")
+    assert (await org.owner.http.delete(f"{org.path}/tasks/{org.task['id']}")).status_code == 204
+    r = await place(org, org.owner, a, "after", org.task)
+    assert r.json()["code"] == "unknown_neighbour"
+    # Their own card, but not someone else's
+    assert (await place(org, helper, b, "before", a)).status_code == 200
+    assert (await place(org, helper, a, "before", b)).status_code == 403
+    r = await org.owner.http.patch(
+        f"{org.path}/tasks/{a['id']}", json={"place": None}, headers={"If-Match": '"1"'}
+    )
+    assert r.status_code == 422
+
+
+async def test_the_list_says_which_change_it_is_up_to_date_with(
+    world: World, relay_engine: AsyncEngine
+) -> None:
+    org = await world.org("Counted")
+    params = {"project_id": org.project["id"]}
+
+    async def seq() -> int:
+        return (await org.owner.http.get(f"{org.path}/tasks", params=params)).json()["seq"]
+
+    async def settle() -> None:
+        while await Relay(relay_engine).run_once():
+            pass
+
+    await settle()
+    before = await seq()
+    task = await new_task(org)
+    await settle()
+    assert await seq() == before + 1
+    await change(org, org.owner, task, 1, title="Again")
+    await settle()
+    assert await seq() == before + 2

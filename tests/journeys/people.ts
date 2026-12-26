@@ -43,7 +43,10 @@ export async function visitor(browser: Browser, options: Options = {}): Promise<
 export const kept = (email: string) => `.sessions/${email}.json`;
 
 export async function open(browser: Browser, email: string, options: Options = {}): Promise<Page> {
-  const page = await visitor(browser, { ...options, storageState: kept(email) });
+  // Journeys beside this one add tasks here too, and only rows near the visible part are drawn. In
+  // a tall window that is all of them
+  const viewport = { width: 1280, height: 3000 };
+  const page = await visitor(browser, { viewport, ...options, storageState: kept(email) });
   // By its address, because other journeys add projects and clients around it
   const { organizations } = await (await page.request.get("/v1/me")).json();
   const org = organizations.find((o: { name: string }) => o.name === "Northwind Studio").id;
@@ -173,7 +176,16 @@ export const unique = (words: string) => `${words} ${crypto.randomUUID().slice(0
 export async function addTask(page: Page, title: string): Promise<void> {
   await page.getByLabel("New task title").fill(title);
   await page.getByRole("button", { name: "Add task" }).click();
-  await expect(row(page, title)).toBeVisible();
+  await reach(page, title);
+}
+
+/** Scroll to a task near the end of the list, where new ones go. Only rows near the visible part
+ * are drawn. */
+export async function reach(page: Page, title: string): Promise<void> {
+  await expect(async () => {
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await expect(row(page, title)).toBeVisible({ timeout: 200 });
+  }).toPass({ timeout: 5_000 });
 }
 
 export const pick = async (page: Page, field: string | RegExp, option: string) => {

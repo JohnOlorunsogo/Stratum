@@ -1,15 +1,15 @@
 from datetime import date, datetime
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 from pydantic import Field, model_validator
 
 from core.identity.public import InOrg, OrgContext
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
-from core.work import history, members, tasks, trash
+from core.work import history, members, projects, tasks, trash
 from core.work.base import Repeatable, Stale, Version, work
 from core.work.history import Change
 from core.work.rich_text import RichText
@@ -34,6 +34,16 @@ class NewTask(Body):
     label_ids: list[UUID] = Field(default=[], max_length=50)
 
 
+class Beside(Body):
+    """Puts a task right before or right after another one of its project."""
+
+    side: Literal["before", "after"]
+    task_id: UUID
+
+
+type Place = Beside | None
+
+
 class TaskChange(Body):
     """Send only the fields to change. A null clears an optional field."""
 
@@ -48,9 +58,12 @@ class TaskChange(Body):
     parent_id: UUID | None = None
     contributor_ids: list[UUID] = Field(default=[], max_length=50)
     label_ids: list[UUID] = Field(default=[], max_length=50)
+    place: Place = Field(default=None, description="Next to which task it should stand")
 
     @model_validator(mode="after")
     def _required_stay_set(self) -> Self:
+        if "place" in self.model_fields_set and self.place is None:
+            raise ValueError("place cannot be empty")
         for f in ("title", "status_id", "priority"):
             if f in self.model_fields_set and getattr(self, f) is None:
                 raise ValueError(f"{f} cannot be empty")
@@ -102,20 +115,32 @@ async def create_task(
     return task
 
 
+class TaskPage(Page[Task]):
+    """`seq` numbers the last change that is certainly in here. Realtime counts the same way, so a
+    screen knows whether it missed any."""
+
+    seq: int
+
+
 @router.get("/tasks", operation_id="listTasks")
 async def list_tasks(
-    project_id: UUID, org: InOrg, run: Run, limit: Limit = 50, cursor: str | None = None
-) -> Page[Task]:
+    project_id: UUID, org: InOrg, run: Run,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 50, cursor: str | None = None,
+) -> TaskPage:  # fmt: skip
     after = decode_cursor(cursor, (str, UUID)) if cursor else None
     await run.authz.require_read(org.user_id, "can_view_internal", f"project:{project_id}")
     async with work(run, org) as tx:
+        # Before the tasks: a change in between then counts as missed, not as seen
+        seq = await projects.last_event_number(tx, project_id)
         found = await tasks.in_project(
             tx, project_id, after=(after[0], after[1]) if after else None, limit=limit + 1
         )
     items = found[:limit]
     more = len(found) > limit
-    return Page(
-        items=items, next_cursor=encode_cursor(items[-1].rank, items[-1].id) if more else None
+    return TaskPage(
+        items=items,
+        next_cursor=encode_cursor(items[-1].rank, items[-1].id) if more else None,
+        seq=seq,
     )
 
 
@@ -152,14 +177,15 @@ async def change_task(
         task = await tasks.get(tx, task_id)
     if task is None:
         raise not_found()
-    values = body.model_dump(exclude_unset=True)
+    values = body.model_dump(exclude_unset=True, exclude={"place"})
+    beside = (body.place.side, body.place.task_id) if body.place else None
     rights = await rights_in(run, org, task.project_id)
     if not tasks.may_change(rights, org.user_id, task, values):
         raise Problem(403, "not_allowed", "Your role does not allow this")
     staff = await members.staff_of(run, org.org_id, task.project_id)
     try:
         async with work(run, org) as tx:
-            new = await tasks.change(tx, task, version, values, staff)
+            new = await tasks.change(tx, task, version, values, staff, beside)
     except Stale as e:
         raise conflict(e.current, e.version) from e
     response.headers["ETag"] = etag(new.version)

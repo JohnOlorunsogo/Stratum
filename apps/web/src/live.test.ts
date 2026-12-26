@@ -27,7 +27,10 @@ class FakeSocket {
   }
 }
 
-const handlers = () => ({ onChange: vi.fn<(c: Change) => void>(), onReload: vi.fn<() => void>() });
+const handlers = () => ({
+  onChange: vi.fn<(c: Change) => void>(),
+  onReload: vi.fn<(upTo?: number) => void>(),
+});
 const make = (refresh = async () => true) =>
   new Live(() => new FakeSocket() as unknown as WebSocket, refresh);
 const latest = () => FakeSocket.all.at(-1) as FakeSocket;
@@ -49,6 +52,16 @@ test("passes on changes in order and ignores repeats", () => {
   for (const seq of [5, 5, 4, 6]) latest().get(change(seq));
   expect(h.onChange.mock.calls.map(([c]) => c.seq)).toEqual([5, 6]);
   expect(h.onReload).toHaveBeenCalledTimes(1);
+});
+
+test("says how far it got, so only what is behind loads again", () => {
+  const h = handlers();
+  make().listen("o", "p", h);
+  latest().open();
+  latest().get({ op: "listening", project: "p", seq: 4 });
+  latest().get(change(7));
+  latest().get({ op: "reload" });
+  expect(h.onReload.mock.calls).toEqual([[4], [7], []]);
 });
 
 test("changes to someone's own work have no common count", () => {

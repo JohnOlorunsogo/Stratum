@@ -1594,6 +1594,22 @@ export interface components {
             target_name?: string | null;
         };
         /**
+         * Beside
+         * @description Puts a task right before or right after another one of its project.
+         */
+        Beside: {
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "before" | "after";
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+        };
+        /**
          * Change
          * @description One field of one change. Entries saved together share the same moment and person.
          */
@@ -2309,13 +2325,6 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
-        /** Page[Task] */
-        Page_Task_: {
-            /** Items */
-            items: components["schemas"]["Task"][];
-            /** Next Cursor */
-            next_cursor: string | null;
-        };
         /** Page[Trashed] */
         Page_Trashed_: {
             /** Items */
@@ -2356,6 +2365,7 @@ export interface components {
              */
             user_id: string;
         };
+        Place: components["schemas"]["Beside"] | null;
         /** Project */
         Project: {
             /** Archived At */
@@ -2722,6 +2732,8 @@ export interface components {
             owner_id?: string | null;
             /** Parent Id */
             parent_id?: string | null;
+            /** @description Next to which task it should stand */
+            place?: components["schemas"]["Place"];
             /** Priority */
             priority?: number | null;
             /** Start On */
@@ -2787,6 +2799,19 @@ export interface components {
             title: string;
             /** Version */
             version: number;
+        };
+        /**
+         * TaskPage
+         * @description `seq` numbers the last change that is certainly in here. Realtime counts the same way, so a
+         *     screen knows whether it missed any.
+         */
+        TaskPage: {
+            /** Items */
+            items: components["schemas"]["Task"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Seq */
+            seq: number;
         };
         /** Team */
         Team: {
@@ -2999,6 +3024,7 @@ export type AppCode = components['schemas']['AppCode'];
 export type AppSetup = components['schemas']['AppSetup'];
 export type AuditFilter = components['schemas']['AuditFilter'];
 export type AuditRecord = components['schemas']['AuditRecord'];
+export type Beside = components['schemas']['Beside'];
 export type Change = components['schemas']['Change'];
 export type Client = components['schemas']['Client'];
 export type ClientChange = components['schemas']['ClientChange'];
@@ -3057,12 +3083,12 @@ export type PageChange = components['schemas']['Page_Change_'];
 export type PageClient = components['schemas']['Page_Client_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageProject = components['schemas']['Page_Project_'];
-export type PageTask = components['schemas']['Page_Task_'];
 export type PageTrashed = components['schemas']['Page_Trashed_'];
 export type PageUpdate = components['schemas']['Page_Update_'];
 export type PageWorkItem = components['schemas']['Page_WorkItem_'];
 export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
+export type Place = components['schemas']['Place'];
 export type Project = components['schemas']['Project'];
 export type ProjectChange = components['schemas']['ProjectChange'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
@@ -3081,6 +3107,7 @@ export type StatusOrder = components['schemas']['StatusOrder'];
 export type Task = components['schemas']['Task'];
 export type TaskChange = components['schemas']['TaskChange'];
 export type TaskDetail = components['schemas']['TaskDetail'];
+export type TaskPage = components['schemas']['TaskPage'];
 export type Team = components['schemas']['Team'];
 export type TeamBody = components['schemas']['TeamBody'];
 export type TeamChange = components['schemas']['TeamChange'];
@@ -6012,7 +6039,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_Task_"];
+                    "application/json": components["schemas"]["TaskPage"];
                 };
             };
             /** @description Validation Error */

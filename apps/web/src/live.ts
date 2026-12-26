@@ -13,7 +13,8 @@ export { MINE };
 
 export interface ProjectHandlers {
   onChange: (change: Change) => void;
-  onReload: () => void;
+  /** Load again. With a number, only what does not have that change yet. */
+  onReload: (upTo?: number) => void;
 }
 
 interface Project {
@@ -105,7 +106,8 @@ export class Live {
       item.last = message.seq;
       this.#set("live");
       // Whatever happened before this moment was not announced to us
-      for (const h of item.handlers) h.onReload();
+      const upTo = message.project === MINE ? undefined : message.seq;
+      for (const h of item.handlers) h.onReload(upTo);
     } else if (message.op === "refused") {
       item.last = null;
       for (const h of item.handlers) h.onReload();
@@ -114,7 +116,7 @@ export class Live {
     } else if (item.last !== null && message.seq > item.last) {
       const missed = message.seq !== item.last + 1;
       item.last = message.seq;
-      for (const h of item.handlers) missed ? h.onReload() : h.onChange(message);
+      for (const h of item.handlers) missed ? h.onReload(message.seq) : h.onChange(message);
     }
   }
 

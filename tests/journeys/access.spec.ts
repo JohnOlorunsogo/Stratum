@@ -40,6 +40,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     const title = unique("Checked");
     await addTask(page, title);
     await noProblems(page, "task list");
+    await page.getByRole("link", { name: "Board", exact: true }).click();
+    await expect(page.getByRole("grid", { name: "Backlog" })).toBeVisible();
+    await noProblems(page, "board");
+    await page.getByRole("link", { name: "List", exact: true }).click();
     await row(page, title).click();
     await expect(titleField(page)).toBeVisible();
     await noProblems(page, "task panel");
@@ -178,7 +182,10 @@ test("the whole slice works with only a keyboard", async ({ browser }) => {
   await page.keyboard.press("Enter");
   await expect(row(page, title)).toBeVisible();
   await expect(page.getByLabel("New task title")).toBeFocused();
-  // Into the table, to the last row, and open it
+  // Past the two ways to see tasks, into the table, to the last row, and open it
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "List", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("End");
   // Tests running beside this one add tasks to the same project, so ours may not be last
@@ -205,6 +212,22 @@ test("the whole slice works with only a keyboard", async ({ browser }) => {
   await expect(row(page, title)).toContainText("Done");
 });
 
+test("a long list stays where it is while a task is open", async ({ browser }) => {
+  const page = await open(browser, ADA, { viewport: { width: 1280, height: 480 } });
+  const title = unique("Checked");
+  for (let i = 0; i < 6; i++) await addTask(page, unique("Checked"));
+  await addTask(page, title);
+  const at = () => page.evaluate(() => scrollY);
+  const before = await at();
+  expect(before).toBeGreaterThan(100);
+  await row(page, title).click();
+  await expect(titleField(page)).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(titleField(page)).toBeHidden();
+  await expect(row(page, title)).toBeFocused();
+  expect(Math.abs((await at()) - before)).toBeLessThan(60);
+});
+
 test("nothing is cut off on a phone", async ({ browser }) => {
   const page = await open(browser, ADA, { viewport: { width: 320, height: 640 }, hasTouch: true });
   const title = unique("On a phone, a title long enough to wrap on to the next line");
@@ -219,6 +242,9 @@ test("nothing is cut off on a phone", async ({ browser }) => {
   expect(await overflow()).toBe(0);
   await page.getByRole("button", { name: "Close" }).tap();
   await expect(row(page, title)).toBeVisible();
+  await page.getByRole("link", { name: "Board", exact: true }).tap();
+  await expect(page.getByRole("grid", { name: "Backlog" })).toBeVisible();
+  expect(await overflow(), "board").toBe(0);
   for (const link of ["New project", "People", "Settings", "Audit log", "Ada Lindqvist"]) {
     await page.getByRole("link", { name: link, exact: true }).tap();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

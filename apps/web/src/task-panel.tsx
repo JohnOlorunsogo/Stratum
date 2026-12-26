@@ -27,6 +27,7 @@ import { type FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } 
 import { useAction } from "./action.ts";
 import { api, Clash, changeTask, createTask, dropTask, taskQuery } from "./data.ts";
 import { readDuration, sayDuration } from "./duration.ts";
+import { mayChange } from "./may.ts";
 import { Problem, Sure } from "./parts.tsx";
 import { TaskHistory } from "./task-history.tsx";
 import { FIELDS, inWords, type Names, PRIORITY } from "./task-words.tsx";
@@ -84,10 +85,7 @@ export function TaskPanel(props: Props) {
   }, [task.title]);
 
   const leads = view.actions.includes("can_edit_any_task");
-  const mayEdit =
-    leads ||
-    (view.actions.includes("can_edit_own_task") &&
-      (task.owner_id === me || task.contributor_ids.includes(me)));
+  const mayEdit = mayChange(view, task, me);
   const mayDelete =
     view.actions.includes("can_trash_any_task") ||
     (view.actions.includes("can_trash_own_task") && task.created_by === me);
@@ -335,7 +333,7 @@ function withFormer(people: Person[], ids: string[], nameOf: Props["nameOf"]): C
 }
 
 /** Both versions of each field that two people changed. */
-function Difference(props: { from: Task; current: Task; change: TaskChange; names: Names }) {
+export function Difference(props: { from: Task; current: Task; change: TaskChange; names: Names }) {
   const { from, current, change, names } = props;
   const theirs = current as unknown as Record<string, unknown>;
   const before = from as unknown as Record<string, unknown>;

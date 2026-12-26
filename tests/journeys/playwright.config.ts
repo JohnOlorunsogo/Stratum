@@ -17,14 +17,15 @@ export default defineConfig({
     {
       name: "journeys",
       testMatch: "*.spec.ts",
-      testIgnore: "speed.spec.ts",
+      testIgnore: ["speed.spec.ts", "size.spec.ts"],
       dependencies: ["setup"],
       use: devices["Desktop Chrome"],
     },
     // Runs alone, after the rest, so it times the product and not a crowded machine
     {
       name: "speed",
-      testMatch: "speed.spec.ts",
+      workers: 1,
+      testMatch: ["speed.spec.ts", "size.spec.ts"],
       dependencies: ["journeys"],
       use: devices["Desktop Chrome"],
     },

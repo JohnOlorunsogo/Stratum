@@ -3,7 +3,7 @@
 import json
 from collections.abc import Collection, Mapping
 from datetime import date, datetime
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
-from core.kit.rank import after_last
+from core.kit.rank import after_last, between
 from core.work import history, labels, tell
 from core.work.base import Stale, archived, columns, hold, org_of, read
 from core.work.happenings import TASK_CHANGED, TASK_CREATED
@@ -242,9 +242,34 @@ EDITABLE = (
 )  # fmt: skip
 
 
+type Beside = tuple[Literal["before", "after"], UUID]
+
+
+async def _rank_beside(tx: Tx, task: Task, beside: Beside) -> str:
+    """Hold the project first: two cards put in one gap at once would get the same rank."""
+    side, neighbour = beside
+    ids = {"org": org_of(tx), "p": task.project_id, "me": task.id}
+    here: str | None = await tx.value(
+        "SELECT rank FROM work.task WHERE org_id = :org AND project_id = :p AND id = :id"
+        " AND id <> :me AND deleted_at IS NULL",
+        **ids, id=neighbour,
+    )  # fmt: skip
+    if here is None:
+        raise Problem(422, "unknown_neighbour", "The task to put it next to is gone")
+    way, order = (">", "") if side == "after" else ("<", " DESC")
+    # Trashed ones count too: they come back to where they were
+    next_to: str | None = await tx.value(
+        "SELECT rank FROM work.task WHERE org_id = :org AND project_id = :p AND id <> :me"  # noqa: S608
+        f' AND rank {way} CAST(:here AS text) COLLATE "C" ORDER BY rank{order} LIMIT 1',
+        **ids, here=here,
+    )  # fmt: skip
+    return between(here, next_to) if side == "after" else between(next_to, here)
+
+
 async def change(
-    tx: Tx, task: TaskDetail, version: int, values: dict[str, Any], staff: Collection[UUID]
-) -> TaskDetail:
+    tx: Tx, task: TaskDetail, version: int, values: dict[str, Any], staff: Collection[UUID],
+    beside: Beside | None = None,
+) -> TaskDetail:  # fmt: skip
     """Raises Stale when someone else changed the task first."""
     if task.version != version:
         raise Stale(task, task.version)
@@ -257,10 +282,14 @@ async def change(
         links["label_ids"] = sorted(set(values["label_ids"]))
     links = {f: ids for f, ids in links.items() if ids != getattr(task, f)}
     fields = [f for f in EDITABLE if f in values and values[f] != getattr(task, f)]
-    if not fields and not links:
+    if not fields and not links and not beside:
         return task
 
-    await hold(tx, project_id, "NO KEY UPDATE" if "parent_id" in fields else "KEY SHARE")
+    ordering = beside or "parent_id" in fields
+    await hold(tx, project_id, "NO KEY UPDATE" if ordering else "KEY SHARE")
+    if beside:
+        values = values | {"rank": await _rank_beside(tx, task, beside)}
+        fields.append("rank")
     # Only who is new must be on the project: others may have left it since
     _check_people(
         owner_id if "owner_id" in fields else None, set(helpers) - set(task.contributor_ids), staff

@@ -563,3 +563,98 @@ textarea.input {
     transition-property: opacity, background-color !important;
   }
 }
+
+/* --- board --- */
+.board {
+  /* Holds the text that only screen readers see, or it would widen the page */
+  position: relative;
+  display: flex;
+  gap: 20px;
+  min-height: 0;
+  overflow-x: auto;
+}
+.board-column {
+  display: flex;
+  flex: 1 0 256px;
+  flex-direction: column;
+  max-width: 360px;
+  min-height: 0;
+}
+.board-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 6px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.board-head h2 {
+  font-size: var(--size-body);
+  font-weight: 650;
+}
+.board-count {
+  color: var(--graphite-3);
+  font-variant-numeric: tabular-nums;
+}
+.board-cards {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+  outline: none;
+}
+.board-cards[data-drop-target] {
+  background: var(--blueprint-wash);
+}
+.board-cards[data-focus-visible] {
+  outline: 2px solid var(--blueprint);
+  outline-offset: -2px;
+}
+.board-cards > .quiet,
+.board-cards[data-empty] .quiet {
+  padding: 16px 4px;
+}
+.card {
+  position: relative;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--lifted);
+  cursor: pointer;
+}
+.card[data-hovered] {
+  border-color: var(--rule-control);
+}
+.card[data-focus-visible] {
+  outline-offset: -1px;
+}
+.card[data-dragging] {
+  opacity: 0.45;
+}
+.card-grip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--graphite-3);
+  cursor: grab;
+}
+.card-grip[data-focus-visible] {
+  outline-offset: -4px;
+}
+.drop-line {
+  height: 2px;
+}
+.drop-line[data-drop-target] {
+  background: var(--blueprint);
+}
+@media (pointer: coarse) {
+  .card-grip {
+    width: 44px;
+    height: 44px;
+  }
+}

@@ -5,8 +5,9 @@ import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-qu
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { meQuery, myWorkQuery, needsOwnerQuery, projectsQuery, useLiveWork } from "./data.ts";
+import { day, today } from "./day.ts";
 import { type Horizon, horizon } from "./horizon.ts";
-import { day, LiveNote, Loading, today } from "./project.tsx";
+import { LiveNote, Loading } from "./project.tsx";
 import { PRIORITY } from "./task-words.tsx";
 
 const HORIZONS: [Horizon, string][] = [

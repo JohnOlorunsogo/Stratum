@@ -22,6 +22,7 @@ import {
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { tokenUsed } from "./emailed.ts";
 import { type Change, live, MINE } from "./live.ts";
+import { keepSame, place, rankBeside, same } from "./order.ts";
 import { refresh } from "./session.ts";
 
 export type ProjectStatus = Project["status"];
@@ -235,20 +236,31 @@ export const deletedProjectsQuery = (org_id: string) =>
     ...SLOW,
   });
 
+/** The last change that is certainly in the tasks loaded for each project. */
+const taskSeq = new Map<string, number>();
+
 export const tasksQuery = (org_id: string, project_id: string) =>
   queryOptions({
     queryKey: ["tasks", org_id, project_id],
-    queryFn: () =>
-      everything<Task>((cursor) =>
-        data(
+    queryFn: async () => {
+      let seq: number | null = null;
+      const tasks = await everything<Task>(async (cursor) => {
+        const page = await data(
           api.GET("/v1/orgs/{org_id}/tasks", {
             params: {
               path: { org_id },
-              query: { project_id, limit: 200, ...(cursor ? { cursor } : {}) },
+              query: { project_id, limit: 1000, ...(cursor ? { cursor } : {}) },
             },
           }),
-        ),
-      ),
+        );
+        // Changes after the first page can be missing from it
+        seq ??= page.seq;
+        return page;
+      });
+      taskSeq.set(project_id, seq ?? 0);
+      return tasks;
+    },
+    structuralSharing: (before, now) => keepSame(before as Task[] | undefined, now as Task[]),
   });
 
 export const taskQuery = (org_id: string, task_id: string) =>
@@ -257,17 +269,6 @@ export const taskQuery = (org_id: string, task_id: string) =>
     queryFn: () =>
       data(api.GET("/v1/orgs/{org_id}/tasks/{task_id}", { params: { path: { org_id, task_id } } })),
   });
-
-/** Put a task into the loaded list, unless the list already has it newer. The same version still
- * counts: a parent's progress changes without the parent itself changing. */
-export function place(tasks: Task[] | undefined, task: Task): Task[] | undefined {
-  if (!tasks) return tasks;
-  const known = tasks.find((t) => t.id === task.id);
-  if (known && (known.version > task.version || same(known, task))) return tasks;
-  const byRank = (a: Task, b: Task) =>
-    a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.id < b.id ? -1 : 1;
-  return [...tasks.filter((t) => t.id !== task.id), task].sort(byRank);
-}
 
 export function saveTask(org: string, task: TaskDetail): void {
   const { description: _, ...row } = task;
@@ -334,8 +335,6 @@ export class Clash<T> extends Error {
   }
 }
 
-const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
-
 /** Save one change. `base` is the record as it was when the person began editing.
  * If someone else changed a different field meanwhile, both changes stand. If they changed the
  * same one, the person decides. */
@@ -377,6 +376,42 @@ export async function changeTask(org_id: string, base: Task, body: TaskChange): 
   return task;
 }
 
+/** Put a task in a status, next to another task, or both. The screen shows it there at once and
+ * takes it back if the server says no. */
+export async function moveTask(
+  org: string,
+  task: Task,
+  status_id: string,
+  beside: TaskChange["place"],
+): Promise<void> {
+  const change = {
+    ...(status_id === task.status_id ? {} : { status_id }),
+    ...(beside ? { place: beside } : {}),
+  };
+  if (Object.keys(change).length === 0) return;
+  const { queryKey } = tasksQuery(org, task.project_id);
+  const rank = rankBeside(queries.getQueryData(queryKey) ?? [], task, beside);
+  const shown = { ...task, status_id, rank };
+  queries.setQueryData(queryKey, (tasks) => place(tasks, shown));
+  try {
+    await changeTask(org, task, change);
+  } catch (e) {
+    queries.setQueryData(queryKey, (tasks) =>
+      tasks?.some((t) => same(t, shown)) ? place(tasks, task) : tasks,
+    );
+    throw e;
+  }
+  if (status_id !== task.status_id) recount(org, task.project_id, [task.parent_id]);
+}
+
+/** Everything a project's screen needs, asked for at once. */
+export function loadProject(org: string, project: string): void {
+  void queries.prefetchQuery(tasksQuery(org, project));
+  void queries.prefetchQuery(projectQuery(org, project));
+  void queries.prefetchQuery(projectPeopleQuery(org, project));
+  void queries.prefetchQuery(membersQuery(org));
+}
+
 export interface Revised {
   by: string | null;
   at: number;
@@ -389,8 +424,19 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
   useEffect(() => {
     setRevised(new Map());
     const timers = new Set<ReturnType<typeof setTimeout>>();
-    const reload = () => {
-      void client.invalidateQueries({ queryKey: ["tasks", org, project] });
+    const list = tasksQuery(org, project);
+    /** Load the tasks again, unless they have this change already. */
+    const catchUp = async (upTo?: number) => {
+      if (upTo !== undefined) {
+        // What is on its way may well have it
+        if (client.getQueryState(list.queryKey)?.fetchStatus === "fetching")
+          await client.fetchQuery(list).catch(() => {});
+        if ((taskSeq.get(project) ?? -1) >= upTo) return;
+      }
+      await client.invalidateQueries({ queryKey: list.queryKey });
+    };
+    const reload = (upTo?: number) => {
+      void catchUp(upTo);
       void client.invalidateQueries({ queryKey: ["project", org, project] });
       void client.invalidateQueries({ queryKey: ["task", org] });
     };
@@ -410,15 +456,15 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     };
     const onChange = async (change: Change) => {
       if (!change.type.startsWith("work.task.")) return reload();
+      // Still loading, so there is no list yet to put the task in
+      if (!client.getQueryData(list.queryKey)) return catchUp(change.seq);
       if (change.type === "work.task.trashed") {
         void client.invalidateQueries({ queryKey: ["project", org, project, "trash"] });
         return dropTask(org, project, change.subject);
       }
       // Together with the new values, so the screen is drawn once
       const show = () => change.actor !== me && mark(change);
-      const known = client
-        .getQueryData(tasksQuery(org, project).queryKey)
-        ?.find((t) => t.id === change.subject);
+      const known = client.getQueryData(list.queryKey)?.find((t) => t.id === change.subject);
       if (known && known.version >= change.version) return show();
       try {
         const task = await data(

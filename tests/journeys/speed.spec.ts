@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { ADA, addTask, addToProject, BEN, open, pick, row, together, unique } from "./people.ts";
+import { addTask, addToProject, pick, row, together, unique } from "./people.ts";
 
 test("a task created in one browser appears in another within a second", async ({ browser }) => {
-  const [ada, ben] = await Promise.all([open(browser, ADA), open(browser, BEN)]);
+  const { owner: ada, member: ben } = await together(browser);
   const times: number[] = [];
   for (let i = 0; i < 10; i++) {
     const title = unique("Shared");
@@ -12,7 +12,7 @@ test("a task created in one browser appears in another within a second", async (
     await ada.getByRole("button", { name: "Add task" }).click();
     await seen;
     times.push(performance.now() - start);
-    await expect(row(ben, title).getByText("Ada Lindqvist").first()).toBeVisible();
+    await expect(row(ben, title).getByText("Owner Person").first()).toBeVisible();
   }
   times.sort((a, b) => a - b);
   test

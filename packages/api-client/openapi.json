@@ -231,6 +231,31 @@
         "title": "AuditRecord",
         "type": "object"
       },
+      "Beside": {
+        "additionalProperties": false,
+        "description": "Puts a task right before or right after another one of its project.",
+        "properties": {
+          "side": {
+            "enum": [
+              "before",
+              "after"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "side",
+          "task_id"
+        ],
+        "title": "Beside",
+        "type": "object"
+      },
       "Change": {
         "description": "One field of one change. Entries saved together share the same moment and person.",
         "properties": {
@@ -2065,34 +2090,6 @@
         "title": "Page[Project]",
         "type": "object"
       },
-      "Page_Task_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Task"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "title": "Page[Task]",
-        "type": "object"
-      },
       "Page_Trashed_": {
         "properties": {
           "items": {
@@ -2214,6 +2211,16 @@
         ],
         "title": "Person",
         "type": "object"
+      },
+      "Place": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Beside"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "Project": {
         "properties": {
@@ -3297,6 +3304,10 @@
             ],
             "title": "Parent Id"
           },
+          "place": {
+            "$ref": "#/components/schemas/Place",
+            "description": "Next to which task it should stand"
+          },
           "priority": {
             "anyOf": [
               {
@@ -3524,6 +3535,40 @@
           "description"
         ],
         "title": "TaskDetail",
+        "type": "object"
+      },
+      "TaskPage": {
+        "description": "`seq` numbers the last change that is certainly in here. Realtime counts the same way, so a\nscreen knows whether it missed any.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "seq"
+        ],
+        "title": "TaskPage",
         "type": "object"
       },
       "Team": {
@@ -8919,7 +8964,7 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 200,
+              "maximum": 1000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -8947,7 +8992,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_Task_"
+                  "$ref": "#/components/schemas/TaskPage"
                 }
               }
             },

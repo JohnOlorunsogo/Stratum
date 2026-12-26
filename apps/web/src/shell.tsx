@@ -1,9 +1,10 @@
 import { Button, Pick } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, Suspense, useState } from "react";
 import { meQuery, projectQuery, projectsQuery } from "./data.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
+import { Loading } from "./project.tsx";
 import { ConfirmDialog } from "./prove.tsx";
 
 const THEMES = { system: "System theme", light: "Light theme", dark: "Dark theme" } as const;
@@ -56,7 +57,9 @@ function Frame({ top, nav }: { top: ReactNode; nav: ReactNode }) {
         </div>
       </header>
       <main id="content" tabIndex={-1}>
-        <Outlet />
+        <Suspense fallback={<Loading what="the page" />}>
+          <Outlet />
+        </Suspense>
       </main>
       <ConfirmDialog />
     </div>
