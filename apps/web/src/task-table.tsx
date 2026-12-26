@@ -62,7 +62,7 @@ interface Props {
 interface TaskColumn {
   id: string;
   name: string;
-  /** In pixels. The title takes what is left. */
+  /** In pixels. The title takes what is left, and numbers what they need. */
   width: number | null;
   /** Shown from this much room. */
   from: number;
@@ -78,7 +78,7 @@ const COLUMNS: TaskColumn[] = [
   {
     id: "number",
     name: "No.",
-    width: 100,
+    width: null,
     from: 480,
     cell: (t, { view }) => (
       <span className="code">
@@ -127,7 +127,13 @@ const COLUMNS: TaskColumn[] = [
   },
 ];
 /** Narrower columns for a narrow list, so the title keeps most of the room. */
-const TIGHT: Record<string, number> = { number: 84, status: 116, due: 72 };
+const TIGHT: Record<string, number> = { status: 116, due: 72 };
+
+/** A project's code has up to ten letters, all equally wide. */
+const forNumbers = (view: ProjectView, tasks: Task[]) => {
+  const longest = Math.max(1, ...tasks.map((t) => t.number));
+  return Math.ceil(`${view.code}-${longest}`.length * 8.8) + 20;
+};
 
 export function TaskTable(props: Props) {
   const { view, tasks, nameOf, onOpen } = props;
@@ -135,17 +141,17 @@ export function TaskTable(props: Props) {
   const room = useRoom(frame);
   const columns = COLUMNS.filter((c) => c.from <= room);
   const tight = room < 720;
+  const numbers = forNumbers(view, tasks);
+  const wide = (c: TaskColumn) =>
+    c.id === "number" ? numbers : (((tight && TIGHT[c.id]) || c.width) ?? "1fr");
   return (
     <div ref={frame}>
       {room > 0 && (
         <Virtualizer layout={TableLayout} layoutOptions={LAYOUT} shouldObserveItemSize>
           <Table aria-label="Tasks" className="tasks" onRowAction={(id) => onOpen(String(id))}>
-            <TableHeader columns={columns} dependencies={[tight]}>
+            <TableHeader columns={columns} dependencies={[tight, numbers]}>
               {(c) => (
-                <Column
-                  isRowHeader={c.id === "title"}
-                  width={c.width === null ? "1fr" : (tight && TIGHT[c.id]) || c.width}
-                >
+                <Column isRowHeader={c.id === "title"} width={wide(c)}>
                   {c.name}
                 </Column>
               )}

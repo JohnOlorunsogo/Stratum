@@ -1,7 +1,9 @@
 /** Task fields in words, for the history and for choosing between two versions. */
-import type { Task } from "@stratum/api-client";
+import type { CustomField, Task } from "@stratum/api-client";
 import { type Category, RichText, StatusMark } from "@stratum/ui";
 import type { ReactNode } from "react";
+import { ownField } from "./changed.ts";
+import { sayValue } from "./custom-fields.tsx";
 import { sayDuration } from "./duration.ts";
 import { onDay } from "./projects.tsx";
 
@@ -25,6 +27,7 @@ export interface Names {
   code: string;
   statuses: { id: string; name: string; category: Category }[];
   labels: { id: string; name: string }[];
+  fields: CustomField[];
   tasks: Task[];
   nameOf: (id: string) => string;
 }
@@ -33,7 +36,15 @@ const by = <T extends { id: string }>(list: T[], value: unknown): T | undefined 
   // History keeps names with the ids, because either can be gone by now
   typeof value === "string" ? list.find((x) => x.id === value) : (value as T);
 
+/** `custom.` and an id stands for one of the project's own fields. */
+export const nameOfField = (field: string, names: Names): string => {
+  const id = ownField(field);
+  return (id ? names.fields.find((f) => f.id === id)?.name : FIELDS[field]) ?? field;
+};
+
 export function inWords(field: string, value: unknown, names: Names): ReactNode {
+  const own = names.fields.find((f) => f.id === ownField(field));
+  if (own) return sayValue(own, value, names.nameOf);
   if (value === null || value === undefined || (Array.isArray(value) && value.length === 0))
     return "nothing";
   switch (field) {

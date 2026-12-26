@@ -25,12 +25,15 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useAction } from "./action.ts";
+import { clashes, partOf } from "./changed.ts";
+import { CustomFields } from "./custom-fields.tsx";
 import { api, Clash, changeTask, createTask, dropTask, taskQuery } from "./data.ts";
 import { readDuration, sayDuration } from "./duration.ts";
 import { mayChange } from "./may.ts";
 import { Problem, Sure } from "./parts.tsx";
 import { TaskHistory } from "./task-history.tsx";
-import { FIELDS, inWords, type Names, PRIORITY } from "./task-words.tsx";
+import { type Save, Typed, withFormer } from "./task-inputs.tsx";
+import { inWords, type Names, nameOfField, PRIORITY } from "./task-words.tsx";
 
 const Editor = lazy(() => import("@stratum/ui/editor").then((m) => ({ default: m.Editor })));
 
@@ -93,6 +96,7 @@ export function TaskPanel(props: Props) {
     code: view.code,
     statuses: view.statuses,
     labels: view.labels,
+    fields: view.fields,
     tasks,
     nameOf,
   };
@@ -270,7 +274,18 @@ export function TaskPanel(props: Props) {
                     isDisabled={!leads}
                   />
                 </div>
-                <Estimate task={task} isDisabled={!mayEdit} save={save} />
+                <Typed
+                  label="Estimate"
+                  hint="Like 2h 30m or 1.5"
+                  wants="Write hours and minutes, like 2h 30m"
+                  maxLength={20}
+                  task={task}
+                  value={task.estimate_secs}
+                  read={readDuration}
+                  say={sayDuration}
+                  isDisabled={!mayEdit}
+                  save={(from, estimate_secs) => void save(from, { estimate_secs })}
+                />
                 {(view.labels.length > 0 || leads) && (
                   <PickSome
                     label="Labels"
@@ -281,6 +296,11 @@ export function TaskPanel(props: Props) {
                     isDisabled={!mayEdit || view.labels.length === 0}
                   />
                 )}
+                <CustomFields
+                  fields={view.fields}
+                  isDisabled={!mayEdit}
+                  {...{ task, people, nameOf, save }}
+                />
                 {mayEdit && <PartOf {...{ view, task, tasks, levels }} save={save} />}
                 <p className="panel-note">
                   Created by {task.created_by === me ? "you" : nameOf(task.created_by)}.
@@ -323,31 +343,17 @@ export function TaskPanel(props: Props) {
   );
 }
 
-type Save = (from: Task, change: TaskChange) => Promise<boolean>;
-
-/** Someone may still have a task after leaving the project. */
-function withFormer(people: Person[], ids: string[], nameOf: Props["nameOf"]): Choice<string>[] {
-  const on = people.map((p) => ({ id: p.user_id, text: nameOf(p.user_id) }));
-  const former = ids.filter((id) => !on.some((o) => o.id === id));
-  return [...on, ...former.map((id) => ({ id, text: nameOf(id) }))];
-}
-
 /** Both versions of each field that two people changed. */
 export function Difference(props: { from: Task; current: Task; change: TaskChange; names: Names }) {
   const { from, current, change, names } = props;
-  const theirs = current as unknown as Record<string, unknown>;
-  const before = from as unknown as Record<string, unknown>;
-  const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
-  return Object.entries(change)
-    .filter(([f, mine]) => differs(theirs[f], before[f]) && differs(theirs[f], mine))
-    .map(([f, mine]) => (
-      <dl key={f} className="versions">
-        <dt>{FIELDS[f]} now</dt>
-        <dd>{inWords(f, theirs[f], names)}</dd>
-        <dt>Yours</dt>
-        <dd>{inWords(f, mine, names)}</dd>
-      </dl>
-    ));
+  return clashes(from, current, change).map(([f, mine]) => (
+    <dl key={f} className="versions">
+      <dt>{nameOfField(f, names)} now</dt>
+      <dd>{inWords(f, partOf(current, f), names)}</dd>
+      <dt>Yours</dt>
+      <dd>{inWords(f, mine, names)}</dd>
+    </dl>
+  ));
 }
 
 interface OwnerProps extends Pick_<Props, "task" | "people" | "me" | "nameOf"> {
@@ -368,38 +374,6 @@ function Owner({ task, people, nameOf, isDisabled, save }: OwnerProps) {
         const owner_id = id === NOBODY ? null : id;
         if (owner_id !== task.owner_id) void save(task, { owner_id });
       }}
-      isDisabled={isDisabled}
-    />
-  );
-}
-
-function Estimate({ task, isDisabled, save }: { task: Task; isDisabled: boolean; save: Save }) {
-  const now = task.estimate_secs === null ? "" : sayDuration(task.estimate_secs);
-  const [typed, setTyped] = useState(now);
-  const base = useRef<Task | null>(null);
-  useEffect(() => {
-    if (!base.current) setTyped(now);
-  }, [now]);
-  const wanted = readDuration(typed);
-  return (
-    <Field
-      label="Estimate"
-      hint="Like 2h 30m or 1.5"
-      value={typed}
-      onChange={(v) => {
-        base.current ??= task;
-        setTyped(v);
-      }}
-      onCommit={() => {
-        const from = base.current;
-        // Something unreadable stays, with the reason beside it
-        if (!from || wanted === undefined) return;
-        base.current = null;
-        setTyped(wanted === null ? "" : sayDuration(wanted));
-        if (wanted !== from.estimate_secs) void save(from, { estimate_secs: wanted });
-      }}
-      error={wanted === undefined ? "Write hours and minutes, like 2h 30m" : null}
-      maxLength={20}
       isDisabled={isDisabled}
     />
   );

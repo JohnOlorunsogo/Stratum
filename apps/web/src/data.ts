@@ -20,6 +20,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { clashes } from "./changed.ts";
 import { tokenUsed } from "./emailed.ts";
 import { type Change, live, MINE } from "./live.ts";
 import { keepSame, place, rankBeside, same } from "./order.ts";
@@ -352,11 +353,7 @@ export async function merge<T extends { version: number }, C extends object>(
       if (!(e instanceof ApiError) || e.status !== 412 || !e.current) throw e;
       const current = e.current as T;
       onNewer(current);
-      const taken = Object.entries(change).some(([field, mine]) => {
-        const theirs = current[field as keyof T];
-        return !same(theirs, base[field as keyof T]) && !same(theirs, mine);
-      });
-      if (taken || tries >= 3) throw new Clash(current);
+      if (clashes(base, current, change).length > 0 || tries >= 3) throw new Clash(current);
       version = current.version;
     }
   }
@@ -403,6 +400,15 @@ export async function moveTask(
   }
   if (status_id !== task.status_id) recount(org, task.project_id, [task.parent_id]);
 }
+
+export const reloadProject = (org: string, project: string) =>
+  queries.invalidateQueries({ queryKey: ["project", org, project] });
+export const reloadTasks = (org: string, project: string) =>
+  Promise.all([
+    reloadProject(org, project),
+    queries.invalidateQueries({ queryKey: ["tasks", org, project] }),
+    queries.invalidateQueries({ queryKey: ["task", org] }),
+  ]);
 
 /** Everything a project's screen needs, asked for at once. */
 export function loadProject(org: string, project: string): void {

@@ -81,7 +81,14 @@ export function TaskBoard({ view, org, tasks, me, nameOf, onOpen }: Props) {
           </p>
           <Difference
             {...clash}
-            names={{ code: view.code, statuses: view.statuses, labels: view.labels, tasks, nameOf }}
+            names={{
+              code: view.code,
+              statuses: view.statuses,
+              labels: view.labels,
+              fields: view.fields,
+              tasks,
+              nameOf,
+            }}
           />
           <div className="row">
             <Button

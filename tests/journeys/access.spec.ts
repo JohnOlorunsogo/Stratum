@@ -5,6 +5,7 @@ import {
   address,
   addTask,
   code,
+  createProject,
   letter,
   open,
   passkeyDevice,
@@ -230,6 +231,10 @@ test("a long list stays where it is while a task is open", async ({ browser }) =
 
 test("nothing is cut off on a phone", async ({ browser }) => {
   const page = await open(browser, ADA, { viewport: { width: 320, height: 640 }, hasTouch: true });
+  // Other journeys add tasks to the sample project, and only a few fit on a phone
+  await createProject(page, unique("Phone"));
+  // Other systems draw letters a little wider
+  await page.addStyleTag({ content: "body { letter-spacing: 0.4px }" });
   const title = unique("On a phone, a title long enough to wrap on to the next line");
   await addTask(page, title);
   const overflow = () =>

@@ -5,10 +5,19 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { useAction } from "./action.ts";
-import { api, meQuery, projectQuery, queries, useLiveProject } from "./data.ts";
+import {
+  api,
+  meQuery,
+  projectQuery,
+  queries,
+  reloadProject,
+  reloadTasks,
+  useLiveProject,
+} from "./data.ts";
 import { download } from "./download.ts";
 import { Problem, Section, Sure } from "./parts.tsx";
 import { Loading, ProjectHead } from "./project.tsx";
+import { Fields } from "./project-fields.tsx";
 
 export function ProjectSetup({ org, project }: { org: string; project: string }) {
   const { data: me } = useSuspenseQuery(meQuery);
@@ -22,21 +31,13 @@ export function ProjectSetup({ org, project }: { org: string; project: string })
     <section className="sheet" aria-labelledby="project-name">
       <ProjectHead org={org} view={view} />
       {leads && !view.archived_at && <Statuses org={org} view={view} />}
+      {leads && !view.archived_at && <Fields org={org} view={view} />}
       {keepsLabels && <Labels org={org} project={project} labels={view.labels} />}
       {leads && <Ending org={org} view={view} />}
       {!leads && !keepsLabels && <p>Leads and managers of this project can change its setup.</p>}
     </section>
   );
 }
-
-const reload = (org: string, project: string) =>
-  queries.invalidateQueries({ queryKey: ["project", org, project] });
-const reloadTasks = (org: string, project: string) =>
-  Promise.all([
-    reload(org, project),
-    queries.invalidateQueries({ queryKey: ["tasks", org, project] }),
-    queries.invalidateQueries({ queryKey: ["task", org] }),
-  ]);
 
 // --- statuses ---------------------------------------------------------------
 
@@ -69,7 +70,7 @@ function Statuses({ org, view }: { org: string; view: ProjectView }) {
         params: { path },
         body: { ids },
       });
-      await reload(org, view.id);
+      await reloadProject(org, view.id);
       setSaid(`${statuses[from]?.name} is now number ${from + by + 1} of ${ids.length}`);
     });
   };
@@ -86,7 +87,7 @@ function Statuses({ org, view }: { org: string; view: ProjectView }) {
       });
       attempt.current = { what: "", key: "" };
       setName("");
-      await reload(org, view.id);
+      await reloadProject(org, view.id);
     });
   };
   return (
@@ -164,7 +165,7 @@ function Statuses({ org, view }: { org: string; view: ProjectView }) {
                 params: { path: { ...path, status_id: renaming.id } },
                 body: { name },
               });
-              await reload(org, view.id);
+              await reloadProject(org, view.id);
               setRenaming(null);
             }}
           />
@@ -220,7 +221,7 @@ function Labels({ org, project, labels }: { org: string; project: string; labels
       });
       attempt.current = { name: "", key: "" };
       setName("");
-      await reload(org, project);
+      await reloadProject(org, project);
     });
   };
   return (
@@ -257,7 +258,7 @@ function Labels({ org, project, labels }: { org: string; project: string; labels
                 params: { path: { ...path, label_id: renaming.id } },
                 body: { name },
               });
-              await reload(org, project);
+              await reloadProject(org, project);
               setRenaming(null);
             }}
           />
@@ -358,7 +359,7 @@ function Ending({ org, view }: { org: string; view: ProjectView }) {
               onPress={() =>
                 void run(async () => {
                   await api.POST("/v1/orgs/{org_id}/projects/{project_id}/unarchive", { params });
-                  await Promise.all([reload(org, view.id), lists()]);
+                  await Promise.all([reloadProject(org, view.id), lists()]);
                 })
               }
             >
@@ -382,7 +383,7 @@ function Ending({ org, view }: { org: string; view: ProjectView }) {
         onClose={() => setAsking(null)}
         onSure={async () => {
           await api.POST("/v1/orgs/{org_id}/projects/{project_id}/archive", { params });
-          await Promise.all([reload(org, view.id), lists()]);
+          await Promise.all([reloadProject(org, view.id), lists()]);
         }}
       >
         <p>It becomes read-only for everyone. A lead can take it out of the archive again.</p>

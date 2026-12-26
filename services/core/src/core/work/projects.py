@@ -14,8 +14,9 @@ from core.kit.authz import Authz
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.kit.events import EventData
-from core.work import grants, history, labels
+from core.work import fields, grants, history, labels
 from core.work.base import Stale, columns, org_of, read
+from core.work.fields import CustomField
 from core.work.happenings import PROJECT_CHANGED, PROJECT_CREATED
 from core.work.history import Changed
 from core.work.labels import Label
@@ -60,6 +61,8 @@ class ProjectDetail(Project):
     description: str
     statuses: list[Status]
     labels: list[Label]
+    # What this project adds to its tasks
+    fields: list[CustomField]
 
 
 _PROJECT = columns(Project)
@@ -133,6 +136,7 @@ async def get(tx: Tx, project_id: UUID) -> ProjectDetail | None:
         **row._mapping,
         statuses=[read(Status, s) for s in statuses],
         labels=await labels.of_project(tx, project_id),
+        fields=await fields.of_project(tx, project_id),
     )
 
 

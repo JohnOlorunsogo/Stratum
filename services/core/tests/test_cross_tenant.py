@@ -125,7 +125,7 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     ),
     "DELETE /clients/{client_id}": lambda o: on(f"/clients/{o.client['id']}"),
     "PATCH /projects/{project_id}": lambda o: on(
-        f"/projects/{o.project['id']}", json={"name": "Taken over"}, headers={"If-Match": '"3"'}
+        f"/projects/{o.project['id']}", json={"name": "Taken over"}, headers={"If-Match": '"4"'}
     ),
     "GET /projects/{project_id}/updates": lambda o: on(f"/projects/{o.project['id']}/updates"),
     "POST /projects/{project_id}/updates": lambda o: on(
@@ -139,6 +139,17 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     ),
     "DELETE /projects/{project_id}/labels/{label_id}": lambda o: on(
         f"/projects/{o.project['id']}/labels/{o.label['id']}"
+    ),
+    "POST /projects/{project_id}/fields": lambda o: on(
+        f"/projects/{o.project['id']}/fields", json={"name": "Intruder", "kind": "text"}
+    ),
+    "PUT /projects/{project_id}/fields/{field_id}": lambda o: on(
+        f"/projects/{o.project['id']}/fields/{o.extra['id']}",
+        json={"name": "Taken over"},
+        headers=VERSION,
+    ),
+    "DELETE /projects/{project_id}/fields/{field_id}": lambda o: on(
+        f"/projects/{o.project['id']}/fields/{o.extra['id']}"
     ),
     "POST /projects/{project_id}/archive": lambda o: on(f"/projects/{o.project['id']}/archive"),
     "POST /projects/{project_id}/unarchive": lambda o: on(f"/projects/{o.project['id']}/unarchive"),

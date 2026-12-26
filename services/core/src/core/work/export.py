@@ -3,16 +3,17 @@ their history."""
 
 import json
 import zipfile
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Mapping, Sequence
 from tempfile import SpooledTemporaryFile
 from typing import IO, Any
 from uuid import UUID
 
-from core.kit import sheets
+from core.kit import money, sheets
 from core.kit.db import Tx
 from core.kit.errors import not_found
 from core.work import members, projects
 from core.work.base import org_of
+from core.work.fields import CustomField
 from core.work.rich_text import plain
 
 PAGE = 1000
@@ -36,7 +37,14 @@ async def people_in(tx: Tx, project_id: UUID) -> set[UUID]:
         " UNION SELECT actor_id FROM work.change WHERE org_id = :org AND project_id = :p"
         " UNION SELECT author_id FROM work.project_update WHERE org_id = :org AND project_id = :p"
         " UNION SELECT principal_id FROM work.project_member"
-        "   WHERE org_id = :org AND project_id = :p AND principal_kind = 'user'",
+        "   WHERE org_id = :org AND project_id = :p AND principal_kind = 'user'"
+        " UNION SELECT CAST(t.custom ->> CAST(f.id AS text) AS uuid) FROM work.custom_field f"
+        "   JOIN work.task t ON t.org_id = f.org_id AND t.project_id = f.project_id"
+        "   WHERE f.org_id = :org AND f.project_id = :p AND f.kind = 'person'"
+        " UNION SELECT CAST(v ->> 'value' AS uuid) FROM work.change c"
+        "   CROSS JOIN LATERAL (VALUES (c.before), (c.after)) x(v)"
+        "   WHERE c.org_id = :org AND c.project_id = :p AND c.field = 'custom'"
+        "     AND v -> 'field' ->> 'kind' = 'person'",
         org=org_of(tx), p=project_id,
     )  # fmt: skip
     return {r.id for r in rows if r.id}
@@ -73,9 +81,10 @@ async def write(tx: Tx, project_id: UUID, names: Mapping[UUID, str]) -> IO[bytes
                 between = b",\n"
             f.write(b"]}\n")
         with z.open("tasks.csv", "w") as f:
-            f.write(sheets.write(TASK_HEAD, []).encode())
+            f.write(sheets.write([*TASK_HEAD, *_heads(project.fields)], []).encode())
             async for t in _tasks(tx, project_id):
-                f.write(sheets.rows([_cells(project.code, t, names)]).encode())
+                cells = [*_cells(project.code, t, names), *_custom(project.fields, t, names)]
+                f.write(sheets.rows([cells]).encode())
         with z.open("history.csv", "w") as f:
             f.write(sheets.write(HISTORY_HEAD, []).encode())
             async for c in _history(tx, project_id):
@@ -98,7 +107,8 @@ async def _tasks(tx: Tx, project_id: UUID) -> AsyncIterator[dict[str, Any]]:
             " ARRAY(SELECT l.name FROM work.task_label x JOIN work.label l"
             "   ON l.org_id = x.org_id AND l.id = x.label_id WHERE x.org_id = t.org_id"
             "   AND x.task_id = t.id ORDER BY 1) AS labels,"
-            " t.start_on, t.due_on, t.estimate_secs, up.number AS parent, t.description,"
+            " t.start_on, t.due_on, t.estimate_secs, t.custom, up.number AS parent,"
+            " t.description,"
             " t.created_at, t.created_by, t.completed_at, t.id"
             " FROM work.task t JOIN work.workflow_status s"
             "   ON s.org_id = t.org_id AND s.id = t.status_id"
@@ -124,6 +134,31 @@ def _cells(code: str, t: dict[str, Any], names: Mapping[UUID, str]) -> tuple[obj
         plain(t["description"]), t["created_at"].isoformat(), names.get(t["created_by"]),
         t["completed_at"].isoformat() if t["completed_at"] else None, t["id"],
     )  # fmt: skip
+
+
+def _heads(fields: Sequence[CustomField]) -> list[str]:
+    """After the fixed columns. A money column says its currency."""
+    return [f"{f.name} ({f.currency})" if f.currency else f.name for f in fields]
+
+
+def _custom(
+    fields: Sequence[CustomField], t: dict[str, Any], names: Mapping[UUID, str]
+) -> list[object]:
+    out: list[object] = []
+    for f in fields:
+        value = t["custom"].get(str(f.id))
+        if f.kind == "choice":
+            value = next((c.name for c in f.choices if str(c.id) == value), None)
+        out.append(_plain(f.kind, f.currency, value, names))
+    return out
+
+
+def _plain(kind: str, currency: str | None, value: Any, names: Mapping[UUID, str]) -> object:
+    if value is None:
+        return None
+    if kind == "money" and currency:
+        return money.major(value, currency)
+    return names.get(UUID(value), value) if kind == "person" else value
 
 
 async def _history(tx: Tx, project_id: UUID) -> AsyncIterator[Any]:
@@ -160,6 +195,12 @@ def _said(field: str, value: Any, names: Mapping[UUID, str]) -> object:
         return names.get(UUID(value), value)
     if field == "contributor_ids" and value:
         return ", ".join(names.get(UUID(v), v) for v in value)
+    if field == "custom" and isinstance(value, dict):
+        about, inner = value["field"], value["value"]
+        if isinstance(inner, dict):
+            inner = inner["name"]
+        said = _plain(about["kind"], about["currency"], inner, names)
+        return f"{about['name']}: {'nothing' if said is None else said}"
     if isinstance(value, dict):
         return value.get("name") or value.get("title")
     if isinstance(value, list):

@@ -1154,6 +1154,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/projects/{project_id}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Field */
+        post: operations["addField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/fields/{field_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Field
+         * @description Its kind and currency stay, because tasks already have values of that kind.
+         */
+        put: operations["changeField"];
+        post?: never;
+        /**
+         * Remove Field
+         * @description Its values go from every task too.
+         */
+        delete: operations["removeField"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/projects/{project_id}/labels": {
         parameters: {
             query?: never;
@@ -1714,6 +1755,23 @@ export interface components {
             /** Phone */
             phone?: string | null;
         };
+        /** CustomField */
+        CustomField: {
+            /** Choices */
+            choices: components["schemas"]["FieldChoice"][];
+            /** Currency */
+            currency: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["Kind"];
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
         /** Decision */
         Decision: {
             /** Approve */
@@ -1831,6 +1889,26 @@ export interface components {
              */
             purpose: "sign_up" | "reset" | "recover";
         };
+        /** FieldChange */
+        FieldChange: {
+            /**
+             * Choices
+             * @description All of them, in order. One left out goes from every task that has it
+             */
+            choices?: components["schemas"]["KeptChoice"][] | null;
+            /** Name */
+            name: string;
+        };
+        /** FieldChoice */
+        FieldChoice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** GoTo */
         GoTo: {
             /** Url */
@@ -1932,6 +2010,18 @@ export interface components {
             user_id: string;
         };
         JsonValue: unknown;
+        /** KeptChoice */
+        KeptChoice: {
+            /**
+             * Id
+             * @description Left out for a new one
+             */
+            id?: string | null;
+            /** Name */
+            name: string;
+        };
+        /** @enum {string} */
+        Kind: "text" | "number" | "money" | "date" | "person" | "choice" | "link";
         /** Label */
         Label: {
             /**
@@ -2060,6 +2150,23 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** NewField */
+        NewField: {
+            /**
+             * Choices
+             * @description For a choice only
+             * @default []
+             */
+            choices?: string[];
+            /**
+             * Currency
+             * @description For money only
+             */
+            currency?: string | null;
+            kind: components["schemas"]["Kind"];
+            /** Name */
+            name: string;
+        };
         /** NewInvitation */
         NewInvitation: {
             /** Email */
@@ -2148,6 +2255,14 @@ export interface components {
              * @default []
              */
             contributor_ids?: string[];
+            /**
+             * Custom
+             * @description Values of the project's own fields, by field
+             * @default {}
+             */
+            custom?: {
+                [key: string]: components["schemas"]["Value"];
+            };
             /** Description */
             description?: {
                 [key: string]: unknown;
@@ -2450,6 +2565,8 @@ export interface components {
             description: string;
             /** Due On */
             due_on: string | null;
+            /** Fields */
+            fields: components["schemas"]["CustomField"][];
             /** Health */
             health: ("on_track" | "at_risk" | "off_track") | null;
             /**
@@ -2525,6 +2642,8 @@ export interface components {
             description: string;
             /** Due On */
             due_on: string | null;
+            /** Fields */
+            fields: components["schemas"]["CustomField"][];
             /** Health */
             health: ("on_track" | "at_risk" | "off_track") | null;
             /**
@@ -2667,6 +2786,10 @@ export interface components {
              * Format: uuid
              */
             created_by: string;
+            /** Custom */
+            custom: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
             /** Due On */
             due_on: string | null;
             /** Estimate Secs */
@@ -2707,7 +2830,7 @@ export interface components {
         };
         /**
          * TaskChange
-         * @description Send only the fields to change. A null clears an optional field.
+         * @description Send only the fields to change, in `custom` too. A null clears an optional field.
          */
         TaskChange: {
             /**
@@ -2715,6 +2838,14 @@ export interface components {
              * @default []
              */
             contributor_ids?: string[];
+            /**
+             * Custom
+             * @description Values of the project's own fields, by field
+             * @default {}
+             */
+            custom?: {
+                [key: string]: components["schemas"]["Value"];
+            };
             /** Description */
             description?: {
                 [key: string]: unknown;
@@ -2758,6 +2889,10 @@ export interface components {
              * Format: uuid
              */
             created_by: string;
+            /** Custom */
+            custom: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
             /** Description */
             description: {
                 [key: string]: unknown;
@@ -2949,6 +3084,7 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        Value: number | string | null;
         /** Welcome */
         Welcome: {
             /** Recovery Codes */
@@ -2969,6 +3105,10 @@ export interface components {
              * Format: uuid
              */
             created_by: string;
+            /** Custom */
+            custom: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
             /** Due On */
             due_on: string | null;
             /** Estimate Secs */
@@ -3031,6 +3171,7 @@ export type ClientChange = components['schemas']['ClientChange'];
 export type ClientView = components['schemas']['ClientView'];
 export type ClosedProject = components['schemas']['ClosedProject'];
 export type Contact = components['schemas']['Contact'];
+export type CustomField = components['schemas']['CustomField'];
 export type Decision = components['schemas']['Decision'];
 export type DeletedProject = components['schemas']['DeletedProject'];
 export type Domain = components['schemas']['Domain'];
@@ -3042,6 +3183,8 @@ export type EnrolPasskey = components['schemas']['EnrolPasskey'];
 export type EnrolPassword = components['schemas']['EnrolPassword'];
 export type EnrolToken = components['schemas']['EnrolToken'];
 export type Enrolment = components['schemas']['Enrolment'];
+export type FieldChange = components['schemas']['FieldChange'];
+export type FieldChoice = components['schemas']['FieldChoice'];
 export type GoTo = components['schemas']['GoTo'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
 export type Imported = components['schemas']['Imported'];
@@ -3051,6 +3194,8 @@ export type InvitationFile = components['schemas']['InvitationFile'];
 export type InvitationState = components['schemas']['InvitationState'];
 export type JoinRequest = components['schemas']['JoinRequest'];
 export type JsonValue = components['schemas']['JsonValue'];
+export type KeptChoice = components['schemas']['KeptChoice'];
+export type Kind = components['schemas']['Kind'];
 export type Label = components['schemas']['Label'];
 export type LabelName = components['schemas']['LabelName'];
 export type Me = components['schemas']['Me'];
@@ -3061,6 +3206,7 @@ export type MethodInfo = components['schemas']['MethodInfo'];
 export type Methods = components['schemas']['Methods'];
 export type NewClient = components['schemas']['NewClient'];
 export type NewDomain = components['schemas']['NewDomain'];
+export type NewField = components['schemas']['NewField'];
 export type NewInvitation = components['schemas']['NewInvitation'];
 export type NewMember = components['schemas']['NewMember'];
 export type NewName = components['schemas']['NewName'];
@@ -3116,6 +3262,7 @@ export type Update = components['schemas']['Update'];
 export type UsePasskey = components['schemas']['UsePasskey'];
 export type User = components['schemas']['User'];
 export type ValidationError = components['schemas']['ValidationError'];
+export type Value = components['schemas']['Value'];
 export type Welcome = components['schemas']['Welcome'];
 export type WorkItem = components['schemas']['WorkItem'];
 export type $defs = Record<string, never>;
@@ -5416,6 +5563,114 @@ export interface operations {
                 content: {
                     "application/zip": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addField: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewField"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomField"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeField: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                project_id: string;
+                field_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomField"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                field_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

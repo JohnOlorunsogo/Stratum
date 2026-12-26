@@ -871,6 +871,18 @@ main:focus {
   margin: 0 0 6px;
   overflow-wrap: anywhere;
 }
+.choices {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.open-link {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: var(--size-note);
+}
 .panel-note {
   color: var(--graphite-3);
   font-size: var(--size-note);
@@ -932,6 +944,7 @@ main:focus {
   }
   .rail-foot {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
   }
@@ -981,6 +994,10 @@ main:focus {
   .work-item {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 2px 12px;
+  }
+  .leaves {
+    flex-wrap: wrap;
+    column-gap: 14px;
   }
   .work-item > .work-what {
     grid-column: 1 / -1;

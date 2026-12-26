@@ -6,12 +6,13 @@ from datetime import date, datetime
 from typing import Any, Literal, NamedTuple
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, JsonValue
 from sqlalchemy.exc import IntegrityError
 
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.kit.rank import after_last, between
+from core.work import fields as custom_fields
 from core.work import history, labels, tell
 from core.work.base import Stale, archived, columns, hold, org_of, read
 from core.work.happenings import TASK_CHANGED, TASK_CREATED
@@ -36,6 +37,8 @@ class Task(BaseModel):
     start_on: date | None
     due_on: date | None
     estimate_secs: int | None
+    # Values of the project's own fields, by the id of the field. Empty ones are left out
+    custom: dict[str, JsonValue]
     rank: str
     # Direct subtasks, leaving out the cancelled ones
     children: int
@@ -174,6 +177,9 @@ async def create(
     helpers = sorted(set(values.pop("contributor_ids", ())) - {owner_id})
     _check_people(owner_id, helpers, staff)
     used = await labels.pick(tx, project_id, set(values.pop("label_ids", ())))
+    custom = {k: v for k, v in _by_id(values.pop("custom", None)).items() if v is not None}
+    if custom:
+        custom_fields.changes(await custom_fields.of_project(tx, project_id), {}, custom, staff)
     if parent_id is not None:
         await fits_under(tx, project_id, parent_id, None)
     last = await tx.value(
@@ -184,11 +190,13 @@ async def create(
     try:
         task_id: UUID = await tx.value(
             "INSERT INTO work.task (org_id, project_id, parent_id, number, title, description,"
-            " status_id, priority, owner_id, start_on, due_on, estimate_secs, rank, created_by,"
-            " completed_at) VALUES (:org, :project, :parent_id, :number, :title,"
+            " status_id, priority, owner_id, start_on, due_on, estimate_secs, custom, rank,"
+            " created_by, completed_at) VALUES (:org, :project, :parent_id, :number, :title,"
             " CAST(:description AS jsonb), :status_id, :priority, :owner_id, :start_on, :due_on,"
-            " :estimate_secs, :rank, :by, CASE WHEN :done THEN now() END) RETURNING id",
-            **{**values, "parent_id": parent_id, "description": _json(values.get("description"))},
+            " :estimate_secs, CAST(:custom AS jsonb), :rank, :by,"
+            " CASE WHEN :done THEN now() END) RETURNING id",
+            **{**values, "parent_id": parent_id, "description": _json(values.get("description")),
+               "custom": json.dumps(custom)},
             org=org_of(tx), project=project_id, number=project.number, rank=after_last(last),
             by=tx.user_id, done=status.category == "done",
         )  # fmt: skip
@@ -199,6 +207,10 @@ async def create(
     await tell.tasks(tx, TASK_CREATED, project_id, [(task_id, 1)])
     await history.note(tx, project_id, task_id, [Changed("created")])
     return await _just_saved(tx, task_id)
+
+
+def _by_id(custom: Mapping[UUID, Any] | None) -> dict[str, Any]:
+    return {str(k): v for k, v in (custom or {}).items()}
 
 
 def _json(description: dict[str, Any] | None) -> str | None:
@@ -282,7 +294,10 @@ async def change(
         links["label_ids"] = sorted(set(values["label_ids"]))
     links = {f: ids for f, ids in links.items() if ids != getattr(task, f)}
     fields = [f for f in EDITABLE if f in values and values[f] != getattr(task, f)]
-    if not fields and not links and not beside:
+    custom = {
+        k: v for k, v in _by_id(values.get("custom")).items() if v != task.custom.get(k)
+    }  # fmt: skip
+    if not fields and not links and not custom and not beside:
         return task
 
     ordering = beside or "parent_id" in fields
@@ -297,6 +312,13 @@ async def change(
     sets = [f"{f} = {'CAST(:description AS jsonb)' if f == 'description' else f':{f}'}"
             for f in fields]  # fmt: skip
     seen = {f: (getattr(task, f), values[f]) for f in fields}
+    more: list[Changed] = []
+    sent: dict[str, Any] = {}
+    if custom:
+        known_fields = await custom_fields.of_project(tx, project_id)
+        more = custom_fields.changes(known_fields, task.custom, custom, staff)
+        sets.append("custom = jsonb_strip_nulls(custom || CAST(:custom AS jsonb))")
+        sent["custom"] = json.dumps(custom)
     if "contributor_ids" in links:
         seen["contributor_ids"] = (task.contributor_ids, helpers)
     # With names and numbers, because a status, a label or a parent can change or go later
@@ -325,7 +347,7 @@ async def change(
             " WHERE org_id = :org AND id = :id AND version = :version AND deleted_at IS NULL"
             " RETURNING true",
             **{f: _json(values[f]) if f == "description" else values[f] for f in fields},
-            org=org_of(tx), id=task.id, version=version,
+            **sent, org=org_of(tx), id=task.id, version=version,
         )  # fmt: skip
     except IntegrityError as e:
         raise _dates(e) or e from e
@@ -339,10 +361,13 @@ async def change(
         await _link(tx, project_id, task.id, field, ids)
     await tell.tasks(
         tx, TASK_CHANGED, project_id, [(task.id, version + 1)],
-        changed=[*fields, *links], before=[task.owner_id, *task.contributor_ids],
+        changed=[*fields, *links, *sent], before=[task.owner_id, *task.contributor_ids],
     )  # fmt: skip
     await history.note(
-        tx, project_id, task.id, [Changed(f, old, new) for f, (old, new) in seen.items()]
+        tx,
+        project_id,
+        task.id,
+        [*(Changed(f, old, new) for f, (old, new) in seen.items()), *more],
     )
     return await _just_saved(tx, task.id)
 

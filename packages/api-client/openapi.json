@@ -503,6 +503,54 @@
         "title": "Contact",
         "type": "object"
       },
+      "CustomField": {
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/FieldChoice"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "currency",
+          "choices",
+          "version"
+        ],
+        "title": "CustomField",
+        "type": "object"
+      },
       "Decision": {
         "additionalProperties": false,
         "properties": {
@@ -819,6 +867,58 @@
         "title": "Enrolment",
         "type": "object"
       },
+      "FieldChange": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/KeptChoice"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "All of them, in order. One left out goes from every task that has it",
+            "title": "Choices"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "FieldChange",
+        "type": "object"
+      },
+      "FieldChoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "FieldChoice",
+        "type": "object"
+      },
       "GoTo": {
         "properties": {
           "url": {
@@ -1029,6 +1129,47 @@
         "type": "object"
       },
       "JsonValue": {},
+      "KeptChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out for a new one",
+            "title": "Id"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "KeptChoice",
+        "type": "object"
+      },
+      "Kind": {
+        "enum": [
+          "text",
+          "number",
+          "money",
+          "date",
+          "person",
+          "choice",
+          "link"
+        ],
+        "type": "string"
+      },
       "Label": {
         "properties": {
           "id": {
@@ -1363,6 +1504,52 @@
         "title": "NewDomain",
         "type": "object"
       },
+      "NewField": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "default": [],
+            "description": "For a choice only",
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Choices",
+            "type": "array"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "description": "ISO 4217, such as EUR",
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For money only",
+            "title": "Currency"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "NewField",
+        "type": "object"
+      },
       "NewInvitation": {
         "additionalProperties": false,
         "properties": {
@@ -1568,6 +1755,19 @@
             "maxItems": 50,
             "title": "Contributor Ids",
             "type": "array"
+          },
+          "custom": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Value"
+            },
+            "default": {},
+            "description": "Values of the project's own fields, by field",
+            "maxProperties": 30,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Custom",
+            "type": "object"
           },
           "description": {
             "anyOf": [
@@ -2488,6 +2688,13 @@
             ],
             "title": "Due On"
           },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/CustomField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
           "health": {
             "anyOf": [
               {
@@ -2589,7 +2796,8 @@
           "version",
           "description",
           "statuses",
-          "labels"
+          "labels",
+          "fields"
         ],
         "title": "ProjectDetail",
         "type": "object"
@@ -2723,6 +2931,13 @@
             ],
             "title": "Due On"
           },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/CustomField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
           "health": {
             "anyOf": [
               {
@@ -2825,6 +3040,7 @@
           "description",
           "statuses",
           "labels",
+          "fields",
           "actions"
         ],
         "title": "ProjectView",
@@ -3092,6 +3308,13 @@
             "title": "Created By",
             "type": "string"
           },
+          "custom": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Custom",
+            "type": "object"
+          },
           "due_on": {
             "anyOf": [
               {
@@ -3209,6 +3432,7 @@
           "start_on",
           "due_on",
           "estimate_secs",
+          "custom",
           "rank",
           "children",
           "children_done",
@@ -3221,7 +3445,7 @@
       },
       "TaskChange": {
         "additionalProperties": false,
-        "description": "Send only the fields to change. A null clears an optional field.",
+        "description": "Send only the fields to change, in `custom` too. A null clears an optional field.",
         "properties": {
           "contributor_ids": {
             "default": [],
@@ -3232,6 +3456,19 @@
             "maxItems": 50,
             "title": "Contributor Ids",
             "type": "array"
+          },
+          "custom": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Value"
+            },
+            "default": {},
+            "description": "Values of the project's own fields, by field",
+            "maxProperties": 30,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Custom",
+            "type": "object"
           },
           "description": {
             "anyOf": [
@@ -3397,6 +3634,13 @@
             "title": "Created By",
             "type": "string"
           },
+          "custom": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Custom",
+            "type": "object"
+          },
           "description": {
             "anyOf": [
               {
@@ -3526,6 +3770,7 @@
           "start_on",
           "due_on",
           "estimate_secs",
+          "custom",
           "rank",
           "children",
           "children_done",
@@ -3876,6 +4121,24 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "Value": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "Welcome": {
         "properties": {
           "recovery_codes": {
@@ -3926,6 +4189,13 @@
             "format": "uuid",
             "title": "Created By",
             "type": "string"
+          },
+          "custom": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Custom",
+            "type": "object"
           },
           "due_on": {
             "anyOf": [
@@ -4055,6 +4325,7 @@
           "start_on",
           "due_on",
           "estimate_secs",
+          "custom",
           "rank",
           "children",
           "children_done",
@@ -7759,6 +8030,232 @@
           }
         },
         "summary": "Export Project",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/fields": {
+      "post": {
+        "operationId": "addField",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewField"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomField"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Field",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/fields/{field_id}": {
+      "delete": {
+        "description": "Its values go from every task too.",
+        "operationId": "removeField",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "field_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Field Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Field",
+        "tags": [
+          "work"
+        ]
+      },
+      "put": {
+        "description": "Its kind and currency stay, because tasks already have values of that kind.",
+        "operationId": "changeField",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "field_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Field Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomField"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Field",
         "tags": [
           "work"
         ]

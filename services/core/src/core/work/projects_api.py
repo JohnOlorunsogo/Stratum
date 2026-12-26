@@ -13,8 +13,10 @@ from core.kit import audit
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
-from core.work import export, labels, lifecycle, members, projects, updates, workflow
+from core.work import export, fields, labels, lifecycle, members, projects, updates, workflow
 from core.work.base import Repeatable, Stale, Version, work
+from core.work.clients import Currency
+from core.work.fields import CustomField, Kind
 from core.work.labels import Label
 from core.work.lifecycle import DeletedProject
 from core.work.members_api import administrator
@@ -313,6 +315,84 @@ async def remove_status(
     async with work(run, org) as tx:
         await members.lead(tx, project_id, teams)
         await workflow.remove(tx, project_id, status_id, move_to)
+
+
+# --- custom fields ----------------------------------------------------------
+
+FieldName = Annotated[str, Field(min_length=1, max_length=60)]
+ChoiceName = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class NewField(Body):
+    name: FieldName
+    kind: Kind
+    currency: Currency | None = Field(default=None, description="For money only")
+    choices: list[ChoiceName] = Field(
+        default=[], max_length=fields.MOST_CHOICES, description="For a choice only"
+    )
+
+    @model_validator(mode="after")
+    def _fits_kind(self) -> Self:
+        if (self.currency is not None) != (self.kind == "money"):
+            raise ValueError("currency goes with money, and only with money")
+        if bool(self.choices) != (self.kind == "choice"):
+            raise ValueError("choices go with a choice, and only with a choice")
+        return self
+
+
+class KeptChoice(Body):
+    id: UUID | None = Field(default=None, description="Left out for a new one")
+    name: ChoiceName
+
+
+class FieldChange(Body):
+    name: FieldName
+    choices: list[KeptChoice] | None = Field(
+        default=None, min_length=1, max_length=fields.MOST_CHOICES,
+        description="All of them, in order. One left out goes from every task that has it",
+    )  # fmt: skip
+
+
+@router.post("/projects/{project_id}/fields", status_code=201, operation_id="addField")
+async def add_field(
+    project_id: UUID, body: NewField, org: InOrg, run: Run, once: Repeatable
+) -> CustomField:
+    teams = await members.require_lead(run, org, project_id)
+
+    async def put() -> CustomField:
+        await members.lead(tx, project_id, teams)
+        return await fields.add(
+            tx, project_id, body.name, body.kind, body.currency, body.choices
+        )  # fmt: skip
+
+    async with work(run, org) as tx:
+        return await once.run(tx, body, CustomField, put)
+
+
+@router.put("/projects/{project_id}/fields/{field_id}", operation_id="changeField")
+async def change_field(
+    project_id: UUID, field_id: UUID, body: FieldChange, org: InOrg, run: Run, version: Version
+) -> CustomField:
+    """Its kind and currency stay, because tasks already have values of that kind."""
+    teams = await members.require_lead(run, org, project_id)
+    choices = None if body.choices is None else [(c.id, c.name) for c in body.choices]
+    try:
+        async with work(run, org) as tx:
+            await members.lead(tx, project_id, teams)
+            return await fields.change(tx, project_id, field_id, version, body.name, choices)
+    except Stale as e:
+        raise conflict(e.current, e.version) from e
+
+
+@router.delete(
+    "/projects/{project_id}/fields/{field_id}", status_code=204, operation_id="removeField"
+)
+async def remove_field(project_id: UUID, field_id: UUID, org: InOrg, run: Run) -> None:
+    """Its values go from every task too."""
+    teams = await members.require_lead(run, org, project_id)
+    async with work(run, org) as tx:
+        await members.lead(tx, project_id, teams)
+        await fields.remove(tx, project_id, field_id)
 
 
 # --- status updates ---------------------------------------------------------

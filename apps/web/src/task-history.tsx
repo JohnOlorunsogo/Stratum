@@ -1,10 +1,11 @@
 /** Who changed what on a task, newest first. */
-import { type Change, data } from "@stratum/api-client";
+import { type Change, type CustomField, data } from "@stratum/api-client";
 import { Button } from "@stratum/ui";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { sayValue } from "./custom-fields.tsx";
 import { api } from "./data.ts";
 import { when } from "./parts.tsx";
-import { FIELDS, inWords, type Names } from "./task-words.tsx";
+import { inWords, type Names, nameOfField } from "./task-words.tsx";
 
 interface Props {
   org: string;
@@ -71,7 +72,20 @@ const ONCE: Record<string, string> = {
 
 function Line({ change: { field, before, after }, names }: { change: Change; names: Names }) {
   if (field in ONCE) return <p>{ONCE[field]}</p>;
-  const name = FIELDS[field] ?? field;
+  if (field === "custom") {
+    // With the field as it was then, because it can have changed or gone since
+    const [was, is] = [before, after] as unknown as { field: CustomField; value: unknown }[];
+    if (!was || !is) return null;
+    return (
+      <p className="history-line">
+        {is.field.name}: <span className="was">{sayValue(is.field, was.value, names.nameOf)}</span>{" "}
+        <span aria-hidden="true">→</span>
+        <span className="visually-hidden"> became </span>{" "}
+        {sayValue(is.field, is.value, names.nameOf)}
+      </p>
+    );
+  }
+  const name = nameOfField(field, names);
   if (field === "description") {
     return (
       <details>

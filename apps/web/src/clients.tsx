@@ -14,14 +14,9 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import { api, clientQuery, clientsQuery, queries } from "./data.ts";
+import { CURRENCIES, currencyName } from "./numbers.ts";
 import { Page, Problem, Section, Sure } from "./parts.tsx";
 import { STATUSES } from "./projects.tsx";
-
-const words = new Intl.DisplayNames(undefined, { type: "currency" });
-const CURRENCIES = Intl.supportedValuesOf("currency").map((id) => ({
-  id,
-  text: `${id} ${words.of(id)}`,
-}));
 
 export function Clients({ org }: { org: string }) {
   const clients = useQuery(clientsQuery(org));
@@ -104,7 +99,7 @@ export function ClientPage({ org, client: id }: { org: Organization; client: str
   };
   return (
     <Page title={client.name}>
-      <Section title="Contacts" about={`Works in ${words.of(client.currency)}.`}>
+      <Section title="Contacts" about={`Works in ${currencyName(client.currency)}.`}>
         {client.contacts.length === 0 && <p>Nobody named yet.</p>}
         <ul className="lines">
           {client.contacts.map((c) => (

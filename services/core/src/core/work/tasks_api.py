@@ -3,13 +3,13 @@ from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Response
-from pydantic import Field, model_validator
+from pydantic import Field, StrictFloat, StrictInt, StringConstraints, model_validator
 
 from core.identity.public import InOrg, OrgContext
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
-from core.work import history, members, projects, tasks, trash
+from core.work import fields, history, members, projects, tasks, trash
 from core.work.base import Repeatable, Stale, Version, work
 from core.work.history import Change
 from core.work.rich_text import RichText
@@ -17,6 +17,17 @@ from core.work.tasks import Rights, Task, TaskDetail
 from core.work.trash import Trashed
 
 router = APIRouter()
+
+type Value = (
+    StrictInt
+    | Annotated[StrictFloat, Field(allow_inf_nan=False)]
+    | Annotated[str, StringConstraints(min_length=1, max_length=fields.LONGEST)]
+    | None
+)
+Custom = Annotated[
+    dict[UUID, Value],
+    Field(max_length=fields.MOST, description="Values of the project's own fields, by field"),
+]
 
 
 class NewTask(Body):
@@ -32,6 +43,7 @@ class NewTask(Body):
     parent_id: UUID | None = None
     contributor_ids: list[UUID] = Field(default=[], max_length=50)
     label_ids: list[UUID] = Field(default=[], max_length=50)
+    custom: Custom = Field(default={})
 
 
 class Beside(Body):
@@ -45,7 +57,7 @@ type Place = Beside | None
 
 
 class TaskChange(Body):
-    """Send only the fields to change. A null clears an optional field."""
+    """Send only the fields to change, in `custom` too. A null clears an optional field."""
 
     title: str | None = Field(default=None, min_length=1, max_length=500)
     status_id: UUID | None = None
@@ -58,6 +70,7 @@ class TaskChange(Body):
     parent_id: UUID | None = None
     contributor_ids: list[UUID] = Field(default=[], max_length=50)
     label_ids: list[UUID] = Field(default=[], max_length=50)
+    custom: Custom = Field(default={})
     place: Place = Field(default=None, description="Next to which task it should stand")
 
     @model_validator(mode="after")

@@ -140,7 +140,8 @@ async def empty(engine: AsyncEngine) -> int:
         ).one_or_none()
         if project:
             for table in (
-                "change", "project_update", "task", "label", "workflow_status", "project_member",
+                "change", "project_update", "task", "label", "custom_field", "workflow_status",
+                "project_member",
             ):  # fmt: skip
                 await conn.execute(
                     text(f"DELETE FROM work.{table} WHERE org_id = :org AND project_id = :p"),  # noqa: S608
