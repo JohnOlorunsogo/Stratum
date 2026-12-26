@@ -1,0 +1,218 @@
+/** Proving who you are: to sign in, and again before a sensitive change. */
+import { ApiError, data } from "@stratum/api-client";
+import { Button, Dialog, Field } from "@stratum/ui";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { type FormEvent, useState, useSyncExternalStore } from "react";
+import { Cancelled, useAction } from "./action.ts";
+import { api, meQuery, queries } from "./data.ts";
+import { Problem } from "./parts.tsx";
+import { askPasskey, passkeysWork } from "./passkey.ts";
+
+export const PROVIDERS = { google: "Google", microsoft: "Microsoft" } as const;
+export type Provider = keyof typeof PROVIDERS;
+
+export const methodsQuery = queryOptions({
+  queryKey: ["methods"],
+  queryFn: () => data(api.GET("/v1/me/methods")),
+});
+export const providersQuery = queryOptions({
+  queryKey: ["providers"],
+  queryFn: () => data(api.GET("/v1/auth/providers")),
+  staleTime: Number.POSITIVE_INFINITY,
+});
+
+interface Goal {
+  /** True: the session stays, and only notes that it is still you. */
+  confirm: boolean;
+  onDone: () => unknown;
+}
+
+export function PasskeyButton({ confirm, onDone }: Goal) {
+  const { busy, problem, run } = useAction();
+  const use = async () => {
+    const offer = await data(api.POST("/v1/auth/passkey/options"));
+    const credential = await askPasskey(offer.options);
+    await api.POST("/v1/auth/passkey", { body: { flow: offer.flow, credential, confirm } });
+    await onDone();
+  };
+  return (
+    <>
+      <Button kind="primary" isDisabled={busy} onPress={() => void run(use)}>
+        {busy ? "Waiting for your device…" : "Use a passkey"}
+      </Button>
+      <Problem>{problem}</Problem>
+    </>
+  );
+}
+
+/** A password, then a code. `email` is given when we already know who it is. */
+export function PasswordForm({ confirm, onDone, email }: Goal & { email?: string }) {
+  const [typed, setTyped] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [flow, setFlow] = useState<string | null>(null);
+  const { busy, problem, run } = useAction();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    await run(async () => {
+      if (flow === null) {
+        const body = { email: email ?? typed.trim(), password };
+        setFlow((await data(api.POST("/v1/auth/password", { body }))).flow);
+        return;
+      }
+      try {
+        await api.POST("/v1/auth/second-factor", { body: { flow, code, confirm } });
+      } catch (e) {
+        // Too slow, or too many wrong codes: back to the password
+        if (e instanceof ApiError && e.code === "expired") setFlow(null);
+        setCode("");
+        throw e;
+      }
+      await onDone();
+    });
+  }
+
+  return (
+    <form onSubmit={submit} className="stack">
+      {flow === null ? (
+        <>
+          {email === undefined && (
+            <Field
+              label="Email"
+              type="email"
+              autoComplete="username"
+              value={typed}
+              onChange={setTyped}
+              isRequired
+            />
+          )}
+          <Field
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={setPassword}
+            isRequired
+          />
+        </>
+      ) : (
+        <Field
+          key="code"
+          label="Code"
+          hint="From your authenticator app, or one of your recovery codes"
+          autoComplete="one-time-code"
+          value={code}
+          onChange={setCode}
+          isCode
+          isRequired
+          autoFocus
+        />
+      )}
+      <Problem>{problem}</Problem>
+      <Button type="submit" isDisabled={busy}>
+        {flow === null ? "Continue with password" : "Check code"}
+      </Button>
+    </form>
+  );
+}
+
+interface ProviderProps {
+  only?: Provider[];
+  purpose: "sign_in" | "link" | "confirm";
+  back: string;
+}
+
+export function ProviderButtons({ only, purpose, back }: ProviderProps) {
+  const { data: enabled = [] } = useQuery(providersQuery);
+  const { busy, problem, run } = useAction();
+  const shown = enabled.filter((p) => !only || only.includes(p));
+  if (shown.length === 0) return null;
+  const go = async (name: Provider) => {
+    const { url } = await data(
+      api.POST("/v1/auth/provider/{name}", { params: { path: { name } }, body: { purpose, back } }),
+    );
+    location.assign(url);
+    await new Promise(() => {}); // Stay busy until the page has gone
+  };
+  return (
+    <>
+      <div className="row">
+        {shown.map((p) => (
+          <Button key={p} isDisabled={busy} onPress={() => void run(() => go(p))}>
+            {purpose === "link" ? `Add ${PROVIDERS[p]}` : `Continue with ${PROVIDERS[p]}`}
+          </Button>
+        ))}
+      </div>
+      <Problem>{problem}</Problem>
+    </>
+  );
+}
+
+/** Any way to sign in that this person has. */
+export function Prove({ onDone }: { onDone: () => unknown }) {
+  const { data: me } = useSuspenseQuery(meQuery);
+  const { data: methods } = useQuery(methodsQuery);
+  if (!methods) return <p role="status">Loading your ways to sign in</p>;
+  const has = new Set(methods.items.map((m) => m.kind));
+  const done = async () => {
+    await queries.invalidateQueries({ queryKey: ["me"] });
+    await onDone();
+  };
+  return (
+    <div className="stack">
+      {has.has("passkey") && passkeysWork() && <PasskeyButton confirm onDone={done} />}
+      {has.has("password") && <PasswordForm confirm onDone={done} email={me.user.email} />}
+      <ProviderButtons
+        only={(["google", "microsoft"] as const).filter((p) => has.has(p))}
+        purpose="confirm"
+        back={location.pathname}
+      />
+    </div>
+  );
+}
+
+// --- asking again before a sensitive change ----------------------------------
+
+interface Question {
+  answer: (sure: boolean) => void;
+}
+let question: Question | null = null;
+const watchers = new Set<() => void>();
+const ask = (next: Question | null) => {
+  question = next;
+  for (const w of watchers) w();
+};
+const watch = (w: () => void) => {
+  watchers.add(w);
+  return () => watchers.delete(w);
+};
+
+/** Do it. If that needs a recent sign-in, ask for one and do it again. */
+export async function surely<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.code !== "confirm_sign_in") throw e;
+    if (!(await new Promise<boolean>((answer) => ask({ answer })))) throw new Cancelled();
+    return await action();
+  }
+}
+
+/** Put once near the top of the app. */
+export function ConfirmDialog() {
+  const open = useSyncExternalStore(watch, () => question);
+  const answer = (sure: boolean) => {
+    ask(null);
+    open?.answer(sure);
+  };
+  return (
+    <Dialog title="Confirm it is you" isOpen={open !== null} onClose={() => answer(false)}>
+      <p>You signed in more than 10 minutes ago. This change needs a fresh check.</p>
+      {open && <Prove onDone={() => answer(true)} />}
+      <Button kind="quiet" onPress={() => answer(false)}>
+        Cancel
+      </Button>
+    </Dialog>
+  );
+}

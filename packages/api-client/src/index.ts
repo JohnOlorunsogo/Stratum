@@ -25,6 +25,28 @@ const hex = (bytes: number) =>
     b.toString(16).padStart(2, "0"),
   ).join("");
 
+/** Gets a new access token. False when the session is over. */
+type Refresh = () => Promise<boolean>;
+
+/**
+ * An access token lasts 10 minutes, so a refusal usually means only that it ran out: get a new one
+ * and send the same request again, once.
+ */
+function sendAgain(refresh: Refresh): (request: Request) => Promise<Response> {
+  return async (request) => {
+    const again = request.clone();
+    const response = await fetch(request);
+    if (response.status !== 401) return response;
+    const body = (await response
+      .clone()
+      .json()
+      .catch(() => ({}))) as Record<string, unknown>;
+    // A wrong password is a 401 too, and has nothing to do with the token
+    if (body.code !== "sign_in_required") return response;
+    return (await refresh()) ? fetch(again) : response;
+  };
+}
+
 const conventions: Middleware = {
   onRequest({ request }) {
     // Starts the trace that Core, the relay and Realtime continue
@@ -38,8 +60,8 @@ const conventions: Middleware = {
   },
 };
 
-export function createApi(baseUrl = "") {
-  const client = createClient<paths>({ baseUrl });
+export function createApi(refresh: Refresh, baseUrl = "") {
+  const client = createClient<paths>({ baseUrl, fetch: sendAgain(refresh) });
   client.use(conventions);
   return client;
 }

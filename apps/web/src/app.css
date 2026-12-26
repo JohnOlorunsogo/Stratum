@@ -18,11 +18,36 @@
   gap: 12px;
 }
 
+.narrow {
+  max-width: 400px;
+}
+.quiet {
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+}
+.under {
+  display: block;
+  font-weight: 400;
+}
+hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+:is(p, li, td, th) > a:not([class]),
+a.line-title {
+  color: var(--blueprint);
+  text-underline-offset: 3px;
+}
+
+/* A page of its own: one small drawing sheet, with the title block that every drawing carries */
 .alone {
   display: grid;
   gap: 20px;
-  width: min(340px, 100% - 32px);
-  margin: 18vh auto 0;
+  width: min(400px, 100% - 32px);
+  margin: 0 auto;
+  padding: clamp(24px, 14vh, 140px) 0 48px;
 }
 .alone h1,
 .sheet-head h1 {
@@ -31,8 +56,210 @@
   letter-spacing: -0.015em;
   line-height: 1.25;
 }
+.alone h1 {
+  outline: none;
+}
 .alone .button {
   justify-self: start;
+}
+.plate {
+  border: 1px solid var(--rule-strong);
+  background: var(--sheet);
+}
+.title-block {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 24px;
+  border-bottom: 1px solid var(--rule-strong);
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+}
+.title-block > :first-child {
+  color: var(--blueprint);
+  font-weight: 650;
+}
+.plate-body {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+.plate-body p {
+  overflow-wrap: anywhere;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.qr {
+  width: 176px;
+  height: 176px;
+  border-radius: var(--radius-control);
+}
+.secret {
+  color: var(--graphite);
+}
+.codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--well);
+  list-style: none;
+}
+
+/* Settings: what it is on the left, what you can do on the right, one rule between */
+.section {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 480px);
+  gap: 12px 40px;
+  padding: 28px 0;
+  border-top: 1px solid var(--rule);
+}
+.section-about {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  color: var(--graphite-2);
+  overflow-wrap: anywhere;
+}
+.section-about h2 {
+  color: var(--graphite);
+  font-size: var(--size-body);
+  font-weight: 650;
+}
+.section-body {
+  display: grid;
+  gap: 16px;
+}
+:is(.section, .stack, .domain, .dialog, .sheet) > .button,
+.section-body > .button {
+  justify-self: start;
+}
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lines > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.lines > li:first-child {
+  padding-top: 0;
+}
+.lines > li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lines .row {
+  flex: none;
+}
+.line-title {
+  font-weight: 550;
+}
+.checks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.checks legend {
+  margin-bottom: 6px;
+  color: var(--graphite-2);
+  font-size: var(--size-note);
+  font-weight: 550;
+}
+.dialog-more {
+  margin-inline: -14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.domain {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.domain header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.domain h3 {
+  font-size: var(--size-body);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.domain header .button {
+  margin-left: auto;
+}
+.record {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  padding: 12px;
+  background: var(--well);
+}
+.record dt {
+  color: var(--graphite-3);
+}
+.record dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 24px;
+}
+
+.list {
+  width: 100%;
+  margin-bottom: 28px;
+  border-collapse: collapse;
+}
+.list :is(td, th) {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--graphite-2);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+.list :is(.title, .under) {
+  overflow-wrap: anywhere;
+}
+.list thead th {
+  border-bottom-color: var(--rule-strong);
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+  font-weight: 550;
+}
+.list .title {
+  color: var(--graphite);
+  font-weight: 550;
+}
+.list .col-end {
+  width: 1%;
+  padding-right: 0;
+  text-align: right;
+}
+.list + .section {
+  border-top: 0;
+}
+.list .col-when {
+  width: 170px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The rail shares the page surface: one sheet of paper, ruled once */
@@ -55,8 +282,14 @@
   padding: 6px 8px;
   font-weight: 650;
 }
-.rail nav {
+.rail-main {
+  display: grid;
   flex: 1;
+  gap: 24px;
+  align-content: start;
+  /* Room for the focus outline, which scrolling would cut off */
+  margin: -4px;
+  padding: 4px;
   overflow-y: auto;
 }
 .rail ul {
@@ -79,6 +312,13 @@
   border-radius: var(--radius-control);
   color: var(--graphite-2);
   text-decoration: none;
+}
+.rail-plain {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rail-me {
+  color: var(--graphite);
+  text-underline-offset: 3px;
 }
 .rail-link .code {
   color: var(--graphite-3);
@@ -138,6 +378,7 @@ main:focus {
 }
 .sheet {
   container-type: inline-size;
+  min-height: 100dvh;
   padding: 28px 32px 64px;
   background: var(--sheet);
 }
@@ -287,8 +528,15 @@ main:focus {
 
 /* The title keeps its room. Owner gives way first, because the panel shows it too. */
 @container (max-width: 720px) {
-  .tasks .col-owner {
+  .tasks .col-owner,
+  .list .col-from {
     display: none;
+  }
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .list .col-when {
+    width: 104px;
   }
 }
 
@@ -302,6 +550,20 @@ main:focus {
     gap: 12px;
     border-right: 0;
     border-bottom: 1px solid var(--rule);
+  }
+  .rail-main {
+    gap: 8px;
+  }
+  .rail-main ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .rail .rail-link {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .rail-title {
+    padding-bottom: 0;
   }
   .rail-foot {
     display: flex;
@@ -334,6 +596,20 @@ main:focus {
   }
   .tasks .col-due {
     width: 74px;
+  }
+}
+@media (max-width: 480px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lines > li {
+    flex-wrap: wrap;
+  }
+  .list :is(td, th) {
+    padding-right: 8px;
+  }
+  .list .button {
+    padding: 0;
   }
 }
 @media (pointer: coarse) {

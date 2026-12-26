@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   Input as AriaInput,
   Button,
+  Checkbox,
   FieldError,
   Label,
   ListBox,
@@ -9,6 +10,7 @@ import {
   Popover,
   Select,
   SelectValue,
+  Text,
   TextField,
 } from "react-aria-components";
 
@@ -23,13 +25,18 @@ interface FieldProps {
   isDisabled?: boolean;
   maxLength?: number;
   error?: string | null;
+  hint?: string;
+  /** For codes: a number pad on phones, and wide digits that are easy to compare. */
+  isCode?: boolean;
+  autoFocus?: boolean;
 }
 
 export function Input({ className, ...props }: React.ComponentProps<typeof AriaInput>) {
   return <AriaInput {...props} className={`input ${className ?? ""}`} />;
 }
 
-export function Field({ label, onCommit, error, maxLength, ...props }: FieldProps) {
+export function Field(all: FieldProps) {
+  const { label, onCommit, error, maxLength, hint, isCode, ...props } = all;
   return (
     <TextField
       {...props}
@@ -39,13 +46,39 @@ export function Field({ label, onCommit, error, maxLength, ...props }: FieldProp
     >
       <Label>{label}</Label>
       <Input
+        className={isCode ? "code" : ""}
         onBlur={onCommit}
         onKeyDown={(e) => {
           if (e.key === "Enter" && onCommit) e.currentTarget.blur();
         }}
       />
+      {hint && (
+        <Text slot="description" className="field-hint">
+          {hint}
+        </Text>
+      )}
       <FieldError className="field-error">{error}</FieldError>
     </TextField>
+  );
+}
+
+interface CheckProps {
+  isSelected: boolean;
+  onChange: (value: boolean) => void;
+  isDisabled?: boolean;
+  children: ReactNode;
+}
+
+export function Check({ children, ...props }: CheckProps) {
+  return (
+    <Checkbox {...props} className="check">
+      <span className="check-box">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M2.5 6.3 5 8.8l4.5-5.3" stroke="currentColor" strokeWidth="1.8" />
+        </svg>
+      </span>
+      <span>{children}</span>
+    </Checkbox>
   );
 }
 

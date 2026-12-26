@@ -1,0 +1,46 @@
+import { ApiError } from "@stratum/api-client";
+import { useState } from "react";
+import { NoPasskey } from "./passkey.ts";
+
+/** The person decided against it. Nothing to report. */
+export class Cancelled extends Error {}
+
+export function words(e: unknown): string {
+  if (e instanceof ApiError || e instanceof NoPasskey) return e.message;
+  return "The server did not answer. Try again";
+}
+
+/** Something a button does: whether it is running, and what went wrong. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await action();
+      return true;
+    } catch (e) {
+      if (!(e instanceof Cancelled)) setProblem(words(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, problem, run };
+}
+
+/** What a page address may say after a visit to Google or Microsoft. */
+const PROBLEMS: Record<string, string> = {
+  expired: "That took too long, or was already used. Try again",
+  sign_in_first:
+    "There is already an account for that email. Sign in to it first, then add this way to sign in" +
+    " under your account",
+  provider_cancelled: "Sign-in was cancelled",
+  provider_failed: "The sign-in provider did not answer as expected. Try again",
+  provider_no_email: "Your account there has no email address, so it cannot be used here",
+  other_person: "That belongs to a different account",
+  method_in_use: "That is already used by another account",
+};
+export const problemIn = (code: string | undefined): string | null =>
+  code ? (PROBLEMS[code] ?? "That did not work. Try again") : null;

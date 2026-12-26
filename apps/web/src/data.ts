@@ -7,12 +7,25 @@ import {
   type Task,
   type TaskChange,
 } from "@stratum/api-client";
-import { QueryClient, queryOptions, useQueryClient } from "@tanstack/react-query";
+import { QueryCache, QueryClient, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { tokenUsed } from "./emailed.ts";
 import { type Change, live } from "./live.ts";
+import { refresh } from "./session.ts";
 
-export const api = createApi();
+/** What an organization may still ask for before it opens. */
+export const NEEDS = new Set(["held", "locked", "second_factor", "sign_in_again"]);
+
+export const api = createApi(refresh);
 export const queries = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (e) => {
+      // The organization's rules changed under us: load again what it asks for
+      if (e instanceof ApiError && NEEDS.has(e.code)) {
+        void queries.invalidateQueries({ queryKey: ["me"] });
+      }
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,
@@ -21,6 +34,15 @@ export const queries = new QueryClient({
     },
   },
 });
+
+/** Someone signed in or out: nothing loaded for the last person may stay. The emailed links keep
+ * theirs, because each can be read only until it is used. */
+export function forget(): void {
+  tokenUsed();
+  queries.removeQueries({
+    predicate: (q) => !["enrol", "invitation"].includes(String(q.queryKey[0])),
+  });
+}
 
 export const meQuery = queryOptions({
   queryKey: ["me"],
@@ -39,6 +61,12 @@ export const projectsQuery = (org_id: string) =>
           }),
         )
       ).items,
+  });
+
+export const organizationQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["organization", org_id],
+    queryFn: () => data(api.GET("/v1/orgs/{org_id}", { params: { path: { org_id } } })),
   });
 
 export const membersQuery = (org_id: string) =>

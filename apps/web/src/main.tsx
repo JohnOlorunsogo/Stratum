@@ -8,63 +8,135 @@ import {
   createRoute,
   createRouter,
   type ErrorComponentProps,
+  Link,
   Outlet,
   RouterProvider,
   redirect,
 } from "@tanstack/react-router";
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { meQuery, projectsQuery, queries } from "./data.ts";
+import { Account } from "./account.tsx";
+import { AuditLog } from "./audit.tsx";
+import { forget, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
+import { tokenFor } from "./emailed.ts";
+import { Invitation, Recover, Start } from "./enrol.tsx";
+import { NewProject, Organizations } from "./organizations.tsx";
+import { People } from "./people.tsx";
 import { ProjectPage } from "./project.tsx";
-import { Shell } from "./shell.tsx";
-import { SignIn } from "./sign-in.tsx";
+import { whenSessionEnds } from "./session.ts";
+import { Settings } from "./settings.tsx";
+import { Gate, Inside } from "./shell.tsx";
+import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
 
 const root = createRootRoute({ component: Outlet });
 
-const signIn = createRoute({ getParentRoute: () => root, path: "/sign-in", component: SignIn });
+const text = (s: Record<string, unknown>, name: string) =>
+  typeof s[name] === "string" ? { [name]: s[name] as string } : {};
+
+// --- pages anyone can open ----------------------------------------------------
+
+const signIn = createRoute({
+  getParentRoute: () => root,
+  path: "/sign-in",
+  validateSearch: (s: Record<string, unknown>): { back?: string; problem?: string } => ({
+    ...text(s, "back"),
+    ...text(s, "problem"),
+  }),
+  component: SignIn,
+});
+const signUp = createRoute({ getParentRoute: () => root, path: "/sign-up", component: SignUp });
+const checkEmail = createRoute({
+  getParentRoute: () => root,
+  path: "/check-email",
+  component: CheckEmail,
+});
+const recover = createRoute({
+  getParentRoute: () => root,
+  path: "/recover",
+  component: function Route() {
+    const [emailed] = useState(() => tokenFor("/recover") !== "");
+    return emailed ? <Recover /> : <AskRecovery />;
+  },
+});
+const start = createRoute({ getParentRoute: () => root, path: "/start", component: Start });
+const invitation = createRoute({
+  getParentRoute: () => root,
+  path: "/invitation",
+  component: Invitation,
+});
+
+// --- pages for someone who is signed in ---------------------------------------
 
 const home = createRoute({
   getParentRoute: () => root,
   path: "/",
-  beforeLoad: async () => {
-    const me = await signedIn();
-    const first = me.organizations[0];
-    if (first) throw redirect({ to: "/o/$org", params: { org: first.id } });
+  beforeLoad: async ({ location }) => {
+    const me = await signedIn(location.href);
+    const first = me.organizations.find((o) => !o.need) ?? me.organizations[0];
+    if (first && me.offers.length === 0) {
+      throw redirect({ to: "/o/$org", params: { org: first.id } });
+    }
+    throw redirect({ to: "/organizations" });
   },
-  component: () => (
-    <main className="alone">
-      <h1>No organization yet</h1>
-      <p>You are signed in, but you do not belong to an organization. Ask for an invitation.</p>
-    </main>
-  ),
+});
+
+const inside = createRoute({
+  getParentRoute: () => root,
+  id: "/inside",
+  beforeLoad: ({ location }) => signedIn(location.href),
+  component: Inside,
+});
+const organizations = createRoute({
+  getParentRoute: () => inside,
+  path: "/organizations",
+  component: Organizations,
+});
+const account = createRoute({
+  getParentRoute: () => inside,
+  path: "/account",
+  validateSearch: (s: Record<string, unknown>): { problem?: string } => text(s, "problem"),
+  component: Account,
 });
 
 const org = createRoute({
   getParentRoute: () => root,
   path: "/o/$org",
-  beforeLoad: async ({ params }) => {
-    const me = await signedIn();
-    if (!me.organizations.some((o) => o.id === params.org)) throw new ApiError(404, {});
+  beforeLoad: async ({ params, location }) => {
+    const me = await signedIn(location.href);
+    const here = me.organizations.find((o) => o.id === params.org);
+    if (!here) throw new ApiError(404, {});
+    return { here };
   },
-  loader: ({ params }) => queries.ensureQueryData(projectsQuery(params.org)),
-  component: Shell,
+  loader: async ({ params, context }) => {
+    if (!context.here.need) await queries.ensureQueryData(projectsQuery(params.org));
+  },
+  component: Gate,
 });
 
 const orgHome = createRoute({
   getParentRoute: () => org,
   path: "/",
-  beforeLoad: async ({ params }) => {
+  beforeLoad: async ({ params, context }) => {
+    if (context.here.need) return;
     const [first] = await queries.ensureQueryData(projectsQuery(params.org));
     if (first) {
       throw redirect({ to: "/o/$org/p/$project", params: { org: params.org, project: first.id } });
     }
   },
-  component: () => (
-    <div className="empty">
-      <h1>No projects yet</h1>
-      <p>Projects you create or are added to appear here.</p>
-    </div>
-  ),
+  component: function Route() {
+    const params = org.useParams();
+    return (
+      <div className="empty">
+        <h1>No projects yet</h1>
+        <p>Projects you create or are added to appear here.</p>
+        <p>
+          <Link to="/o/$org/new-project" params={params}>
+            Create the first one
+          </Link>
+        </p>
+      </div>
+    );
+  },
 });
 
 const projectRoute = createRoute({
@@ -79,11 +151,45 @@ const projectRoute = createRoute({
   },
 });
 
-async function signedIn() {
+const newProject = createRoute({
+  getParentRoute: () => org,
+  path: "/new-project",
+  component: function Route() {
+    return <NewProject org={newProject.useParams().org} />;
+  },
+});
+const people = createRoute({
+  getParentRoute: () => org,
+  path: "/people",
+  component: function Route() {
+    return <People org={people.useRouteContext().here} />;
+  },
+});
+const settings = createRoute({
+  getParentRoute: () => org,
+  path: "/settings",
+  loader: async ({ params, context }) => {
+    if (!context.here.need) await queries.ensureQueryData(organizationQuery(params.org));
+  },
+  component: function Route() {
+    return <Settings org={settings.useParams().org} />;
+  },
+});
+const audit = createRoute({
+  getParentRoute: () => org,
+  path: "/audit",
+  component: function Route() {
+    return <AuditLog org={audit.useParams().org} />;
+  },
+});
+
+async function signedIn(back: string) {
   try {
     return await queries.ensureQueryData(meQuery);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) throw redirect({ to: "/sign-in" });
+    if (e instanceof ApiError && e.status === 401) {
+      throw redirect({ to: "/sign-in", search: back === "/" ? {} : { back } });
+    }
     throw e;
   }
 }
@@ -108,7 +214,17 @@ function Failed({ error, reset }: ErrorComponentProps) {
 }
 
 const router = createRouter({
-  routeTree: root.addChildren([signIn, home, org.addChildren([orgHome, projectRoute])]),
+  routeTree: root.addChildren([
+    signIn,
+    signUp,
+    checkEmail,
+    recover,
+    start,
+    invitation,
+    home,
+    inside.addChildren([organizations, account]),
+    org.addChildren([orgHome, projectRoute, newProject, people, settings, audit]),
+  ]),
   defaultErrorComponent: Failed,
   defaultNotFoundComponent: () => <Failed error={new ApiError(404, {})} reset={() => {}} />,
 });
@@ -118,6 +234,13 @@ declare module "@tanstack/react-router" {
     router: typeof router;
   }
 }
+
+// Ended from another device, or removed: what is on screen must go
+whenSessionEnds(() => {
+  const { pathname, href } = router.state.location;
+  if (!/^\/(o|account|organizations)(\/|$)/.test(pathname)) return;
+  void router.navigate({ to: "/sign-in", search: { back: href } }).then(forget);
+});
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>

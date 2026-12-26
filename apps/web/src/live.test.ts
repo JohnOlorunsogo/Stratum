@@ -6,7 +6,7 @@ class FakeSocket {
   readyState = 0;
   sent: unknown[] = [];
   onopen: (() => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((e: { code: number }) => void) | null = null;
   onmessage: ((e: { data: string }) => void) | null = null;
   constructor() {
     FakeSocket.all.push(this);
@@ -21,14 +21,15 @@ class FakeSocket {
   send(raw: string) {
     this.sent.push(JSON.parse(raw));
   }
-  close() {
+  close(code = 1006) {
     this.readyState = 3;
-    this.onclose?.();
+    this.onclose?.({ code });
   }
 }
 
 const handlers = () => ({ onChange: vi.fn<(c: Change) => void>(), onReload: vi.fn<() => void>() });
-const make = () => new Live(() => new FakeSocket() as unknown as WebSocket);
+const make = (refresh = async () => true) =>
+  new Live(() => new FakeSocket() as unknown as WebSocket, refresh);
 const latest = () => FakeSocket.all.at(-1) as FakeSocket;
 const change = (seq: number) => ({ op: "change", project: "p", seq });
 
@@ -90,4 +91,33 @@ test("closes when nothing is listening, and does not come back", () => {
   expect(latest().readyState).toBe(3);
   vi.advanceTimersByTime(120_000);
   expect(FakeSocket.all).toHaveLength(1);
+});
+
+test("a token that ran out is renewed at once, and only once", async () => {
+  const refresh = vi.fn(async () => true);
+  const live = make(refresh);
+  live.listen("o", "p", handlers());
+  latest().open();
+  latest().get({ op: "listening", project: "p", seq: 1 });
+  latest().close(4401);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(FakeSocket.all).toHaveLength(2);
+  expect(live.state).toBe("live");
+  // Refused again although the token is new: wait like after any other failure
+  latest().close(4401);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(FakeSocket.all).toHaveLength(2);
+  expect(live.state).toBe("polling");
+});
+
+test("a session that ended does not come back at once", async () => {
+  const live = make(async () => false);
+  live.listen("o", "p", handlers());
+  latest().open();
+  latest().close(4401);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(FakeSocket.all).toHaveLength(1);
+  expect(live.state).toBe("polling");
 });

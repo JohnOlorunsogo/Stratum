@@ -1,0 +1,199 @@
+/** Who did what in the organization. Records cannot be changed, only added. */
+import { type AuditRecord, data } from "@stratum/api-client";
+import { Button, DateInput, Pick } from "@stratum/ui";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useAction } from "./action.ts";
+import { api, membersQuery } from "./data.ts";
+import { Page, Problem, when } from "./parts.tsx";
+
+const ACTIONS: Record<string, string> = {
+  "session.started": "Signed in",
+  "session.ended": "Session ended",
+  "session.failed": "Sign-in failed",
+  "method.added": "Way to sign in added",
+  "method.removed": "Way to sign in removed",
+  "recovery_codes.created": "New recovery codes made",
+  "account.reset_started": "Sign-in reset started",
+  "account.reset": "Sign-in reset",
+  "organization.created": "Organization created",
+  "organization.approved": "Organization approved",
+  "organization.changed": "Organization settings changed",
+  "ownership.transferred": "Ownership handed over",
+  "member.added": "Member added",
+  "member.changed": "Member’s role changed",
+  "member.removed": "Member removed",
+  "member.unlocked": "Member let back in",
+  "invitation.sent": "Invitation sent",
+  "invitation.withdrawn": "Invitation withdrawn",
+  "domain.added": "Domain added",
+  "domain.verified": "Domain proven",
+  "domain.failed": "Domain record missing",
+  "domain.changed": "Domain joining changed",
+  "domain.removed": "Domain removed",
+  "join.requested": "Asked to join",
+  "join.approved": "Request to join approved",
+  "join.refused": "Request to join refused",
+  "project.members_changed": "Project members changed",
+  "audit.exported": "Audit log exported",
+};
+
+const WORDS: Record<string, string> = {
+  totp: "authenticator app",
+  recovery_code: "recovery code",
+  google: "Google",
+  microsoft: "Microsoft",
+  ended_by_user: "ended by the person",
+  extras: "also allowed",
+  extras_before: "also allowed before",
+  person: "about",
+};
+const say = (word: string) => WORDS[word] ?? word.replaceAll("_", " ");
+
+/** "method: password+totp" as "method: password and authenticator app". Ids become names. */
+function detailOf(r: AuditRecord, nameOf: (id: string) => string): string {
+  return Object.entries(r.detail)
+    .filter(([key, value]) => value && key !== "how")
+    .map(([key, value]) => {
+      if (key === "person") return `${say(key)}: ${nameOf(value)}`;
+      const parts = value.split(key === "method" ? "+" : ",").map(say);
+      return `${say(key)}: ${parts.join(" and ")}`;
+    })
+    .join(" · ");
+}
+
+/** A date the person picked, as the moment that day begins where they are. */
+const startOf = (day: string, plus = 0) => {
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  return new Date(y, m - 1, d + plus).toISOString();
+};
+
+export function AuditLog({ org }: { org: string }) {
+  const { data: members = [] } = useQuery(membersQuery(org));
+  const [actor, setActor] = useState("all");
+  const [action, setAction] = useState("all");
+  const [since, setSince] = useState<string | null>(null);
+  const [until, setUntil] = useState<string | null>(null);
+  const { busy, problem, run } = useAction();
+  const filter = {
+    ...(actor === "all" ? {} : { actor }),
+    ...(action === "all" ? {} : { action }),
+    ...(since ? { since: startOf(since) } : {}),
+    ...(until ? { until: startOf(until, 1) } : {}),
+  };
+  const log = useInfiniteQuery({
+    queryKey: ["audit", org, filter],
+    queryFn: ({ pageParam: cursor }) =>
+      data(
+        api.GET("/v1/orgs/{org_id}/audit-events", {
+          params: { path: { org_id: org }, query: { ...filter, ...(cursor ? { cursor } : {}) } },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    staleTime: 0,
+  });
+  if (log.error && !log.data) throw log.error;
+  const nameOf = (id: string) => members.find((m) => m.user_id === id)?.name ?? "someone who left";
+  const records = log.data?.pages.flatMap((p) => p.items);
+
+  const save = async () => {
+    const file = (await data(
+      api.POST("/v1/orgs/{org_id}/audit-events/export", {
+        params: { path: { org_id: org } },
+        body: filter,
+        parseAs: "blob",
+      }),
+    )) as Blob;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = "audit-log.csv";
+    link.click();
+    // The download has its own hold on the file by then
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  };
+
+  return (
+    <Page title="Audit log">
+      <div className="filters">
+        <Pick
+          label="Person"
+          value={actor}
+          choices={[
+            { id: "all", text: "Everyone" },
+            ...members.map((m) => ({ id: m.user_id, text: m.name })),
+          ]}
+          onChange={setActor}
+        />
+        <Pick
+          label="Action"
+          value={action}
+          choices={[
+            { id: "all", text: "Everything" },
+            ...Object.entries(ACTIONS).map(([id, text]) => ({ id, text })),
+          ]}
+          onChange={setAction}
+        />
+        <DateInput label="From" value={since} onChange={setSince} />
+        <DateInput label="To" value={until} onChange={setUntil} />
+        <Button isDisabled={busy} onPress={() => void run(save)}>
+          Export CSV
+        </Button>
+      </div>
+      <Problem>{problem}</Problem>
+      {!records && <p role="status">Loading the log</p>}
+      {records?.length === 0 && (
+        <div className="empty">
+          <h2>Nothing found</h2>
+          <p>No record matches these filters.</p>
+        </div>
+      )}
+      {records && records.length > 0 && (
+        <table className="list" aria-label="Audit log">
+          <thead>
+            <tr>
+              <th scope="col" className="col-when">
+                When
+              </th>
+              <th scope="col">What</th>
+              <th scope="col">Who</th>
+              <th scope="col" className="col-from">
+                From
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {records.map((r) => (
+              <Line key={r.seq} record={r} nameOf={nameOf} />
+            ))}
+          </tbody>
+        </table>
+      )}
+      {log.hasNextPage && (
+        <Button isDisabled={log.isFetchingNextPage} onPress={() => void log.fetchNextPage()}>
+          Show older
+        </Button>
+      )}
+    </Page>
+  );
+}
+
+function Line({ record: r, nameOf }: { record: AuditRecord; nameOf: (id: string) => string }) {
+  const about = r.target_kind === "user" && r.target_id !== r.actor_id && r.target_name;
+  const detail = detailOf(r, nameOf);
+  return (
+    <tr>
+      <td className="col-when">{when(r.at)}</td>
+      <td>
+        <span className="title">{ACTIONS[r.action] ?? r.action}</span>
+        {about && `: ${about}`}
+        {detail && <span className="quiet under">{detail}</span>}
+      </td>
+      <td>{r.actor_name ?? (r.actor_id ? "Someone who left" : "Nobody signed in")}</td>
+      <td className="col-from">
+        {r.device ?? "Stratum"}
+        {r.ip && <span className="quiet under code">{r.ip}</span>}
+      </td>
+    </tr>
+  );
+}

@@ -4,6 +4,8 @@
  * the screen loads again. While the connection is down the screen loads again every 30 seconds.
  */
 import type { Change, ClientMessage, ServerMessage } from "realtime/src/protocol.ts";
+import { SIGNED_OUT } from "realtime/src/protocol.ts";
+import { refresh } from "./session.ts";
 
 export type LiveState = "connecting" | "live" | "polling";
 export type { Change };
@@ -24,6 +26,7 @@ const MAX_WAIT_MS = 30_000;
 
 export class Live {
   readonly #open: () => WebSocket;
+  readonly #refresh: () => Promise<boolean>;
   readonly #projects = new Map<string, Project>();
   readonly #watchers = new Set<() => void>();
   #socket: WebSocket | null = null;
@@ -32,8 +35,9 @@ export class Live {
   #failures = 0;
   state: LiveState = "connecting";
 
-  constructor(open: () => WebSocket) {
+  constructor(open: () => WebSocket, refresh: () => Promise<boolean>) {
     this.#open = open;
+    this.#refresh = refresh;
   }
 
   watch = (watcher: () => void): (() => void) => {
@@ -67,8 +71,15 @@ export class Live {
       for (const [project, { org }] of this.#projects) this.#send({ op: "listen", org, project });
     };
     socket.onmessage = (e) => this.#receive(JSON.parse(String(e.data)) as ServerMessage);
-    socket.onclose = () => {
+    socket.onclose = async (e) => {
       if (this.#socket !== socket) return;
+      if (e.code === SIGNED_OUT && this.#failures === 0) {
+        // Usually only the 10-minute token that ran out. Once: after that, wait like for any other
+        this.#failures = 1;
+        const fresh = await this.#refresh();
+        if (this.#socket !== socket) return;
+        if (fresh) return this.#connect();
+      }
       this.#socket = null;
       this.#failures += 1;
       this.#set("polling");
@@ -132,4 +143,5 @@ export class Live {
 
 export const live = new Live(
   () => new WebSocket(`${location.origin.replace(/^http/, "ws")}/v1/realtime`),
+  refresh,
 );

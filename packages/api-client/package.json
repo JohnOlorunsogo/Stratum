@@ -4,7 +4,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "generate": "openapi-typescript openapi.json -o src/schema.ts --root-types --root-types-no-schema-prefix",
+    "generate": "openapi-typescript openapi.json -o src/schema.ts --root-types --root-types-no-schema-prefix --default-non-nullable=false",
     "types": "tsc -p ."
   },
   "dependencies": {

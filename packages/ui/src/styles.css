@@ -166,6 +166,85 @@ textarea.input {
   color: var(--redline);
   font-size: var(--size-note);
 }
+.field-hint {
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+}
+
+/* --- check box --- */
+.check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 24px;
+  cursor: pointer;
+}
+.check-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--rule-control);
+  border-radius: var(--radius-control);
+  background: var(--well);
+  color: transparent;
+}
+.check[data-selected] .check-box {
+  border-color: transparent;
+  background: var(--blueprint);
+  color: var(--on-blueprint);
+}
+.check[data-focus-visible] {
+  outline: none;
+}
+.check[data-focus-visible] .check-box {
+  outline: 2px solid var(--blueprint);
+  outline-offset: 2px;
+}
+.check[data-disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* --- dialog --- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  background: oklch(20% 0.02 230 / 0.4);
+  transition: opacity 160ms;
+}
+.overlay[data-entering],
+.overlay[data-exiting] {
+  opacity: 0;
+}
+.modal {
+  width: min(420px, 100%);
+  border-radius: var(--radius-panel);
+  background: var(--lifted);
+  box-shadow:
+    0 0 0 1px var(--rule-strong),
+    0 16px 48px -16px oklch(20% 0.02 230 / 0.4);
+  transition: scale 200ms var(--settle);
+}
+.modal[data-entering] {
+  scale: 0.97;
+}
+.dialog {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  outline: none;
+}
+.dialog > [slot="title"] {
+  font-size: var(--size-lead);
+  font-weight: 650;
+}
 
 .select-trigger {
   display: flex;
