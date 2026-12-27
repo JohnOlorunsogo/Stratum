@@ -56,6 +56,10 @@ export class Feed {
     }
   }
 
+  get connected(): boolean {
+    return this.#redis.status === "ready";
+  }
+
   get channels(): number {
     return this.#listeners.size;
   }

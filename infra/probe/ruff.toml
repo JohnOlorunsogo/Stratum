@@ -1,0 +1,8 @@
+# It runs on whatever Python a small server has
+target-version = "py39"
+line-length = 100
+[lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+[lint.per-file-ignores]
+# The style sheet of the page
+"probe.py" = ["E501"]

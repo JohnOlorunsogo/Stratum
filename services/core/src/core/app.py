@@ -17,7 +17,7 @@ from core.collaboration import api as collaboration_api
 from core.file import api as file_api
 from core.identity import api as identity_api
 from core.identity.public import needs_session
-from core.kit import errors, logs, tracing
+from core.kit import errors, logs, measures, tracing
 from core.kit.config import settings
 from core.kit.guard import Guard
 from core.kit.runtime import Runtime
@@ -30,6 +30,7 @@ from core.work import api as work_api
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    measures.serve(settings().metrics_port)
     app.state.runtime = await Runtime.start()
     yield
     await app.state.runtime.close()

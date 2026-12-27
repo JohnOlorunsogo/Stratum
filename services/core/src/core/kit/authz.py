@@ -17,6 +17,7 @@ import httpx
 from core.kit.authz_model import MODEL
 from core.kit.errors import Problem, not_found
 from core.kit.logs import log
+from core.kit.measures import UNCHECKED
 
 STALE_SECONDS = 60
 # After so many failures in a row it gets one question in so many seconds. Otherwise every request
@@ -100,6 +101,7 @@ class Authz:
                 raise EngineBusy(f"permission engine answered {response.status_code}")
         except httpx.TransportError:
             self._failures += 1
+            UNCHECKED.inc()
             self._try_at = time.monotonic() + _LEFT_ALONE
             raise
         self._failures = 0

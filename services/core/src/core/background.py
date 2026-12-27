@@ -24,7 +24,7 @@ from core.identity.joining import recheck_domains
 from core.identity.organizations import MembershipGrants
 from core.identity.public import remind_of_closing
 from core.identity.teams import TeamGrants
-from core.kit import logs, tracing
+from core.kit import logs, measures, tracing
 from core.kit.config import settings
 from core.kit.db import engine
 from core.kit.events import Reader, Relay, clean_up
@@ -118,6 +118,7 @@ async def main(argv: list[str]) -> None:
     s = settings()
     logs.configure(s.cell)
     tracing.configure("background", s.otlp_endpoint)
+    measures.serve(s.metrics_port)
     run = await Runtime.start()
     relay_engine = engine(s.relay_database_url)
     bus = valkey.Valkey.from_url(s.valkey_url, socket_timeout=2, socket_connect_timeout=2)
@@ -175,6 +176,9 @@ async def main(argv: list[str]) -> None:
         worked, failed = await reader.replay_held()
         log.info("replayed held events", extra={"worked": worked, "still_failing": failed})
         return
+
+    async def look() -> int:
+        return await measures.look(relay_engine)
 
     async def clean() -> int:
         await clean_up(relay_engine)
@@ -274,6 +278,7 @@ async def main(argv: list[str]) -> None:
     tasks += [
         asyncio.create_task(_forever(name, job, idle=idle, pulse=pulse))
         for name, job, idle in (
+            ("measurements", look, 15),
             ("clean up", clean, 3600),
             ("trash", empty_trash, 24 * 3600),
             ("bulk changes", forget_bulk_changes, 3600),

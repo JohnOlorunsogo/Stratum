@@ -9,6 +9,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from core.kit.caller import Caller, current_caller
 from core.kit.errors import problem_response
 from core.kit.logs import log
+from core.kit.measures import REQUESTS, method_of, outcome
 
 # Far beyond what anyone should wait. Whoever looks into a complaint starts here
 SLOW = 2.0
@@ -45,7 +46,7 @@ class Guard:
         said = sent.get("content-length", "0")
         if not said.isdigit() or int(said) > LARGEST:
             return await _too_large()(scope, receive, send)
-        came, over, answering = 0, False, False
+        came, over, answering, status = 0, False, False, 500
 
         async def counted() -> Message:
             nonlocal came, over
@@ -59,28 +60,31 @@ class Guard:
         began = time.perf_counter()
 
         async def with_headers(message: Message) -> None:
-            nonlocal answering
+            nonlocal answering, status
             if over and not answering:
                 return  # Whatever was made of half a request
             if message["type"] == "http.response.start":
-                answering = True
+                answering, status = True, message["status"]
                 headers = MutableHeaders(scope=message)
                 headers.setdefault("Cache-Control", "no-store")
                 headers["X-Content-Type-Options"] = "nosniff"
             await send(message)
 
         try:
-            await self._app(scope, counted, with_headers)
-        except ValueError:
-            if not over:
-                raise
-        if over and not answering:
-            over = False
-            await _too_large()(scope, receive, with_headers)
-        took = time.perf_counter() - began
-        if took > SLOW:
+            try:
+                await self._app(scope, counted, with_headers)
+            except ValueError:
+                if not over:
+                    raise
+            if over and not answering:
+                over = False
+                await _too_large()(scope, receive, with_headers)
+        finally:
+            took = time.perf_counter() - began
             # The kind of address, not the address, which can hold what someone searched for
             route = getattr(scope.get("route"), "path", "unknown")
+            REQUESTS.labels(method_of(scope["method"]), route, outcome(status)).observe(took)
+        if took > SLOW:
             log.warning(
                 "slow request",
                 extra={"method": scope["method"], "route": route, "ms": round(took * 1000)},

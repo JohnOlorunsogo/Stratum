@@ -29,6 +29,19 @@ export async function start(config: Config): Promise<Running> {
     },
   );
   const http: Server = createServer((request, response) => {
+    // For Prometheus. The proxy in front lets only /v1/realtime through
+    if (request.url === "/metrics") {
+      response.writeHead(200, { "content-type": "text/plain; version=0.0.4" });
+      return response.end(
+        [
+          "# TYPE stratum_screens gauge",
+          `stratum_screens ${screens.size}`,
+          "# TYPE stratum_feed_connected gauge",
+          `stratum_feed_connected ${feed.connected ? 1 : 0}`,
+          "",
+        ].join("\n"),
+      );
+    }
     const found = request.url === "/health";
     response.writeHead(found ? 200 : 404, { "content-type": "application/json" });
     response.end(JSON.stringify(found ? { status: "ok", screens: screens.size } : {}));

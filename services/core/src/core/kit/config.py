@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     web_origins: list[str] = ["http://localhost:55173"]
     realtime_secret: str = "dev-realtime-secret"  # noqa: S105
     otlp_endpoint: str | None = "http://127.0.0.1:54318"
+    # Where Core and Background say how they are doing. Not for the outside
+    metrics_port: int | None = None
     # Of one person. The local stack allows more: several journeys at once share one sample person
     requests_a_minute: int = 600
     # The first key signs and encrypts; the others are still accepted, so keys can be changed
