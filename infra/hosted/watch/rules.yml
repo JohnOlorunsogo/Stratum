@@ -28,7 +28,10 @@ groups:
           histogram_quantile(0.95, sum by (le) (rate(stratum_request_seconds_bucket{method="GET"}[5m]))) > 0.5
         for: 5m
         labels: { level: look }
-        annotations: { what: "1 in 20 reads takes over {{ $value | humanizeDuration }}. The promise is 200 ms" }
+        annotations:
+          {
+            what: "1 in 20 reads takes over {{ $value | humanizeDuration }}. The promise is 200 ms",
+          }
       - alert: PermissionsUnanswered
         expr: increase(stratum_permission_failures_total[2m]) > 10
         for: 1m
@@ -61,13 +64,13 @@ groups:
         expr: stratum_job_failing == 1
         for: 5m
         labels: { level: look }
-        annotations: { what: "The job \"{{ $labels.step }}\" has failed for 5 minutes" }
+        annotations: { what: 'The job "{{ $labels.step }}" has failed for 5 minutes' }
       - alert: JobIsSilent
         # A large file can keep one busy for 15 minutes
         expr: stratum_job_silent_seconds > 1200
         for: 2m
         labels: { level: look }
-        annotations: { what: "The job \"{{ $labels.step }}\" has not run when it should" }
+        annotations: { what: 'The job "{{ $labels.step }}" has not run when it should' }
       - alert: EventsHeld
         expr: stratum_held_events > 0
         for: 5m

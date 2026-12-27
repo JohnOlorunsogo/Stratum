@@ -171,7 +171,7 @@ services:
     build: { context: ../.., dockerfile: infra/images/postgres.Dockerfile }
     command:
       - postgres
-      - -cmax_connections=200  # the same in backup/aside.sh, or no copy ever starts
+      - -cmax_connections=200 # the same in backup/aside.sh, or no copy ever starts
       - -cpassword_encryption=scram-sha-256
       # Every change goes away within a minute. copy-away.sh sees to it too
       - -carchive_mode=on
@@ -230,8 +230,7 @@ services:
     networks: [back]
     healthcheck:
       # Ready when it has reached the moment, not before
-      test:
-        ["CMD-SHELL", "[ \"$$(psql -h /tmp -XAtqc 'SELECT pg_is_in_recovery()')\" = f ]"]
+      test: ["CMD-SHELL", '[ "$$(psql -h /tmp -XAtqc ''SELECT pg_is_in_recovery()'')" = f ]']
       interval: 3s
       timeout: 3s
       retries: 1200

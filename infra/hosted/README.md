@@ -5,13 +5,13 @@ of memory, 100 GB of disk or more, and Docker with Compose 2.30 or later.
 
 ## What you need first
 
-| What | For |
-| --- | --- |
-| A name, such as `app.example.com` | It, `files.` and `sso.` before it must lead to the server (A and AAAA records) |
-| An email provider that takes SMTP | Sign-up links, notices, alarms. Set SPF, DKIM and DMARC as it says |
-| Storage that speaks S3, with another company | Backups. See "A place for backups" |
-| A disk that the provider encrypts | The database and the files lie on it as they are |
-| Ports 80 and 443 open, all others closed | 443 also for UDP |
+| What                                         | For                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------ |
+| A name, such as `app.example.com`            | It, `files.` and `sso.` before it must lead to the server (A and AAAA records) |
+| An email provider that takes SMTP            | Sign-up links, notices, alarms. Set SPF, DKIM and DMARC as it says             |
+| Storage that speaks S3, with another company | Backups. See "A place for backups"                                             |
+| A disk that the provider encrypts            | The database and the files lie on it as they are                               |
+| Ports 80 and 443 open, all others closed     | 443 also for UDP                                                               |
 
 ## Start
 
@@ -83,10 +83,10 @@ that rule by itself yet, so read the migrations between the two versions first.
 Each change to the database leaves the server within a minute, files every ten minutes, and a full
 copy once a day. All of it is encrypted here first and kept for 35 days.
 
-| What happened | What to run |
-| --- | --- |
-| One firm deleted something it needs | `./restore-organization.sh ID "2027-01-31 14:00:00+00"` |
-| The server is gone, or its data | A new server, the old `.env`, then `./restore-everything.sh` |
+| What happened                       | What to run                                                  |
+| ----------------------------------- | ------------------------------------------------------------ |
+| One firm deleted something it needs | `./restore-organization.sh ID "2027-01-31 14:00:00+00"`      |
+| The server is gone, or its data     | A new server, the old `.env`, then `./restore-everything.sh` |
 
 After the server is lost, start only one new one: two would write over the same copies.
 

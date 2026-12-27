@@ -8,7 +8,8 @@ services:
 
   mail:
     image: axllent/mailpit:v1.35.1
-    environment: { MP_SMTP_TLS_CERT: "sans:mail", MP_SMTP_TLS_KEY: "sans:mail", MP_SMTP_REQUIRE_TLS: "true" }
+    environment:
+      { MP_SMTP_TLS_CERT: "sans:mail", MP_SMTP_TLS_KEY: "sans:mail", MP_SMTP_REQUIRE_TLS: "true" }
     ports: ["127.0.0.1:59025:8025"]
     networks: [back]
   mail-plain:
@@ -29,7 +30,16 @@ services:
     networks: [back]
   elsewhere-door:
     image: caddy:2-alpine
-    command: ["caddy", "reverse-proxy", "--from", "https://elsewhere.test", "--to", "elsewhere:3900", "--internal-certs"]
+    command:
+      [
+        "caddy",
+        "reverse-proxy",
+        "--from",
+        "https://elsewhere.test",
+        "--to",
+        "elsewhere:3900",
+        "--internal-certs",
+      ]
     networks: { back: { aliases: [elsewhere.test] } }
 
 volumes:

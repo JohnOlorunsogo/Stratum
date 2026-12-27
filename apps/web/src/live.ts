@@ -124,7 +124,10 @@ export class Live {
 
   #receive(message: ServerMessage): void {
     if (message.op === "beat") return;
-    if (message.op === "reload") return this.#reloadAll();
+    if (message.op === "reload") {
+      this.#reloadAll();
+      return;
+    }
     const item = this.#projects.get(message.project);
     if (!item) return;
     if (message.op === "listening") {
