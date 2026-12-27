@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from html import escape, unescape
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import botocore.session
 import httpx
@@ -71,15 +71,14 @@ class Storage:
     async def close(self) -> None:
         await self._http.aclose()
 
-    def _sign(self, client: Any, method: str, key: str, seconds: int, **more: Any) -> str:
-        link: str = client.generate_presigned_url(
-            method, Params={"Bucket": self._bucket, "Key": key, **more}, ExpiresIn=seconds
-        )
+    def _sign(self, client: Any, method: str, key: str | None, seconds: int, **more: Any) -> str:
+        about = {"Bucket": self._bucket} | ({"Key": key} if key is not None else {})
+        link: str = client.generate_presigned_url(method, Params=about | more, ExpiresIn=seconds)
         return link
 
     @asynccontextmanager
     async def _ask(
-        self, verb: str, method: str, key: str, *, content: bytes | None = None,
+        self, verb: str, method: str, key: str | None, *, content: bytes | None = None,
         headers: Mapping[str, str] | None = None, **more: Any,
     ) -> AsyncIterator[httpx.Response]:  # fmt: skip
         link = self._sign(self._inside, method, key, 300, **more)
@@ -98,7 +97,7 @@ class Storage:
             except httpx.HTTPError as e:
                 raise StorageError(f"{method}: {type(e).__name__}") from None
 
-    async def _say(self, verb: str, method: str, key: str, **more: Any) -> str:
+    async def _say(self, verb: str, method: str, key: str | None, **more: Any) -> str:
         async with self._ask(verb, method, key, **more) as answer:
             text = (await answer.aread()).decode()
         # It can answer 200 and still have failed
@@ -169,6 +168,29 @@ class Storage:
             "PUT", "put_object", key, content=content, headers={"content-type": kind},
             ContentType=kind,
         )  # fmt: skip
+
+    async def erase_below(self, start: str) -> int:
+        """Everything whose key begins with this, and uploads under way. Returns how many files."""
+
+        def name(xml: str) -> str:
+            # The listing is asked for in this form, so that no key can break it
+            return unquote(unescape(_tag(xml, "Key")))
+
+        done: set[str] = set()
+        while True:
+            found = await self._say("GET", "list_objects_v2", None, Prefix=start, MaxKeys=500)
+            keys = [name(k) for k in re.findall(r"<Key>[^<]*</Key>", found)]
+            if not keys:
+                break
+            if done.issuperset(keys):
+                raise StorageError("delete_object: they are still there")
+            for i in range(0, len(keys), 10):
+                await asyncio.gather(*(self.drop(k) for k in keys[i : i + 10]))
+            done.update(keys)
+        found = await self._say("GET", "list_multipart_uploads", None, Prefix=start)
+        for upload in re.findall(r"<Upload>.*?</Upload>", found, re.DOTALL):
+            await self.drop(name(upload), _tag(upload, "UploadId"))
+        return len(done)
 
     async def size(self, key: str) -> int | None:
         try:

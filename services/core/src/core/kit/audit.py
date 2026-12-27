@@ -28,6 +28,8 @@ Action = Literal[
     "organization.refused",
     "organization.suspended",
     "organization.reopened",
+    "organization.closing",
+    "organization.kept",
     "support.allowed",
     "support.ended",
     "support.looked",

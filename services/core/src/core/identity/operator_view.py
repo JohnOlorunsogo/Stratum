@@ -39,7 +39,8 @@ async def held(engine: AsyncEngine) -> list[Held]:
 async def decide(db: Database, org_id: UUID, *, approve: bool) -> str:
     async with db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         row = await tx.one(
-            "UPDATE identity.organization SET status = :status, version = version + 1"
+            "UPDATE identity.organization SET status = :status, version = version + 1,"
+            " closes_at = CASE WHEN :status = 'closed' THEN now() + interval '30 days' END"
             " WHERE id = :id AND status = 'held' RETURNING name, created_by",
             status="active" if approve else "closed", id=org_id,
         )  # fmt: skip

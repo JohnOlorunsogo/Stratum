@@ -1296,6 +1296,21 @@
         "title": "ClientView",
         "type": "object"
       },
+      "Close": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Close",
+        "type": "object"
+      },
       "ClosedProject": {
         "properties": {
           "code": {
@@ -1335,6 +1350,20 @@
           "leads"
         ],
         "title": "ClosedProject",
+        "type": "object"
+      },
+      "Closing": {
+        "properties": {
+          "closes_at": {
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "closes_at"
+        ],
+        "title": "Closing",
         "type": "object"
       },
       "Column": {
@@ -6364,6 +6393,18 @@
       },
       "Organization": {
         "properties": {
+          "closes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes At"
+          },
           "ends_at": {
             "anyOf": [
               {
@@ -6407,6 +6448,7 @@
               {
                 "enum": [
                   "suspended",
+                  "closing",
                   "held",
                   "locked",
                   "second_factor",
@@ -17746,6 +17788,97 @@
         "tags": [
           "work"
         ]
+      }
+    },
+    "/v1/orgs/{org_id}/closing": {
+      "delete": {
+        "description": "Everything is as it was. A subscription stays cancelled until someone keeps it.",
+        "operationId": "keepOrganization",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep",
+        "tags": [
+          "organization"
+        ],
+        "x-person-only": true
+      },
+      "post": {
+        "description": "Nobody can open it any more. After 30 days everything in it is deleted.",
+        "operationId": "closeOrganization",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Close"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Closing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close",
+        "tags": [
+          "organization"
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/comments": {

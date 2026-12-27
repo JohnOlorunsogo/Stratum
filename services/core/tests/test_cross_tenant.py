@@ -123,6 +123,8 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "PATCH /single-sign-on": None,
     "DELETE /single-sign-on": None,
     "POST /single-sign-on/test": None,
+    "POST /closing": None,
+    "DELETE /closing": None,
     "GET /support-access": None,
     "POST /support-access": None,
     "DELETE /support-access": None,
@@ -523,6 +525,7 @@ PLAIN: dict[str, Call] = {
         "headers": {"If-Match": '"0"'},
     },
     "POST /support-access": {"json": {"hours": 1}},
+    "POST /closing": {"json": {"name": "Not its name"}},
     "POST /job-roles": {"json": {"name": "Intruder"}},
     "GET /billing": {"params": {"through_on": "2026-03-31"}},
     "PATCH /timer": {"json": {"billable": False}, "headers": VERSION},
@@ -552,6 +555,9 @@ PLAIN: dict[str, Call] = {
 REACHED = {
     "POST /approvals": "already_asked",
     "POST /support-access": "already_allowed",
+    # Both work in test_closing.py
+    "POST /closing": "wrong_name",
+    "DELETE /closing": "not_closing",
     # Only clients act in the portal
     "POST /portal/approvals/{approval_id}/decide": "not_allowed",
     "POST /portal/projects/{project_id}/comments": "not_allowed",

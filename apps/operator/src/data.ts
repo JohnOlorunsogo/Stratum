@@ -35,7 +35,7 @@ queries.getQueryCache().subscribe(({ type, query }) => {
   if (type === "updated" && e instanceof ApiError && e.code === "sign_in_required") leave();
 });
 
-export type Status = "held" | "active" | "suspended" | "closed";
+export type Status = "held" | "active" | "suspended" | "closing" | "closed";
 
 export const findQuery = (q: string, status: Status | "all") =>
   queryOptions({

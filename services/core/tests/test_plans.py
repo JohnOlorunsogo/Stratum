@@ -25,7 +25,7 @@ from core.kit.config import settings
 from core.kit.db import Database, Module
 from core.kit.events import Relay
 from core.kit.plans import Plan
-from core.platform import subscriptions
+from core.platform import closing, subscriptions
 from core.platform.subscriptions import PeopleChange
 from tests.test_work import new_task
 from tests.world import Org, World, audited, letters
@@ -562,6 +562,29 @@ async def test_a_full_or_ended_organization_does_not_stop_an_account(
     assert not await arrives()
     await put(db, org, "team", people=people + 1)
     assert await arrives()
+
+
+async def test_closing_ends_the_subscription(
+    world: World, stripe: httpx.AsyncClient, relay_engine: AsyncEngine
+) -> None:
+    org = await world.org("Closing payer")
+    await pay(org, stripe)
+    name = (await org.owner.http.get("/v1/me")).json()["organizations"][0]["name"]
+    r = await org.owner.http.post(f"{org.path}/closing", json={"name": name})
+    assert r.status_code == 200, r.text
+    # Nothing more is charged, and this can be seen
+    assert (await plan_of(org))["bought"]["ends_at"]
+    async with world.run.db.transaction(Module.PLATFORM, org_id=org.id) as tx:
+        customer = await tx.value(
+            "SELECT customer FROM platform.subscription WHERE org_id = :o", o=org.id
+        )
+    async with world.run.db.transaction(Module.IDENTITY, org_id=org.id) as tx:
+        await tx.run("UPDATE identity.organization SET closes_at = now() WHERE id = :o", o=org.id)
+    await closing.erase_closed(relay_engine, world.run)
+    found = (await stripe.get("/v1/subscriptions", params={"customer": customer})).json()["data"]
+    assert [x["status"] for x in found] == ["canceled"]
+    # A late message about it finds nobody, and does no harm
+    assert await subscriptions.follow(world.run, org.id) is False
 
 
 # --- messages from the payment service ----------------------------------------

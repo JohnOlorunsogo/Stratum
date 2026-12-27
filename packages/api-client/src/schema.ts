@@ -1036,6 +1036,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/closing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close
+         * @description Nobody can open it any more. After 30 days everything in it is deleted.
+         */
+        post: operations["closeOrganization"];
+        /**
+         * Keep
+         * @description Everything is as it was. A subscription stays cancelled until someone keeps it.
+         */
+        delete: operations["keepOrganization"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/comments": {
         parameters: {
             query?: never;
@@ -4342,6 +4366,11 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Close */
+        Close: {
+            /** Name */
+            name: string;
+        };
         /** ClosedProject */
         ClosedProject: {
             /** Code */
@@ -4357,6 +4386,14 @@ export interface components {
             leads: string[];
             /** Name */
             name: string;
+        };
+        /** Closing */
+        Closing: {
+            /**
+             * Closes At
+             * Format: date-time
+             */
+            closes_at: string;
         };
         /**
          * Column
@@ -6350,6 +6387,8 @@ export interface components {
         "Order-Output": "day_first" | "month_first";
         /** Organization */
         Organization: {
+            /** Closes At */
+            closes_at?: string | null;
             /** Ends At */
             ends_at?: string | null;
             /** Extras */
@@ -6367,7 +6406,7 @@ export interface components {
             /** Name */
             name: string;
             /** Need */
-            need?: ("suspended" | "held" | "locked" | "second_factor" | "sign_in_again" | "single_sign_on") | null;
+            need?: ("suspended" | "closing" | "held" | "locked" | "second_factor" | "sign_in_again" | "single_sign_on") | null;
             /**
              * Read Only
              * @default false
@@ -9291,7 +9330,9 @@ export type ClientChange = components['schemas']['ClientChange'];
 export type ClientItem = components['schemas']['ClientItem'];
 export type ClientPerson = components['schemas']['ClientPerson'];
 export type ClientView = components['schemas']['ClientView'];
+export type Close = components['schemas']['Close'];
 export type ClosedProject = components['schemas']['ClosedProject'];
+export type Closing = components['schemas']['Closing'];
 export type Column = components['schemas']['Column'];
 export type CommentChange = components['schemas']['CommentChange'];
 export type CommentHistory = components['schemas']['CommentHistory'];
@@ -11536,6 +11577,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClosedProject"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    closeOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Close"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Closing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keepOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

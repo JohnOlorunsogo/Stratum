@@ -22,6 +22,8 @@ const ACTIONS: Record<string, string> = {
   "organization.refused": "Organization refused",
   "organization.suspended": "Organization closed for now",
   "organization.reopened": "Organization opened again",
+  "organization.closing": "Organization closed by an owner, to be deleted",
+  "organization.kept": "Closing of the organization taken back",
   "support.allowed": "Support allowed to look",
   "support.ended": "Support no longer allowed to look",
   "support.looked": "Support looked",

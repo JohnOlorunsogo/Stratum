@@ -30,6 +30,7 @@ MOST_DAYS = 365
 NOT_WITH_A_KEY = frozenset({
     "inviteClient", "withdrawInvitation", "withdrawClientInvitation",
     "getSingleSignOn", "getSupportAccess", "endSupport",
+    "closeOrganization", "keepOrganization",
     "getOurPlan", "listOffers", "checkPayment",
     "listWholeExports", "removeWholeExport",
 })  # fmt: skip

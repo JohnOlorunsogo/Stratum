@@ -49,6 +49,10 @@ Kind = Literal[
     "support_allowed",
     "organization_suspended",
     "organization_reopened",
+    "organization_closing",
+    "organization_closing_soon",
+    "organization_kept",
+    "organization_deleted",
     "export_ready",
     "export_failed",
 ]
@@ -270,6 +274,35 @@ _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
         f"{p['org']} is open again",
         [f"Everyone can open {p['org']} on Stratum again. Everything is as it was."],
         ("Open Stratum", f"{settings().web_url}/o/{p['org_id']}"),
+    ),
+    "organization_closing": lambda p: (
+        f"{p['org']} is closed, and deleted on {p['day']}",
+        [f"{p['by']} closed {p['org']} on Stratum. Nobody can work in it any more.",
+         f"On {p['day']} everything in it is deleted: projects, tasks, files, hours and"
+         " settings. Until then any owner can take it back, or still export everything.",
+         "If you did not expect this, take it back now."],
+        ("Open it", f"{settings().web_url}/o/{p['org_id']}"),
+    ),
+    "organization_closing_soon": lambda p: (
+        f"{p['org']} is deleted on {p['day']}",
+        [f"{p['org']} on Stratum was closed by an owner. On {p['day']} everything in it is"
+         " deleted, and nobody can bring it back after that.",
+         "Until then any owner can take it back, or export everything."],
+        ("Open it", f"{settings().web_url}/o/{p['org_id']}"),
+    ),
+    "organization_kept": lambda p: (
+        f"{p['org']} is open again",
+        [f"An owner took back the closing of {p['org']} on Stratum. Everything is as it was.",
+         "If it had a subscription, that is still cancelled. You can keep it under Plan."],
+        ("Open the plan", _plan(p)),
+    ),
+    "organization_deleted": lambda p: (
+        f"{p['org']} was deleted",
+        [f"Everything in {p['org']} on Stratum was deleted: projects, tasks, files, hours and"
+         " settings. It is gone from our backups within 35 days.",
+         "The log of who did what stays for as long as our terms say. Your own account stays"
+         " too."],
+        None,
     ),
     "export_ready": lambda p: (
         f"The export of {p['org']} is ready",

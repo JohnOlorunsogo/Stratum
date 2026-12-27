@@ -86,6 +86,8 @@ function Decide({ org }: { org: Detail }) {
   const close = () => setDoing(null);
   const after = () => reload(org.id);
   if (org.status === "closed") return <p>It was refused. Nobody can open it.</p>;
+  if (org.status === "closing")
+    return <p>An owner closed it. It is deleted 30 days later, and an owner can take that back.</p>;
   return (
     <div className="stack">
       {org.status === "held" && (

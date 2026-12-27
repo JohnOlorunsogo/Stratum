@@ -440,6 +440,22 @@ async def cancel(run: Runtime, org_id: UUID, *, take_back: bool = False) -> None
     await _change(run, org_id, {"cancel_at_period_end": not take_back})
 
 
+async def cancel_if_bought(run: Runtime, org_id: UUID) -> None:
+    async with run.db.transaction(Module.PLATFORM, org_id=org_id) as tx:
+        now = await bought(tx)
+    if now and now.ends_at is None:
+        await cancel(run, org_id)
+
+
+async def stop(run: Runtime, org_id: UUID) -> None:
+    """At once, because the organization is about to be deleted."""
+    if not await follow(run, org_id):
+        return
+    row = await _row(run, org_id)
+    if row is not None and row.status in LIVE:
+        await stripe.call("DELETE", f"/subscriptions/{row.reference}")
+
+
 async def portal(run: Runtime, org_id: UUID) -> Page:
     """Stripe's page with the invoices, the card and the address."""
     row = await _row(run, org_id)

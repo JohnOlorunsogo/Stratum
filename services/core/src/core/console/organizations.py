@@ -27,7 +27,7 @@ from core.platform.support import SupportAccess
 
 router = APIRouter(prefix="/api/organizations", tags=["organizations"])
 
-Status = Literal["held", "active", "suspended", "closed"]
+Status = Literal["held", "active", "suspended", "closing", "closed"]
 AT_ONCE = 50
 ROWS = 50
 

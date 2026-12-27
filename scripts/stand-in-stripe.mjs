@@ -149,6 +149,13 @@ function answer(method, path, form) {
     void tell("customer.subscription.updated", s);
     return ok(s);
   }
+  if (kind === "subscriptions" && method === "DELETE") {
+    const s = subscriptions.get(key);
+    if (!s) return refuse(404, "resource_missing");
+    Object.assign(s, { status: "canceled", ended_at: now() });
+    void tell("customer.subscription.deleted", s);
+    return ok(s);
+  }
   // Only here: what time or a bank would do. For example {"status": "past_due"}
   if (kind === "test" && method === "POST") {
     const s = [...subscriptions.values()].findLast((x) => x.metadata.org_id === key);

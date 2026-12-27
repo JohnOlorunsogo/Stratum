@@ -5,6 +5,7 @@ export const STATUS: Record<Status, string> = {
   held: "Waits for a decision",
   active: "Open",
   suspended: "Suspended",
+  closing: "Closed by an owner",
   closed: "Refused",
 };
 export const PLANS: Record<string, string> = {

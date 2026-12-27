@@ -11,11 +11,13 @@ from fastapi import Depends, Request, Response
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from pydantic import Field, model_validator
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.identity import (
     accounts,
     api_keys,
     buying,
+    closing,
     exporting,
     guests,
     mails,
@@ -64,6 +66,8 @@ __all__ = [
     "PushAddress",
     "Recently",
     "Session",
+    "begin_closing",
+    "closed_organizations",
     "drop_push_address",
     "ends_access",
     "ensure_recent",
@@ -75,15 +79,21 @@ __all__ = [
     "invite_guest",
     "letter",
     "mail_address",
+    "may_close",
     "members_by_email",
     "names",
     "needs_session",
     "org_for_access",
     "org_name",
     "push_addresses",
+    "remind_of_closing",
     "roles_of",
+    "say_goodbye",
     "set_plan",
+    "shut_for_good",
     "standing_of",
+    "take_back_closing",
+    "team_ids",
     "team_names",
     "team_people",
     "teams_of",
@@ -132,8 +142,16 @@ _BY_COMPANY = frozenset({
     "signOut", "getMe", "allowPhone", "setPushAddress", "removePushAddress",
     "continueSingleSignOn",
 })  # fmt: skip
-# What an owner can still do while the organization is closed to everyone: stop paying for it
-_WHILE_SUSPENDED = frozenset({"getOurPlan", "cancelPlan", "openInvoices"})
+# What an owner can still do while the organization is closed to everyone. By us: stop paying for
+# it. By one of them: that, take everything along, and change their mind
+_PAYING = frozenset({"getOurPlan", "cancelPlan", "openInvoices"})
+_WHILE_CLOSED: dict[Need, frozenset[str]] = {
+    "suspended": _PAYING,
+    "closing": _PAYING | {
+        "keepOrganization", "listWholeExports", "askForWholeExport", "openWholeExport",
+        "removeWholeExport",
+    },
+}  # fmt: skip
 
 
 def _confirm() -> Problem:
@@ -224,6 +242,7 @@ def _context(org_id: UUID, entry: sessions.Entry) -> OrgContext:
 
 _NEEDS: dict[Need, str] = {
     "suspended": "This organization is closed for now. Its owners have been told why",
+    "closing": "An owner closed this organization. Everything in it will be deleted",
     "held": "We are still checking this organization",
     "locked": "An administrator must let you back in after your account was reset",
     "second_factor": "This organization asks for a second factor",
@@ -279,8 +298,8 @@ async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> 
     response.headers.update(left.headers)
     need = entry.need
     if (
-        need == "suspended" and entry.role == "owner"
-        and request.scope["route"].operation_id in _WHILE_SUSPENDED
+        need and entry.role == "owner"
+        and request.scope["route"].operation_id in _WHILE_CLOSED.get(need, ())
     ):  # fmt: skip
         need = entry.beside
     if need:
@@ -367,6 +386,47 @@ async def export_finished(run: Runtime, org_id: UUID, to: UUID, *, good: bool) -
         await exporting.finished(tx, to, good=good)
 
 
+async def may_close(run: Runtime, org_id: UUID, name: str) -> None:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        await closing.check(tx, org_id, name)
+
+
+async def begin_closing(run: Runtime, org_id: UUID, by: UUID, name: str) -> datetime:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id, user_id=by) as tx:
+        return await closing.begin(tx, org_id, name)
+
+
+async def take_back_closing(run: Runtime, org_id: UUID, by: UUID) -> None:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id, user_id=by) as tx:
+        await closing.take_back(tx, org_id)
+
+
+async def remind_of_closing(engine: AsyncEngine, run: Runtime) -> int:
+    return await closing.remind(engine, run.db)
+
+
+async def closed_organizations(engine: AsyncEngine) -> list[UUID]:
+    """Whose time has run out."""
+    return await closing.due(engine)
+
+
+async def shut_for_good(run: Runtime, org_id: UUID) -> str | None:
+    """Returns the plan it had. None: it is open again."""
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await closing.shut(tx, org_id)
+
+
+async def say_goodbye(run: Runtime, org_id: UUID) -> None:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        await closing.say_goodbye(tx, org_id)
+
+
+async def team_ids(run: Runtime, org_id: UUID) -> list[UUID]:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        rows = await tx.all("SELECT id FROM identity.team WHERE org_id = :org", org=org_id)
+    return [r.id for r in rows]
+
+
 async def find_mail(run: Runtime, mail_id: UUID) -> Mail | None:
     return await mails.find(run.db, mail_id)
 
@@ -378,7 +438,7 @@ async def mail_address(run: Runtime, org_id: UUID, user_id: UUID) -> str | None:
         found: str | None = await tx.value(
             "SELECT u.email FROM identity.membership m"
             " JOIN identity.user_account u ON u.id = m.user_id"
-            " JOIN identity.organization o ON o.id = m.org_id AND o.status <> 'suspended'"
+            " JOIN identity.organization o ON o.id = m.org_id AND o.status = 'active'"
             " WHERE m.org_id = :org AND m.user_id = :who AND m.ended_at IS NULL",
             org=org_id, who=user_id,
         )  # fmt: skip

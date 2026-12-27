@@ -53,6 +53,8 @@ class Organization(BaseModel):
     read_only: bool = False
     # When that will be, once it is near
     ends_at: datetime | None = None
+    # When everything is deleted, after an owner closed it
+    closes_at: datetime | None = None
 
 
 class OrganizationDetail(BaseModel):
@@ -97,7 +99,7 @@ async def of_person(db: Database, signed_in: SignedIn) -> list[Organization]:
         rows = await tx.all(
             "SELECT o.id, o.name, o.status, m.role, m.extras, m.locked_at, o.require_second_factor,"
             "       o.sso_since, o.require_sso, o.max_session_secs, o.members_create_projects,"
-            "       o.plan, o.ends_at, o.agreed"
+            "       o.plan, o.ends_at, o.agreed, o.closes_at"
             " FROM identity.membership m JOIN identity.organization o ON o.id = m.org_id"
             " WHERE m.user_id = :user AND m.ended_at IS NULL AND o.status <> 'closed'"
             " ORDER BY o.name, o.id",
@@ -109,7 +111,7 @@ async def of_person(db: Database, signed_in: SignedIn) -> list[Organization]:
             members_create_projects=r.members_create_projects,
             read_only=Standing.of(r).over, ends_at=None if r.role == "guest" else _near(r),
             single_sign_on=r.sso_since is not None and r.role in ("administrator", "member"),
-            need=need_of(r.id, r, signed_in),
+            need=need_of(r.id, r, signed_in), closes_at=r.closes_at,
         )
         for r in rows
     ]  # fmt: skip

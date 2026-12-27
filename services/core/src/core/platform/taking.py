@@ -17,6 +17,7 @@ TAKING = Taking(
         "audit_check": "Our own check of all audit logs",
         "subscription": "What Stripe calls you. The invoices are under Plan",
         "support_access": "When you let support look. The audit log has it too",
+        "closure": "Only of organizations that are gone",
         "whole_export": "The list of exports like this one",
     },
 )  # fmt: skip

@@ -53,6 +53,7 @@ ALWAYS = frozenset({
     "exportAuditEvents", "askForWholeExport", "openWholeExport", "removeWholeExport",
     "exportProject", "exportBilling", "removeMember", "transferOwnership",
     "startPayment", "changePlan", "cancelPlan", "keepPlan", "openInvoices", "checkPayment",
+    "closeOrganization", "keepOrganization",
     # Closing doors
     "allowSupport", "endSupport", "withdrawInvitation", "withdrawClientInvitation",
     "removeProjectMember", "removeDomain",

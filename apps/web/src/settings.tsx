@@ -12,6 +12,7 @@ import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react";
 import { useAction } from "./action.ts";
 import { Calendars } from "./calendars.tsx";
+import { CloseIt } from "./closing.tsx";
 import { api, organizationQuery, queries } from "./data.ts";
 import { WholeExports } from "./exports.tsx";
 import { Page, Problem, Section, Sure } from "./parts.tsx";
@@ -38,6 +39,7 @@ export function Settings({ org }: { org: string }) {
       <SsoSettings org={org} />
       <SupportAccess org={detail} />
       <WholeExports org={org} />
+      <CloseIt org={org} />
     </Page>
   );
 }

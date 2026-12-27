@@ -450,7 +450,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "held" | "active" | "suspended" | "closed";
+            status: "held" | "active" | "suspended" | "closing" | "closed";
             /** Stored */
             stored: number;
             /** Version */
@@ -574,7 +574,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "held" | "active" | "suspended" | "closed";
+            status: "held" | "active" | "suspended" | "closing" | "closed";
         };
         /** Look */
         Look: {
@@ -876,7 +876,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
-                status?: ("held" | "active" | "suspended" | "closed") | null;
+                status?: ("held" | "active" | "suspended" | "closing" | "closed") | null;
             };
             header?: never;
             path?: never;

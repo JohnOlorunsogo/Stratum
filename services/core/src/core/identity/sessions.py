@@ -39,7 +39,9 @@ OrgRole = Literal["owner", "administrator", "member", "guest"]
 Method = Literal["password", "totp", "recovery_code", "passkey", "google", "microsoft", "sso"]
 EndReason = Literal["sign_out", "ended_by_user", "reused", "reset", "changed"]
 # What stands between a member and their organization. None: nothing
-Need = Literal["suspended", "held", "locked", "second_factor", "sign_in_again", "single_sign_on"]
+Need = Literal[
+    "suspended", "closing", "held", "locked", "second_factor", "sign_in_again", "single_sign_on",
+]  # fmt: skip
 
 
 class User(BaseModel):
@@ -321,7 +323,10 @@ def _came_through(org_id: UUID, org: Any, session: Any) -> bool:
 def need_of(org_id: UUID, org: Any, session: Any | None) -> Need | None:
     """The organization's own rules, checked against how this session signed in. `org` is a row
     with its settings and the membership, `session` a row or a `SignedIn`. None: an API key."""
-    return "suspended" if org.status == "suspended" else _beside(org_id, org, session)
+    if org.status in ("suspended", "closing"):
+        closed: Need = org.status
+        return closed
+    return _beside(org_id, org, session)
 
 
 def _beside(org_id: UUID, org: Any, session: Any | None) -> Need | None:

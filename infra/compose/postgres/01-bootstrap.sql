@@ -15,6 +15,11 @@ CREATE ROLE module_file          NOLOGIN;
 CREATE ROLE module_notification  NOLOGIN;
 CREATE ROLE module_platform      NOLOGIN;
 
+-- Deletes what belongs to closed organizations, and can do nothing else. Background takes it on
+-- purpose, never by accident
+CREATE ROLE core_eraser NOLOGIN;
+GRANT core_eraser TO core_relay;
+
 GRANT module_identity, module_work, module_time_budget, module_collaboration,
       module_file, module_notification, module_platform TO core_app;
 

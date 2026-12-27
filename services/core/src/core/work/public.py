@@ -19,12 +19,33 @@ from core.work.portal import ClientItem, ClientProject
 from core.work.taking import TAKING
 
 __all__ = [
-    "PROJECT_CHANGED", "PROJECT_PURGED", "TAKING", "TASK_PURGED", "ClientItem", "ClientProject",
-    "DueTask", "ProjectFacts", "TaskFacts",
-    "approvers", "client_items", "client_names", "client_projects", "client_sees", "clients_on",
-    "due_tasks", "has_clients", "last_event_number", "leaders",
-    "project_ends_access", "project_facts",
-    "project_people", "projects_of", "share_milestone", "task_facts", "task_people",
+    "PROJECT_CHANGED",
+    "PROJECT_PURGED",
+    "TAKING",
+    "TASK_PURGED",
+    "ClientItem",
+    "ClientProject",
+    "DueTask",
+    "ProjectFacts",
+    "TaskFacts",
+    "approvers",
+    "client_items",
+    "client_names",
+    "client_projects",
+    "client_sees",
+    "clients_on",
+    "due_tasks",
+    "has_clients",
+    "last_event_number",
+    "leaders",
+    "project_ends_access",
+    "project_facts",
+    "project_ids",
+    "project_people",
+    "projects_of",
+    "share_milestone",
+    "task_facts",
+    "task_people",
 ]  # fmt: skip
 
 
@@ -250,6 +271,13 @@ async def client_names(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dic
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.id: r.name for r in rows}
+
+
+async def project_ids(run: Runtime, org_id: UUID) -> list[UUID]:
+    """All of them, also those in the trash."""
+    async with run.db.transaction(Module.WORK, org_id=org_id) as tx:
+        rows = await tx.all("SELECT id FROM work.project WHERE org_id = :org", org=org_id)
+    return [r.id for r in rows]
 
 
 async def approvers(run: Runtime, org_id: UUID) -> set[UUID]:

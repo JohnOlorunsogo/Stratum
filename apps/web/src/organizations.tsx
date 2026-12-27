@@ -6,6 +6,7 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { AddMethods } from "./account.tsx";
 import { useAction } from "./action.ts";
+import { BeingClosed } from "./closing.tsx";
 import { api, forget, meQuery, queries } from "./data.ts";
 import { StillPaying } from "./our-plan.tsx";
 import { Page, Plate, Problem, Section, Sure } from "./parts.tsx";
@@ -210,6 +211,7 @@ export function Needs({ org }: { org: Organization }) {
       </Plate>
     );
   }
+  if (org.need === "closing") return <BeingClosed org={org} onOpen={again} />;
   return (
     <Plate title={CLOSED[org.need ?? ""]?.title(org.name) ?? `${org.name} is closed to you`}>
       <p>{CLOSED[org.need ?? ""]?.why(org.name) ?? "Try again later."}</p>

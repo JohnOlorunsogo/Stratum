@@ -219,6 +219,7 @@
               "held",
               "active",
               "suspended",
+              "closing",
               "closed"
             ],
             "title": "Status",
@@ -582,6 +583,7 @@
               "held",
               "active",
               "suspended",
+              "closing",
               "closed"
             ],
             "title": "Status",
@@ -1145,6 +1147,7 @@
                     "held",
                     "active",
                     "suspended",
+                    "closing",
                     "closed"
                   ],
                   "type": "string"

@@ -22,6 +22,7 @@ from core.identity import operator_view
 from core.identity.buying import tell_of_the_end
 from core.identity.joining import recheck_domains
 from core.identity.organizations import MembershipGrants
+from core.identity.public import remind_of_closing
 from core.identity.teams import TeamGrants
 from core.kit import logs, tracing
 from core.kit.config import settings
@@ -35,7 +36,7 @@ from core.notification.jobs import forget_old as forget_notices
 from core.notification.jobs import remind, send_emails, send_pushes
 from core.notification.push import Pusher
 from core.notification.service import MailSender
-from core.platform import audit_log, exports, subscriptions
+from core.platform import audit_log, closing, exports, subscriptions
 from core.platform.audit_log import AuditWriter
 from core.platform.subscriptions import PeopleChange
 from core.realtime import RealtimeFeed
@@ -235,6 +236,12 @@ async def main(argv: list[str]) -> None:
     async def forget_exports() -> int:
         return await exports.forget_old(relay_engine, run)
 
+    async def erase_organizations() -> int:
+        return await closing.erase_closed(relay_engine, run)
+
+    async def tell_of_closing() -> int:
+        return await remind_of_closing(relay_engine, run)
+
     async def tell_of_ends() -> int:
         return await tell_of_the_end(relay_engine, run.db)
 
@@ -289,6 +296,8 @@ async def main(argv: list[str]) -> None:
             ("people paid for", bill_people, 30),
             ("subscriptions", follow_payments, 600),
             ("ends of plans", tell_of_ends, 3600),
+            ("closing soon", tell_of_closing, 3600),
+            ("closed organizations", erase_organizations, 3600),
         )
     ]
     tasks += [

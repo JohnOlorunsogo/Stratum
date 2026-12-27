@@ -35,6 +35,7 @@ export type ProjectStatus = Project["status"];
 export const NEEDS = new Set([
   "held",
   "suspended",
+  "closing",
   "locked",
   "second_factor",
   "sign_in_again",
