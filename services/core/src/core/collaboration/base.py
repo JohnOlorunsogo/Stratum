@@ -15,6 +15,8 @@ Repeatable = Annotated[Idempotency, Depends()]
 Version = Annotated[int, Depends(if_match)]
 # What can be spoken about. A milestone is a task
 About = Literal["project", "task", "file"]
+# What a client can be asked to approve
+Matter = Literal["task", "file"]
 Audience = Literal["internal", "client"]
 
 

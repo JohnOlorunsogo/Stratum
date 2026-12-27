@@ -1,6 +1,6 @@
 import asyncio
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Self
 from uuid import UUID
 
@@ -23,6 +23,7 @@ from core.work import (
     outline,
     projects,
     starters,
+    summary,
     templates,
     updates,
     workflow,
@@ -44,6 +45,7 @@ from core.work.projects import (
     Visibility,
     Wanted,
 )
+from core.work.summary import ProjectSummary
 from core.work.updates import Update
 
 router = APIRouter()
@@ -114,7 +116,7 @@ class ProjectView(ProjectDetail):
 SCREEN_ACTIONS = (
     "can_create_task", "can_edit_any_task", "can_edit_own_task", "can_trash_any_task",
     "can_trash_own_task", "can_manage", "can_log_time", "can_approve_time", "can_view_budget",
-    "can_comment_internal",
+    "can_comment_internal", "can_share_with_client",
 )  # fmt: skip
 # An archived project can only be looked after, not worked on
 ARCHIVED_ACTIONS = ("can_manage", "can_view_budget")
@@ -136,8 +138,11 @@ async def create_project(body: NewProject, org: InOrg, run: Run, once: Repeatabl
     if body.copy_of:
         await run.authz.require_read(org.user_id, "can_view_internal", f"project:{body.copy_of}")
     people = {p.key: p.user_id for p in body.people}
-    if set(people.values()) - set(await roles_of(run, org.org_id, set(people.values()))):
+    roles = await roles_of(run, org.org_id, set(people.values()))
+    if set(people.values()) - set(roles):
         raise Problem(422, "not_a_member", "Invite this person to the organization first")
+    if "guest" in roles.values():
+        raise Problem(422, "guest", "Guests can only be on a project as its client")
     basics: Any = {
         "name": body.name, "code": body.code, "visibility": body.visibility,
         "lead": org.user_id, "client_id": body.client_id,
@@ -218,6 +223,18 @@ async def _view(run: Runtime, org: OrgContext, project_id: UUID) -> ProjectView:
     )
     actions = [a for a, yes in zip(asked, held, strict=True) if yes]
     return ProjectView(**project.model_dump(), actions=actions)
+
+
+@router.get("/projects/{project_id}/summary", operation_id="getProjectSummary")
+async def get_project_summary(
+    project_id: UUID, today: date, org: InOrg, run: Run
+) -> ProjectSummary:
+    """Send the date it is where the reader is, because that decides what is late."""
+    await run.authz.require_read(org.user_id, "can_view_internal", f"project:{project_id}")
+    async with work(run, org) as tx:
+        if await projects.get(tx, project_id) is None:
+            raise not_found()
+        return await summary.of_project(tx, project_id, today)
 
 
 @router.patch("/projects/{project_id}", operation_id="changeProject")

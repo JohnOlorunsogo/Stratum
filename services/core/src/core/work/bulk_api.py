@@ -43,6 +43,7 @@ class BulkValues(Body):
     start_on: Day | None = None
     due_on: Day | None = None
     estimate_secs: int | None = Field(default=None, ge=0, le=2**31 - 1)
+    client_visible: bool = False
     custom: Custom = Field(default={})
     add_contributor_ids: Ids = Field(default=[])
     remove_contributor_ids: Ids = Field(default=[])

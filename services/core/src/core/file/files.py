@@ -46,6 +46,8 @@ class FileVersion(BaseModel):
     pages: list[PageSize]
     uploaded_by: UUID
     uploaded_at: datetime
+    # Since when clients on the project may open exactly this one
+    shared_at: datetime | None
 
 
 class File(BaseModel):
@@ -62,6 +64,8 @@ class File(BaseModel):
     latest: FileVersion
     # The newest that can be opened. Null while there is none
     current: int | None
+    # The newest that clients see. Null while there is none
+    shared: int | None
 
 
 class Stale(Exception):
@@ -72,9 +76,11 @@ class Stale(Exception):
 _FILE = (
     "SELECT f.id, f.project_id, f.task_id, f.purpose, f.name, f.created_by, f.created_at,"
     " f.changed_at, f.version, to_jsonb(v) AS latest, (SELECT max(number) FROM file.version r"
-    "   WHERE r.org_id = f.org_id AND r.file_id = f.id AND r.state = 'ready') AS current"
+    "   WHERE r.org_id = f.org_id AND r.file_id = f.id AND r.state = 'ready') AS current,"
+    " (SELECT max(number) FROM file.version r WHERE r.org_id = f.org_id AND r.file_id = f.id"
+    "   AND r.shared_at IS NOT NULL) AS shared"
     " FROM file.file f JOIN LATERAL (SELECT id, file_id, number, name, size, kind, state,"
-    "    blocked_for, checked, preview, pages, uploaded_by, uploaded_at"
+    "    blocked_for, checked, preview, pages, uploaded_by, uploaded_at, shared_at"
     "   FROM file.version WHERE org_id = f.org_id AND file_id = f.id"
     "   ORDER BY number DESC LIMIT 1) v ON true"
     " WHERE f.org_id = :org"
@@ -213,6 +219,59 @@ async def change(tx: Tx, file_id: UUID, version: int, values: dict[str, Any]) ->
     return after
 
 
+async def share(
+    tx: Tx, file_id: UUID, number: int, project_id: UUID, *, wanted: bool = True
+) -> File:
+    """One version, with the clients of the project. Newer ones stay internal until they are shared
+    too, and so do older ones. Say the project the right to do so was checked for: the file may
+    just have gone to another one."""
+    now = await get(tx, file_id, lock=True)
+    if now is None or now.project_id != project_id:
+        raise not_found()
+    if now.purpose == "receipt":
+        raise Problem(409, "receipt", "A receipt belongs to an expense, which clients never see")
+    row = await tx.one(
+        "SELECT state, shared_at FROM file.version"
+        " WHERE org_id = :org AND file_id = :id AND number = :n",
+        org=org_of(tx), id=file_id, n=number,
+    )  # fmt: skip
+    if row is None:
+        raise not_found()
+    if (row.shared_at is not None) == wanted:
+        return now
+    if row.state != "ready":
+        raise Problem(409, "not_ready", "Only a file that was checked can be shared")
+    await tx.run(
+        "UPDATE file.version SET shared_at = CASE WHEN :wanted THEN now() END,"
+        " shared_by = CASE WHEN :wanted THEN CAST(:me AS uuid) END"
+        " WHERE org_id = :org AND file_id = :id AND number = :n",
+        org=org_of(tx), id=file_id, n=number, me=tx.user_id, wanted=wanted,
+    )  # fmt: skip
+    await tx.run(
+        "UPDATE file.file SET version = version + 1 WHERE org_id = :org AND id = :id",
+        org=org_of(tx), id=file_id,
+    )  # fmt: skip
+    after = await _again(tx, file_id)
+    await tell(tx, FILE_CHANGED, after, number, changed=["shared"])
+    await audit.record(
+        tx, "item.shared" if wanted else "item.unshared", target=file_id, kind="file",
+        project=str(now.project_id), version=str(number),
+    )  # fmt: skip
+    return after
+
+
+async def shared_in(tx: Tx, project_id: UUID) -> list[FileVersion]:
+    """Every shared version in the library of a project, and no other."""
+    rows = await tx.all(
+        "SELECT v.* FROM file.version v JOIN file.file f"
+        "   ON f.org_id = v.org_id AND f.id = v.file_id"
+        " WHERE f.org_id = :org AND f.project_id = :p AND f.purpose = 'library'"
+        "   AND v.shared_at IS NOT NULL AND v.state = 'ready'",
+        org=org_of(tx), p=project_id,
+    )  # fmt: skip
+    return [FileVersion.model_validate(r, from_attributes=True) for r in rows]
+
+
 async def doom(tx: Tx, keys: Collection[str], handle: str | None = None) -> None:
     """The storage erases them soon after this is final."""
     for key in keys:
@@ -245,8 +304,24 @@ async def delete(tx: Tx, file_id: UUID, *, any_file: bool) -> None:
     await tell(tx, FILE_DELETED, gone)
 
 
+async def loosen(tx: Tx, file_id: UUID) -> None:
+    """Its task is gone for good, and it stays with the project."""
+    if await tx.run(
+        "UPDATE file.file SET task_id = NULL, version = version + 1"
+        " WHERE org_id = :org AND id = :id AND task_id IS NOT NULL",
+        org=org_of(tx), id=file_id,
+    ):  # fmt: skip
+        await tell(tx, FILE_CHANGED, await _again(tx, file_id), changed=["task_id"])
+
+
 async def move(tx: Tx, task_id: UUID, project_id: UUID) -> None:
-    """The files of a task go with it to another project."""
+    """The files of a task go with it to another project, where nobody outside may see them yet."""
+    await tx.run(
+        "UPDATE file.version v SET shared_at = NULL, shared_by = NULL FROM file.file f"
+        " WHERE f.org_id = :org AND f.task_id = :task AND f.project_id <> :p"
+        " AND v.org_id = f.org_id AND v.file_id = f.id AND v.shared_at IS NOT NULL",
+        org=org_of(tx), task=task_id, p=project_id,
+    )  # fmt: skip
     rows = await tx.all(
         "UPDATE file.file SET project_id = :p, version = version + 1"
         " WHERE org_id = :org AND task_id = :task AND project_id <> :p RETURNING id",

@@ -54,6 +54,8 @@ async def authorize(
         # Changes to someone's own work come from many projects, so they have no common count
         return ListenAnswer(user_id=org.user_id, session_id=session_id, seq=0)
     # The feed reveals internal activity, so clients cannot listen to it
+    if org.role == "guest":
+        raise not_found()
     await run.authz.require_read(org.user_id, "can_view_internal", f"project:{body.project_id}")
     seq = await last_event_number(run, org.org_id, body.project_id)
     if seq is None:

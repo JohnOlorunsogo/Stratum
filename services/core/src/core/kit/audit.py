@@ -80,6 +80,11 @@ Action = Literal[
     "billing.exported",
     "billing.cancelled",
     "comment.removed",
+    "item.shared",
+    "item.unshared",
+    "approval.requested",
+    "approval.withdrawn",
+    "approval.decided",
     "file.deleted",
     "file.blocked",
     "audit.exported",
@@ -104,6 +109,7 @@ Target = Literal[
     "billing",
     "comment",
     "file",
+    "approval",
 ]
 
 

@@ -100,6 +100,14 @@ async def remove(tx: Tx, project_id: UUID, status_id: UUID, move_to: UUID | None
         target = next((s for s in left if s.id == move_to), None)
         if target is None:
             raise Problem(422, "tasks_need_a_status", "Choose where the tasks of this status go")
+        if target.category == "done" and gone.category != "done" and await tx.value(
+            "SELECT true FROM work.task WHERE org_id = :org AND project_id = :p"
+            " AND status_id = :gone AND needs_approval AND approval IS DISTINCT FROM 'approved'"
+            " LIMIT 1", **ids,
+        ):  # fmt: skip
+            raise Problem(
+                409, "approval_needed", "The client has not approved a milestone in this status yet"
+            )
         # In one statement each, because a status can hold thousands of tasks
         await tx.run(
             "INSERT INTO work.change (org_id, project_id, task_id, actor_id, field, before, after)"

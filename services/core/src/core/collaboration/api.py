@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, model_validator
 
-from core.collaboration import activity, comments
+from core.collaboration import activity, approvals_api, comments, portal_api
 from core.collaboration.activity import Happening, Topic
 from core.collaboration.base import About, Audience, Repeatable, Version, talk
 from core.collaboration.comments import Comment, Earlier, Stale
@@ -25,6 +25,8 @@ from core.kit.search import Sought, beginning, excerpt
 from core.work.public import project_facts, projects_of, task_facts
 
 router = APIRouter(prefix="/v1/orgs/{org_id}", tags=["collaboration"])
+router.include_router(approvals_api.router)
+router.include_router(portal_api.router)
 
 # A comment is not a mailing list
 MOST_MENTIONS = 50

@@ -30,6 +30,9 @@ Custom = Annotated[
 ]
 
 
+ClientNote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
 class NewTask(Body):
     project_id: UUID
     title: str = Field(min_length=1, max_length=500)
@@ -73,6 +76,14 @@ class TaskChange(Body):
     contributor_ids: list[UUID] = Field(default=[], max_length=50)
     label_ids: list[UUID] = Field(default=[], max_length=50)
     custom: Custom = Field(default={})
+    client_visible: bool = Field(
+        default=False, description="Clients see its title, date, how far it is and the note"
+    )
+    client_note: ClientNote | None = None
+    waits_for_client: bool = Field(default=False, description="Only while clients can see it")
+    needs_approval: bool = Field(
+        default=False, description="A milestone that is only done once the client approved it"
+    )
     place: Place = Field(default=None, description="Next to which task it should stand")
 
     @model_validator(mode="after")

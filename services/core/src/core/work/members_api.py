@@ -85,8 +85,12 @@ async def add_project_member(
     project_id: UUID, body: NewMember, org: InOrg, run: Run, once: Repeatable
 ) -> ProjectMembers:
     teams = await members.require_lead(run, org, project_id)
-    if body.kind == "user" and body.id not in await roles_of(run, org.org_id, [body.id]):
-        raise Problem(422, "not_a_member", "Invite this person to the organization first")
+    if body.kind == "user":
+        role = (await roles_of(run, org.org_id, [body.id])).get(body.id)
+        if role is None:
+            raise Problem(422, "not_a_member", "Invite this person to the organization first")
+        if role == "guest":
+            raise Problem(422, "guest", "Guests can only be on a project as its client")
     if body.kind == "team" and body.id not in await team_names(run, org.org_id, [body.id]):
         raise Problem(422, "unknown_team", "The organization has no such team")
 

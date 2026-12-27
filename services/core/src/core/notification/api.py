@@ -84,6 +84,7 @@ class KindsChange(Body):
     mentioned: WaysChange | None = None
     commented: WaysChange | None = None
     approval: WaysChange | None = None
+    client: WaysChange | None = None
     due: WaysChange | None = None
     status: WaysChange | None = None
     budget: WaysChange | None = None
@@ -135,9 +136,9 @@ async def list_notifications(
 
 
 async def _open(run: Runtime, org: OrgContext, projects: list[UUID]) -> set[UUID]:
-    """Those that are there and may be seen."""
-    may = await visible(run, org.user_id, projects)
-    return set(await project_facts(run, org.org_id, may))
+    """Those that are there and may be seen, from inside or as their client."""
+    seen = await visible(run, org.user_id, projects)
+    return set(await project_facts(run, org.org_id, seen.inside | seen.portal))
 
 
 @router.get("/notifications/unread-count", operation_id="countUnreadNotifications")
@@ -166,7 +167,7 @@ async def get_notification_preferences(
     org: InOrg, run: Run, response: Response
 ) -> PreferencesView:  # fmt: skip
     async with run.db.transaction(Module.NOTIFICATION, org_id=org.org_id) as tx:
-        now = await choices.preferences(tx, org.user_id)
+        now = await choices.preferences(tx, org.user_id, client=org.role == "guest")
     response.headers["ETag"] = etag(now.version)
     return await _view(run, org, now)
 
@@ -174,7 +175,7 @@ async def get_notification_preferences(
 async def _view(run: Runtime, org: OrgContext, now: Preferences) -> PreferencesView:
     async with run.db.transaction(Module.NOTIFICATION, org_id=org.org_id) as tx:
         own = await choices.of_projects(tx, org.user_id)
-    projects = await project_facts(run, org.org_id, await visible(run, org.user_id, own))
+    projects = await project_facts(run, org.org_id, (await visible(run, org.user_id, own)).inside)
     return PreferencesView(
         **now.model_dump(),
         projects=sorted(
@@ -193,7 +194,7 @@ async def change_notification_preferences(
 ) -> PreferencesView:
     """What waits to be emailed follows the new times too."""
     async with run.db.transaction(Module.NOTIFICATION, org_id=org.org_id) as tx:
-        now = await choices.preferences(tx, org.user_id)
+        now = await choices.preferences(tx, org.user_id, client=org.role == "guest")
     if now.version != version:
         raise conflict(await _view(run, org, now), now.version)
     clock = {f: getattr(now, f) for f in Clock.model_fields} | {

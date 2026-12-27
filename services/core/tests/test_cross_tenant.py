@@ -229,6 +229,9 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "DELETE /tasks/{task_id}/dependencies/{before_id}": lambda o: on(
         f"/tasks/{o.task['id']}/dependencies/{o.before['id']}"
     ),
+    "GET /projects/{project_id}/summary": lambda o: on(
+        f"/projects/{o.project['id']}/summary?today=2026-01-01"
+    ),
     "GET /projects/{project_id}/plan": lambda o: on(f"/projects/{o.project['id']}/plan"),
     "POST /projects/{project_id}/schedule:preview": lambda o: on(
         f"/projects/{o.project['id']}/schedule:preview", json={"moves": []}
@@ -286,6 +289,13 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     ),
     "DELETE /projects/{project_id}/members/{principal_id}": lambda o: on(
         f"/projects/{o.project['id']}/members/{o.viewer.id}"
+    ),
+    "GET /projects/{project_id}/clients": lambda o: on(f"/projects/{o.project['id']}/clients"),
+    "POST /projects/{project_id}/clients": lambda o: on(
+        f"/projects/{o.project['id']}/clients", json={"email": "intruder@example.test"}
+    ),
+    "DELETE /projects/{project_id}/clients/invitations/{invitation_id}": lambda o: on(
+        f"/projects/{o.project['id']}/clients/invitations/{o.guest['id']}"
     ),
     "POST /projects/{project_id}/take-access": lambda o: on(
         f"/projects/{o.project['id']}/take-access"
@@ -385,6 +395,42 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "GET /files": lambda o: on("/files", params={"project_id": o.project["id"]}),
     "GET /files/{file_id}": lambda o: on(f"/files/{o.file['id']}"),
     "GET /files/{file_id}/versions": lambda o: on(f"/files/{o.file['id']}/versions"),
+    "POST /files/{file_id}/versions/{number}/share": lambda o: on(
+        f"/files/{o.file['id']}/versions/1/share"
+    ),
+    "POST /files/{file_id}/versions/{number}/unshare": lambda o: on(
+        f"/files/{o.file['id']}/versions/1/unshare"
+    ),
+    "GET /projects/{project_id}/approvals": lambda o: on(f"/projects/{o.project['id']}/approvals"),
+    "POST /approvals": lambda o: on("/approvals", json={"task_id": o.approval["about_id"]}),
+    "POST /approvals/{approval_id}/withdraw": lambda o: on(
+        f"/approvals/{o.approval['id']}/withdraw"
+    ),
+    "GET /portal/projects": None,
+    "GET /portal/projects/{project_id}": lambda o: on(f"/portal/projects/{o.project['id']}"),
+    "POST /portal/approvals/{approval_id}/decide": lambda o: on(
+        f"/portal/approvals/{o.approval['id']}/decide", json={"round": 1, "decision": "approved"}
+    ),
+    "GET /portal/projects/{project_id}/files/{file_id}/versions/{number}/link": lambda o: on(
+        f"/portal/projects/{o.project['id']}/files/{o.shown['id']}/versions/1/link"
+    ),
+    "GET /portal/projects/{project_id}/files/{file_id}/versions/{number}/pictures": lambda o: on(
+        f"/portal/projects/{o.project['id']}/files/{o.shown['id']}/versions/1/pictures"
+    ),
+    "GET /portal/projects/{project_id}/comments": lambda o: on(
+        f"/portal/projects/{o.project['id']}/comments"
+    ),
+    "POST /portal/projects/{project_id}/comments": lambda o: on(
+        f"/portal/projects/{o.project['id']}/comments", json={"body": said("Intruder")}
+    ),
+    "PATCH /portal/projects/{project_id}/comments/{comment_id}": lambda o: on(
+        f"/portal/projects/{o.project['id']}/comments/{o.asked['id']}",
+        json={"body": said("Taken over")},
+        headers=VERSION,
+    ),
+    "DELETE /portal/projects/{project_id}/comments/{comment_id}": lambda o: on(
+        f"/portal/projects/{o.project['id']}/comments/{o.asked['id']}"
+    ),
     "GET /files/{file_id}/versions/{number}/link": lambda o: on(
         f"/files/{o.file['id']}/versions/1/link"
     ),
@@ -459,6 +505,12 @@ PLAIN: dict[str, Call] = {
 }
 # Refused for the owner too, but for a reason that shows they reached the record
 REACHED = {
+    "POST /approvals": "already_asked",
+    # Only clients act in the portal
+    "POST /portal/approvals/{approval_id}/decide": "not_allowed",
+    "POST /portal/projects/{project_id}/comments": "not_allowed",
+    "PATCH /portal/projects/{project_id}/comments/{comment_id}": "not_allowed",
+    "DELETE /portal/projects/{project_id}/comments/{comment_id}": "not_allowed",
     "POST /uploads/{upload_id}/complete": "parts_missing",
     "POST /exports/billing": "nothing_to_bill",
     "POST /expenses": "no_currency",
@@ -473,7 +525,7 @@ ORG = "/v1/orgs/{org_id}"
 # These are about something that only `throw_away` makes
 THROWN = (
     "restore", "undo", "dependencies", "repeat", "{role_id}", "{card_id}", "{expense_id}",
-    "{export_id}",
+    "{export_id}", "{approval_id}", "/approvals", "{invitation_id}", "/portal/",
 )  # fmt: skip
 
 

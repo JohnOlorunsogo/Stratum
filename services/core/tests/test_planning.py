@@ -465,8 +465,12 @@ async def test_a_guest_does_not_learn_the_name_of_a_template(desk: Desk, world: 
     new = {"name": "Made", "code": "MADE", "template_version_id": template["newest"]["id"]}
     made = await desk.call("POST", "projects", 201, json=new)
     guest = await world.join(desk.org, "guest")
-    member = {"id": str(guest.id), "role": "viewer"}
-    await desk.call("POST", f"projects/{made['id']}/members", 201, json=member)
+    # Already a guest here, so on the project at once
+    on = await desk.call("POST", f"projects/{made['id']}/clients", json={"email": guest.email})
+    assert [p["user_id"] for p in on["people"]] == [str(guest.id)]
     path = f"projects/{made['id']}/outline"
     assert (await desk.call("GET", path))["made_from"]["name"] == "Hidden recipe"
-    assert (await guest.http.get(f"{desk.org.path}/{path}")).json()["made_from"] is None
+    assert (await guest.http.get(f"{desk.org.path}/{path}")).status_code == 404
+    seen = await guest.http.get(f"{desk.org.path}/portal/projects/{made['id']}")
+    assert seen.status_code == 200, seen.text
+    assert "Hidden recipe" not in seen.text

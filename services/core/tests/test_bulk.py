@@ -49,6 +49,7 @@ async def now(org: Org, task: dict[str, Any], who: Person | None = None) -> dict
 async def listed(org: Org, project: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     where = {"project_id": (project or org.project)["id"], "limit": 1000}
     r = await org.owner.http.get(f"{org.path}/tasks", params=where)
+    assert r.status_code == 200, r.text
     return list(r.json()["items"])
 
 

@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from core.collaboration.public import still_asked
 from core.identity.public import mail_address, org_name
 from core.kit.db import Module, Tx
 from core.kit.logs import log
@@ -68,8 +69,13 @@ async def _send(
     if to is None:
         return None
     found = await showing.views(run, org_id, user_id, waiting)
-    # What is gone needs no email
-    found = [n for n in found if any(s.title is not None for s in n.subjects)]
+    # What is gone needs no email, and neither does a question that somebody answered meanwhile
+    asked = await still_asked(run, org_id, {n.project_id for n in found if n.what == "asked"})
+    found = [
+        n for n in found
+        if any(s.title is not None for s in n.subjects)
+        and (n.kind != "client" or n.what != "asked" or not asked.isdisjoint(n.about_ids))
+    ]  # fmt: skip
     if not found:
         return None
     shown = found[: words.MOST_NOTICES]

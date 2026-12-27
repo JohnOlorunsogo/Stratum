@@ -108,14 +108,22 @@ async def _open_to(
 async def list_billing_exports(
     org: InOrg, run: Run, limit: Limit = 50, cursor: str | None = None
 ) -> Page[ExportView]:
-    """Newest first. A page can hold fewer than asked, because some are not for the caller."""
+    """Newest first."""
     [before] = decode_cursor(cursor, (UUID,)) if cursor else [None]
+    mine: list[Export] = []
+    inside: dict[UUID, set[UUID]] = {}
+    # On until the page is full, so nobody learns from a gap that there are others
+    while len(mine) <= limit:
+        async with books(run, org) as tx:
+            found = await billing.find(tx, before=before, limit=limit + 1)
+            inside |= await billing.projects_in(tx, [e.id for e in found])
+        mine += await _open_to(run, org, found, inside)
+        if len(found) <= limit:
+            break
+        before = found[-1].id
+    more, mine = len(mine) > limit, mine[:limit]
     async with books(run, org) as tx:
-        found = await billing.find(tx, before=before, limit=limit + 1)
-        page = found[:limit]
-        inside = await billing.projects_in(tx, [e.id for e in page])
-        sums = await billing.totals(tx, [e.id for e in page])
-    mine = await _open_to(run, org, page, inside)
+        sums = await billing.totals(tx, [e.id for e in mine])
     n = await look_up(
         run, org, {p for e in mine for p in inside[e.id]}, people={e.created_by for e in mine}
     )
@@ -129,7 +137,7 @@ async def list_billing_exports(
             )
             for e in mine
         ],
-        next_cursor=encode_cursor(page[-1].id) if len(found) > limit else None,
+        next_cursor=encode_cursor(mine[-1].id) if more else None,
     )  # fmt: skip
 
 

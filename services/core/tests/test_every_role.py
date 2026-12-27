@@ -16,9 +16,14 @@ P, T = "/projects/{project_id}", "/tasks/{task_id}"
 # The first role on the project that may. Those before it are told 403, everyone outside it 404
 FROM = {
     "viewer": (
-        f"GET {P}", f"GET {P}/members", f"GET {P}/updates", f"GET {P}/views", f"POST {P}/views",
+        f"GET {P}", f"GET {P}/members", f"GET {P}/clients",
+        f"GET {P}/updates", f"GET {P}/views", f"POST {P}/views",
         f"GET {P}/bulk-changes", "GET /tasks", f"GET {T}", f"GET {T}/history",
-        f"GET {P}/plan", f"GET {P}/outline",
+        f"GET {P}/summary", f"GET {P}/plan", f"GET {P}/outline", f"GET {P}/approvals",
+        # What their client sees
+        f"GET /portal{P}", f"GET /portal{P}/comments",
+        f"GET /portal{P}/files/{{file_id}}/versions/{{number}}/link",
+        f"GET /portal{P}/files/{{file_id}}/versions/{{number}}/pictures",
         "GET /comments", "GET /comments/{comment_id}/versions", f"GET {P}/activity",
         "GET /files", "GET /files/{file_id}", "GET /files/{file_id}/versions",
         "GET /files/{file_id}/versions/{number}/link",
@@ -34,6 +39,9 @@ FROM = {
         "POST /expenses", "POST /comments", "POST /uploads",
     ),
     "manager": (
+        "POST /files/{file_id}/versions/{number}/share", "POST /approvals",
+        "POST /approvals/{approval_id}/withdraw",
+        "POST /files/{file_id}/versions/{number}/unshare",
         f"PATCH {T}", f"DELETE {T}", f"POST {P}/bulk-move", f"POST {P}/labels",
         f"PUT {P}/labels/{{label_id}}", f"DELETE {P}/labels/{{label_id}}",
         f"PUT {P}/views/{{view_id}}", f"DELETE {P}/views/{{view_id}}",
@@ -47,6 +55,7 @@ FROM = {
         f"POST {P}/updates", f"POST {P}/fields", f"PUT {P}/fields/{{field_id}}",
         f"DELETE {P}/fields/{{field_id}}", f"POST {P}/members",
         f"PATCH {P}/members/{{principal_id}}", f"DELETE {P}/members/{{principal_id}}",
+        f"POST {P}/clients", f"DELETE {P}/clients/invitations/{{invitation_id}}",
         f"POST {P}/statuses", f"PUT {P}/statuses/order", f"PUT {P}/statuses/{{status_id}}",
         f"DELETE {P}/statuses/{{status_id}}", "POST /templates", f"PUT {P}/budget",
         "POST /rate-cards",
@@ -68,6 +77,11 @@ HOURS: dict[str, tuple[int, int, int, int]] = {
     "DELETE /expenses/{expense_id}": (404, 404, 204, 404),
     "POST /expenses/{expense_id}/approve": (404, 404, 200, 412),
     "POST /expenses/{expense_id}/reopen": (404, 404, 200, 200),
+    # Only clients do anything in the portal, whatever anyone else may do elsewhere
+    "POST /portal/approvals/{approval_id}/decide": (403, 403, 403, 403),
+    "POST /portal/projects/{project_id}/comments": (403, 403, 403, 403),
+    "PATCH /portal/projects/{project_id}/comments/{comment_id}": (403, 403, 403, 403),
+    "DELETE /portal/projects/{project_id}/comments/{comment_id}": (403, 403, 403, 403),
     "DELETE /comments/{comment_id}": (403, 403, 204, 404),
     # Nobody rewrites what someone else said
     "PATCH /comments/{comment_id}": (403, 403, 403, 403),
@@ -83,7 +97,10 @@ HOURS: dict[str, tuple[int, int, int, int]] = {
 
 # Others, by what they answer to: guest, member, administrator. On the project, all are members
 ELSE: dict[str, tuple[int, int, int]] = {
-    "GET /projects": (200, 200, 200),
+    # A guest finds nothing here but the portal and their own notices
+    "GET /projects": (404, 200, 200),
+    # Those they are the client of, which is none
+    "GET /portal/projects": (200, 200, 200),
     "GET /job-roles": (404, 200, 200),
     "POST /job-roles": (404, 403, 201),
     "PUT /job-roles/{role_id}": (404, 403, 200),
@@ -91,32 +108,32 @@ ELSE: dict[str, tuple[int, int, int]] = {
     "PUT /members/{user_id}/job-roles": (404, 403, 200),
     "GET /rate-cards": (404, 403, 200),
     # Only of projects whose money they look after
-    "GET /billing": (200, 200, 200),
-    "GET /exports/billing": (200, 200, 200),
+    "GET /billing": (404, 200, 200),
+    "GET /exports/billing": (404, 200, 200),
     # Their own time, of which there is none
-    "GET /time-entries": (200, 200, 200),
-    "GET /timesheets": (200, 200, 200),
-    "GET /timer": (200, 200, 200),
+    "GET /time-entries": (404, 200, 200),
+    "GET /timesheets": (404, 200, 200),
+    "GET /timer": (404, 200, 200),
     "PATCH /timer": (404, 404, 404),
-    "POST /timer/stop": (409, 409, 409),
-    "DELETE /timer": (204, 204, 204),
-    "GET /weeks/{week_on}": (200, 200, 200),
-    "POST /weeks/{week_on}/submit": (409, 409, 409),
-    "POST /weeks/{week_on}/withdraw": (409, 409, 409),
+    "POST /timer/stop": (404, 409, 409),
+    "DELETE /timer": (404, 204, 204),
+    "GET /weeks/{week_on}": (404, 200, 200),
+    "POST /weeks/{week_on}/submit": (404, 409, 409),
+    "POST /weeks/{week_on}/withdraw": (404, 409, 409),
     "POST /projects": (404, 201, 201),
-    "GET /my-work": (200, 200, 200),
+    "GET /my-work": (404, 200, 200),
     # Finds nothing of it: `secrets`
-    "GET /search/projects": (200, 200, 200),
-    "GET /search/tasks": (200, 200, 200),
-    "GET /search/comments": (200, 200, 200),
-    "GET /recent-activity": (200, 200, 200),
+    "GET /search/projects": (404, 200, 200),
+    "GET /search/tasks": (404, 200, 200),
+    "GET /search/comments": (404, 200, 200),
+    "GET /recent-activity": (404, 200, 200),
     # Everyone's own
     "GET /notifications": (200, 200, 200),
     "GET /notifications/unread-count": (200, 200, 200),
     "POST /notifications/read": (204, 204, 204),
     "GET /notification-preferences": (200, 200, 200),
     "PATCH /notification-preferences": (200, 200, 200),
-    "GET /deleted-projects": (200, 200, 200),
+    "GET /deleted-projects": (404, 200, 200),
     "GET /closed-projects": (404, 404, 200),
     f"POST {P}/take-access": (404, 404, 204),
     f"POST {P}/restore": (404, 404, 204),
@@ -175,13 +192,15 @@ async def call(world: World, org: Org, case: str, role: str) -> Any:
 def secrets(org: Org) -> set[str]:
     ids = {x["id"] for x in (org.project, org.task, org.label, org.extra, org.view, org.deleted,
                              org.before, org.series, org.file, org.upload)}  # fmt: skip
-    return ids | {"Website", '"First"', "Binned", "Gone", "Hidden", '"WEB"', "987654"}
+    return ids | {"Website", '"First"', "Binned", "Gone", "Hidden", '"WEB"', "987654",
+                  "hidden-client"}  # fmt: skip
 
 
 def test_no_endpoint_is_forgotten() -> None:
     words = (
         "project", "task", "import", "bulk", "work", "time", "week", "rate-", "job", "budget",
         "expense", "billing", "comment", "file", "upload", "search", "activity",
+        "approval", "portal",
     )  # fmt: skip
     about = {c for c in CASES if any(w in c for w in words)}
     assert about - {"POST /invitations/import"} <= set(ROLE) | set(ELSE) | set(HOURS)

@@ -88,6 +88,11 @@
             "billing.exported",
             "billing.cancelled",
             "comment.removed",
+            "item.shared",
+            "item.unshared",
+            "approval.requested",
+            "approval.withdrawn",
+            "approval.decided",
             "file.deleted",
             "file.blocked",
             "audit.exported"
@@ -152,7 +157,8 @@
             "expense",
             "billing",
             "comment",
-            "file"
+            "file",
+            "approval"
           ],
           "title": "Target Kind",
           "type": "string"

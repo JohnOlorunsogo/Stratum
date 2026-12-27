@@ -83,6 +83,10 @@ async def email_of(tx: Tx, user_id: UUID) -> str:
     return str(await tx.value("SELECT email FROM identity.user_account WHERE id = :id", id=user_id))
 
 
+async def name_of(tx: Tx, user_id: UUID) -> str:
+    return str(await tx.value("SELECT name FROM identity.user_account WHERE id = :id", id=user_id))
+
+
 # --- storing methods --------------------------------------------------------
 
 

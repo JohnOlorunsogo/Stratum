@@ -170,8 +170,11 @@ async def test_who_may_read_inside_the_organization(world: World, role: str, see
     wanted = 200 if sees else 404
     for path in (f"projects/{project}", f"tasks/{org.task['id']}", f"tasks?project_id={project}"):
         assert (await who.http.get(f"{org.path}/{path}")).status_code == wanted, path
-    listed = (await who.http.get(f"{org.path}/projects")).json()["items"]
-    assert [p["id"] for p in listed] == ([project] if sees else [])
+    r = await who.http.get(f"{org.path}/projects")
+    if role == "client":
+        assert r.status_code == 404
+    else:
+        assert [p["id"] for p in r.json()["items"]] == ([project] if sees else [])
     r = await who.http.post(
         "/internal/realtime/authorize",
         json={"access": who.http.cookies["access"], "org_id": str(org.id), "project_id": project},

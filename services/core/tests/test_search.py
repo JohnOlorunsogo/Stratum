@@ -105,7 +105,6 @@ async def test_it_follows_changes(world: World) -> None:
 async def test_only_what_the_asker_can_open(world: World) -> None:
     org = await world.org("Closed")
     outsider, viewer = await world.join(org), await world.join(org, project_role="viewer")
-    client = await world.join(org, "guest", project_role="client")
     task = await new_task(org, title="Zebra crossing")
     await comment(org.owner, org, "The zebra is late", task_id=task["id"])
     await comment(org.owner, org, "Zebra for the client", project_id=org.project["id"],
@@ -119,12 +118,9 @@ async def test_only_what_the_asker_can_open(world: World) -> None:
     everywhere = {task["id"], opened["id"]}
     for who, tasks, comments in (
         (org.owner, everywhere, 2), (viewer, everywhere, 2), (outsider, {opened["id"]}, 0),
-        # Comments meant for clients are read in the portal
-        (client, set(), 0),
     ):  # fmt: skip
         assert {t["id"] for t in await search(who, org, "tasks", "zebra")} == tasks
         assert len(await search(who, org, "comments", "zebra")) == comments
-    assert await search(client, org, "projects", "zebra") == []
     assert [p["code"] for p in await search(outsider, org, "projects", "zebra")] == ["ZEB"]
     r = await org.owner.http.delete(f"{org.path}/projects/{org.project['id']}/members/{viewer.id}")
     assert r.status_code == 204, r.text

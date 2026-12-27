@@ -1,24 +1,37 @@
 """What other parts may use from the file module."""
 
-from collections.abc import Collection
+from collections.abc import Awaitable, Callable, Collection
+from datetime import datetime
+from typing import NamedTuple
 from uuid import UUID
 
 from pydantic import BaseModel
 
 from core.file import files
-from core.file.base import State
+from core.file.base import OPEN_SECONDS, PICTURE_SECONDS, State, shelf
+from core.file.files import FileVersion
 from core.file.happenings import FILE_MOVED
+from core.identity.public import OrgContext
 from core.kit.db import Module
+from core.kit.errors import not_found
 from core.kit.runtime import Runtime
 
 __all__ = [
     "FILE_MOVED",
     "FileFacts",
     "ReceiptFacts",
+    "SharedFile",
+    "SharedVersion",
+    "SharedVersions",
     "drop_receipt",
     "drop_receipts",
     "file_facts",
+    "is_shared",
+    "open_shared",
+    "picture_shared",
     "receipts",
+    "share_version",
+    "shared_files",
 ]
 
 
@@ -62,6 +75,108 @@ async def receipts(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UU
         for f in found
         if f.purpose == "receipt"
     }  # fmt: skip
+
+
+async def is_shared(
+    run: Runtime, org_id: UUID, file_id: UUID, number: int, project_id: UUID
+) -> bool:
+    """Whether clients of this project may open exactly this version."""
+    async with run.db.transaction(Module.FILE, org_id=org_id) as tx:
+        found = await files.get(tx, file_id)
+        if found is None or found.project_id != project_id:
+            return False
+        return any(v.number == number and v.shared_at for v in await files.versions(tx, file_id))
+
+
+class SharedFile(BaseModel):
+    """What clients see of a file: the newest version that was shared."""
+
+    id: UUID
+    number: int
+    name: str
+    size: int
+    shared_at: datetime
+    # How many pictures there are of it
+    pictures: int
+
+
+class SharedVersions(NamedTuple):
+    newest: SharedFile
+    # Everything clients may open
+    numbers: list[int]
+
+
+async def shared_files(run: Runtime, org_id: UUID, project_id: UUID) -> list[SharedVersions]:
+    """What was shared last comes first."""
+    async with run.db.transaction(Module.FILE, org_id=org_id) as tx:
+        found = await files.shared_in(tx, project_id)
+    of: dict[UUID, list[FileVersion]] = {}
+    for v in found:
+        of.setdefault(v.file_id, []).append(v)
+    out = []
+    for versions in of.values():
+        v = max(versions, key=lambda x: x.number)
+        assert v.shared_at  # noqa: S101
+        out.append(
+            SharedVersions(
+                SharedFile(id=v.file_id, number=v.number, name=v.name, size=v.size,
+                           shared_at=v.shared_at, pictures=len(v.pages)),
+                [x.number for x in versions],
+            )
+        )  # fmt: skip
+    return sorted(out, key=lambda x: (x.newest.shared_at, x.newest.id), reverse=True)
+
+
+async def _shared(
+    run: Runtime, org_id: UUID, project_id: UUID, file_id: UUID, number: int
+) -> FileVersion:
+    async with run.db.transaction(Module.FILE, org_id=org_id) as tx:
+        for v in await files.shared_in(tx, project_id):
+            if (v.file_id, v.number) == (file_id, number):
+                return v
+    raise not_found()
+
+
+async def open_shared(
+    run: Runtime, org_id: UUID, project_id: UUID, file_id: UUID, number: int
+) -> tuple[str, str]:
+    """A link to save it, and its name. For whoever may see what clients of the project see."""
+    v = await _shared(run, org_id, project_id, file_id, number)
+    return run.storage.download_link(files.key_of(org_id, v.id), v.name, OPEN_SECONDS), v.name
+
+
+async def picture_shared(
+    run: Runtime, org_id: UUID, project_id: UUID, file_id: UUID, number: int
+) -> list[tuple[str, int, int]]:
+    """Links to what is in it, with width and height."""
+    v = await _shared(run, org_id, project_id, file_id, number)
+    return [
+        (run.storage.picture_link(files.key_of(org_id, v.id, i), PICTURE_SECONDS), p.width,
+         p.height)
+        for i, p in enumerate(v.pages)
+    ]  # fmt: skip
+
+
+class SharedVersion(BaseModel):
+    project_id: UUID
+    # Of exactly this version, whatever newer ones are called
+    name: str
+
+
+async def share_version(
+    run: Runtime, org: OrgContext, file_id: UUID, number: int,
+    check: Callable[[UUID], Awaitable[None]],
+) -> SharedVersion:  # fmt: skip
+    """Shows it to the clients of its project. `check` refuses who may not, by project."""
+    async with shelf(run, org) as tx:
+        found = await files.get(tx, file_id)
+    if found is None or found.purpose == "receipt":
+        raise not_found()
+    await check(found.project_id)
+    async with shelf(run, org) as tx:
+        await files.share(tx, file_id, number, found.project_id)
+        this = next(v for v in await files.versions(tx, file_id) if v.number == number)
+    return SharedVersion(project_id=found.project_id, name=this.name)
 
 
 async def drop_receipt(run: Runtime, org_id: UUID, user_id: UUID, file_id: UUID) -> None:

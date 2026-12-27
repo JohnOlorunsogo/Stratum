@@ -11,6 +11,7 @@ from uuid import UUID
 from pydantic import BaseModel, JsonValue
 from sqlalchemy.exc import IntegrityError
 
+from core.kit import audit
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.kit.rank import after_last, between
@@ -22,6 +23,7 @@ from core.work.history import Changed
 from core.work.projects import Status
 
 MAX_LEVELS = 3
+Approval = Literal["asked", "approved", "changes_requested"]
 
 
 class Task(BaseModel):
@@ -53,6 +55,13 @@ class Task(BaseModel):
     children_done: int
     created_by: UUID
     completed_at: datetime | None
+    # Clients on the project see its title, its date, how far it is and the note, and nothing else
+    client_visible: bool
+    client_note: str | None
+    waits_for_client: bool
+    # A milestone that cannot be done before the client approves it, and what they said last
+    needs_approval: bool
+    approval: Approval | None
     version: int
 
 
@@ -357,7 +366,8 @@ async def in_project(
 # Column names come from this list, never from the request
 EDITABLE = (
     "title", "description", "status_id", "priority", "owner_id", "start_on", "due_on",
-    "milestone", "estimate_secs", "parent_id",
+    "milestone", "estimate_secs", "parent_id", "client_visible", "client_note",
+    "waits_for_client", "needs_approval",
 )  # fmt: skip
 
 
@@ -397,6 +407,14 @@ async def change(
         # The point it ends at is what is left of it
         due = values.get("due_on", task.due_on) or values.get("start_on", task.start_on)
         values = values | {"start_on": None, "due_on": due}
+    if values.get("client_visible") is False:
+        values = values | {"waits_for_client": False}
+    if values.get("milestone") is False:
+        values = values | {"needs_approval": False}
+    if values.get("waits_for_client") and not values.get("client_visible", task.client_visible):
+        raise Problem(422, "not_shared", "Share the task with the client first")
+    if values.get("needs_approval") and not values.get("milestone", task.milestone):
+        raise Problem(422, "not_a_milestone", "Clients approve milestones and files")
     owner_id = values.get("owner_id", task.owner_id)
     # Someone made owner stops being a helper
     helpers = sorted(set(values.get("contributor_ids", task.contributor_ids)) - {owner_id})
@@ -442,6 +460,12 @@ async def change(
             else "completed_at = NULL"
         )
         seen["status_id"] = (await _status(tx, project_id, task.status_id), status)
+    if not {"status_id", "needs_approval"}.isdisjoint(fields):
+        waits = values.get("needs_approval", task.needs_approval) and task.approval != "approved"
+        if waits and (
+            await _status(tx, project_id, values.get("status_id", task.status_id))
+        ).category == "done":  # fmt: skip
+            raise Problem(409, "approval_needed", "The client has not approved this milestone yet")
     if "parent_id" in fields:
         if values["parent_id"] is not None:
             await fits_under(tx, project_id, values["parent_id"], task.id)
@@ -499,6 +523,11 @@ async def change(
         before=[task.owner_id, *task.contributor_ids],
         given_to=newly,
     )  # fmt: skip
+    if "client_visible" in fields:
+        await audit.record(
+            tx, "item.shared" if values["client_visible"] else "item.unshared", target=task.id,
+            kind="task", project=str(project_id),
+        )  # fmt: skip
     await history.note(
         tx,
         project_id,
@@ -572,8 +601,13 @@ class Rights(NamedTuple):
     own_tasks: bool
 
 
-# Assigning people and changing dates belong to leads and managers
-LEAD_FIELDS = frozenset({"owner_id", "contributor_ids", "start_on", "due_on", "milestone"})
+# Assigning people, changing dates and what clients see belong to leads and managers
+LEAD_FIELDS = frozenset(
+    {
+        "owner_id", "contributor_ids", "start_on", "due_on", "milestone", "client_visible",
+        "client_note", "waits_for_client", "needs_approval",
+    }
+)  # fmt: skip
 
 
 def may_change(rights: Rights, person: UUID, task: Task, values: Mapping[str, Any]) -> bool:

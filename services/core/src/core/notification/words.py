@@ -13,6 +13,7 @@ from core.notification.showing import NoticeView, Subject
 # In one email, and in one notice. The rest is only counted
 MOST_NOTICES = 30
 _MOST_SUBJECTS = 5
+_MANY = {"task": "milestones", "file": "files"}
 
 
 def _short(name: str) -> str:
@@ -59,6 +60,14 @@ def headline(n: NoticeView) -> str:
             return f"{who} sent time for your approval"
         case "approval":
             return f"{who} {n.what} your time"
+        case "client" if n.what == "asked":
+            return f"{who} asks you to approve {_things(n, name, _MANY[n.about])}"
+        case "client" if n.what == "waiting":
+            return f"{who} is waiting for you: {_things(n, name, 'items')}"
+        case "client" if n.what == "approved":
+            return f"{who} approved {_things(n, name, _MANY[n.about])}"
+        case "client":
+            return f"{who} asked for changes to {_things(n, name, _MANY[n.about])}"
         case "budget":
             return f"The budget of {_short(n.project)} has reached {n.what}%"
 
@@ -66,6 +75,8 @@ def headline(n: NoticeView) -> str:
 def _detail(n: NoticeView, s: Subject) -> str | None:
     if n.about == "timesheet":
         return f"Week of {_day(s.week_on)}" if s.week_on else None
+    if n.portal or n.kind == "client":
+        return _short(s.title) if s.title and n.count > 1 else None
     if n.about != "task" or not s.title:
         return None
     due = f", due {_day(s.due_on)}" if n.kind in ("due", "assigned") and s.due_on else ""
@@ -78,6 +89,11 @@ def link(org_id: UUID, n: NoticeView) -> str:
     base = f"{settings().web_url}/o/{org_id}"
     project = f"{base}/p/{n.project_id}"
     comment = f"comment={n.comment_id}" if n.comment_id else ""
+    if n.portal:
+        thing = f"{n.about}={n.about_ids[0]}" if n.about != "project" and n.count == 1 else ""
+        return f"{base}/portal/{n.project_id}?{'&'.join(x for x in (thing, comment) if x)}"
+    if n.kind == "client":
+        return f"{project}/client"
     if n.about == "timesheet":
         if n.what == "submitted":
             return f"{base}/approvals"

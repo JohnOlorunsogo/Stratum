@@ -19,7 +19,7 @@ from core.work.base import hold, org_of, read
 from core.work.happenings import MEMBERS_CHANGED
 
 Kind = Literal["user", "team"]
-# Clients come with the client portal, by invitation
+# Clients come by invitation, as guests: see `guests_api`
 StaffRole = Literal["lead", "manager", "contributor", "viewer"]
 STAFF: tuple[StaffRole, ...] = get_args(StaffRole)
 
@@ -78,6 +78,17 @@ async def require_lead(run: Runtime, org: OrgContext, project_id: UUID) -> list[
     return await teams_of(run, org.org_id, org.user_id)
 
 
+async def leads(tx: Tx, project_id: UUID, person: UUID | None, teams: Collection[UUID]) -> bool:
+    return bool(
+        await tx.value(
+            "SELECT true FROM work.project_member WHERE org_id = :org AND project_id = :p"
+            " AND role = 'lead' AND ((principal_kind = 'user' AND principal_id = :who)"
+            "   OR (principal_kind = 'team' AND principal_id = ANY(:teams))) LIMIT 1",
+            org=org_of(tx), p=project_id, who=person, teams=list(teams),
+        )
+    )  # fmt: skip
+
+
 async def lead(
     tx: Tx, project_id: UUID, teams: Collection[UUID], *, archived_too: bool = False
 ) -> None:
@@ -85,12 +96,7 @@ async def lead(
     transaction began, and someone may have taken it away since. Also makes such changes wait
     for each other, so two leads cannot both be the last to leave."""
     await hold(tx, project_id, "UPDATE", archived_too=archived_too)
-    if not await tx.value(
-        "SELECT true FROM work.project_member WHERE org_id = :org AND project_id = :p"
-        " AND role = 'lead' AND ((principal_kind = 'user' AND principal_id = :me)"
-        "   OR (principal_kind = 'team' AND principal_id = ANY(:teams))) LIMIT 1",
-        org=org_of(tx), p=project_id, me=tx.user_id, teams=list(teams),
-    ):  # fmt: skip
+    if not await leads(tx, project_id, tx.user_id, teams):
         raise Problem(403, "not_allowed", "Your role does not allow this")
 
 
@@ -134,6 +140,8 @@ async def change(
         return None
     if now.role == role:
         return now
+    if now.role == "client":
+        raise Problem(422, "guest", "Guests can only be on a project as its client")
     if now.role == "lead":
         await _not_the_last_lead(tx, project_id, principal_id)
     await tx.run(

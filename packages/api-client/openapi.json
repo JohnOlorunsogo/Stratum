@@ -29,6 +29,44 @@
         "title": "AddPasskey",
         "type": "object"
       },
+      "Answer": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "approved",
+              "changes_requested"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "round": {
+            "description": "The one they looked at. A newer one is not decided by it",
+            "minimum": 1.0,
+            "title": "Round",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "round",
+          "decision"
+        ],
+        "title": "Answer",
+        "type": "object"
+      },
       "AppCode": {
         "additionalProperties": false,
         "properties": {
@@ -73,6 +111,66 @@
           "flow"
         ],
         "title": "AppSetup",
+        "type": "object"
+      },
+      "ApprovalView": {
+        "properties": {
+          "about": {
+            "enum": [
+              "task",
+              "file"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "about_id": {
+            "format": "uuid",
+            "title": "About Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/RoundView"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asked",
+                  "approved",
+                  "changes_requested"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "about",
+          "about_id",
+          "rounds",
+          "state"
+        ],
+        "title": "ApprovalView",
         "type": "object"
       },
       "AuditFilter": {
@@ -560,6 +658,11 @@
             "title": "Add Label Ids",
             "type": "array"
           },
+          "client_visible": {
+            "default": false,
+            "title": "Client Visible",
+            "type": "boolean"
+          },
           "custom": {
             "additionalProperties": {
               "$ref": "#/components/schemas/Value"
@@ -832,6 +935,135 @@
           }
         },
         "title": "ClientChange",
+        "type": "object"
+      },
+      "ClientItem": {
+        "description": "A shared task or milestone.",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asked",
+                  "approved",
+                  "changes_requested"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "milestone": {
+            "title": "Milestone",
+            "type": "boolean"
+          },
+          "needs_approval": {
+            "title": "Needs Approval",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "stage": {
+            "enum": [
+              "planned",
+              "going_on",
+              "done"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "waits_for_client": {
+            "title": "Waits For Client",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "milestone",
+          "start_on",
+          "due_on",
+          "stage",
+          "note",
+          "waits_for_client",
+          "needs_approval",
+          "approval"
+        ],
+        "title": "ClientItem",
+        "type": "object"
+      },
+      "ClientPerson": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "email",
+          "version"
+        ],
+        "title": "ClientPerson",
         "type": "object"
       },
       "ClientView": {
@@ -2507,6 +2739,17 @@
             "title": "Purpose",
             "type": "string"
           },
+          "shared": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared"
+          },
           "task_id": {
             "anyOf": [
               {
@@ -2558,6 +2801,7 @@
           "version",
           "latest",
           "current",
+          "shared",
           "task_title",
           "task_number",
           "may_change",
@@ -2929,6 +3173,48 @@
         "title": "Going",
         "type": "object"
       },
+      "GuestInvitation": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invited_by": {
+            "format": "uuid",
+            "title": "Invited By",
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "sent_at",
+          "expires_at",
+          "expired",
+          "invited_by"
+        ],
+        "title": "GuestInvitation",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3034,6 +3320,7 @@
               "tasks",
               "comments",
               "files",
+              "approvals",
               "plan",
               "project"
             ],
@@ -3369,13 +3656,21 @@
             "type": "string"
           },
           "role": {
-            "enum": [
-              "owner",
-              "administrator",
-              "member"
+            "anyOf": [
+              {
+                "enum": [
+                  "owner",
+                  "administrator",
+                  "member"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "guest",
+                "type": "string"
+              }
             ],
-            "title": "Role",
-            "type": "string"
+            "title": "Role"
           },
           "sent_at": {
             "format": "date-time",
@@ -3608,6 +3903,7 @@
             "mentioned",
             "commented",
             "approval",
+            "client",
             "due",
             "status",
             "budget"
@@ -3639,6 +3935,16 @@
             ]
           },
           "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaysChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/WaysChange"
@@ -3725,6 +4031,24 @@
           "name"
         ],
         "title": "LabelName",
+        "type": "object"
+      },
+      "Link": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "name"
+        ],
+        "title": "Link",
         "type": "object"
       },
       "Lost": {
@@ -4181,6 +4505,76 @@
         "title": "Named",
         "type": "object"
       },
+      "NewApproval": {
+        "additionalProperties": false,
+        "description": "A milestone, or exactly one version of a file.",
+        "properties": {
+          "file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Id"
+          },
+          "file_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Version"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the client to read",
+            "title": "Note"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "wanted_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wanted By"
+          }
+        },
+        "title": "NewApproval",
+        "type": "object"
+      },
       "NewBudget": {
         "additionalProperties": false,
         "description": "In money or in hours, or in neither while nothing is agreed.",
@@ -4247,38 +4641,6 @@
           "currency"
         ],
         "title": "NewBudget",
-        "type": "object"
-      },
-      "NewClient": {
-        "additionalProperties": false,
-        "properties": {
-          "contacts": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Contact"
-            },
-            "maxItems": 50,
-            "title": "Contacts",
-            "type": "array"
-          },
-          "currency": {
-            "description": "ISO 4217, such as EUR",
-            "pattern": "^[A-Z]{3}$",
-            "title": "Currency",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "currency"
-        ],
-        "title": "NewClient",
         "type": "object"
       },
       "NewComment": {
@@ -5428,6 +5790,7 @@
               "mentioned",
               "commented",
               "approval",
+              "client",
               "due",
               "status",
               "budget"
@@ -5439,6 +5802,10 @@
             "format": "date-time",
             "title": "Last At",
             "type": "string"
+          },
+          "portal": {
+            "title": "Portal",
+            "type": "boolean"
           },
           "project": {
             "title": "Project",
@@ -5492,7 +5859,8 @@
           "project",
           "project_code",
           "actors",
-          "subjects"
+          "subjects",
+          "portal"
         ],
         "title": "NoticeView",
         "type": "object"
@@ -5827,6 +6195,34 @@
           "height"
         ],
         "title": "PageSize",
+        "type": "object"
+      },
+      "Page_ApprovalView_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[ApprovalView]",
         "type": "object"
       },
       "Page_AuditRecord_": {
@@ -6165,6 +6561,34 @@
         "title": "Page[NoticeView]",
         "type": "object"
       },
+      "Page_PortalThread_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalThread"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[PortalThread]",
+        "type": "object"
+      },
       "Page_Project_": {
         "properties": {
           "items": {
@@ -6359,6 +6783,84 @@
           "next_cursor"
         ],
         "title": "Page[WorkItem]",
+        "type": "object"
+      },
+      "Part": {
+        "description": "A task, as far as this page needs it.",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asked",
+                  "approved",
+                  "changes_requested"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "late": {
+            "title": "Late",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "due_on",
+          "owner_id",
+          "done",
+          "late",
+          "approval"
+        ],
+        "title": "Part",
         "type": "object"
       },
       "PartLink": {
@@ -6684,6 +7186,709 @@
           "parent"
         ],
         "title": "PlannedTask",
+        "type": "object"
+      },
+      "PortalApproval": {
+        "properties": {
+          "about": {
+            "enum": [
+              "task",
+              "file"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "about_id": {
+            "format": "uuid",
+            "title": "About Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/PortalRound"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "asked",
+              "approved",
+              "changes_requested"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "about",
+          "about_id",
+          "state",
+          "rounds"
+        ],
+        "title": "PortalApproval",
+        "type": "object"
+      },
+      "PortalChange": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": true,
+            "title": "Body",
+            "type": "object"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "PortalChange",
+        "type": "object"
+      },
+      "PortalComment": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by_client": {
+            "title": "By Client",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "may_edit": {
+            "title": "May Edit",
+            "type": "boolean"
+          },
+          "named": {
+            "items": {
+              "$ref": "#/components/schemas/PortalNamed"
+            },
+            "title": "Named",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "by_client",
+          "body",
+          "named",
+          "created_at",
+          "edited_at",
+          "version",
+          "may_edit"
+        ],
+        "title": "PortalComment",
+        "type": "object"
+      },
+      "PortalNamed": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PortalNamed",
+        "type": "object"
+      },
+      "PortalPicture": {
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "url",
+          "width",
+          "height"
+        ],
+        "title": "PortalPicture",
+        "type": "object"
+      },
+      "PortalPictures": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalPicture"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PortalPictures",
+        "type": "object"
+      },
+      "PortalProject": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "integer"
+          },
+          "shared_done": {
+            "title": "Shared Done",
+            "type": "integer"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "client",
+          "lead",
+          "status",
+          "start_on",
+          "due_on",
+          "archived",
+          "shared",
+          "shared_done",
+          "waiting"
+        ],
+        "title": "PortalProject",
+        "type": "object"
+      },
+      "PortalProjects": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalProject"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PortalProjects",
+        "type": "object"
+      },
+      "PortalRound": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "asked_by": {
+            "title": "Asked By",
+            "type": "string"
+          },
+          "can_open": {
+            "title": "Can Open",
+            "type": "boolean"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approved",
+                  "changes_requested"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "file_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Version"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "wanted_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wanted By"
+          }
+        },
+        "required": [
+          "number",
+          "file_version",
+          "can_open",
+          "title",
+          "due_on",
+          "note",
+          "wanted_by",
+          "asked_by",
+          "asked_at",
+          "decision",
+          "decided_by",
+          "decided_at",
+          "reason"
+        ],
+        "title": "PortalRound",
+        "type": "object"
+      },
+      "PortalSay": {
+        "additionalProperties": false,
+        "description": "About a shared task or file, or about the project. A reply goes where its thread is.",
+        "properties": {
+          "body": {
+            "additionalProperties": true,
+            "title": "Body",
+            "type": "object"
+          },
+          "file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Id"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "PortalSay",
+        "type": "object"
+      },
+      "PortalThread": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "by_client": {
+            "title": "By Client",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "may_edit": {
+            "title": "May Edit",
+            "type": "boolean"
+          },
+          "named": {
+            "items": {
+              "$ref": "#/components/schemas/PortalNamed"
+            },
+            "title": "Named",
+            "type": "array"
+          },
+          "replies": {
+            "items": {
+              "$ref": "#/components/schemas/PortalComment"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "by_client",
+          "body",
+          "named",
+          "created_at",
+          "edited_at",
+          "version",
+          "may_edit",
+          "replies"
+        ],
+        "title": "PortalThread",
+        "type": "object"
+      },
+      "PortalView": {
+        "properties": {
+          "acting": {
+            "title": "Acting",
+            "type": "boolean"
+          },
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/PortalApproval"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SharedFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ClientItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "lead": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "organization": {
+            "title": "Organization",
+            "type": "string"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "integer"
+          },
+          "shared_done": {
+            "title": "Shared Done",
+            "type": "integer"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "client",
+          "lead",
+          "status",
+          "start_on",
+          "due_on",
+          "archived",
+          "shared",
+          "shared_done",
+          "waiting",
+          "organization",
+          "acting",
+          "items",
+          "files",
+          "approvals"
+        ],
+        "title": "PortalView",
         "type": "object"
       },
       "PreferencesChange": {
@@ -7183,6 +8388,38 @@
         "title": "ProjectChoice",
         "type": "object"
       },
+      "ProjectClients": {
+        "properties": {
+          "invitations": {
+            "items": {
+              "$ref": "#/components/schemas/GuestInvitation"
+            },
+            "title": "Invitations",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ClientPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "suggested": {
+            "items": {
+              "$ref": "#/components/schemas/Suggested"
+            },
+            "title": "Suggested",
+            "type": "array"
+          }
+        },
+        "required": [
+          "people",
+          "invitations",
+          "suggested"
+        ],
+        "title": "ProjectClients",
+        "type": "object"
+      },
       "ProjectDetail": {
         "properties": {
           "archived_at": {
@@ -7658,6 +8895,68 @@
           "may_change"
         ],
         "title": "ProjectRates",
+        "type": "object"
+      },
+      "ProjectSummary": {
+        "properties": {
+          "late": {
+            "title": "Late",
+            "type": "integer"
+          },
+          "late_items": {
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "title": "Late Items",
+            "type": "array"
+          },
+          "milestone_items": {
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "title": "Milestone Items",
+            "type": "array"
+          },
+          "milestones": {
+            "title": "Milestones",
+            "type": "integer"
+          },
+          "milestones_done": {
+            "title": "Milestones Done",
+            "type": "integer"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          },
+          "tasks_done": {
+            "title": "Tasks Done",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "waiting_items": {
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "title": "Waiting Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "tasks_done",
+          "late",
+          "late_items",
+          "milestones",
+          "milestones_done",
+          "milestone_items",
+          "waiting",
+          "waiting_items"
+        ],
+        "title": "ProjectSummary",
         "type": "object"
       },
       "ProjectView": {
@@ -8273,6 +9572,7 @@
               "tasks",
               "comments",
               "files",
+              "approvals",
               "plan",
               "project"
             ],
@@ -8518,6 +9818,152 @@
           "roles"
         ],
         "title": "RolesHeld",
+        "type": "object"
+      },
+      "RoundView": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "asked_by": {
+            "format": "uuid",
+            "title": "Asked By",
+            "type": "string"
+          },
+          "asker": {
+            "title": "Asker",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided Name"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "file_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Version"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "asked",
+              "approved",
+              "changes_requested",
+              "withdrawn"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "wanted_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wanted By"
+          }
+        },
+        "required": [
+          "number",
+          "file_version",
+          "title",
+          "due_on",
+          "note",
+          "wanted_by",
+          "asked_by",
+          "asked_at",
+          "state",
+          "decided_by",
+          "decided_name",
+          "decided_at",
+          "reason",
+          "asker"
+        ],
+        "title": "RoundView",
         "type": "object"
       },
       "SavedMoves": {
@@ -8838,6 +10284,47 @@
           }
         },
         "title": "Settings",
+        "type": "object"
+      },
+      "SharedFile": {
+        "description": "What clients see of a file: the newest version that was shared.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "pictures": {
+            "title": "Pictures",
+            "type": "integer"
+          },
+          "shared_at": {
+            "format": "date-time",
+            "title": "Shared At",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "name",
+          "size",
+          "shared_at",
+          "pictures"
+        ],
+        "title": "SharedFile",
         "type": "object"
       },
       "SheetDetail": {
@@ -9444,6 +10931,25 @@
         "title": "Subject",
         "type": "object"
       },
+      "Suggested": {
+        "description": "A contact of the project's client who is not on the project.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "title": "Suggested",
+        "type": "object"
+      },
       "Target": {
         "enum": [
           "title",
@@ -9465,6 +10971,22 @@
       },
       "Task": {
         "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asked",
+                  "approved",
+                  "changes_requested"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
           "children": {
             "title": "Children",
             "type": "integer"
@@ -9472,6 +10994,21 @@
           "children_done": {
             "title": "Children Done",
             "type": "integer"
+          },
+          "client_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Note"
+          },
+          "client_visible": {
+            "title": "Client Visible",
+            "type": "boolean"
           },
           "completed_at": {
             "anyOf": [
@@ -9543,6 +11080,10 @@
           },
           "milestone": {
             "title": "Milestone",
+            "type": "boolean"
+          },
+          "needs_approval": {
+            "title": "Needs Approval",
             "type": "boolean"
           },
           "number": {
@@ -9633,6 +11174,10 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "waits_for_client": {
+            "title": "Waits For Client",
+            "type": "boolean"
           }
         },
         "required": [
@@ -9658,6 +11203,11 @@
           "children_done",
           "created_by",
           "completed_at",
+          "client_visible",
+          "client_note",
+          "waits_for_client",
+          "needs_approval",
+          "approval",
           "version"
         ],
         "title": "Task",
@@ -9667,6 +11217,25 @@
         "additionalProperties": false,
         "description": "Send only the fields to change, in `custom` too. A null clears an optional field.",
         "properties": {
+          "client_note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Note"
+          },
+          "client_visible": {
+            "default": false,
+            "description": "Clients see its title, date, how far it is and the note",
+            "title": "Client Visible",
+            "type": "boolean"
+          },
           "contributor_ids": {
             "default": [],
             "items": {
@@ -9741,6 +11310,12 @@
             "default": false,
             "description": "Setting it takes the start date away",
             "title": "Milestone",
+            "type": "boolean"
+          },
+          "needs_approval": {
+            "default": false,
+            "description": "A milestone that is only done once the client approved it",
+            "title": "Needs Approval",
             "type": "boolean"
           },
           "owner_id": {
@@ -9820,6 +11395,12 @@
               }
             ],
             "title": "Title"
+          },
+          "waits_for_client": {
+            "default": false,
+            "description": "Only while clients can see it",
+            "title": "Waits For Client",
+            "type": "boolean"
           }
         },
         "title": "TaskChange",
@@ -9827,6 +11408,22 @@
       },
       "TaskDetail": {
         "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asked",
+                  "approved",
+                  "changes_requested"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
           "children": {
             "title": "Children",
             "type": "integer"
@@ -9834,6 +11431,21 @@
           "children_done": {
             "title": "Children Done",
             "type": "integer"
+          },
+          "client_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Note"
+          },
+          "client_visible": {
+            "title": "Client Visible",
+            "type": "boolean"
           },
           "completed_at": {
             "anyOf": [
@@ -9917,6 +11529,10 @@
           },
           "milestone": {
             "title": "Milestone",
+            "type": "boolean"
+          },
+          "needs_approval": {
+            "title": "Needs Approval",
             "type": "boolean"
           },
           "number": {
@@ -10007,6 +11623,10 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "waits_for_client": {
+            "title": "Waits For Client",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10032,6 +11652,11 @@
           "children_done",
           "created_by",
           "completed_at",
+          "client_visible",
+          "client_note",
+          "waits_for_client",
+          "needs_approval",
+          "approval",
           "version",
           "description"
         ],
@@ -11329,6 +12954,18 @@
             "title": "Preview",
             "type": "string"
           },
+          "shared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
           "size": {
             "title": "Size",
             "type": "integer"
@@ -11367,6 +13004,7 @@
           "pages",
           "uploaded_by",
           "uploaded_at",
+          "shared_at",
           "person"
         ],
         "title": "VersionView",
@@ -11539,6 +13177,22 @@
       },
       "WorkItem": {
         "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asked",
+                  "approved",
+                  "changes_requested"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
           "children": {
             "title": "Children",
             "type": "integer"
@@ -11546,6 +13200,21 @@
           "children_done": {
             "title": "Children Done",
             "type": "integer"
+          },
+          "client_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Note"
+          },
+          "client_visible": {
+            "title": "Client Visible",
+            "type": "boolean"
           },
           "completed_at": {
             "anyOf": [
@@ -11617,6 +13286,10 @@
           },
           "milestone": {
             "title": "Milestone",
+            "type": "boolean"
+          },
+          "needs_approval": {
+            "title": "Needs Approval",
             "type": "boolean"
           },
           "number": {
@@ -11725,6 +13398,10 @@
             },
             "title": "Waits For",
             "type": "array"
+          },
+          "waits_for_client": {
+            "title": "Waits For Client",
+            "type": "boolean"
           }
         },
         "required": [
@@ -11750,6 +13427,11 @@
           "children_done",
           "created_by",
           "completed_at",
+          "client_visible",
+          "client_note",
+          "waits_for_client",
+          "needs_approval",
+          "approval",
           "version",
           "project_code",
           "project_name",
@@ -11838,6 +13520,38 @@
         ],
         "type": "string"
       },
+      "core__work__clients_api__NewClient": {
+        "additionalProperties": false,
+        "properties": {
+          "contacts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            },
+            "maxItems": 50,
+            "title": "Contacts",
+            "type": "array"
+          },
+          "currency": {
+            "description": "ISO 4217, such as EUR",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "currency"
+        ],
+        "title": "NewClient",
+        "type": "object"
+      },
       "core__work__fields__Kind": {
         "enum": [
           "text",
@@ -11849,6 +13563,20 @@
           "link"
         ],
         "type": "string"
+      },
+      "core__work__guests_api__NewClient": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "NewClient",
+        "type": "object"
       }
     }
   },
@@ -13197,6 +14925,132 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/approvals": {
+      "post": {
+        "description": "Shares it with the clients too. While they have not decided, nobody can ask again.",
+        "operationId": "askForApproval",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask For Approval",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/approvals/{approval_id}/withdraw": {
+      "post": {
+        "description": "Before the client decided. The round stays on record.",
+        "operationId": "withdrawApproval",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Approval",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
     "/v1/orgs/{org_id}/audit-events": {
       "get": {
         "operationId": "listAuditEvents",
@@ -13862,7 +15716,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewClient"
+                "$ref": "#/components/schemas/core__work__clients_api__NewClient"
               }
             }
           },
@@ -15245,7 +17099,7 @@
     },
     "/v1/orgs/{org_id}/exports/billing": {
       "get": {
-        "description": "Newest first. A page can hold fewer than asked, because some are not for the caller.",
+        "description": "Newest first.",
         "operationId": "listBillingExports",
         "parameters": [
           {
@@ -15612,7 +17466,7 @@
     },
     "/v1/orgs/{org_id}/files/{file_id}": {
       "delete": {
-        "description": "With all its versions, for good.",
+        "description": "With all its versions, for good. Not once a client has decided on one of them.",
         "operationId": "deleteFile",
         "parameters": [
           {
@@ -15961,6 +17815,131 @@
           }
         },
         "summary": "Preview File",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/files/{file_id}/versions/{number}/share": {
+      "post": {
+        "description": "Lets the project's clients open exactly this version.",
+        "operationId": "shareFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Share File",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/files/{file_id}/versions/{number}/unshare": {
+      "post": {
+        "operationId": "unshareFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unshare File",
         "tags": [
           "files"
         ]
@@ -18108,6 +20087,644 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/portal/approvals/{approval_id}/decide": {
+      "post": {
+        "description": "In the caller's own name. The first client to decide does so for all of them.",
+        "operationId": "decideApproval",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Approval",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/portal/projects": {
+      "get": {
+        "description": "Those the caller is the client of.",
+        "operationId": "listPortalProjects",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalProjects"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Portal Projects",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/portal/projects/{project_id}": {
+      "get": {
+        "description": "All that clients see of it.",
+        "operationId": "getPortal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Portal",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/portal/projects/{project_id}/comments": {
+      "get": {
+        "description": "The newest threads first, about the project unless you say what about. Threads of the team\namong themselves are not here.",
+        "operationId": "listPortalComments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "task_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "file_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PortalThread_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Portal Comments",
+        "tags": [
+          "collaboration"
+        ]
+      },
+      "post": {
+        "operationId": "addPortalComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalSay"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalComment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Portal Comment",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/portal/projects/{project_id}/comments/{comment_id}": {
+      "delete": {
+        "operationId": "deletePortalComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Comment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Portal Comment",
+        "tags": [
+          "collaboration"
+        ]
+      },
+      "patch": {
+        "operationId": "changePortalComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Comment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalComment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Portal Comment",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/portal/projects/{project_id}/files/{file_id}/versions/{number}/link": {
+      "get": {
+        "description": "Only exactly the versions that were shared.",
+        "operationId": "openPortalFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Portal File",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/portal/projects/{project_id}/files/{file_id}/versions/{number}/pictures": {
+      "get": {
+        "operationId": "previewPortalFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalPictures"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Portal File",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
     "/v1/orgs/{org_id}/projects": {
       "get": {
         "operationId": "listProjects",
@@ -18554,6 +21171,7 @@
                     "tasks",
                     "comments",
                     "files",
+                    "approvals",
                     "plan",
                     "project"
                   ],
@@ -18618,6 +21236,88 @@
           }
         },
         "summary": "List Activity",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/approvals": {
+      "get": {
+        "description": "What was asked here, with every round. The newest first.",
+        "operationId": "listApprovals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ApprovalView_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Approvals",
         "tags": [
           "collaboration"
         ]
@@ -19299,6 +21999,177 @@
           }
         },
         "summary": "Trash Tasks",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/clients": {
+      "get": {
+        "operationId": "listProjectClients",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectClients"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Project Clients",
+        "tags": [
+          "work"
+        ]
+      },
+      "post": {
+        "description": "By email. Inviting again writes again. Someone who is a guest here already is on the project\nat once.",
+        "operationId": "inviteClient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/core__work__guests_api__NewClient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectClients"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite Client",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/clients/invitations/{invitation_id}": {
+      "delete": {
+        "operationId": "withdrawClientInvitation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Client Invitation",
         "tags": [
           "work"
         ]
@@ -20707,6 +23578,70 @@
           }
         },
         "summary": "Rename Status",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/summary": {
+      "get": {
+        "description": "Send the date it is where the reader is, because that decides what is late.",
+        "operationId": "getProjectSummary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Summary",
         "tags": [
           "work"
         ]

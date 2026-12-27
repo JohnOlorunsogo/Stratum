@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable
 import valkey.asyncio as valkey
 
 from core.collaboration.activity import ActivityFeed
+from core.collaboration.following import ApprovalsFollow
 from core.file.cleaning import erase, forget_uploads
 from core.file.following import FilesOfTasks
 from core.file.previews import draw_next
@@ -37,8 +38,10 @@ from core.realtime import RealtimeFeed
 from core.time_budget.budgets import BudgetWatch
 from core.time_budget.leaving import LeaversTime
 from core.time_budget.purging import PurgedProjects
+from core.work.approved import ApprovedMilestones
 from core.work.bulk import forget_old
 from core.work.grants import ProjectGrants
+from core.work.guests import GuestPlaces
 from core.work.history import prepare_months
 from core.work.leaving import Leavers
 from core.work.repeats import make_due
@@ -55,12 +58,15 @@ READERS = {
         MembershipGrants,
         TeamGrants,
         Leavers,
+        GuestPlaces,
         LeaversTime,
         PurgedProjects,
         BudgetWatch,
         ProjectGrants,
         FilesOfTasks,
         ActivityFeed,
+        ApprovalsFollow,
+        ApprovedMilestones,
         NoticeWriter,
         RealtimeFeed,
         MailSender,
@@ -116,10 +122,16 @@ async def main(argv: list[str]) -> None:
     mail.runtime = run
     leavers = Leavers(relay_engine, run.db)
     leavers.runtime = run
+    milestones = ApprovedMilestones(relay_engine, run.db)
+    milestones.runtime = run
+    guests = GuestPlaces(relay_engine, run.db)
+    guests.runtime = run
     watch = BudgetWatch(relay_engine, run.db)
     watch.runtime = run
     activity = ActivityFeed(relay_engine, run.db)
     activity.runtime = run
+    approvals = ApprovalsFollow(relay_engine, run.db)
+    approvals.runtime = run
     notice_writer = NoticeWriter(relay_engine, run.db)
     notice_writer.runtime = run
     task_files = FilesOfTasks(relay_engine, run.db)
@@ -130,12 +142,15 @@ async def main(argv: list[str]) -> None:
         membership,
         teams,
         leavers,
+        guests,
         LeaversTime(relay_engine, run.db),
         purged,
         watch,
         projects,
         task_files,
         activity,
+        approvals,
+        milestones,
         notice_writer,
         feed,
         mail,

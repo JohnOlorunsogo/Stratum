@@ -18,7 +18,7 @@ About = Literal["project", "task", "file", "timesheet"]
 MOST = 20
 KEPT = timedelta(days=90)
 # From one person at once, such as many tasks in a bulk edit. A comment is read one by one
-_TOGETHER_BY_ACTOR: frozenset[Kind] = frozenset(("assigned", "status", "due", "approval"))
+_TOGETHER_BY_ACTOR: frozenset[Kind] = frozenset(("assigned", "status", "due", "approval", "client"))
 
 
 class Notice(BaseModel):
@@ -48,13 +48,20 @@ class News(BaseModel):
 
 
 async def tell(
-    tx: Tx, people: Collection[UUID], news: News, *, actor: UUID | None, at: datetime
+    tx: Tx,
+    people: Collection[UUID],
+    news: News,
+    *,
+    actor: UUID | None,
+    at: datetime,
+    clients: bool = False,
 ) -> None:
-    """Never of what someone did themself. Check first that all of them may see it."""
+    """Never of what someone did themself. Check first that all of them may see it. Tell `clients`
+    apart from the team."""
     told = sorted(set(people) - {actor})
     if not told:
         return
-    how = await ways(tx, told, news.project_id, news.kind)
+    how = await ways(tx, told, news.project_id, news.kind, clients=clients)
     when = await clocks(tx, told)
     listed = []
     for person in told:

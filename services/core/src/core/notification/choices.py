@@ -11,7 +11,9 @@ from pydantic import BaseModel
 from core.kit.db import Tx
 from core.notification.timing import MORNING, Clock, email_at, next_time
 
-Kind = Literal["assigned", "mentioned", "commented", "approval", "due", "status", "budget"]
+Kind = Literal[
+    "assigned", "mentioned", "commented", "approval", "client", "due", "status", "budget"
+]
 KINDS: tuple[Kind, ...] = get_args(Kind)
 
 
@@ -33,10 +35,16 @@ USUAL: Mapping[Kind, Ways] = {
     "mentioned": Ways(app=True, email=True),
     "commented": Ways(app=True, email=False),
     "approval": Ways(app=True, email=True),
+    # Between the team and its clients: whose turn it is, and what was decided
+    "client": Ways(app=True, email=True),
     "due": Ways(app=True, email=True),
     "status": Ways(app=True, email=False),
     "budget": Ways(app=True, email=True),
 }
+
+
+# Clients are not here every day, so what is said to them goes out by email too
+USUAL_FOR_CLIENTS: Mapping[Kind, Ways] = {**USUAL, "commented": Ways(app=True, email=True)}
 
 
 class Preferences(Clock):
@@ -55,9 +63,9 @@ def org_of(tx: Tx) -> UUID:
     return tx.org_id
 
 
-def _kinds(saved: Mapping[str, object] | None) -> Kinds:
+def _kinds(saved: Mapping[str, object] | None, usual: Mapping[Kind, Ways] = USUAL) -> Kinds:
     """One that was added after they chose is as usual."""
-    return dict(USUAL) | {k: Ways.model_validate(v) for k, v in (saved or {}).items() if k in KINDS}
+    return dict(usual) | {k: Ways.model_validate(v) for k, v in (saved or {}).items() if k in KINDS}
 
 
 async def clocks(tx: Tx, people: Collection[UUID]) -> dict[UUID, Clock]:
@@ -70,7 +78,9 @@ async def clocks(tx: Tx, people: Collection[UUID]) -> dict[UUID, Clock]:
     return {p: known.get(p, Clock()) for p in people}
 
 
-async def ways(tx: Tx, people: Collection[UUID], project_id: UUID, kind: Kind) -> dict[UUID, Ways]:
+async def ways(
+    tx: Tx, people: Collection[UUID], project_id: UUID, kind: Kind, *, clients: bool = False
+) -> dict[UUID, Ways]:
     """What they chose for the project, or else for all of them."""
     rows = await tx.all(
         "SELECT DISTINCT ON (user_id) user_id, kinds FROM notification.choice"
@@ -80,10 +90,12 @@ async def ways(tx: Tx, people: Collection[UUID], project_id: UUID, kind: Kind) -
         org=org_of(tx), people=list(people), p=project_id,
     )  # fmt: skip
     chosen = {r.user_id: _kinds(r.kinds) for r in rows}
-    return {p: chosen.get(p, USUAL)[kind] for p in people}
+    usual = USUAL_FOR_CLIENTS if clients else USUAL
+    return {p: chosen.get(p, usual)[kind] for p in people}
 
 
-async def preferences(tx: Tx, user_id: UUID) -> Preferences:
+async def preferences(tx: Tx, user_id: UUID, *, client: bool = False) -> Preferences:
+    usual = USUAL_FOR_CLIENTS if client else USUAL
     row = await tx.one(
         "SELECT zone, quiet_from, quiet_to, digest_at, version FROM notification.person"
         " WHERE org_id = :org AND user_id = :who",
@@ -95,10 +107,10 @@ async def preferences(tx: Tx, user_id: UUID) -> Preferences:
         org=org_of(tx), who=user_id,
     )  # fmt: skip
     if row is None:
-        return Preferences(**Clock().model_dump(), kinds=_kinds(kinds), version=0)
+        return Preferences(**Clock().model_dump(), kinds=_kinds(kinds, usual), version=0)
     return Preferences(
         zone=row.zone, quiet_from=row.quiet_from, quiet_to=row.quiet_to, digest_at=row.digest_at,
-        kinds=_kinds(kinds), version=row.version,
+        kinds=_kinds(kinds, usual), version=row.version,
     )  # fmt: skip
 
 

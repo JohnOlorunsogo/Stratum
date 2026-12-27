@@ -327,13 +327,13 @@ async def _not_the_last_owner(tx: Tx, user_id: UUID) -> None:
 async def _withdraw_from(tx: Tx, user_id: UUID, role: OrgRole | None) -> None:
     """Open invitations end with the right to send them. Otherwise someone about to lose their
     role could invite another address of theirs first. `role` is None when they have left; then
-    invitations to them end too."""
+    invitations to them end too. Those to guests come from leads of a project: see `guests`."""
     may = {"owner": ["owner", "administrator", "member"],
            "administrator": ["administrator", "member"]}.get(role or "", [])  # fmt: skip
     for row in await tx.all(
         "UPDATE identity.invitation SET withdrawn_at = now()"
         " WHERE org_id = :org AND accepted_at IS NULL AND withdrawn_at IS NULL"
-        " AND ((invited_by = :user AND role <> ALL(CAST(:may AS text[])))"
+        " AND ((invited_by = :user AND role <> 'guest' AND role <> ALL(CAST(:may AS text[])))"
         "   OR (:gone AND email = (SELECT email FROM identity.user_account WHERE id = :user)))"
         " RETURNING id",
         org=org_of(tx), user=user_id, may=may, gone=role is None,

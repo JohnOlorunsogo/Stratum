@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid7
 
@@ -12,7 +12,8 @@ import dns.resolver
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
-from core.identity import accounts, mails
+from core.identity import accounts, guests, mails
+from core.identity.guests import VALID
 from core.identity.lists import words
 from core.identity.organizations import (
     ADMINS,
@@ -31,7 +32,6 @@ from core.kit.keys import keys
 
 InvitedRole = Literal["owner", "administrator", "member"]
 Joining = Literal["off", "request", "automatic"]
-VALID = timedelta(days=7)
 
 # Anyone can have an address here, so holding the domain proves nothing about them
 _PUBLIC = words("public_domains.txt")
@@ -43,7 +43,8 @@ _DOMAIN = re.compile(
 class Invitation(BaseModel):
     id: UUID
     email: str
-    role: InvitedRole
+    # Guests are invited by a lead, to a project
+    role: InvitedRole | Literal["guest"]
     sent_at: datetime
     expires_at: datetime
     expired: bool
@@ -80,7 +81,7 @@ class JoinRequest(BaseModel):
 # --- invitations ------------------------------------------------------------
 
 
-async def _may_invite(tx: Tx, role: InvitedRole) -> None:
+async def _may_invite(tx: Tx, role: InvitedRole | Literal["guest"]) -> None:
     if await administer(tx) != "owner" and role == "owner":
         raise Problem(403, "owners_only", "Only an owner can invite an owner")
 
@@ -104,15 +105,21 @@ async def invite(tx: Tx, by: User, email: str, role: InvitedRole) -> Invitation:
         id=uuid7(), org=org_of(tx), email=email, role=role, by=by.id, valid=VALID,
     )  # fmt: skip
     assert row is not None  # noqa: S101
-    await _send(tx, by, row.id, email)
+    # If a lead had invited them as a client, that is over: they come to work here
+    await tx.run(
+        "DELETE FROM identity.guest_place WHERE org_id = :org AND invitation_id = :id",
+        org=org_of(tx), id=row.id,
+    )  # fmt: skip
+    await _send(tx, by, row.id, email, role)
     await audit.record(tx, "invitation.sent", target=row.id, kind="invitation", role=role)
     return await _invitation(tx, row.id)
 
 
-async def _send(tx: Tx, by: User, invitation_id: UUID, email: str) -> None:
+async def _send(tx: Tx, by: User, invitation_id: UUID, email: str, role: str) -> None:
     await mails.queue(
-        tx, "invitation", email, org_id=str(org_of(tx)), invitation=str(invitation_id),
-        org=(await detail(tx)).name, by=by.name,
+        tx, "guest_invitation" if role == "guest" else "invitation", email,
+        org_id=str(org_of(tx)), invitation=str(invitation_id), org=(await detail(tx)).name,
+        by=by.name,
     )  # fmt: skip
 
 
@@ -143,7 +150,12 @@ async def resend(tx: Tx, by: User, invitation_id: UUID) -> Invitation:
         " invited_by = :by WHERE id = :id",
         valid=VALID, by=by.id, id=invitation_id,
     )  # fmt: skip
-    await _send(tx, by, invitation_id, found.email)
+    await tx.run(
+        "UPDATE identity.guest_place SET expires_at = now() + :valid"
+        " WHERE org_id = :org AND invitation_id = :id",
+        valid=VALID, org=org_of(tx), id=invitation_id,
+    )  # fmt: skip
+    await _send(tx, by, invitation_id, found.email, found.role)
     await audit.record(
         tx, "invitation.sent", target=invitation_id, kind="invitation", role=found.role
     )
@@ -187,6 +199,17 @@ async def accept(tx: Tx, authz: Authz, org_id: UUID, invitation_id: UUID) -> Non
     email = await accounts.email_of(tx, tx.user_id)
     async with tx.within(org_id):
         await one_change_at_a_time(tx)
+        if await tx.run(
+            "UPDATE identity.invitation SET accepted_at = now() WHERE id = :id AND org_id = :org"
+            " AND role = 'guest' AND email = :email AND accepted_at IS NULL"
+            " AND withdrawn_at IS NULL AND expires_at > now()",
+            id=invitation_id, org=org_id, email=email,
+        ):  # fmt: skip
+            # Whoever sent each part of it must still belong here
+            if not await guests.welcome(tx, invitation_id):
+                raise not_found()
+            await add_member(tx, authz, tx.user_id, "guest", [], how="invitation")
+            return
         # Whoever sent it must still be allowed to
         row = await tx.one(
             "UPDATE identity.invitation i SET accepted_at = now() FROM identity.membership m"
@@ -209,12 +232,14 @@ async def offers(tx: Tx) -> list[Offer]:
     """`tx` acts as the person, outside any organization. Row security shows only what is
     offered to them."""
     rows = await tx.all(
-        "SELECT o.id AS org_id, o.name, 'invitation' AS how, i.id AS invitation_id"
+        "SELECT o.id AS org_id, o.name, 'invitation' AS how, i.id AS invitation_id,"
+        "   i.role = 'guest' AS as_guest"
         " FROM identity.invitation i JOIN identity.organization o ON o.id = i.org_id"
         " WHERE i.accepted_at IS NULL AND i.withdrawn_at IS NULL AND i.expires_at > now()"
         " AND i.email = (SELECT email FROM identity.user_account WHERE id = :user)"
         " UNION ALL "
-        "SELECT o.id, o.name, CASE WHEN r.id IS NULL THEN d.joining ELSE 'requested' END, NULL"
+        "SELECT o.id, o.name, CASE WHEN r.id IS NULL THEN d.joining ELSE 'requested' END, NULL,"
+        "   false"
         " FROM identity.domain d JOIN identity.organization o ON o.id = d.org_id"
         " LEFT JOIN identity.join_request r"
         "   ON r.org_id = o.id AND r.user_id = :user AND r.decided_at IS NULL"
@@ -231,7 +256,11 @@ async def offers(tx: Tx) -> list[Offer]:
     }
     found: dict[UUID, Offer] = {}
     for r in rows:
-        if r.org_id not in member_of and (r.org_id not in found or r.how == "invitation"):
+        if r.org_id in member_of:
+            continue
+        was = found.get(r.org_id)
+        # Whoever may simply join to work there does not become a guest of it instead
+        if was is None or (r.how == "invitation" and not (r.as_guest and was.how == "automatic")):
             found[r.org_id] = Offer.model_validate(r, from_attributes=True)
     return list(found.values())
 

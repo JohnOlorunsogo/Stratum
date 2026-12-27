@@ -573,16 +573,43 @@ async def test_what_a_manager_from_outside_learns(world: World) -> None:
     """Rates of people on the project, and of nobody else by name."""
     org, ann = await empty(world, "Outside")
     bo = await world.join(org)
-    guest = await world.join(org, "guest", "manager")
+    boss = await world.join(org, project_role="manager")
     await card(
         org, hourly(5000), hourly(6000, user_id=str(ann.id)), hourly(9900, user_id=str(bo.id))
     )
     path = f"{org.path}/projects/{org.project['id']}/rates"
-    [seen] = (await send(guest, "GET", path))["cards"]
+    [seen] = (await send(boss, "GET", path))["cards"]
     assert {r["user_id"] for r in seen["rates"]} == {None, str(ann.id)}
     assert str(bo.id) not in str(seen)
     [all_] = (await send(org.owner, "GET", path))["cards"]
     assert len(all_["rates"]) == 3
+
+
+async def test_a_list_of_exports_gives_no_hint_of_others(world: World) -> None:
+    org, ann = await empty(world, "Hint")
+    await card(org, hourly(100))
+    boss = await world.join(org, project_role="manager")
+    await approved(org, ann)
+    body = {"project_ids": [org.project["id"]], "through_on": TUE}
+    path = f"{org.path}/exports/billing"
+    mine = await send(org.owner, "POST", path, 201, json=body)
+    for code in ("QA", "QB", "QC"):
+        other = await send(
+            org.owner, "POST", f"{org.path}/projects", 201, json={"name": code, "code": code}
+        )
+        member = {"kind": "user", "id": str(ann.id), "role": "contributor"}
+        await send(org.owner, "POST", f"{org.path}/projects/{other['id']}/members", 201,
+                   json=member)  # fmt: skip
+        await approved(org, ann, project_id=other["id"])
+        await send(org.owner, "POST", path, 201, json=body | {"project_ids": [other["id"]]})
+    for limit in (1, 2, 50):
+        seen = await send(boss, "GET", f"{path}?limit={limit}")
+        assert ([e["id"] for e in seen["items"]], seen["next_cursor"]) == ([mine["id"]], None)
+    first = await send(org.owner, "GET", f"{path}?limit=3")
+    rest = await send(org.owner, "GET", f"{path}?limit=3&cursor={first['next_cursor']}")
+    assert ([len(first["items"]), rest["items"][0]["id"]], rest["next_cursor"]) == (
+        [3, mine["id"]], None,
+    )  # fmt: skip
 
 
 async def test_an_export_with_a_deleted_project_is_for_administrators(world: World) -> None:

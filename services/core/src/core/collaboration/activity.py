@@ -9,14 +9,19 @@ from pydantic import BaseModel
 
 from core.collaboration import comments
 from core.collaboration.base import About, org_of
-from core.collaboration.happenings import COMMENT_ADDED
+from core.collaboration.happenings import (
+    APPROVAL_DECIDED,
+    APPROVAL_REQUESTED,
+    APPROVAL_WITHDRAWN,
+    COMMENT_ADDED,
+)
 from core.file.public import FILE_MOVED, file_facts
 from core.kit.db import Module, Tx
 from core.kit.events import Envelope, Reader
 from core.kit.runtime import Runtime
-from core.work.public import PROJECT_PURGED, TASK_PURGED, task_facts
+from core.work.public import PROJECT_PURGED, TASK_PURGED, places_of
 
-Topic = Literal["tasks", "comments", "files", "plan", "project"]
+Topic = Literal["tasks", "comments", "files", "approvals", "plan", "project"]
 # Everything the feed tells of. An event that is not here is not shown to anyone
 SHOWN: dict[str, tuple[Topic, About]] = {
     "work.project.created": ("project", "project"),
@@ -29,6 +34,9 @@ SHOWN: dict[str, tuple[Topic, About]] = {
     "work.task.restored": ("tasks", "task"),
     "work.plan.changed": ("plan", "project"),
     COMMENT_ADDED.name: ("comments", "task"),
+    APPROVAL_REQUESTED.name: ("approvals", "task"),
+    APPROVAL_DECIDED.name: ("approvals", "task"),
+    APPROVAL_WITHDRAWN.name: ("approvals", "task"),
     "file.version.ready": ("files", "file"),
     "file.version.blocked": ("files", "file"),
     "file.file.deleted": ("files", "file"),
@@ -67,9 +75,9 @@ class ActivityFeed(Reader):
         if event.type == "work.task.moved":
             # It can have moved on since, so what counts is where it is now
             task_id = UUID(event.subject)
-            now = (await task_facts(self.runtime, event.orgid, [task_id])).get(task_id)
-            if now:
-                await comments.move(tx, "task", [task_id], now.project_id)
+            place = (await places_of(self.runtime, event.orgid, [task_id])).get(task_id)
+            if place:
+                await comments.move(tx, "task", [task_id], place)
         if event.type == FILE_MOVED.name:
             file_id = UUID(event.subject)
             at = (await file_facts(self.runtime, event.orgid, [file_id])).get(file_id)
@@ -88,6 +96,8 @@ class ActivityFeed(Reader):
         if event.type not in SHOWN or event.data.get("receipt"):
             return
         changed = [c for c in event.data.get("changed", ()) if c not in _SILENT]
+        if event.type == APPROVAL_DECIDED.name:
+            changed = [event.data["standing"]]
         if event.type.endswith(".changed") and not changed and event.type != "work.plan.changed":
             return
         topic, about = SHOWN[event.type]

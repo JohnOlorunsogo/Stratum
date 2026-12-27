@@ -11,8 +11,16 @@ from uuid import UUID, uuid7
 from fastapi import APIRouter, Query, Response
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
+from core.collaboration.public import files_on_record
 from core.file import files, uploads
-from core.file.base import Purpose, Repeatable, Version, shelf
+from core.file.base import (
+    OPEN_SECONDS,
+    PICTURE_SECONDS,
+    Purpose,
+    Repeatable,
+    Version,
+    shelf,
+)
 from core.file.files import File, FileVersion, PageSize, Stale, key_of
 from core.file.kinds import clean_name, is_program
 from core.file.uploads import AHEAD, LINK_SECONDS, MOST, MOST_OPEN, Upload
@@ -25,9 +33,6 @@ from core.work.public import project_facts, task_facts
 
 router = APIRouter(prefix="/v1/orgs/{org_id}", tags=["files"])
 
-# Long enough to begin a download, which then runs as long as it takes
-OPEN_SECONDS = 120
-PICTURE_SECONDS = 900
 UPLOADS = Rule("uploads", 600, 3600)
 
 FileName = Annotated[
@@ -364,8 +369,10 @@ async def change_file(
 
 @router.delete("/files/{file_id}", status_code=204, operation_id="deleteFile")
 async def delete_file(file_id: UUID, org: InOrg, run: Run) -> None:
-    """With all its versions, for good."""
+    """With all its versions, for good. Not once a client has decided on one of them."""
     _, any_file = await _changeable(run, org, file_id)
+    if await files_on_record(run, org.org_id, [file_id]):
+        raise Problem(409, "on_record", "A client has decided on this file, so it stays on record")
     async with shelf(run, org) as tx:
         await files.delete(tx, file_id, any_file=any_file)
 
@@ -380,6 +387,34 @@ async def list_file_versions(file_id: UUID, org: InOrg, run: Run) -> FileVersion
     return FileVersions(
         items=[VersionView(**v.model_dump(), person=people.get(v.uploaded_by, "")) for v in found]
     )
+
+
+async def _shareable(run: Runtime, org: OrgContext, file_id: UUID) -> UUID:
+    """Returns its project."""
+    found = await _file(run, org, file_id)
+    await run.authz.require_change(
+        org.user_id, "can_share_with_client", f"project:{found.project_id}",
+        visible="can_view_internal",
+    )  # fmt: skip
+    await _project(run, org, found.project_id, change=True)
+    return found.project_id
+
+
+@router.post("/files/{file_id}/versions/{number}/share", operation_id="shareFile")
+async def share_file(file_id: UUID, number: int, org: InOrg, run: Run) -> FileView:
+    """Lets the project's clients open exactly this version."""
+    project_id = await _shareable(run, org, file_id)
+    async with shelf(run, org) as tx:
+        made = await files.share(tx, file_id, number, project_id)
+    return await _view(run, org, made)
+
+
+@router.post("/files/{file_id}/versions/{number}/unshare", operation_id="unshareFile")
+async def unshare_file(file_id: UUID, number: int, org: InOrg, run: Run) -> FileView:
+    project_id = await _shareable(run, org, file_id)
+    async with shelf(run, org) as tx:
+        made = await files.share(tx, file_id, number, project_id, wanted=False)
+    return await _view(run, org, made)
 
 
 @router.get("/files/{file_id}/versions/{number}/link", operation_id="openFile")

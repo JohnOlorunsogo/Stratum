@@ -256,6 +256,7 @@ async def move(
             "links": ended.get(t.id, []),
             "behind": [str(child) for child, up in behind.items() if up == t.id],
             "repeat": str(t.repeat_id) if t.repeat_id else None,
+            "gate": [t.needs_approval, t.approval],
         }
         for t in going
     ]  # fmt: skip
@@ -557,6 +558,9 @@ async def undo_move(tx: Tx, change: BulkChange, staff: Collection[UUID]) -> Outc
     assert there is not None  # noqa: S101
     await moving.relocate(tx, going, there, back, places)
     await tasks.finished(tx, _finished([steps[t.id] for t in going]))
+    await moving.gate_again(
+        tx, back.id, {t.id: gate for t in going if (gate := steps[t.id].get("gate"))}
+    )
     partly = await _link_again(tx, back.id, going, steps)
     partly |= await repeats.join_again(
         tx, back.id, {t.id: UUID(r) for t in going if (r := steps[t.id].get("repeat"))}

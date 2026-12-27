@@ -1,23 +1,29 @@
 """What other parts may use from the work module."""
 
-from collections.abc import Collection
+from collections.abc import Awaitable, Callable, Collection
 from datetime import date
 from uuid import UUID
 
 from pydantic import BaseModel
 
-from core.identity.public import OrgContext, team_people, teams_of
+from core.identity.public import OrgContext, guest_invitations, team_people, teams_of
+from core.kit.api import conflict
 from core.kit.db import Module
+from core.kit.errors import Problem, not_found
 from core.kit.events import Envelope
 from core.kit.runtime import Runtime
-from core.work import grants, projects
+from core.work import grants, members, portal, projects, tasks
+from core.work.base import Stale, work
 from core.work.happenings import PROJECT_CHANGED, PROJECT_PURGED, TASK_PURGED
+from core.work.portal import ClientItem, ClientProject
 
 __all__ = [
-    "PROJECT_CHANGED", "PROJECT_PURGED", "TASK_PURGED", "DueTask", "ProjectFacts", "TaskFacts",
-    "approvers", "client_names",
-    "due_tasks", "last_event_number", "leaders", "project_ends_access", "project_facts",
-    "project_people", "projects_of", "task_facts", "task_people",
+    "PROJECT_CHANGED", "PROJECT_PURGED", "TASK_PURGED", "ClientItem", "ClientProject",
+    "DueTask", "ProjectFacts", "TaskFacts",
+    "approvers", "client_items", "client_names", "client_projects", "client_sees", "clients_on",
+    "due_tasks", "has_clients", "last_event_number", "leaders",
+    "project_ends_access", "project_facts",
+    "project_people", "projects_of", "share_milestone", "task_facts", "task_people",
 ]  # fmt: skip
 
 
@@ -51,6 +57,10 @@ class TaskFacts(BaseModel):
     title: str
     status: str
     due_on: date | None
+    milestone: bool
+    client_visible: bool
+    waits_for_client: bool
+    cancelled: bool
 
 
 async def project_facts(
@@ -77,13 +87,24 @@ async def task_facts(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[
         return {}
     async with run.db.transaction(Module.WORK, org_id=org_id) as tx:
         rows = await tx.all(
-            "SELECT t.id, t.project_id, t.number, t.title, s.name AS status, t.due_on"
+            "SELECT t.id, t.project_id, t.number, t.title, s.name AS status, t.due_on, t.milestone,"
+            "   t.client_visible, t.waits_for_client, s.category = 'cancelled' AS cancelled"
             " FROM work.task t JOIN work.workflow_status s"
             "   ON s.org_id = t.org_id AND s.id = t.status_id"
             " WHERE t.org_id = :org AND t.id = ANY(:ids) AND t.deleted_at IS NULL",
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.id: TaskFacts.model_validate(r, from_attributes=True) for r in rows}
+
+
+async def places_of(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, UUID]:
+    """The projects these tasks are in, those in the trash too."""
+    async with run.db.transaction(Module.WORK, org_id=org_id) as tx:
+        rows = await tx.all(
+            "SELECT id, project_id FROM work.task WHERE org_id = :org AND id = ANY(:ids)",
+            org=org_id, ids=list(ids),
+        )  # fmt: skip
+    return {r.id: r.project_id for r in rows}
 
 
 async def projects_of(run: Runtime, org: OrgContext, *, mine: bool = False) -> set[UUID]:
@@ -133,6 +154,63 @@ async def task_people(run: Runtime, org_id: UUID, task_id: UUID) -> set[UUID]:
             org=org_id, task=task_id,
         )  # fmt: skip
     return {r.id for r in rows}
+
+
+async def clients_on(run: Runtime, org_id: UUID, project_id: UUID) -> set[UUID]:
+    async with run.db.transaction(Module.WORK, org_id=org_id) as tx:
+        return {m.principal_id for m in await members.rows(tx, project_id) if m.role == "client"}
+
+
+async def has_clients(run: Runtime, org_id: UUID, project_id: UUID) -> bool:
+    """Someone there to ask, or invited to be."""
+    if await clients_on(run, org_id, project_id):
+        return True
+    return bool(await guest_invitations(run, org_id, project_id))
+
+
+async def share_milestone(
+    run: Runtime, org: OrgContext, task_id: UUID, check: Callable[[UUID], Awaitable[None]]
+) -> TaskFacts:
+    """Shows it to the clients of its project. `check` refuses who may not, by project."""
+    for last in (False, False, True):
+        async with work(run, org) as tx:
+            task = await tasks.get(tx, task_id)
+        if task is None:
+            raise not_found()
+        await check(task.project_id)
+        if not task.milestone:
+            raise Problem(422, "not_a_milestone", "Clients approve milestones and files")
+        try:
+            async with work(run, org) as tx:
+                await tasks.change(tx, task, task.version, {"client_visible": True}, ())
+            break
+        except Stale as e:
+            if last:
+                raise conflict(e.current, e.version) from e
+    return (await task_facts(run, org.org_id, [task_id]))[task_id]
+
+
+async def client_projects(
+    run: Runtime, org: OrgContext, ids: Collection[UUID] | None = None
+) -> list[ClientProject]:
+    """As clients see them: those the caller is the client of, or these, which the caller must be
+    allowed to see."""
+    async with work(run, org) as tx:
+        if ids is None:
+            mine = await portal.of_client(tx, org.user_id)
+            seen = await run.authz.which(org.user_id, "can_view", [f"project:{p}" for p in mine])
+            ids = [UUID(o.removeprefix("project:")) for o in seen]
+        return await portal.projects(tx, ids)
+
+
+async def client_items(run: Runtime, org_id: UUID, project_id: UUID) -> list[ClientItem]:
+    async with run.db.transaction(Module.WORK, org_id=org_id) as tx:
+        return await portal.items(tx, project_id)
+
+
+async def client_sees(run: Runtime, org_id: UUID, project_id: UUID, task_id: UUID) -> bool:
+    async with run.db.transaction(Module.WORK, org_id=org_id) as tx:
+        return await portal.is_shared(tx, project_id, task_id)
 
 
 class DueTask(BaseModel):

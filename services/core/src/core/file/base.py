@@ -11,6 +11,9 @@ from core.kit.api import Idempotency, if_match
 from core.kit.db import Module, Tx
 from core.kit.runtime import Runtime
 
+# Long enough to begin a download, which then runs as long as it takes
+OPEN_SECONDS = 120
+PICTURE_SECONDS = 900
 Repeatable = Annotated[Idempotency, Depends()]
 Version = Annotated[int, Depends(if_match)]
 # A receipt belongs to an expense, and only who sees that sees the receipt

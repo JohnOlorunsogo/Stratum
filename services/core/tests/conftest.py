@@ -14,6 +14,7 @@ os.environ |= {
 }
 
 from collections.abc import AsyncIterator  # noqa: E402
+from typing import Any  # noqa: E402
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -23,8 +24,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine  # noqa: E402
 from valkey import Valkey  # noqa: E402
 
 from core.app import create_app  # noqa: E402
+from core.collaboration.activity import ActivityFeed  # noqa: E402
+from core.collaboration.following import ApprovalsFollow  # noqa: E402
+from core.identity.public import Mail  # noqa: E402
 from core.kit.config import settings  # noqa: E402
 from core.kit.db import Database, engine  # noqa: E402
+from core.kit.events import Relay  # noqa: E402
+from core.notification import service  # noqa: E402
+from core.notification.following import NoticeWriter  # noqa: E402
+from core.work.approved import ApprovedMilestones  # noqa: E402
 from tests.world import World  # noqa: E402
 
 
@@ -65,3 +73,45 @@ async def world() -> AsyncIterator[World]:
         w = World(app)
         w.a, w.b = await w.org("Alpha"), await w.org("Beta")
         yield w
+
+
+@pytest.fixture
+def sent(monkeypatch: pytest.MonkeyPatch) -> list[Mail]:
+    box: list[Mail] = []
+    monkeypatch.setattr(service, "send", lambda mail, _: box.append(mail))
+    return box
+
+
+@pytest.fixture
+async def follow(world: World, db: Database, relay_engine: AsyncEngine) -> Any:
+    async def run() -> None:
+        while await Relay(relay_engine).run_once():
+            pass
+        reader = NoticeWriter(relay_engine, db)
+        reader.runtime = world.run
+        reader.retries = ()  # type: ignore[misc]
+        while await reader.run_once():
+            pass
+        assert await reader.replay_held() == (0, 0)
+
+    return run
+
+
+@pytest.fixture
+async def settle(world: World, db: Database, relay_engine: AsyncEngine) -> Any:
+    """What follows from an approval: the task it is about, and the activity."""
+
+    async def run() -> None:
+        kinds: tuple[Any, ...] = (ApprovalsFollow, ApprovedMilestones, ActivityFeed)
+        # What one does can be what another waits for
+        for _ in range(2):
+            while await Relay(relay_engine).run_once():
+                pass
+            for kind in kinds:
+                reader = kind(relay_engine, db)
+                reader.runtime = world.run
+                while await reader.run_once():
+                    pass
+                assert await reader.replay_held() == (0, 0)
+
+    return run

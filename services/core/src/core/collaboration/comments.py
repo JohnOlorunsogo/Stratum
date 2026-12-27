@@ -71,18 +71,29 @@ async def find(tx: Tx, comment_id: UUID, *, lock: bool = False) -> Comment | Non
 
 
 async def threads(
-    tx: Tx, about: About, about_id: UUID, limit: int, before: UUID | None
+    tx: Tx,
+    about: About,
+    about_id: UUID,
+    limit: int,
+    before: UUID | None,
+    *,
+    audience: Audience | None = None,
+    project_id: UUID | None = None,
 ) -> tuple[list[Comment], list[Comment]]:
     """The newest threads first, and all their replies, the oldest first. One that was deleted
-    counts only while someone's reply still hangs on it."""
+    counts only while someone's reply still hangs on it. Clients say which project they are in: what
+    was said to those of another is none of their business, also in the moment after a move."""
     roots = await tx.all(
         f"SELECT {_COLUMNS} FROM collaboration.comment c"  # noqa: S608
         " WHERE org_id = :org AND about = :about AND about_id = :id AND reply_to IS NULL"
         "   AND (CAST(:before AS uuid) IS NULL OR id < :before)"
+        "   AND (CAST(:audience AS text) IS NULL OR audience = :audience)"
+        "   AND (CAST(:p AS uuid) IS NULL OR project_id = :p)"
         "   AND (deleted_at IS NULL OR EXISTS (SELECT FROM collaboration.comment r"
         "     WHERE r.org_id = c.org_id AND r.reply_to = c.id AND r.deleted_at IS NULL))"
         " ORDER BY id DESC LIMIT :limit",
         org=org_of(tx), about=about, id=about_id, before=before, limit=limit,
+        audience=audience, p=project_id,
     )  # fmt: skip
     replies = await tx.all(
         f"SELECT {_COLUMNS} FROM collaboration.comment"  # noqa: S608
@@ -227,9 +238,10 @@ async def purge(tx: Tx, about: About, about_id: UUID) -> None:
 
 
 async def move(tx: Tx, about: About, ids: Sequence[UUID], project_id: UUID) -> None:
-    """Comments go along with a task to its new project."""
+    """Comments go along with a task to its new project. Other clients are there, or none, so what
+    was shared turns internal. A thread changes in one statement, because replies must agree."""
     await tx.run(
-        "UPDATE collaboration.comment SET project_id = :p"
+        "UPDATE collaboration.comment SET project_id = :p, audience = 'internal'"
         " WHERE org_id = :org AND about = :about AND about_id = ANY(:ids) AND project_id <> :p",
         org=org_of(tx), about=about, ids=list(ids), p=project_id,
     )  # fmt: skip

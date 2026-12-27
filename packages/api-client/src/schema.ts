@@ -634,6 +634,46 @@ export interface paths {
         patch: operations["changeOrganization"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask For Approval
+         * @description Shares it with the clients too. While they have not decided, nobody can ask again.
+         */
+        post: operations["askForApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/approvals/{approval_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Approval
+         * @description Before the client decided. The round stays on record.
+         */
+        post: operations["withdrawApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/audit-events": {
         parameters: {
             query?: never;
@@ -1036,7 +1076,7 @@ export interface paths {
         };
         /**
          * List Billing Exports
-         * @description Newest first. A page can hold fewer than asked, because some are not for the caller.
+         * @description Newest first.
          */
         get: operations["listBillingExports"];
         put?: never;
@@ -1124,7 +1164,7 @@ export interface paths {
         post?: never;
         /**
          * Delete File
-         * @description With all its versions, for good.
+         * @description With all its versions, for good. Not once a client has decided on one of them.
          */
         delete: operations["deleteFile"];
         options?: never;
@@ -1190,6 +1230,43 @@ export interface paths {
         get: operations["previewFile"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/files/{file_id}/versions/{number}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share File
+         * @description Lets the project's clients open exactly this version.
+         */
+        post: operations["shareFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/files/{file_id}/versions/{number}/unshare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unshare File */
+        post: operations["unshareFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1707,6 +1784,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/portal/approvals/{approval_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Approval
+         * @description In the caller's own name. The first client to decide does so for all of them.
+         */
+        post: operations["decideApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/portal/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Portal Projects
+         * @description Those the caller is the client of.
+         */
+        get: operations["listPortalProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/portal/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Portal
+         * @description All that clients see of it.
+         */
+        get: operations["getPortal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/portal/projects/{project_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Portal Comments
+         * @description The newest threads first, about the project unless you say what about. Threads of the team
+         *     among themselves are not here.
+         */
+        get: operations["listPortalComments"];
+        put?: never;
+        /** Add Portal Comment */
+        post: operations["addPortalComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/portal/projects/{project_id}/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Portal Comment */
+        delete: operations["deletePortalComment"];
+        options?: never;
+        head?: never;
+        /** Change Portal Comment */
+        patch: operations["changePortalComment"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/portal/projects/{project_id}/files/{file_id}/versions/{number}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Portal File
+         * @description Only exactly the versions that were shared.
+         */
+        get: operations["openPortalFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/portal/projects/{project_id}/files/{file_id}/versions/{number}/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Portal File */
+        get: operations["previewPortalFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/projects": {
         parameters: {
             query?: never;
@@ -1759,6 +1973,26 @@ export interface paths {
          * @description What happened here, the newest first, by one person or of one kind.
          */
         get: operations["listActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Approvals
+         * @description What was asked here, with every round. The newest first.
+         */
+        get: operations["listApprovals"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1941,6 +2175,45 @@ export interface paths {
          */
         post: operations["trashTasks"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Project Clients */
+        get: operations["listProjectClients"];
+        put?: never;
+        /**
+         * Invite Client
+         * @description By email. Inviting again writes again. Someone who is a guest here already is on the project
+         *     at once.
+         */
+        post: operations["inviteClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/clients/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw Client Invitation */
+        delete: operations["withdrawClientInvitation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2251,6 +2524,26 @@ export interface paths {
          * @description `move_to` is the status its tasks go to. Required when it has any.
          */
         delete: operations["removeStatus"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Summary
+         * @description Send the date it is where the reader is, because that decides what is late.
+         */
+        get: operations["getProjectSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3077,6 +3370,21 @@ export interface components {
              */
             name?: string;
         };
+        /** Answer */
+        Answer: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "changes_requested";
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Round
+             * @description The one they looked at. A newer one is not decided by it
+             */
+            round: number;
+        };
         /** AppCode */
         AppCode: {
             /** Code */
@@ -3095,6 +3403,33 @@ export interface components {
             picture: string;
             /** Secret */
             secret: string;
+        };
+        /** ApprovalView */
+        ApprovalView: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "task" | "file";
+            /**
+             * About Id
+             * Format: uuid
+             */
+            about_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Rounds */
+            rounds: components["schemas"]["RoundView"][];
+            /** State */
+            state: ("asked" | "approved" | "changes_requested") | null;
         };
         /** AuditFilter */
         AuditFilter: {
@@ -3274,6 +3609,11 @@ export interface components {
              */
             add_label_ids?: string[];
             /**
+             * Client Visible
+             * @default false
+             */
+            client_visible?: boolean;
+            /**
              * Custom
              * @description Values of the project's own fields, by field
              * @default {}
@@ -3388,6 +3728,52 @@ export interface components {
              * @default
              */
             name?: string;
+        };
+        /**
+         * ClientItem
+         * @description A shared task or milestone.
+         */
+        ClientItem: {
+            /** Approval */
+            approval: ("asked" | "approved" | "changes_requested") | null;
+            /** Due On */
+            due_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Milestone */
+            milestone: boolean;
+            /** Needs Approval */
+            needs_approval: boolean;
+            /** Note */
+            note: string | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "planned" | "going_on" | "done";
+            /** Start On */
+            start_on: string | null;
+            /** Title */
+            title: string;
+            /** Waits For Client */
+            waits_for_client: boolean;
+        };
+        /** ClientPerson */
+        ClientPerson: {
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Version */
+            version: number;
         };
         /** ClientView */
         ClientView: {
@@ -4050,6 +4436,8 @@ export interface components {
              * @enum {string}
              */
             purpose: "library" | "receipt";
+            /** Shared */
+            shared: number | null;
             /** Task Id */
             task_id: string | null;
             /** Task Number */
@@ -4206,6 +4594,33 @@ export interface components {
             /** Tasks */
             tasks: number;
         };
+        /** GuestInvitation */
+        GuestInvitation: {
+            /** Email */
+            email: string;
+            /** Expired */
+            expired: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invited By
+             * Format: uuid
+             */
+            invited_by: string;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -4254,7 +4669,7 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "tasks" | "comments" | "files" | "plan" | "project";
+            topic: "tasks" | "comments" | "files" | "approvals" | "plan" | "project";
         };
         /** Holiday */
         Holiday: {
@@ -4399,11 +4814,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "owner" | "administrator" | "member";
+            /** Role */
+            role: ("owner" | "administrator" | "member") | "guest";
             /**
              * Sent At
              * Format: date-time
@@ -4504,6 +4916,7 @@ export interface components {
             approval?: components["schemas"]["WaysChange"] | null;
             assigned?: components["schemas"]["WaysChange"] | null;
             budget?: components["schemas"]["WaysChange"] | null;
+            client?: components["schemas"]["WaysChange"] | null;
             commented?: components["schemas"]["WaysChange"] | null;
             due?: components["schemas"]["WaysChange"] | null;
             mentioned?: components["schemas"]["WaysChange"] | null;
@@ -4523,6 +4936,13 @@ export interface components {
         LabelName: {
             /** Name */
             name: string;
+        };
+        /** Link */
+        Link: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
         };
         /**
          * Lost
@@ -4714,6 +5134,25 @@ export interface components {
             name: string;
         };
         /**
+         * NewApproval
+         * @description A milestone, or exactly one version of a file.
+         */
+        NewApproval: {
+            /** File Id */
+            file_id?: string | null;
+            /** File Version */
+            file_version?: number | null;
+            /**
+             * Note
+             * @description For the client to read
+             */
+            note?: string | null;
+            /** Task Id */
+            task_id?: string | null;
+            /** Wanted By */
+            wanted_by?: string | null;
+        };
+        /**
          * NewBudget
          * @description In money or in hours, or in neither while nothing is agreed.
          */
@@ -4741,21 +5180,6 @@ export interface components {
              *     ]
              */
             thresholds?: number[];
-        };
-        /** NewClient */
-        NewClient: {
-            /**
-             * Contacts
-             * @default []
-             */
-            contacts?: components["schemas"]["Contact"][];
-            /**
-             * Currency
-             * @description ISO 4217, such as EUR
-             */
-            currency: string;
-            /** Name */
-            name: string;
         };
         /**
          * NewComment
@@ -5223,12 +5647,14 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "assigned" | "mentioned" | "commented" | "approval" | "due" | "status" | "budget";
+            kind: "assigned" | "mentioned" | "commented" | "approval" | "client" | "due" | "status" | "budget";
             /**
              * Last At
              * Format: date-time
              */
             last_at: string;
+            /** Portal */
+            portal: boolean;
             /** Project */
             project: string;
             /** Project Code */
@@ -5377,6 +5803,13 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** Page[ApprovalView] */
+        Page_ApprovalView_: {
+            /** Items */
+            items: components["schemas"]["ApprovalView"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Page[AuditRecord] */
         Page_AuditRecord_: {
             /** Items */
@@ -5461,6 +5894,13 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** Page[PortalThread] */
+        Page_PortalThread_: {
+            /** Items */
+            items: components["schemas"]["PortalThread"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Page[Project] */
         Page_Project_: {
             /** Items */
@@ -5509,6 +5949,31 @@ export interface components {
             items: components["schemas"]["WorkItem"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * Part
+         * @description A task, as far as this page needs it.
+         */
+        Part: {
+            /** Approval */
+            approval: ("asked" | "approved" | "changes_requested") | null;
+            /** Done */
+            done: boolean;
+            /** Due On */
+            due_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Late */
+            late: boolean;
+            /** Number */
+            number: number;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Title */
+            title: string;
         };
         /** PartLink */
         PartLink: {
@@ -5627,6 +6092,241 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+        };
+        /** PortalApproval */
+        PortalApproval: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "task" | "file";
+            /**
+             * About Id
+             * Format: uuid
+             */
+            about_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Rounds */
+            rounds: components["schemas"]["PortalRound"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "asked" | "approved" | "changes_requested";
+        };
+        /** PortalChange */
+        PortalChange: {
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            };
+        };
+        /** PortalComment */
+        PortalComment: {
+            /** Author */
+            author: string;
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            } | null;
+            /** By Client */
+            by_client: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** May Edit */
+            may_edit: boolean;
+            /** Named */
+            named: components["schemas"]["PortalNamed"][];
+            /** Version */
+            version: number;
+        };
+        /** PortalNamed */
+        PortalNamed: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PortalPicture */
+        PortalPicture: {
+            /** Height */
+            height: number;
+            /** Url */
+            url: string;
+            /** Width */
+            width: number;
+        };
+        /** PortalPictures */
+        PortalPictures: {
+            /** Items */
+            items: components["schemas"]["PortalPicture"][];
+        };
+        /** PortalProject */
+        PortalProject: {
+            /** Archived */
+            archived: boolean;
+            /** Client */
+            client: string | null;
+            /** Due On */
+            due_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lead */
+            lead: string | null;
+            /** Name */
+            name: string;
+            /** Shared */
+            shared: number;
+            /** Shared Done */
+            shared_done: number;
+            /** Start On */
+            start_on: string | null;
+            /** Status */
+            status: string;
+            /** Waiting */
+            waiting: number;
+        };
+        /** PortalProjects */
+        PortalProjects: {
+            /** Items */
+            items: components["schemas"]["PortalProject"][];
+        };
+        /** PortalRound */
+        PortalRound: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Asked By */
+            asked_by: string;
+            /** Can Open */
+            can_open: boolean;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decision */
+            decision: ("approved" | "changes_requested") | null;
+            /** Due On */
+            due_on: string | null;
+            /** File Version */
+            file_version: number | null;
+            /** Note */
+            note: string | null;
+            /** Number */
+            number: number;
+            /** Reason */
+            reason: string | null;
+            /** Title */
+            title: string;
+            /** Wanted By */
+            wanted_by: string | null;
+        };
+        /**
+         * PortalSay
+         * @description About a shared task or file, or about the project. A reply goes where its thread is.
+         */
+        PortalSay: {
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            };
+            /** File Id */
+            file_id?: string | null;
+            /** Reply To */
+            reply_to?: string | null;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /** PortalThread */
+        PortalThread: {
+            /** Author */
+            author: string;
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            } | null;
+            /** By Client */
+            by_client: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** May Edit */
+            may_edit: boolean;
+            /** Named */
+            named: components["schemas"]["PortalNamed"][];
+            /** Replies */
+            replies: components["schemas"]["PortalComment"][];
+            /** Version */
+            version: number;
+        };
+        /** PortalView */
+        PortalView: {
+            /** Acting */
+            acting: boolean;
+            /** Approvals */
+            approvals: components["schemas"]["PortalApproval"][];
+            /** Archived */
+            archived: boolean;
+            /** Client */
+            client: string | null;
+            /** Due On */
+            due_on: string | null;
+            /** Files */
+            files: components["schemas"]["SharedFile"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["ClientItem"][];
+            /** Lead */
+            lead: string | null;
+            /** Name */
+            name: string;
+            /** Organization */
+            organization: string;
+            /** Shared */
+            shared: number;
+            /** Shared Done */
+            shared_done: number;
+            /** Start On */
+            start_on: string | null;
+            /** Status */
+            status: string;
+            /** Waiting */
+            waiting: number;
         };
         /** PreferencesChange */
         PreferencesChange: {
@@ -5771,6 +6471,15 @@ export interface components {
              */
             project_id: string;
         };
+        /** ProjectClients */
+        ProjectClients: {
+            /** Invitations */
+            invitations: components["schemas"]["GuestInvitation"][];
+            /** People */
+            people: components["schemas"]["ClientPerson"][];
+            /** Suggested */
+            suggested: components["schemas"]["Suggested"][];
+        };
         /** ProjectDetail */
         ProjectDetail: {
             /** Archived At */
@@ -5910,6 +6619,27 @@ export interface components {
             currency: string | null;
             /** May Change */
             may_change: boolean;
+        };
+        /** ProjectSummary */
+        ProjectSummary: {
+            /** Late */
+            late: number;
+            /** Late Items */
+            late_items: components["schemas"]["Part"][];
+            /** Milestone Items */
+            milestone_items: components["schemas"]["Part"][];
+            /** Milestones */
+            milestones: number;
+            /** Milestones Done */
+            milestones_done: number;
+            /** Tasks */
+            tasks: number;
+            /** Tasks Done */
+            tasks_done: number;
+            /** Waiting */
+            waiting: number;
+            /** Waiting Items */
+            waiting_items: components["schemas"]["Part"][];
         };
         /**
          * ProjectView
@@ -6117,7 +6847,7 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "tasks" | "comments" | "files" | "plan" | "project";
+            topic: "tasks" | "comments" | "files" | "approvals" | "plan" | "project";
         };
         /** Repeat */
         Repeat: {
@@ -6203,6 +6933,46 @@ export interface components {
         RolesHeld: {
             /** Roles */
             roles: components["schemas"]["RoleSince"][];
+        };
+        /** RoundView */
+        RoundView: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Asked By
+             * Format: uuid
+             */
+            asked_by: string;
+            /** Asker */
+            asker: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decided Name */
+            decided_name: string | null;
+            /** Due On */
+            due_on: string | null;
+            /** File Version */
+            file_version: number | null;
+            /** Note */
+            note: string | null;
+            /** Number */
+            number: number;
+            /** Reason */
+            reason: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "asked" | "approved" | "changes_requested" | "withdrawn";
+            /** Title */
+            title: string;
+            /** Wanted By */
+            wanted_by: string | null;
         };
         /** SavedMoves */
         SavedMoves: {
@@ -6332,6 +7102,30 @@ export interface components {
              * @default []
              */
             status?: string[];
+        };
+        /**
+         * SharedFile
+         * @description What clients see of a file: the newest version that was shared.
+         */
+        SharedFile: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Number */
+            number: number;
+            /** Pictures */
+            pictures: number;
+            /**
+             * Shared At
+             * Format: date-time
+             */
+            shared_at: string;
+            /** Size */
+            size: number;
         };
         /** SheetDetail */
         SheetDetail: {
@@ -6565,14 +7359,30 @@ export interface components {
             /** Week On */
             week_on?: string | null;
         };
+        /**
+         * Suggested
+         * @description A contact of the project's client who is not on the project.
+         */
+        Suggested: {
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+        };
         /** @enum {string} */
         Target: "title" | "project" | "description" | "status" | "priority" | "owner" | "contributors" | "labels" | "start" | "due" | "estimate" | "key" | "parent" | "field";
         /** Task */
         Task: {
+            /** Approval */
+            approval: ("asked" | "approved" | "changes_requested") | null;
             /** Children */
             children: number;
             /** Children Done */
             children_done: number;
+            /** Client Note */
+            client_note: string | null;
+            /** Client Visible */
+            client_visible: boolean;
             /** Completed At */
             completed_at: string | null;
             /** Contributor Ids */
@@ -6599,6 +7409,8 @@ export interface components {
             label_ids: string[];
             /** Milestone */
             milestone: boolean;
+            /** Needs Approval */
+            needs_approval: boolean;
             /** Number */
             number: number;
             /** Owner Id */
@@ -6629,12 +7441,22 @@ export interface components {
             title: string;
             /** Version */
             version: number;
+            /** Waits For Client */
+            waits_for_client: boolean;
         };
         /**
          * TaskChange
          * @description Send only the fields to change, in `custom` too. A null clears an optional field.
          */
         TaskChange: {
+            /** Client Note */
+            client_note?: string | null;
+            /**
+             * Client Visible
+             * @description Clients see its title, date, how far it is and the note
+             * @default false
+             */
+            client_visible?: boolean;
             /**
              * Contributor Ids
              * @default []
@@ -6667,6 +7489,12 @@ export interface components {
              * @default false
              */
             milestone?: boolean;
+            /**
+             * Needs Approval
+             * @description A milestone that is only done once the client approved it
+             * @default false
+             */
+            needs_approval?: boolean;
             /** Owner Id */
             owner_id?: string | null;
             /** Parent Id */
@@ -6681,13 +7509,25 @@ export interface components {
             status_id?: string | null;
             /** Title */
             title?: string | null;
+            /**
+             * Waits For Client
+             * @description Only while clients can see it
+             * @default false
+             */
+            waits_for_client?: boolean;
         };
         /** TaskDetail */
         TaskDetail: {
+            /** Approval */
+            approval: ("asked" | "approved" | "changes_requested") | null;
             /** Children */
             children: number;
             /** Children Done */
             children_done: number;
+            /** Client Note */
+            client_note: string | null;
+            /** Client Visible */
+            client_visible: boolean;
             /** Completed At */
             completed_at: string | null;
             /** Contributor Ids */
@@ -6718,6 +7558,8 @@ export interface components {
             label_ids: string[];
             /** Milestone */
             milestone: boolean;
+            /** Needs Approval */
+            needs_approval: boolean;
             /** Number */
             number: number;
             /** Owner Id */
@@ -6748,6 +7590,8 @@ export interface components {
             title: string;
             /** Version */
             version: number;
+            /** Waits For Client */
+            waits_for_client: boolean;
         };
         /** TaskName */
         TaskName: {
@@ -7259,6 +8103,8 @@ export interface components {
              * @enum {string}
              */
             preview: "none" | "waiting" | "ready" | "failed";
+            /** Shared At */
+            shared_at: string | null;
             /** Size */
             size: number;
             /**
@@ -7349,10 +8195,16 @@ export interface components {
         };
         /** WorkItem */
         WorkItem: {
+            /** Approval */
+            approval: ("asked" | "approved" | "changes_requested") | null;
             /** Children */
             children: number;
             /** Children Done */
             children_done: number;
+            /** Client Note */
+            client_note: string | null;
+            /** Client Visible */
+            client_visible: boolean;
             /** Completed At */
             completed_at: string | null;
             /** Contributor Ids */
@@ -7379,6 +8231,8 @@ export interface components {
             label_ids: string[];
             /** Milestone */
             milestone: boolean;
+            /** Needs Approval */
+            needs_approval: boolean;
             /** Number */
             number: number;
             /** Owner Id */
@@ -7416,6 +8270,8 @@ export interface components {
             version: number;
             /** Waits For */
             waits_for: components["schemas"]["Waited"][];
+            /** Waits For Client */
+            waits_for_client: boolean;
         };
         /** WorkingCalendar */
         WorkingCalendar: {
@@ -7444,8 +8300,28 @@ export interface components {
         };
         /** @enum {string} */
         core__work__bulk__Kind: "edit" | "move" | "copy" | "trash" | "plan";
+        /** NewClient */
+        core__work__clients_api__NewClient: {
+            /**
+             * Contacts
+             * @default []
+             */
+            contacts?: components["schemas"]["Contact"][];
+            /**
+             * Currency
+             * @description ISO 4217, such as EUR
+             */
+            currency: string;
+            /** Name */
+            name: string;
+        };
         /** @enum {string} */
         core__work__fields__Kind: "text" | "number" | "money" | "date" | "person" | "choice" | "link";
+        /** NewClient */
+        core__work__guests_api__NewClient: {
+            /** Email */
+            email: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -7454,8 +8330,10 @@ export interface components {
     pathItems: never;
 }
 export type AddPasskey = components['schemas']['AddPasskey'];
+export type Answer = components['schemas']['Answer'];
 export type AppCode = components['schemas']['AppCode'];
 export type AppSetup = components['schemas']['AppSetup'];
+export type ApprovalView = components['schemas']['ApprovalView'];
 export type AuditFilter = components['schemas']['AuditFilter'];
 export type AuditRecord = components['schemas']['AuditRecord'];
 export type Baseline = components['schemas']['Baseline'];
@@ -7470,6 +8348,8 @@ export type CalendarValues = components['schemas']['CalendarValues'];
 export type Change = components['schemas']['Change'];
 export type Client = components['schemas']['Client'];
 export type ClientChange = components['schemas']['ClientChange'];
+export type ClientItem = components['schemas']['ClientItem'];
+export type ClientPerson = components['schemas']['ClientPerson'];
 export type ClientView = components['schemas']['ClientView'];
 export type ClosedProject = components['schemas']['ClosedProject'];
 export type Column = components['schemas']['Column'];
@@ -7515,6 +8395,7 @@ export type FoundTask = components['schemas']['FoundTask'];
 export type FromProject = components['schemas']['FromProject'];
 export type GoTo = components['schemas']['GoTo'];
 export type Going = components['schemas']['Going'];
+export type GuestInvitation = components['schemas']['GuestInvitation'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
 export type HappeningView = components['schemas']['HappeningView'];
 export type Holiday = components['schemas']['Holiday'];
@@ -7539,6 +8420,7 @@ export type Kinds = components['schemas']['Kinds'];
 export type KindsChange = components['schemas']['KindsChange'];
 export type Label = components['schemas']['Label'];
 export type LabelName = components['schemas']['LabelName'];
+export type Link = components['schemas']['Link'];
 export type Lost = components['schemas']['Lost'];
 export type LostPerson = components['schemas']['LostPerson'];
 export type MadeFrom = components['schemas']['MadeFrom'];
@@ -7553,8 +8435,8 @@ export type Methods = components['schemas']['Methods'];
 export type Move = components['schemas']['Move'];
 export type Moves = components['schemas']['Moves'];
 export type Named = components['schemas']['Named'];
+export type NewApproval = components['schemas']['NewApproval'];
 export type NewBudget = components['schemas']['NewBudget'];
-export type NewClient = components['schemas']['NewClient'];
 export type NewComment = components['schemas']['NewComment'];
 export type NewDomain = components['schemas']['NewDomain'];
 export type NewExpense = components['schemas']['NewExpense'];
@@ -7592,6 +8474,7 @@ export type OrganizationDetail = components['schemas']['OrganizationDetail'];
 export type Outcome = components['schemas']['Outcome'];
 export type Outline = components['schemas']['Outline'];
 export type PageSize = components['schemas']['PageSize'];
+export type PageApprovalView = components['schemas']['Page_ApprovalView_'];
 export type PageAuditRecord = components['schemas']['Page_AuditRecord_'];
 export type PageChange = components['schemas']['Page_Change_'];
 export type PageClient = components['schemas']['Page_Client_'];
@@ -7604,6 +8487,7 @@ export type PageFoundTask = components['schemas']['Page_FoundTask_'];
 export type PageHappeningView = components['schemas']['Page_HappeningView_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageNoticeView = components['schemas']['Page_NoticeView_'];
+export type PagePortalThread = components['schemas']['Page_PortalThread_'];
 export type PageProject = components['schemas']['Page_Project_'];
 export type PageRecentView = components['schemas']['Page_RecentView_'];
 export type PageSheetView = components['schemas']['Page_SheetView_'];
@@ -7611,6 +8495,7 @@ export type PageThread = components['schemas']['Page_Thread_'];
 export type PageTrashed = components['schemas']['Page_Trashed_'];
 export type PageUpdate = components['schemas']['Page_Update_'];
 export type PageWorkItem = components['schemas']['Page_WorkItem_'];
+export type Part = components['schemas']['Part'];
 export type PartLink = components['schemas']['PartLink'];
 export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
@@ -7622,12 +8507,25 @@ export type Pictures = components['schemas']['Pictures'];
 export type Place = components['schemas']['Place'];
 export type PlanPreview = components['schemas']['PlanPreview'];
 export type PlannedTask = components['schemas']['PlannedTask'];
+export type PortalApproval = components['schemas']['PortalApproval'];
+export type PortalChange = components['schemas']['PortalChange'];
+export type PortalComment = components['schemas']['PortalComment'];
+export type PortalNamed = components['schemas']['PortalNamed'];
+export type PortalPicture = components['schemas']['PortalPicture'];
+export type PortalPictures = components['schemas']['PortalPictures'];
+export type PortalProject = components['schemas']['PortalProject'];
+export type PortalProjects = components['schemas']['PortalProjects'];
+export type PortalRound = components['schemas']['PortalRound'];
+export type PortalSay = components['schemas']['PortalSay'];
+export type PortalThread = components['schemas']['PortalThread'];
+export type PortalView = components['schemas']['PortalView'];
 export type PreferencesChange = components['schemas']['PreferencesChange'];
 export type PreferencesView = components['schemas']['PreferencesView'];
 export type Preview = components['schemas']['Preview'];
 export type Project = components['schemas']['Project'];
 export type ProjectChange = components['schemas']['ProjectChange'];
 export type ProjectChoice = components['schemas']['ProjectChoice'];
+export type ProjectClients = components['schemas']['ProjectClients'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
 export type ProjectExpenses = components['schemas']['ProjectExpenses'];
 export type ProjectMember = components['schemas']['ProjectMember'];
@@ -7636,6 +8534,7 @@ export type ProjectName = components['schemas']['ProjectName'];
 export type ProjectOutline = components['schemas']['ProjectOutline'];
 export type ProjectPlan = components['schemas']['ProjectPlan'];
 export type ProjectRates = components['schemas']['ProjectRates'];
+export type ProjectSummary = components['schemas']['ProjectSummary'];
 export type ProjectView = components['schemas']['ProjectView'];
 export type Prove = components['schemas']['Prove'];
 export type Rate = components['schemas']['Rate'];
@@ -7654,12 +8553,14 @@ export type RoleName = components['schemas']['RoleName'];
 export type RolePerson = components['schemas']['RolePerson'];
 export type RoleSince = components['schemas']['RoleSince'];
 export type RolesHeld = components['schemas']['RolesHeld'];
+export type RoundView = components['schemas']['RoundView'];
 export type SavedMoves = components['schemas']['SavedMoves'];
 export type SavedView = components['schemas']['SavedView'];
 export type SecondFactor = components['schemas']['SecondFactor'];
 export type SeenColumn = components['schemas']['SeenColumn'];
 export type SessionInfo = components['schemas']['SessionInfo'];
 export type Settings = components['schemas']['Settings'];
+export type SharedFile = components['schemas']['SharedFile'];
 export type SheetDetail = components['schemas']['SheetDetail'];
 export type SheetView = components['schemas']['SheetView'];
 export type Shift = components['schemas']['Shift'];
@@ -7674,6 +8575,7 @@ export type StatusOrder = components['schemas']['StatusOrder'];
 export type Stopped = components['schemas']['Stopped'];
 export type Stopping = components['schemas']['Stopping'];
 export type Subject = components['schemas']['Subject'];
+export type Suggested = components['schemas']['Suggested'];
 export type Target = components['schemas']['Target'];
 export type Task = components['schemas']['Task'];
 export type TaskChange = components['schemas']['TaskChange'];
@@ -7721,7 +8623,9 @@ export type WorkItem = components['schemas']['WorkItem'];
 export type WorkingCalendar = components['schemas']['WorkingCalendar'];
 export type WorkingDays = components['schemas']['WorkingDays'];
 export type CoreWorkBulkKind = components['schemas']['core__work__bulk__Kind'];
+export type CoreWorkClientsApiNewClient = components['schemas']['core__work__clients_api__NewClient'];
 export type CoreWorkFieldsKind = components['schemas']['core__work__fields__Kind'];
+export type CoreWorkGuestsApiNewClient = components['schemas']['core__work__guests_api__NewClient'];
 export type $defs = Record<string, never>;
 export interface operations {
     finishProvider: {
@@ -8784,6 +9688,75 @@ export interface operations {
             };
         };
     };
+    askForApproval: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewApproval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdrawApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listAuditEvents: {
         parameters: {
             query?: {
@@ -9107,7 +10080,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewClient"];
+                "application/json": components["schemas"]["core__work__clients_api__NewClient"];
             };
         };
         responses: {
@@ -10200,6 +11173,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Pictures"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shareFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unshareFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileView"];
                 };
             };
             /** @description Validation Error */
@@ -11369,6 +12408,316 @@ export interface operations {
             };
         };
     };
+    decideApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Answer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listPortalProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalProjects"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPortal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listPortalComments: {
+        parameters: {
+            query?: {
+                task_id?: string | null;
+                file_id?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PortalThread_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addPortalComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalSay"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalComment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deletePortalComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                comment_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changePortalComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                project_id: string;
+                comment_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalComment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    openPortalFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                file_id: string;
+                number: number;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Link"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewPortalFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                file_id: string;
+                number: number;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalPictures"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listProjects: {
         parameters: {
             query?: {
@@ -11550,7 +12899,7 @@ export interface operations {
         parameters: {
             query?: {
                 user_id?: string | null;
-                topic?: ("tasks" | "comments" | "files" | "plan" | "project") | null;
+                topic?: ("tasks" | "comments" | "files" | "approvals" | "plan" | "project") | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -11570,6 +12919,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_HappeningView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listApprovals: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ApprovalView_"];
                 };
             };
             /** @description Validation Error */
@@ -11923,6 +13307,105 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Outcome"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listProjectClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectClients"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inviteClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["core__work__guests_api__NewClient"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectClients"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdrawClientInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                invitation_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -12653,6 +14136,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getProjectSummary: {
+        parameters: {
+            query: {
+                today: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSummary"];
+                };
             };
             /** @description Validation Error */
             422: {

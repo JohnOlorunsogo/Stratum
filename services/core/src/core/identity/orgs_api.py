@@ -7,8 +7,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
-from core.identity import joining, organizations, teams
-from core.identity.auth_api import Email, Name, _email, slow_mail_to
+from core.identity import guests, joining, organizations, teams
+from core.identity.addresses import Email, an_email, count_invitation, slow_mail_to
+from core.identity.auth_api import Name
 from core.identity.joining import Domain, Invitation, InvitedRole, Joining, JoinRequest
 from core.identity.organizations import (
     Extra,
@@ -33,17 +34,12 @@ from core.kit.api import (
 )
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem, not_found
-from core.kit.limits import Rule
 from core.kit.runtime import Run, Runtime
 
 router = APIRouter(tags=["organization"])
 ORG = "/v1/orgs/{org_id}"
 Version = Annotated[int, Depends(if_match)]
 Repeatable = Annotated[Idempotency, Depends()]
-# Stops an organization being used to send unwanted mail
-INVITES = Rule("invitations", 500, 24 * 3600)
-# The same across all of one person's organizations
-INVITES_BY = Rule("invitations-person", 500, 24 * 3600)
 MOST_ROWS = 200
 
 
@@ -188,6 +184,7 @@ async def remove_member(
         ensure_recent(me)
     async with _in(run, org) as tx:
         await organizations.remove_member(tx, run.authz, user_id, hand_over_to)
+        await guests.leaving(tx, user_id)
         await teams.leave_all(tx, run.authz, user_id)
 
 
@@ -255,17 +252,12 @@ async def invite(
 ) -> Invitation:
     if body.role != "member":
         ensure_recent(me)  # Otherwise a forgotten session could make its own administrator
-    await _count_invitation(run, org)
+    await count_invitation(run, org.org_id, org.user_id)
     async with _in(run, org) as tx:
         return await once.run(
             tx, body, Invitation,
             lambda: _invite(run, tx, body.email, body.role),
         )  # fmt: skip
-
-
-async def _count_invitation(run: Runtime, org: OrgContext) -> None:
-    await run.limits.hit(INVITES, str(org.org_id))
-    await run.limits.hit(INVITES_BY, str(org.user_id))
 
 
 async def _invite(run: Runtime, tx: Tx, email: str, role: InvitedRole) -> Invitation:
@@ -296,7 +288,7 @@ async def import_invitations(
     """Good rows are invited even when others are wrong. The reply says which is which."""
     rows = _read(body.csv)
     for _row in rows:
-        await _count_invitation(run, org)
+        await count_invitation(run, org.org_id, org.user_id)
 
     async def all_rows() -> Imported:
         done: list[ImportedRow] = []
@@ -304,7 +296,7 @@ async def import_invitations(
         for number, email, role in rows:
             result = "invited"
             try:
-                email = _email(email)
+                email = an_email(email)
                 if role not in ("administrator", "member"):
                     result = "unknown_role"
                 elif email in seen:
@@ -326,7 +318,7 @@ async def import_invitations(
 
 @router.post(f"{ORG}/invitations/{{invitation_id}}/resend", operation_id="resendInvitation")
 async def resend_invitation(invitation_id: UUID, org: Admin, _: Recently, run: Run) -> Invitation:
-    await _count_invitation(run, org)
+    await count_invitation(run, org.org_id, org.user_id)
     async with _in(run, org) as tx:
         sent = await joining.resend(tx, await _me(run, tx), invitation_id)
         await slow_mail_to(run, sent.email, "invite")

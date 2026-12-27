@@ -8,7 +8,9 @@ from uuid import UUID
 
 from fastapi import Depends, Request, Response
 
-from core.identity import accounts, mails, sessions, teams
+from core.identity import accounts, guests, mails, sessions, teams
+from core.identity.addresses import Email, count_invitation, slow_mail_to
+from core.identity.guests import GUEST_JOINED, GuestInvitation
 from core.identity.mails import MAIL_REQUESTED, Mail, letter
 from core.identity.organizations import MEMBER_CHANGED, MEMBER_ENDED, ORG_CHANGED
 from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
@@ -23,11 +25,15 @@ from core.kit.logs import current_org
 from core.kit.runtime import Run, Runtime
 
 __all__ = [
-    "MAIL_REQUESTED", "MEMBER_ENDED", "TEAM_ENDED", "CurrentUser", "InOrg", "Mail", "OrgContext",
+    "GUEST_JOINED", "MAIL_REQUESTED", "MEMBER_ENDED", "TEAM_ENDED", "CurrentUser", "Email",
+    "GuestInvitation", "InOrg", "Mail", "OrgContext",
     "Recently", "Session",
-    "ends_access", "ensure_recent", "ensure_strong", "find_mail", "letter",
+    "ends_access", "ensure_recent", "ensure_strong", "find_mail", "guest_addresses",
+    "guest_invitations",
+    "invite_guest", "letter",
     "mail_address", "members_by_email", "names",
     "org_for_access", "org_name", "roles_of", "team_names", "team_people", "teams_of",
+    "withdraw_guest",
 ]  # fmt: skip
 
 
@@ -108,8 +114,19 @@ _NEEDS: dict[Need, str] = {
 }
 
 
-async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> OrgContext:
+# All that guests can call in an organization, whatever role a project may have given them. What is
+# added elsewhere stays closed to them until it is named here
+_FOR_GUESTS = ("/portal/", "/notifications", "/notification-preferences")
+_IN_ORG = "/v1/orgs/{org_id}"
 
+
+def _for_guests(request: Request) -> bool:
+    path = request.scope["route"].path.removeprefix(_IN_ORG)
+    leaving = (request.method, path) == ("DELETE", "/members/{user_id}")
+    return leaving or path.startswith(_FOR_GUESTS)
+
+
+async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> OrgContext:
     token = request.cookies.get(access_cookie())
     read = keys().read_access_token(token) if token else None
     entry = await sessions.enter(run.db, read[1], org_id) if read else None
@@ -125,6 +142,8 @@ async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> 
     response.headers.update(left.headers)
     if entry.need:
         raise Problem(403, entry.need, _NEEDS[entry.need])
+    if entry.role == "guest" and not _for_guests(request):
+        raise not_found()
     current_org.set(org_id)
     return _context(org_id, entry)
 
@@ -179,6 +198,21 @@ async def mail_address(run: Runtime, org_id: UUID, user_id: UUID) -> str | None:
             org=org_id, who=user_id,
         )  # fmt: skip
     return found
+
+
+async def guest_addresses(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, str]:
+    """Of those who are guests here. The team knows them, because it invited them by it."""
+    if not ids:
+        return {}
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        rows = await tx.all(
+            "SELECT m.user_id, u.email FROM identity.membership m"
+            " JOIN identity.user_account u ON u.id = m.user_id"
+            " WHERE m.org_id = :org AND m.user_id = ANY(:ids) AND m.role = 'guest'"
+            " AND m.ended_at IS NULL",
+            org=org_id, ids=list(ids),
+        )  # fmt: skip
+    return {r.user_id: r.email for r in rows}
 
 
 async def org_name(run: Runtime, org_id: UUID) -> str:
@@ -251,3 +285,28 @@ async def team_names(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.id: r.name for r in rows}
+
+
+# --- guests. Ask whether the person may do this before calling ---------------
+
+
+async def invite_guest(run: Runtime, org: OrgContext, project_id: UUID, email: str) -> UUID | None:
+    """Writes to them either way. Returns the person when they are a guest here already, who then
+    needs no invitation."""
+    await count_invitation(run, org.org_id, org.user_id)
+    async with run.db.transaction(Module.IDENTITY, org_id=org.org_id, user_id=org.user_id) as tx:
+        found = await guests.invite(tx, project_id, email)
+        await slow_mail_to(run, email, "invite")
+        return found
+
+
+async def guest_invitations(run: Runtime, org_id: UUID, project_id: UUID) -> list[GuestInvitation]:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await guests.invited_to(tx, project_id)
+
+
+async def withdraw_guest(
+    run: Runtime, org: OrgContext, project_id: UUID, invitation_id: UUID
+) -> None:
+    async with run.db.transaction(Module.IDENTITY, org_id=org.org_id, user_id=org.user_id) as tx:
+        await guests.withdraw(tx, project_id, invitation_id)

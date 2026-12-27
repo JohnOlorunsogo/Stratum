@@ -3,16 +3,17 @@
 import asyncio
 from collections.abc import Collection, Sequence
 from datetime import date
+from typing import NamedTuple
 from uuid import UUID
 
 from pydantic import BaseModel
 
-from core.file.public import file_facts
+from core.file.public import file_facts, shared_files
 from core.identity.public import names
 from core.kit.runtime import Runtime
 from core.notification.notices import Notice
 from core.time_budget.public import sheet_facts
-from core.work.public import project_facts, task_facts
+from core.work.public import client_items, project_facts, task_facts
 
 
 class Subject(BaseModel):
@@ -35,15 +36,43 @@ class NoticeView(Notice):
     # Who did it, the first of them first. Empty for what happened by itself
     actors: list[str]
     subjects: list[Subject]
+    # They are the client of the project, so it opens in the portal
+    portal: bool
 
 
-async def visible(run: Runtime, user_id: UUID, projects: Collection[UUID]) -> set[UUID]:
+class Seen(NamedTuple):
+    """Projects someone sees from inside, and those they see as their client."""
+
+    inside: set[UUID]
+    portal: set[UUID]
+
+
+async def visible(run: Runtime, user_id: UUID, projects: Collection[UUID]) -> Seen:
     if not projects:
-        return set()
-    open_ = await run.authz.which(
-        user_id, "can_view_internal", [f"project:{p}" for p in sorted(projects)]
-    )
-    return {UUID(o.removeprefix("project:")) for o in open_}
+        return Seen(set(), set())
+    asked = [f"project:{p}" for p in sorted(projects)]
+    inside, all_ = [
+        {UUID(o.removeprefix("project:")) for o in found}
+        for found in await asyncio.gather(
+            run.authz.which(user_id, "can_view_internal", asked),
+            run.authz.which(user_id, "can_view", asked),
+        )
+    ]
+    return Seen(inside, all_ - inside)
+
+
+async def shown_to_clients(
+    run: Runtime, org_id: UUID, projects: Collection[UUID]
+) -> dict[tuple[UUID, UUID], str]:
+    """What clients see of these projects, by its name there."""
+    out: dict[tuple[UUID, UUID], str] = {}
+    for p in projects:
+        items, files = await asyncio.gather(
+            client_items(run, org_id, p), shared_files(run, org_id, p)
+        )
+        out |= {(p, i.id): i.title for i in items}
+        out |= {(p, f.newest.id): f.newest.name for f in files}
+    return out
 
 
 async def views(
@@ -53,11 +82,17 @@ async def views(
         return {i for n in found if n.about == kind for i in n.about_ids}
 
     seen = await visible(run, user_id, {n.project_id for n in found})
-    projects, tasks, files, sheets = await asyncio.gather(
-        project_facts(run, org_id, seen),
+    # Clients are only ever told these, whatever became of someone's role since
+    found = [
+        n for n in found
+        if n.project_id not in seen.portal or n.kind in ("client", "commented", "mentioned")
+    ]  # fmt: skip
+    projects, tasks, files, sheets, shown = await asyncio.gather(
+        project_facts(run, org_id, seen.inside | seen.portal),
         task_facts(run, org_id, about("task")),
         file_facts(run, org_id, about("file")),
         sheet_facts(run, org_id, about("timesheet")),
+        shown_to_clients(run, org_id, {n.project_id for n in found if n.project_id in seen.portal}),
     )
     # The hours of others are only for who approves them
     approves = {
@@ -75,6 +110,8 @@ async def views(
     def subject(n: Notice, i: UUID) -> Subject:
         if n.about == "project":
             return Subject(id=i, title=projects[n.project_id].name)
+        if n.project_id in seen.portal:
+            return Subject(id=i, title=shown.get((n.project_id, i)))
         if n.about == "timesheet":
             sheet = sheets.get(i)
             if sheet is None:
@@ -97,7 +134,8 @@ async def views(
     return [
         NoticeView(
             **n.model_dump(), project=projects[n.project_id].name,
-            project_code=projects[n.project_id].code,
+            project_code="" if n.project_id in seen.portal else projects[n.project_id].code,
+            portal=n.project_id in seen.portal,
             actors=[people[a] for a in n.actor_ids if a in people],
             subjects=[subject(n, i) for i in n.about_ids],
         )

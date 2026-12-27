@@ -27,6 +27,8 @@ Kind = Literal[
     "recover",
     "account_reset",
     "invitation",
+    "guest_invitation",
+    "guest_added",
     "new_device",
     "wrong_codes",
     "refresh_reused",
@@ -114,6 +116,19 @@ _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
         [f"{p['by']} invited you to join {p['org']}.",
          "The invitation is for this email address and works for 7 days."],
         ("Join", link("/invitation", "invitation", UUID(p["org_id"]), UUID(p["invitation"]))),
+    ),
+    "guest_invitation": lambda p: (
+        f"{p['by']} at {p['org']} invited you to a project",
+        [f"{p['by']} invited you to follow a project that {p['org']} runs for you on Stratum. You"
+         " can see its progress, open shared files and approve work there. It is free for you.",
+         "The invitation is for this email address and works for 7 days."],
+        ("Open the project",
+         link("/invitation", "invitation", UUID(p["org_id"]), UUID(p["invitation"]))),
+    ),
+    "guest_added": lambda p: (
+        f"{p['by']} at {p['org']} opened another project for you",
+        [f"{p['by']} added you to another project that {p['org']} runs for you on Stratum."],
+        ("Open the project", f"{settings().web_url}/o/{p['org_id']}/portal/{p['project_id']}"),
     ),
     "new_device": lambda p: (
         "New sign-in to your Stratum account",

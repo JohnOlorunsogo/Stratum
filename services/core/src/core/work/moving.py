@@ -271,6 +271,9 @@ async def relocate(
     saved = await tx.all(
         "UPDATE work.task t SET project_id = :to, parent_id = n.parent_id, number = n.number,"
         " rank = n.rank, repeat_id = NULL,"
+        # Other clients are there, or none
+        " client_visible = false, client_note = NULL, waits_for_client = false,"
+        " needs_approval = false, approval = NULL,"
         " status_id = n.status_id, owner_id = n.owner_id, custom = n.custom,"
         " completed_at = CASE WHEN n.done THEN coalesce(t.completed_at, now()) END,"
         " version = version + 1"
@@ -310,6 +313,26 @@ async def relocate(
     await history.note_all(tx, changes)
     await dependencies.give(tx, to.id, along)
     return behind, cut
+
+
+async def gate_again(tx: Tx, project_id: UUID, gates: Mapping[UUID, Sequence[Any]]) -> None:
+    """Milestones that came back need the client's approval as they did before, and have what the
+    client had said. A question that was open was taken back when they left."""
+    had = {i: said if said != "asked" else None for i, (needs, said) in gates.items() if needs}
+    said = {i: s for i, (_, s) in gates.items() if s and s != "asked"} | had
+    if not said:
+        return
+    await tx.run(
+        "UPDATE work.task t SET needs_approval = n.needs, approval = n.said"
+        " FROM unnest(CAST(:ids AS uuid[]), CAST(:needs AS boolean[]), CAST(:said AS text[]))"
+        "   AS n(id, needs, said)"
+        " WHERE t.org_id = :org AND t.project_id = :p AND t.id = n.id",
+        org=org_of(tx), p=project_id, ids=list(said), needs=[i in had for i in said],
+        said=list(said.values()),
+    )  # fmt: skip
+    await history.note_all(
+        tx, [(project_id, i, Changed("needs_approval", False, True)) for i in had]
+    )
 
 
 async def move(
@@ -357,6 +380,9 @@ def _differences(
     for f in ("owner_id", "contributor_ids"):
         if new[f] != getattr(task, f):
             out.append(Changed(f, getattr(task, f), new[f]))
+    for f in ("client_visible", "waits_for_client", "needs_approval"):
+        if getattr(task, f):
+            out.append(Changed(f, True, False))
     had = [x for x in source.labels if x.id in task.label_ids]
     has = [x for x in to.labels if x.id in new["label_ids"]]
     if [x.name.casefold() for x in had] != [x.name.casefold() for x in has]:

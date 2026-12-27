@@ -10,34 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.identity.public import Mail
 from core.kit.db import Database, Module
-from core.kit.events import Relay
 from core.notification import following, jobs, notices, service
-from core.notification.following import NoticeWriter
 from tests.test_comments import say
 from tests.test_work import change, new_task
 from tests.world import Org, Person, World, said
-
-
-@pytest.fixture
-def sent(monkeypatch: pytest.MonkeyPatch) -> list[Mail]:
-    box: list[Mail] = []
-    monkeypatch.setattr(service, "send", lambda mail, _: box.append(mail))
-    return box
-
-
-@pytest.fixture
-async def follow(world: World, db: Database, relay_engine: AsyncEngine) -> Any:
-    async def run() -> None:
-        while await Relay(relay_engine).run_once():
-            pass
-        reader = NoticeWriter(relay_engine, db)
-        reader.runtime = world.run
-        reader.retries = ()  # type: ignore[misc]
-        while await reader.run_once():
-            pass
-        assert await reader.replay_held() == (0, 0)
-
-    return run
 
 
 async def told(org: Org, who: Person, **where: Any) -> list[Any]:

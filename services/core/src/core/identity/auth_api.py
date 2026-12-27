@@ -26,6 +26,7 @@ from core.identity import (
     totp,
 )
 from core.identity.accounts import New
+from core.identity.addresses import Email, an_email, slow_mail_to
 from core.identity.browser import Browser, Here
 from core.identity.flows import Flow
 from core.identity.providers import NAMES, Profile, ProviderName
@@ -51,21 +52,9 @@ CODES = Rule("codes", 20, 900)
 # Codes are short: without this, a year of patient guessing would find one
 CODES_DAY = Rule("codes-day", 60, 24 * 3600)
 WRONG_CODES = Rule("codes-wrong", 5, 24 * 3600)
-MAIL_TO = Rule("mail-to", 5, 3600)
 MAIL_FROM = Rule("mail-from-network", 60, 3600)
 
-# Fewer characters than the standard allows. Mail software reads some of the others, such as
-# "=?", as instructions, and then delivers to an address other than the one we see here.
-_ATOM = r"[a-z0-9#$&'*+/^_{|}~-]+"
-_EMAIL = re.compile(rf"(?=[^@]{{1,64}}@){_ATOM}(\.{_ATOM})*@([a-z0-9-]+\.)+[a-z][a-z0-9-]+")
 _WEB = re.compile(r"://|\bwww\.|\w\.\w+/")
-
-
-def _email(value: str) -> str:
-    value = value.lower()
-    if len(value) > 254 or not _EMAIL.fullmatch(value):
-        raise ValueError("Write an email address such as name@example.com")
-    return value
 
 
 def _name(value: str) -> str:
@@ -79,7 +68,6 @@ def _name(value: str) -> str:
     return value
 
 
-Email = Annotated[str, AfterValidator(_email)]
 Name = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_name)]
 Token = Annotated[str, Field(max_length=200)]
 Password = Annotated[str, Field(max_length=256)]
@@ -122,13 +110,6 @@ async def _slow_down(run: Runtime, email: str | None = None, device: str | None 
 async def _slow_mail(run: Runtime, email: str, why: Literal["sign-up", "recover"]) -> None:
     await run.limits.hit(MAIL_FROM, current_caller.get().network)
     await slow_mail_to(run, email, why)
-
-
-async def slow_mail_to(
-    run: Runtime, email: str, why: Literal["sign-up", "recover", "invite", "reset"]
-) -> None:
-    # Apart, so nobody can block someone's recovery by signing them up over and over
-    await run.limits.hit(MAIL_TO, f"{why} {email}")
 
 
 async def count_code(run: Runtime, who: str) -> None:
@@ -688,7 +669,7 @@ async def _known_or_new(
         if flow.data["purpose"] == "confirm":
             return _page(flow, "other_person")
         try:
-            email = _email(profile.email or "")
+            email = an_email(profile.email or "")
         except ValueError:
             return _page(flow, "provider_no_email")
         waiting = {"kind": name, "id": profile.external_id}

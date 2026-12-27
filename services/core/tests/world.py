@@ -77,6 +77,13 @@ class Org:
     # Checked and ready, and one of which nothing has arrived yet
     file: dict[str, Any] = field(init=False)
     upload: dict[str, Any] = field(init=False)
+    # Invited to the project, and not here yet
+    guest: dict[str, Any] = field(init=False)
+    # Of a milestone, still open
+    approval: dict[str, Any] = field(init=False)
+    # A comment and a file that clients see
+    asked: dict[str, Any] = field(init=False)
+    shown: dict[str, Any] = field(init=False)
     # On the project as a viewer. `member` is only in the organization
     viewer: Person = field(init=False)
 
@@ -306,6 +313,28 @@ class World:
         a task that repeats, and a project that was billed for something."""
         http = org.owner.http
         await self._bill(org)
+        r = await http.post(
+            f"{org.path}/projects/{org.project['id']}/clients",
+            json={"email": f"hidden-client-{uuid7()}@client.test"},
+        )
+        assert r.status_code == 200, r.text
+        org.guest = r.json()["invitations"][0]
+        r = await http.post(
+            f"{org.path}/tasks",
+            json={"project_id": org.project["id"], "title": "Hidden launch", "milestone": True},
+        )
+        assert r.status_code == 201, r.text
+        r = await http.post(f"{org.path}/approvals", json={"task_id": r.json()["id"]})
+        assert r.status_code == 201, r.text
+        org.approval = r.json()
+        words = {"project_id": org.project["id"], "body": said("Hidden question")}
+        r = await http.post(f"{org.path}/comments", json=words | {"audience": "client"})
+        assert r.status_code == 201, r.text
+        org.asked = r.json()["comment"]
+        org.shown = await self.file(org, org.owner, "Hidden plan.txt", b"For the client")
+        await self.scanned()
+        r = await http.post(f"{org.path}/files/{org.shown['id']}/versions/1/share")
+        assert r.status_code == 200, r.text
         r = await http.post(
             f"{org.path}/tasks", json={"project_id": org.project["id"], "title": "Hidden cause"}
         )
