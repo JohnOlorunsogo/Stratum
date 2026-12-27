@@ -1,6 +1,7 @@
 """What crosses organizations: work for operators and for scheduled jobs. No request gets here."""
 
 import json
+from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
@@ -9,7 +10,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.identity import accounts, mails, organizations
-from core.identity.organizations import ORG_CHANGED
+from core.identity.former import ACCOUNT_DELETED
+from core.identity.organizations import MEMBER_ENDED, ORG_CHANGED, MemberEnded
+from core.identity.teams import TEAM_ENDED
 from core.kit import audit, events
 from core.kit.db import Database, Module, Tx
 from core.kit.errors import Problem, not_found
@@ -180,3 +183,26 @@ async def agree(
 async def ask_to_look(db: Database, org_id: UUID, why: str) -> None:
     async with db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         await mails.to_owners(tx, "support_asked", why=why)
+
+
+async def tell_who_left(
+    db: Database, org_id: UUID, *, since: datetime, teams: Collection[UUID]
+) -> None:
+    """After the work was put back to how it was at `since`. Everyone who left later has their part
+    in it again, and so do teams that ended. The other parts end that on hearing it once more."""
+    async with db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        left = await tx.all(
+            "SELECT m.user_id, m.version, u.deleted_at FROM identity.membership m"
+            " JOIN identity.user_account u ON u.id = m.user_id"
+            " WHERE m.org_id = :org AND m.ended_at > :since ORDER BY m.user_id",
+            org=org_id, since=since,
+        )  # fmt: skip
+        for r in left:
+            gone = MemberEnded(version=r.version)
+            await events.emit(tx, MEMBER_ENDED, subject=r.user_id, key=org_id, data=gone)
+            if r.deleted_at:
+                await events.emit(
+                    tx, ACCOUNT_DELETED, subject=r.user_id, key=org_id, data=EventData(version=1)
+                )
+        for team in teams:
+            await events.emit(tx, TEAM_ENDED, subject=team, key=org_id, data=EventData(version=1))

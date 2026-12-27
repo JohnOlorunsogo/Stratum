@@ -35,7 +35,7 @@ async def _wanted_grants(tx: Tx, project_id: UUID) -> list[Grant]:
     return grants
 
 
-async def _write(tx: Tx, authz: Authz, project_id: UUID) -> None:
+async def write(tx: Tx, authz: Authz, project_id: UUID) -> None:
     """The project stays locked while the engine is told, so an older state never arrives last and
     gives someone back what was just taken from them."""
     await tx.run(
@@ -49,11 +49,11 @@ async def sync_after_commit(tx: Tx, authz: Authz, project_id: UUID) -> None:
     """So the person who made the change can act on it at once. The reader below repeats it."""
     db, org_id = tx.db, org_of(tx)
 
-    async def write() -> None:
+    async def later() -> None:
         async with db.transaction(Module.WORK, org_id=org_id) as after:
-            await _write(after, authz, project_id)
+            await write(after, authz, project_id)
 
-    tx.after_commit(write)
+    tx.after_commit(later)
 
 
 def changes_access(event: Envelope) -> bool:
@@ -72,4 +72,4 @@ class ProjectGrants(Reader):
 
     async def handle(self, tx: Tx, event: Envelope) -> None:
         if event.type == PROJECT_CREATED.name or changes_access(event):
-            await _write(tx, self.authz, UUID(event.subject))
+            await write(tx, self.authz, UUID(event.subject))
