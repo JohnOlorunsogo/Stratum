@@ -29,6 +29,12 @@ const config: ExpoConfig = {
     adaptiveIcon: { foregroundImage: "./assets/adaptive.png", backgroundColor: "#00579a" },
     // Tokens and names of customers do not belong in a backup elsewhere
     allowBackup: false,
+    // Added by the tools, and used by nothing here
+    blockedPermissions: [
+      "android.permission.SYSTEM_ALERT_WINDOW",
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+    ],
     ...(existsSync(firebase) ? { googleServicesFile: firebase } : {}),
   },
   plugins: [
