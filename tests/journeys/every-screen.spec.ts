@@ -178,6 +178,9 @@ test("each screen says what it is, and moves nothing for those who ask for still
     const found = await page.evaluate(() => {
       const seen: string[] = [];
       const moving = document.getAnimations().filter((a) => {
+        // A fade is no movement
+        const fades = ["opacity", "background-color"];
+        if (a instanceof CSSTransition && fades.includes(a.transitionProperty)) return false;
         const t = a.effect?.getComputedTiming();
         return a.playState === "running" && Number(t?.duration ?? 0) > 10;
       });
