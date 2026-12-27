@@ -3,3 +3,6 @@ packages:
   - packages/*
   - services/realtime
   - tests/journeys
+# Only for Metro's file watching, which works without it
+allowBuilds:
+  "@parcel/watcher": false

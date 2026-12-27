@@ -1,6 +1,6 @@
 import type { Task } from "@stratum/api-client";
+import { clashes } from "@stratum/shared/changed";
 import { expect, test } from "vitest";
-import { clashes } from "./changed.ts";
 import { readMoney, readNumber, sayAmount, sayMoney } from "./numbers.ts";
 
 test("numbers are read the way people write them", () => {

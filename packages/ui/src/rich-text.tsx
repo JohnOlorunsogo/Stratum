@@ -1,45 +1,14 @@
 /** Shows rich text. It is a tree of known parts, never HTML, and anything unknown is left out. */
+import { type Named, nameIn, type Part, type RichTextDoc, safeLink } from "@stratum/shared/rich";
 import { createElement, Fragment, type ReactNode } from "react";
 
-interface Part {
-  type?: string;
-  text?: string;
-  attrs?: Record<string, unknown>;
-  marks?: { type: string; attrs?: Record<string, unknown> }[];
-  content?: Part[];
-}
-export type RichTextDoc = Record<string, unknown>;
-
-/** Someone or a team named in a text. The text keeps the id only, so the name is always today's. */
-export interface Named {
-  kind: "user" | "team";
-  id: string;
-  name: string;
-}
-
-const nameIn = (named: Named[], attrs: Part["attrs"]) =>
-  named.find((n) => n.id === attrs?.id && n.kind === attrs?.kind)?.name ?? "someone";
-
-/** With the names put back, for the editor. */
-export function withNames(part: Part, named: Named[]): Part {
-  if (part.type === "mention")
-    return { ...part, attrs: { ...part.attrs, name: nameIn(named, part.attrs) } };
-  return part.content ? { ...part, content: part.content.map((p) => withNames(p, named)) } : part;
-}
-
-/** Whether there is anything in it to read. */
-export const saysAnything = (part: Part): boolean =>
-  part.type === "mention" || Boolean(part.text?.trim()) || (part.content ?? []).some(saysAnything);
-
-/** The server checks this too. Here it guards against anything saved before a rule existed. */
-export const safeLink = (href: unknown): href is string => {
-  if (typeof href !== "string") return false;
-  try {
-    return ["http:", "https:", "mailto:"].includes(new URL(href).protocol);
-  } catch {
-    return false;
-  }
-};
+export {
+  type Named,
+  type RichTextDoc,
+  safeLink,
+  saysAnything,
+  withNames,
+} from "@stratum/shared/rich";
 
 const TAGS: Record<string, string> = {
   paragraph: "p",

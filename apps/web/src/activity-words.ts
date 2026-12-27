@@ -1,6 +1,6 @@
 /** What happened in a project, in words. */
 import type { HappeningView } from "@stratum/api-client";
-import { ownField } from "./changed.ts";
+import { ownField } from "@stratum/shared/changed";
 
 export const TOPICS = [
   { id: "all", text: "Everything" },

@@ -7,6 +7,7 @@ import {
   type ProjectView,
   type Update,
 } from "@stratum/api-client";
+import { Clash, merge } from "@stratum/shared/merge";
 import {
   Area,
   Button,
@@ -30,11 +31,9 @@ import { type FormEvent, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import {
   api,
-  Clash,
   clientsQuery,
   membersQuery,
   meQuery,
-  merge,
   type ProjectStatus,
   projectPeopleQuery,
   projectQuery,

@@ -1,7 +1,7 @@
 /** How someone looks at a project's tasks: a filter, an order, groups and columns. It lives in the
  * page's address, so it survives a reload and can be sent to a colleague. */
 import type { ProjectView, Settings, Task } from "@stratum/api-client";
-import { same } from "./order.ts";
+import { same } from "@stratum/shared/order";
 
 /** Other ways to show tasks than as a list. */
 export type Show = "board" | "gantt" | "calendar";

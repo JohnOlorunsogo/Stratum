@@ -13,6 +13,8 @@ import {
   type WorkItem,
 } from "@stratum/api-client";
 import { today } from "@stratum/shared/day";
+import { merge } from "@stratum/shared/merge";
+import { keepSame, place, rankBeside, same } from "@stratum/shared/order";
 import {
   infiniteQueryOptions,
   keepPreviousData,
@@ -22,11 +24,9 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { clashes } from "./changed.ts";
 import { tokenUsed } from "./emailed.ts";
 import { type Change, live, MINE } from "./live.ts";
 import type { Look } from "./look.ts";
-import { keepSame, place, rankBeside, same } from "./order.ts";
 import { refresh } from "./session.ts";
 
 export type ProjectStatus = Project["status"];
@@ -395,38 +395,6 @@ export async function createTask(
   );
   saveTask(org_id, task);
   return task;
-}
-
-/** Someone else changed the same field while it was being edited here. */
-export class Clash<T> extends Error {
-  readonly current: T;
-  constructor(current: T) {
-    super("Someone else changed this first");
-    this.current = current;
-  }
-}
-
-/** Save one change. `base` is the record as it was when the person began editing.
- * If someone else changed a different field meanwhile, both changes stand. If they changed the
- * same one, the person decides. */
-export async function merge<T extends { version: number }, C extends object>(
-  base: T,
-  change: C,
-  send: (version: number) => Promise<T>,
-  onNewer: (current: T) => void = () => {},
-): Promise<T> {
-  let version = base.version;
-  for (let tries = 0; ; tries++) {
-    try {
-      return await send(version);
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== 412 || !e.current) throw e;
-      const current = e.current as T;
-      onNewer(current);
-      if (clashes(base, current, change).length > 0 || tries >= 3) throw new Clash(current);
-      version = current.version;
-    }
-  }
 }
 
 export async function changeTask(org_id: string, base: Task, body: TaskChange): Promise<Task> {

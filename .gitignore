@@ -18,3 +18,9 @@ coverage/
 # The blueprint and plan stay on this machine, because the repository is public
 /docs/
 tests/journeys/.sessions/
+apps/mobile/ios/
+apps/mobile/android/
+.expo/
+expo-env.d.ts
+# From Firebase, for pushes to Android
+google-services.json

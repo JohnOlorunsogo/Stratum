@@ -31,15 +31,22 @@ const hex = (bytes: number) =>
 
 /** Gets a new access token. False when the session is over. */
 type Refresh = () => Promise<boolean>;
+/** The access token, for an app that keeps it. A browser does by itself, in a cookie. */
+type Access = () => Promise<string | null>;
 
 /**
  * An access token lasts 10 minutes, so a refusal usually means only that it ran out: get a new one
  * and send the same request again, once.
  */
-function sendAgain(refresh: Refresh): (request: Request) => Promise<Response> {
+function sendAgain(refresh: Refresh, access?: Access): (request: Request) => Promise<Response> {
+  const send = async (request: Request) => {
+    const token = await access?.();
+    if (token) request.headers.set("authorization", `Bearer ${token}`);
+    return fetch(request);
+  };
   return async (request) => {
     const again = request.clone();
-    const response = await fetch(request);
+    const response = await send(request);
     if (response.status !== 401) return response;
     const body = (await response
       .clone()
@@ -47,7 +54,7 @@ function sendAgain(refresh: Refresh): (request: Request) => Promise<Response> {
       .catch(() => ({}))) as Record<string, unknown>;
     // A wrong password is a 401 too, and has nothing to do with the token
     if (body.code !== "sign_in_required") return response;
-    return (await refresh()) ? fetch(again) : response;
+    return (await refresh()) ? send(again) : response;
   };
 }
 
@@ -64,8 +71,8 @@ const conventions: Middleware = {
   },
 };
 
-export function createApi(refresh: Refresh, baseUrl = "") {
-  const client = createClient<paths>({ baseUrl, fetch: sendAgain(refresh) });
+export function createApi(refresh: Refresh, baseUrl = "", access?: Access) {
+  const client = createClient<paths>({ baseUrl, fetch: sendAgain(refresh, access) });
   client.use(conventions);
   return client;
 }

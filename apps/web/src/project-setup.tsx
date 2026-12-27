@@ -7,6 +7,7 @@ import {
   type ProjectView,
   type Status,
 } from "@stratum/api-client";
+import { merge } from "@stratum/shared/merge";
 import { Button, type Category, Dialog, Field, Pick, StatusMark } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -16,7 +17,6 @@ import { calendarsQuery } from "./calendars.tsx";
 import {
   api,
   meQuery,
-  merge,
   projectQuery,
   queries,
   reloadProject,

@@ -7,7 +7,9 @@ import {
   type TaskChange,
   type TaskDetail,
 } from "@stratum/api-client";
+import { clashes, partOf } from "@stratum/shared/changed";
 import { readDuration, sayDuration } from "@stratum/shared/duration";
+import { Clash } from "@stratum/shared/merge";
 import {
   Button,
   Check,
@@ -27,10 +29,9 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useAction } from "./action.ts";
-import { clashes, partOf } from "./changed.ts";
 import { ClientTask } from "./client-task.tsx";
 import { CustomFields } from "./custom-fields.tsx";
-import { api, Clash, changeTask, createTask, dropTask, taskQuery } from "./data.ts";
+import { api, changeTask, createTask, dropTask, taskQuery } from "./data.ts";
 import { Dependencies } from "./dependencies.tsx";
 import { mayChange } from "./may.ts";
 import { useSeen } from "./notices.ts";

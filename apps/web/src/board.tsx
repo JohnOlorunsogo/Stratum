@@ -1,9 +1,10 @@
 import { ApiError, type ProjectView, type Task, type TaskChange } from "@stratum/api-client";
 import { day, today } from "@stratum/shared/day";
+import { Clash } from "@stratum/shared/merge";
 import { Button, Notice, Revision, StatusMark } from "@stratum/ui";
 import { Board } from "@stratum/ui/board";
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
-import { Clash, moveTask } from "./data.ts";
+import { moveTask } from "./data.ts";
 import { mayChange } from "./may.ts";
 import { Problem } from "./parts.tsx";
 import { Difference } from "./task-panel.tsx";
