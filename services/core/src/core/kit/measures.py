@@ -21,6 +21,7 @@ BEHIND = Gauge("stratum_reader_behind", "Events that a reader has yet to see", [
 HELD = Gauge("stratum_held_events", "Events that a reader failed at", ["reader"])
 FAILING = Gauge("stratum_job_failing", "1 while a job fails", ["step"])
 SILENT = Gauge("stratum_job_silent_seconds", "How far past its time a job is", ["step"])
+UNSENT = Gauge("stratum_changes_not_backed_up", "1 while the database cannot send its changes away")
 ALTERED = Gauge("stratum_audit_logs_altered", "Audit logs that do not add up")
 
 
@@ -67,6 +68,15 @@ async def look(engine: AsyncEngine) -> int:
         ):
             FAILING.labels(r.name).set(r.failing)
             SILENT.labels(r.name).set(r.late or 0)
+        UNSENT.set(
+            await conn.scalar(
+                text(
+                    "SELECT coalesce(last_failed_time > coalesce(last_archived_time,"
+                    " '-infinity'), false)::int FROM pg_stat_archiver"
+                )
+            )
+            or 0
+        )
         ALTERED.set(
             await conn.scalar(
                 text(

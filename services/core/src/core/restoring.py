@@ -140,7 +140,7 @@ async def _keys(conn: Conn, org: UUID) -> set[str]:
     return {key_of(org, r.id, p) for r in await rows.fetchall() for p in (None, *range(r.pages))}
 
 
-async def _files(now: Conn, org: UUID, before: set[str]) -> None:
+async def _files(now: Conn, org: UUID, before: set[str]) -> set[str]:
     """The storage must not erase what is back, and has no use for what is gone."""
     after = await _keys(now, org)
     await now.execute(
@@ -151,6 +151,7 @@ async def _files(now: Conn, org: UUID, before: set[str]) -> None:
         " ON CONFLICT DO NOTHING",
         [org, list(before - after)],
     )
+    return after
 
 
 @asynccontextmanager
@@ -162,8 +163,10 @@ async def _connect(url: str) -> AsyncIterator[Conn]:
 
 async def restore(
     run: Runtime, org: UUID, at: datetime, copy: str, live: str, *, settle: float = SETTLE
-) -> dict[str, int]:
-    """`copy` and `live` are the addresses of both databases, for a role that may do anything."""
+) -> tuple[dict[str, int], set[str]]:
+    """How many rows there are of each kind, and what the storage must have.
+
+    `copy` and `live` are the addresses of both databases, for a role that may do anything."""
     async with _connect(copy) as before, _connect(live) as now:
         await before.execute("SET default_transaction_read_only = on")
         await before.commit()
@@ -188,7 +191,7 @@ async def restore(
             await now.execute("SET LOCAL session_replication_role = replica")
             counts = await _replace(before, now, org, tables)
             await _nothing_dangles(now, org, tables)
-            await _files(now, org, keys)
+            files = await _files(now, org, keys)
         projects |= await _ids(now, PROJECTS, org)
         await now.commit()
 
@@ -206,7 +209,7 @@ async def restore(
         await operator_view.reopen(run.db, org)
     rows = sum(counts.values())
     log.info("organization restored", extra={"organization": str(org), "rows": rows})
-    return counts
+    return counts, files
 
 
 async def main(argv: list[str]) -> None:
@@ -217,7 +220,7 @@ async def main(argv: list[str]) -> None:
         raise SystemExit("Say the time zone too, such as 2027-01-31T14:00:00+00:00")
     run = await Runtime.start()
     try:
-        counts = await restore(
+        counts, files = await restore(
             run, UUID(argv[0]), at, os.environ["RESTORE_FROM"], os.environ["RESTORE_TO"]
         )
     except Problem as e:
@@ -226,7 +229,9 @@ async def main(argv: list[str]) -> None:
         await run.close()
     for table, n in counts.items():
         if n:
-            print(f"{n:>8}  {table}")
+            print(f"{n:>8}  {table}", file=sys.stderr)
+    # For the script, which brings back those that the storage erased since
+    print("\n".join(sorted(files)))
 
 
 if __name__ == "__main__":

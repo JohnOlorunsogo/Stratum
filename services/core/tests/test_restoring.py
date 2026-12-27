@@ -104,7 +104,7 @@ async def test_back_to_a_moment(world: World, aside: str, relay_engine: AsyncEng
     await catch_up(world, relay_engine)
     theirs = await rows(everything, other)
 
-    counts = await restore(world.run, org.id, at, aside, live(aside), settle=0)
+    counts, files = await restore(world.run, org.id, at, aside, live(aside), settle=0)
 
     now = await rows(everything, org)
     for name in was.keys() - KEPT:
@@ -116,6 +116,7 @@ async def test_back_to_a_moment(world: World, aside: str, relay_engine: AsyncEng
     assert before_file["latest"]["id"] not in doomed
     assert late_file["latest"]["id"] in doomed
 
+    assert f"{org.id}/{before_file['latest']['id']}" in files
     # Open again, with the permissions of then
     found = (await http.get(f"{org.path}/tasks/{task}")).json()
     assert found["title"] == org.task["title"]

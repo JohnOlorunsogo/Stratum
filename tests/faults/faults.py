@@ -10,6 +10,8 @@ import signal
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid7
 
 import httpx
@@ -27,12 +29,18 @@ os.environ |= {
 }
 
 from core.background import READERS  # noqa: E402
-from core.identity import accounts, organizations, sessions  # noqa: E402
+from core.identity import accounts, organizations, passwords, sessions, totp  # noqa: E402
+from core.identity.accounts import New  # noqa: E402
 from core.kit.config import settings  # noqa: E402
 from core.kit.db import Module, engine  # noqa: E402
 from core.kit.runtime import Runtime  # noqa: E402
 
 URL = "http://127.0.0.1:58100"
+MAIL = "http://127.0.0.1:58025/api/v1"
+PASSWORD, APP_SECRET = "only for this check, never real", os.urandom(20)
+# All that the core actions must do without (AVL-5). Live updates, emails, files and their checks,
+# single sign-on through SAML, traces
+SPARE = ["valkey", "mailpit", "garage", "clamav", "gotenberg", "polis", "jaeger"]
 COMPOSE = ["docker", "compose", "-f", "../../infra/compose/compose.yaml"]
 failures = 0
 
@@ -70,6 +78,9 @@ async def main() -> None:
         email = f"{uuid7()}@example.test"
         async with run.db.transaction(Module.IDENTITY, org_id=None) as tx:
             owner = await accounts.create(tx, email=email, name="Fay")
+            made = await passwords.make(PASSWORD)
+            await accounts.add_method(tx, owner, New("password", secret_hash=made))
+            await accounts.add_method(tx, owner, New("totp", totp_secret=APP_SECRET))
             tokens = await sessions.start(tx, owner, ["passkey"], strong=True, device=None)
         org = (
             await organizations.create(run.db, run.authz, name="Faults", owner=owner, check=False)
@@ -213,6 +224,53 @@ async def main() -> None:
                 subprocess.run([*COMPOSE, "unpause", "openfga"], check=True, capture_output=True)
             r = await http.patch(path, json={"title": "Yes"}, headers={"If-Match": '"3"'})
             check("changes work again afterwards", r.status_code == 200, r.status_code)
+
+            print("Everything down that the core actions do not need")
+            subprocess.run([*COMPOSE, "pause", *SPARE], check=True, capture_output=True)
+            stranger = f"{uuid7()}@example.test"
+            try:
+                slowest = 0.0
+
+                async def act(what: str, wanted: int, method: str, to: str, **kw: Any) -> Any:
+                    nonlocal slowest
+                    began = time.monotonic()
+                    r = await http.request(method, to, **kw)
+                    slowest = max(slowest, time.monotonic() - began)
+                    check(what, r.status_code == wanted, r.status_code)
+                    return r
+
+                http.cookies.clear()
+                who = {"email": email, "password": PASSWORD}
+                r = await act("a password is taken", 200, "POST", "/v1/auth/password", json=who)
+                step = {"flow": r.json()["flow"], "code": totp.code(APP_SECRET, totp.now())}
+                await act("someone signs in", 204, "POST", "/v1/auth/second-factor", json=step)
+                await act("tasks open", 200, "GET", f"/v1/orgs/{org}/tasks?project_id={project}")
+                await act(
+                    "a task is edited", 200, "PATCH", path,
+                    json={"title": "Still here"}, headers={"If-Match": '"4"'},
+                )  # fmt: skip
+                hour = {
+                    "project_id": project, "task_id": saved[0], "seconds": 3600,
+                    "worked_on": datetime.now(UTC).date().isoformat(),
+                }  # fmt: skip
+                await act("time is logged", 201, "POST", f"/v1/orgs/{org}/time-entries", json=hour)
+                asked = {"email": stranger}
+                await act("an email is asked for", 202, "POST", "/v1/auth/sign-up", json=asked)
+                check("none of it takes over two seconds", slowest < 2, f"({slowest:.1f} s)")
+                await asyncio.sleep(8)
+            finally:
+                subprocess.run([*COMPOSE, "unpause", *SPARE], check=True, capture_output=True)
+            arrived = 0
+            for _ in range(300):
+                async with httpx.AsyncClient() as mail:
+                    found = await mail.get(f"{MAIL}/search", params={"query": f"to:{stranger}"})
+                arrived = found.json()["messages_count"]
+                if arrived and not await unhandled():
+                    break
+                await asyncio.sleep(0.2)
+            check("the email arrives afterwards, once", arrived == 1, f"({arrived})")
+            left = await unhandled()
+            check("every reader catches up", not left, left or "")
     finally:
         for p in (core, worker):
             if p and p.poll() is None:
