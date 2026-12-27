@@ -137,7 +137,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
       // The list stays where it is
       resetScroll: false,
     });
-  const open = (task?: string) => go({ task });
+  const open = (task?: string) => go({ task, comment: undefined });
   const setLook = (next: Look) => {
     const asSaved = sameLook(next, saved ? readLook(saved.settings) : {});
     go({ look: asSaved ? undefined : next });
@@ -286,7 +286,9 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
       </section>
       {opened && (
         <TaskPanel
-          key={opened.id}
+          // A link to another comment opens it, even on the task that is open already
+          key={`${opened.id} ${search.comment}`}
+          comment={search.comment}
           org={org}
           view={view.data}
           task={opened}
@@ -350,6 +352,9 @@ export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
         </Link>
         <Link to="/o/$org/p/$project/overview" params={params}>
           Overview
+        </Link>
+        <Link to="/o/$org/p/$project/activity" params={params}>
+          Activity
         </Link>
         {view.actions.some((a) => a === "can_view_budget" || a === "can_log_time") && (
           <Link to="/o/$org/p/$project/budget" params={params}>

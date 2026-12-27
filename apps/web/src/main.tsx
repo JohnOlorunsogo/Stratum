@@ -31,6 +31,7 @@ import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
 import { isMonday, mondayOf } from "./weeks.ts";
 
 // Screens that are opened now and then come when they are, so the first one opens sooner
+const Activity = lazy(() => import("./activity.tsx").then((m) => ({ default: m.Activity })));
 const Approvals = lazy(() => import("./approvals.tsx").then((m) => ({ default: m.Approvals })));
 const AuditLog = lazy(() => import("./audit.tsx").then((m) => ({ default: m.AuditLog })));
 const Billing = lazy(() => import("./billing.tsx").then((m) => ({ default: m.Billing })));
@@ -159,6 +160,8 @@ const orgHome = createRoute({
 
 interface ProjectSearch {
   task?: string;
+  /** One of the comments on that task. */
+  comment?: string;
   show?: Show;
   /** A saved view. */
   view?: string;
@@ -170,6 +173,7 @@ const projectRoute = createRoute({
   path: "/p/$project",
   validateSearch: (s: Record<string, unknown>): ProjectSearch => ({
     ...text(s, "task"),
+    ...text(s, "comment"),
     ...text(s, "view"),
     ...(s.look === undefined ? {} : { look: readLook(s.look) }),
     ...(isShow(s.show) ? { show: s.show } : {}),
@@ -206,6 +210,16 @@ const projectSetup = createRoute({
   component: function Route() {
     const { org, project } = projectSetup.useParams();
     return <ProjectSetup key={project} org={org} project={project} />;
+  },
+});
+const projectActivity = createRoute({
+  getParentRoute: () => org,
+  path: "/p/$project/activity",
+  validateSearch: (s: Record<string, unknown>): { comment?: string } => text(s, "comment"),
+  component: function Route() {
+    const { org, project } = projectActivity.useParams();
+    const { comment } = projectActivity.useSearch();
+    return <Activity key={project} org={org} project={project} comment={comment} />;
   },
 });
 const projectBudget = createRoute({
@@ -404,6 +418,7 @@ const router = createRouter({
       projectRoute,
       overview,
       projectMembers,
+      projectActivity,
       projectBudget,
       projectTrash,
       projectSetup,

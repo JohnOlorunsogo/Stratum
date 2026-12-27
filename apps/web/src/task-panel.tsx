@@ -38,6 +38,7 @@ import { TaskHistory } from "./task-history.tsx";
 import { type Save, Typed, withFormer } from "./task-inputs.tsx";
 import { inWords, type Names, nameOfField, PRIORITY } from "./task-words.tsx";
 
+const Talk = lazy(() => import("./talk.tsx").then((m) => ({ default: m.Talk })));
 const TaskTime = lazy(() => import("./task-time.tsx").then((m) => ({ default: m.TaskTime })));
 const Editor = lazy(() => import("@stratum/ui/editor").then((m) => ({ default: m.Editor })));
 
@@ -58,6 +59,8 @@ interface Props {
   /** How deep each task is. */
   levels: Map<string, number>;
   me: string;
+  /** The comment that a link led to. */
+  comment?: string | undefined;
   /** Who can be given the task. */
   people: Person[];
   nameOf: (id: string | null | undefined) => string;
@@ -66,7 +69,7 @@ interface Props {
 }
 
 export function TaskPanel(props: Props) {
-  const { org, view, task, tasks, levels, me, people, nameOf, onOpen, onClose } = props;
+  const { org, view, task, tasks, levels, me, people, comment, nameOf, onOpen, onClose } = props;
   const [title, setTitle] = useState(task.title);
   // The task as it was when typing began. Saving against a newer one would hide a conflict.
   const base = useRef<Task | null>(null);
@@ -77,7 +80,10 @@ export function TaskPanel(props: Props) {
   const [problem, setProblem] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => heading.current?.focus(), []);
+  // A comment that someone came for takes the focus itself
+  useEffect(() => {
+    if (!comment) heading.current?.focus();
+  }, [comment]);
   // For a frame after a menu closes, focus is on the page body, outside the panel
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -210,6 +216,7 @@ export function TaskPanel(props: Props) {
       />
       <Leaves
         label="Task"
+        start={comment && "comments"}
         leaves={[
           {
             id: "details",
@@ -345,6 +352,15 @@ export function TaskPanel(props: Props) {
                 },
               ]
             : []),
+          {
+            id: "comments",
+            text: "Comments",
+            content: (
+              <Suspense fallback={<p role="status">Loading the comments</p>}>
+                <Talk {...{ org, view, me }} place={{ task_id: task.id }} at={comment} />
+              </Suspense>
+            ),
+          },
           {
             id: "history",
             text: "History",

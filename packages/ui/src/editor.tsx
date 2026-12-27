@@ -1,18 +1,50 @@
 /** Writes rich text. Loaded on demand, because the editor is large and most visits only read. */
-import { EditorContent, type JSONContent, useEditor, useEditorState } from "@tiptap/react";
+import {
+  EditorContent,
+  type JSONContent,
+  mergeAttributes,
+  Node,
+  useEditor,
+  useEditorState,
+} from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { type ReactNode, useState } from "react";
-import { ToggleButton, Toolbar } from "react-aria-components";
+import { type ReactNode, useRef, useState } from "react";
+import {
+  Button as AriaButton,
+  Dialog as AriaDialog,
+  Autocomplete,
+  ListBox,
+  ListBoxItem,
+  Popover,
+  SearchField,
+  ToggleButton,
+  Toolbar,
+  useFilter,
+} from "react-aria-components";
+import { flushSync } from "react-dom";
 import { Button } from "./button.tsx";
 import { Dialog } from "./dialog.tsx";
-import { Field } from "./fields.tsx";
-import { type RichTextDoc, safeLink } from "./rich-text.tsx";
+import { Field, Input } from "./fields.tsx";
+import { type Named, type RichTextDoc, safeLink } from "./rich-text.tsx";
 
 const KEPT: Record<string, string[]> = {
   heading: ["level"],
   orderedList: ["start"],
   link: ["href"],
+  mention: ["kind", "id"],
 };
+
+/** One piece, so nobody edits half a name. It is not read from pasted pages: an id from elsewhere
+ * means nothing here. */
+const Mention = Node.create({
+  name: "mention",
+  group: "inline",
+  inline: true,
+  atom: true,
+  addAttributes: () => ({ kind: {}, id: {}, name: { default: "someone" } }),
+  renderHTML: ({ node }) => ["span", mergeAttributes({ class: "mention" }), `@${node.attrs.name}`],
+  renderText: ({ node }) => `@${node.attrs.name}`,
+});
 
 /** Only what the server keeps: pasted text may bring links to elsewhere and names of languages. */
 export function tidy(part: JSONContent): JSONContent {
@@ -36,9 +68,14 @@ interface EditorProps {
   label: string;
   start: RichTextDoc | null;
   onChange: (doc: RichTextDoc) => void;
+  /** Who can be named with an @. Without it nobody can. */
+  people?: Named[];
 }
 
-export function Editor({ label, start, onChange }: EditorProps) {
+export function Editor({ label, start, onChange, people }: EditorProps) {
+  const at = useRef<HTMLButtonElement>(null);
+  // "typed" leaves the @ in the text when nobody is chosen
+  const [naming, setNaming] = useState<"typed" | "pressed" | null>(null);
   const [linking, setLinking] = useState<string | null>(null);
   const editor = useEditor({
     extensions: [
@@ -47,11 +84,19 @@ export function Editor({ label, start, onChange }: EditorProps) {
         underline: false,
         link: { openOnClick: false, defaultProtocol: "https" },
       }),
+      ...(people ? [Mention] : []),
     ],
     content: start,
     autofocus: "end",
     editorProps: {
       attributes: { class: "rich", role: "textbox", "aria-multiline": "true", "aria-label": label },
+      handleTextInput: (view, from, _to, text) => {
+        // Inside a word it is part of an address
+        const before = view.state.doc.textBetween(Math.max(0, from - 1), from, " ", " ");
+        if (!people || text !== "@" || /\S/.test(before)) return false;
+        setNaming("typed");
+        return true;
+      },
     },
     onUpdate: ({ editor }) => onChange(tidy(editor.getJSON()) as RichTextDoc),
   });
@@ -91,6 +136,20 @@ export function Editor({ label, start, onChange }: EditorProps) {
     } else at.setLink({ href }).run();
     setLinking(null);
   };
+  const name = (who: Named | undefined) => {
+    const put = who
+      ? [
+          { type: "mention", attrs: { ...who } },
+          { type: "text", text: " " },
+        ]
+      : naming === "typed"
+        ? "@"
+        : null;
+    // At once, and not a frame later: whoever types on would lose their first letters
+    flushSync(() => setNaming(null));
+    editor.view.focus();
+    if (put) editor.commands.insertContent(put);
+  };
   return (
     <div className="editor">
       <Toolbar aria-label={`${label} formatting`} className="editor-tools">
@@ -105,7 +164,28 @@ export function Editor({ label, start, onChange }: EditorProps) {
             {face}
           </ToggleButton>
         ))}
+        {people && (
+          <AriaButton
+            ref={at}
+            aria-label="Name someone"
+            className="editor-tool"
+            onPress={() => setNaming("pressed")}
+          >
+            @
+          </AriaButton>
+        )}
       </Toolbar>
+      {people && (
+        <Popover
+          className="menu menu-long"
+          triggerRef={at}
+          isOpen={naming !== null}
+          onOpenChange={(open) => !open && name(undefined)}
+          offset={4}
+        >
+          <Naming people={people} onName={name} />
+        </Popover>
+      )}
       <EditorContent editor={editor} />
       <Dialog title="Link" isOpen={linking !== null} onClose={() => setLinking(null)}>
         <form
@@ -131,6 +211,32 @@ export function Editor({ label, start, onChange }: EditorProps) {
         </form>
       </Dialog>
     </div>
+  );
+}
+
+function Naming({ people, onName }: { people: Named[]; onName: (who?: Named) => void }) {
+  const { contains } = useFilter({ sensitivity: "base" });
+  return (
+    <AriaDialog aria-label="Name someone" className="naming">
+      <Autocomplete filter={contains}>
+        <SearchField aria-label="Person or team" className="menu-find" autoFocus>
+          <Input placeholder="Type a name" />
+        </SearchField>
+        <ListBox
+          aria-label="People and teams"
+          items={people}
+          onAction={(id) => onName(people.find((p) => p.id === id))}
+          renderEmptyState={() => <p className="menu-empty">No match</p>}
+        >
+          {(p) => (
+            <ListBoxItem id={p.id} textValue={p.name} className="option">
+              {p.name}
+              {p.kind === "team" && <span className="quiet"> (team)</span>}
+            </ListBoxItem>
+          )}
+        </ListBox>
+      </Autocomplete>
+    </AriaDialog>
   );
 }
 

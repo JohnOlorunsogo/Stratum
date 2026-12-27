@@ -12,4 +12,11 @@ export {
   Revision,
   StatusMark,
 } from "./marks.tsx";
-export { RichText, type RichTextDoc, safeLink } from "./rich-text.tsx";
+export {
+  type Named,
+  RichText,
+  type RichTextDoc,
+  safeLink,
+  saysAnything,
+  withNames,
+} from "./rich-text.tsx";

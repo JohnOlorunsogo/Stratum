@@ -1,0 +1,116 @@
+/** What people say about a project as a whole, and what happened in it. */
+import type { HappeningView, ProjectView } from "@stratum/api-client";
+import { Button, Pick } from "@stratum/ui";
+import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { sayDone, TOPICS, type TopicChoice } from "./activity-words.ts";
+import { meQuery, projectPeopleQuery, projectQuery, useLiveProject } from "./data.ts";
+import { Section, when } from "./parts.tsx";
+import { Loading, ProjectHead } from "./project.tsx";
+import { Talk } from "./talk.tsx";
+import { activityQuery } from "./talk-data.ts";
+
+export function Activity(p: { org: string; project: string; comment?: string | undefined }) {
+  const { org, project, comment } = p;
+  const { data: me } = useSuspenseQuery(meQuery);
+  useLiveProject(org, project, me.user.id);
+  const view = useQuery(projectQuery(org, project));
+  if (view.error) throw view.error;
+  if (!view.data) return <Loading />;
+  return (
+    <section className="sheet" aria-labelledby="project-name">
+      <ProjectHead org={org} view={view.data} />
+      <Section title="Discussion" about="About the project as a whole. A task has its own.">
+        <Talk
+          org={org}
+          view={view.data}
+          place={{ project_id: project }}
+          me={me.user.id}
+          at={comment}
+        />
+      </Section>
+      <Section title="What happened">
+        <Happened org={org} view={view.data} me={me.user.id} />
+      </Section>
+    </section>
+  );
+}
+
+function Happened({ org, view, me }: { org: string; view: ProjectView; me: string }) {
+  const [who, setWho] = useState("all");
+  const [topic, setTopic] = useState<TopicChoice>("all");
+  const { data: on } = useQuery(projectPeopleQuery(org, view.id));
+  const list = useInfiniteQuery(
+    activityQuery(org, view.id, {
+      ...(who === "all" ? {} : { user_id: who }),
+      ...(topic === "all" ? {} : { topic }),
+    }),
+  );
+  const found = list.data?.pages.flatMap((p) => p.items) ?? [];
+  return (
+    <div className="stack">
+      <div className="pair">
+        <Pick
+          label="By"
+          value={who}
+          choices={[
+            { id: "all", text: "Everyone" },
+            ...(on?.people ?? []).map((p) => ({ id: p.user_id, text: p.name })),
+          ]}
+          onChange={setWho}
+        />
+        <Pick label="About" value={topic} choices={[...TOPICS]} onChange={setTopic} />
+      </div>
+      {list.isError && !list.data && <p role="alert">The activity could not be loaded.</p>}
+      {list.isPending && <p role="status">Loading what happened</p>}
+      {list.data && found.length === 0 && <p className="quiet">Nothing like this yet.</p>}
+      <Happenings org={org} items={found} me={me} codeOf={() => view.code} />
+      {list.hasNextPage && (
+        <Button isDisabled={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()}>
+          Show older
+        </Button>
+      )}
+    </div>
+  );
+}
+
+interface HappeningsProps {
+  org: string;
+  items: HappeningView[];
+  me: string;
+  codeOf: (project: string) => string;
+}
+
+export function Happenings({ org, items, me, codeOf }: HappeningsProps) {
+  return (
+    <ol className="history" aria-label="Activity">
+      {items.map((h) => (
+        <li key={h.id}>
+          <p>
+            <strong>
+              {h.actor_id === null ? "Stratum" : h.actor_id === me ? "You" : h.actor || "Someone"}
+            </strong>{" "}
+            {sayDone(h)}{" "}
+            {h.about === "task" &&
+              (h.title === null ? (
+                "a task that is gone"
+              ) : (
+                <Link
+                  to="/o/$org/p/$project"
+                  params={{ org, project: h.project_id }}
+                  search={{ task: h.about_id }}
+                >
+                  <span className="code">
+                    {codeOf(h.project_id)}-{h.number}
+                  </span>{" "}
+                  {h.title}
+                </Link>
+              ))}
+          </p>
+          <p className="quiet">{when(h.at)}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}

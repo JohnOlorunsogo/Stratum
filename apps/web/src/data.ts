@@ -509,11 +509,24 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
       }
       await client.invalidateQueries({ queryKey: list.queryKey });
     };
+    let news: ReturnType<typeof setTimeout> | undefined;
+    /** The list of what happened is written a moment after the change itself. */
+    const happened = () => {
+      clearTimeout(news);
+      news = setTimeout(
+        () => void client.invalidateQueries({ queryKey: ["activity", org, project] }),
+        1_000,
+      );
+    };
+    // For a change made just before this page opened
+    happened();
     const reload = (upTo?: number) => {
       void catchUp(upTo);
+      happened();
       rematch(org, project);
       void client.invalidateQueries({ queryKey: ["project", org, project] });
       void client.invalidateQueries({ queryKey: ["task", org] });
+      void client.invalidateQueries({ queryKey: ["comments", org] });
       // Of the money, only what is about a project. The timer and approvals look for themselves
       void client.invalidateQueries({
         predicate: ({ queryKey: [what, where, , about] }) =>
@@ -537,6 +550,9 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     let asking = 0;
     let crowd: ReturnType<typeof setTimeout> | undefined;
     const onChange = async (change: Change) => {
+      happened();
+      if (change.type.startsWith("collab."))
+        return void client.invalidateQueries({ queryKey: ["comments", org] });
       if (change.type === "work.plan.changed") return void replan(org, project);
       if (change.type.startsWith("time."))
         return void client.invalidateQueries({ queryKey: ["time", org] });
@@ -579,6 +595,7 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     return () => {
       stop();
       clearTimeout(crowd);
+      clearTimeout(news);
       for (const t of timers) clearTimeout(t);
     };
   }, [client, org, project, me]);

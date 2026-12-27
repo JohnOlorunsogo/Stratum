@@ -1010,6 +1010,78 @@ main:focus {
 .history {
   gap: 14px;
 }
+
+/* --- comments: notes in the margin, each thread ruled off from the next --- */
+.talk,
+.threads,
+.replies {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.threads > li {
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.thread {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.thread > * {
+  width: 100%;
+}
+.thread > .button {
+  width: auto;
+  margin-left: -14px;
+}
+.talk > .button {
+  justify-self: start;
+}
+.replies {
+  gap: 12px;
+  padding-left: 14px;
+  border-left: 2px solid var(--rule);
+}
+.comment {
+  display: grid;
+  gap: 4px;
+  border-radius: var(--radius-control);
+  outline: none;
+}
+.comment[data-target] {
+  outline: 2px solid var(--blueprint);
+  outline-offset: 6px;
+}
+.comment-by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+.comment-tools {
+  display: flex;
+  gap: 4px;
+  margin-left: -14px;
+}
+/* Who reads it is said in words. The bar beside it is dashed for the team, solid for a client */
+.readers,
+.who-reads {
+  padding-left: 8px;
+  border-left: 3px dashed var(--rule-strong);
+  color: var(--graphite-2);
+  font-size: var(--size-note);
+}
+:is(.readers, .who-reads)[data-audience="client"] {
+  border-left: 3px solid var(--blueprint);
+  color: var(--graphite);
+  font-weight: 600;
+}
+.writing .editor .rich {
+  min-height: 84px;
+}
 .history > li {
   display: grid;
   gap: 2px;

@@ -464,6 +464,16 @@ textarea.input {
   border: 0;
   border-top: 1px solid var(--rule-strong);
 }
+.mention {
+  padding: 0 3px;
+  border-radius: var(--radius-control);
+  background: var(--blueprint-wash);
+  color: var(--blueprint);
+  font-weight: 550;
+}
+.naming {
+  outline: none;
+}
 .editor {
   border: 1px solid var(--rule-control);
   border-radius: var(--radius-control);

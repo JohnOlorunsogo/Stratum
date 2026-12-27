@@ -10,6 +10,27 @@ interface Part {
 }
 export type RichTextDoc = Record<string, unknown>;
 
+/** Someone or a team named in a text. The text keeps the id only, so the name is always today's. */
+export interface Named {
+  kind: "user" | "team";
+  id: string;
+  name: string;
+}
+
+const nameIn = (named: Named[], attrs: Part["attrs"]) =>
+  named.find((n) => n.id === attrs?.id && n.kind === attrs?.kind)?.name ?? "someone";
+
+/** With the names put back, for the editor. */
+export function withNames(part: Part, named: Named[]): Part {
+  if (part.type === "mention")
+    return { ...part, attrs: { ...part.attrs, name: nameIn(named, part.attrs) } };
+  return part.content ? { ...part, content: part.content.map((p) => withNames(p, named)) } : part;
+}
+
+/** Whether there is anything in it to read. */
+export const saysAnything = (part: Part): boolean =>
+  part.type === "mention" || Boolean(part.text?.trim()) || (part.content ?? []).some(saysAnything);
+
 /** The server checks this too. Here it guards against anything saved before a rule existed. */
 export const safeLink = (href: unknown): href is string => {
   if (typeof href !== "string") return false;
@@ -43,12 +64,14 @@ function words(part: Part): ReactNode {
   return out;
 }
 
-function draw(part: Part): ReactNode {
+function draw(part: Part, named: Named[]): ReactNode {
   // Parts have no identity of their own, and shown text is replaced as a whole
-  const inside = part.content?.map((p, i) => <Fragment key={String(i)}>{draw(p)}</Fragment>);
+  const inside = part.content?.map((p, i) => <Fragment key={String(i)}>{draw(p, named)}</Fragment>);
   switch (part.type) {
     case "text":
       return words(part);
+    case "mention":
+      return <span className="mention">@{nameIn(named, part.attrs)}</span>;
     case "hardBreak":
       return <br />;
     case "horizontalRule":
@@ -75,12 +98,12 @@ function draw(part: Part): ReactNode {
   }
 }
 
-export function RichText({ doc }: { doc: RichTextDoc }) {
+export function RichText({ doc, named = [] }: { doc: RichTextDoc; named?: Named[] }) {
   const parts = (doc as Part).content ?? [];
   return (
     <div className="rich">
       {parts.map((p, i) => (
-        <Fragment key={String(i)}>{draw(p)}</Fragment>
+        <Fragment key={String(i)}>{draw(p, named)}</Fragment>
       ))}
     </div>
   );
