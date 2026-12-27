@@ -9,6 +9,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -66,11 +67,13 @@ async def main() -> None:
     async with owner_engine.begin() as conn:
         await conn.execute(text("TRUNCATE events.outbox, events.event_log, events.handled"))
     await owner_engine.dispose()
+    said = tempfile.TemporaryFile("w+")
     core = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "--factory", "core.app:create_app", "--port", "58100"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+        [sys.executable, "-m", "uvicorn", "--factory", "core.app:create_app", "--port", "58100",
+         "--no-access-log"],
+        stdout=said,
+        stderr=subprocess.STDOUT,
+    )  # fmt: skip
     run = await Runtime.start()
     relay_engine = engine(settings().relay_database_url)
     worker: subprocess.Popen[bytes] | None = None
@@ -276,6 +279,9 @@ async def main() -> None:
             if p and p.poll() is None:
                 p.terminate()
                 p.wait(5)
+        if failures or sys.exc_info()[0]:
+            said.seek(0)
+            print(*(line for line in said if '"level": "error"' in line), sep="")
         await relay_engine.dispose()
         await run.close()
     print(f"\n{'All fault checks passed' if not failures else f'{failures} checks failed'}")

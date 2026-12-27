@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from psycopg.errors import DeadlockDetected, LockNotAvailable
+from psycopg.errors import DeadlockDetected, LockNotAvailable, QueryCanceled
 from sqlalchemy.exc import DataError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException
@@ -91,6 +91,11 @@ def install(app: FastAPI) -> None:
                 503, "busy", "Someone is changing a lot here. Try again in a moment",
                 {"Retry-After": "2"},
             )  # fmt: skip
+        if isinstance(e.orig, QueryCanceled):
+            # The database stopped it after 5 seconds, and nothing was saved here either. Often many
+            # small changes that queued for one row. An error in the log, as it may be a slow query
+            log.error("a statement took too long", extra={"path": request.url.path}, exc_info=e)
+            return too_busy()
         return await _crash(request, e)
 
     @app.exception_handler(PoolTimeout)

@@ -6,12 +6,15 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from opentelemetry.sdk.trace import TracerProvider
 from prometheus_client import REGISTRY, generate_latest
+from psycopg.errors import DeadlockDetected, LockNotAvailable, QueryCanceled
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.app import _without_codes, create_app
-from core.kit import guard, measures
+from core.kit import errors, guard, measures
 from core.kit.config import settings
 from core.kit.logs import log, without_values
 from core.kit.pulse import Pulse
@@ -168,3 +171,20 @@ def test_logs_keep_values_of_the_database_out() -> None:
     )
     assert "ada@" not in without_values(error)
     assert "INSERT INTO x" in without_values(error)
+
+
+@pytest.mark.parametrize("why", [LockNotAvailable, DeadlockDetected, QueryCanceled])
+async def test_a_wait_that_was_cut_off_says_try_again(why: type[Exception]) -> None:
+    app = FastAPI()
+    errors.install(app)
+
+    @app.get("/")
+    async def _() -> None:
+        raise OperationalError("UPDATE", {}, why())
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app, raise_app_exceptions=False), base_url="http://t"
+    ) as http:
+        r = await http.get("/")
+    assert (r.status_code, r.json()["code"]) == (503, "busy")
+    assert r.headers["retry-after"] == "2"
