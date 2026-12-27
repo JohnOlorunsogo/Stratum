@@ -31,6 +31,7 @@ FROM = {
         f"PUT {P}/labels/{{label_id}}", f"DELETE {P}/labels/{{label_id}}",
         f"PUT {P}/views/{{view_id}}", f"DELETE {P}/views/{{view_id}}",
         f"PUT {T}/dependencies/{{before_id}}", f"DELETE {T}/dependencies/{{before_id}}",
+        f"PUT {T}/repeat", f"DELETE {T}/repeat",
         f"POST {P}/schedule:preview", f"POST {P}/schedule", f"POST {P}/baselines",
     ),
     "lead": (
@@ -66,6 +67,7 @@ ELSE: dict[str, tuple[int, int, int]] = {
     "POST /calendars": (404, 403, 201),
     "PUT /calendars/{calendar_id}": (404, 403, 200),
     "DELETE /calendars/{calendar_id}": (404, 403, 204),
+    "GET /starters": (404, 200, 200),
     "GET /templates": (404, 200, 200),
     "GET /templates/{template_id}": (404, 200, 200),
     "PUT /templates/{template_id}": (404, 403, 200),
@@ -106,7 +108,7 @@ async def call(world: World, org: Org, case: str, role: str) -> Any:
 
 def secrets(org: Org) -> set[str]:
     ids = {x["id"] for x in (org.project, org.task, org.label, org.extra, org.view, org.deleted,
-                             org.before)}  # fmt: skip
+                             org.before, org.series)}  # fmt: skip
     return ids | {"Website", '"First"', "Binned", "Gone", "Hidden", '"WEB"'}
 
 

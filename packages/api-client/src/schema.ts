@@ -1862,6 +1862,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Starters
+         * @description Plans that come with Stratum. A project is made from one with `starter`.
+         */
+        get: operations["listStarters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/tasks": {
         parameters: {
             query?: never;
@@ -1938,6 +1958,30 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/tasks/{task_id}/repeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Repeat Task
+         * @description Makes it come again. The next one is made the day before, from the newest in the series.
+         */
+        put: operations["repeatTask"];
+        post?: never;
+        /**
+         * Stop Repeating
+         * @description No more after those that are there.
+         */
+        delete: operations["stopRepeating"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2642,6 +2686,8 @@ export interface components {
             labels: components["schemas"]["Lost"][];
             /** Owners */
             owners: components["schemas"]["LostPerson"][];
+            /** Repeating */
+            repeating: number;
             /** Statuses */
             statuses: components["schemas"]["StatusMatch"][];
             /** Tasks */
@@ -3229,6 +3275,11 @@ export interface components {
              * @description Without it, tasks from a template or copy have no dates
              */
             start_on?: string | null;
+            /**
+             * Starter
+             * @description A plan that comes with Stratum, by its key
+             */
+            starter?: string | null;
             /** Template Version Id */
             template_version_id?: string | null;
             /**
@@ -3237,6 +3288,30 @@ export interface components {
              * @enum {string}
              */
             visibility?: "private" | "organization";
+        };
+        /**
+         * NewRule
+         * @description Every so many working days, weeks or months. Weeks and months are counted from the first
+         *     task of the series.
+         */
+        NewRule: {
+            /**
+             * Every
+             * @default 1
+             */
+            every?: number;
+            unit: components["schemas"]["Unit"];
+            /**
+             * Until
+             * @description None after this day
+             */
+            until?: string | null;
+            /**
+             * Weekdays
+             * @description For weeks: on which days. Monday is 0
+             * @default []
+             */
+            weekdays?: number[];
         };
         /** NewStatus */
         NewStatus: {
@@ -3792,6 +3867,8 @@ export interface components {
             dependencies: components["schemas"]["Dependency"][];
             /** Ends On */
             ends_on: string | null;
+            /** Repeats */
+            repeats: components["schemas"]["Repeat"][];
             /** Slack */
             slack: {
                 [key: string]: number;
@@ -3861,6 +3938,23 @@ export interface components {
             code: string;
             /** Token */
             token: string;
+        };
+        /** Repeat */
+        Repeat: {
+            /** Every */
+            every: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Next On */
+            next_on: string | null;
+            unit: components["schemas"]["Unit"];
+            /** Until */
+            until: string | null;
+            /** Weekdays */
+            weekdays: number[];
         };
         /**
          * Role
@@ -4086,6 +4180,16 @@ export interface components {
              */
             purpose?: "sign_in" | "link" | "confirm";
         };
+        /** Starter */
+        Starter: {
+            /** Description */
+            description: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            outline: components["schemas"]["Outline"];
+        };
         /** Status */
         Status: {
             /**
@@ -4165,6 +4269,8 @@ export interface components {
             project_id: string;
             /** Rank */
             rank: string;
+            /** Repeat Id */
+            repeat_id: string | null;
             /** Role */
             role: string | null;
             /** Start On */
@@ -4282,6 +4388,8 @@ export interface components {
             project_id: string;
             /** Rank */
             rank: string;
+            /** Repeat Id */
+            repeat_id: string | null;
             /** Role */
             role: string | null;
             /** Start On */
@@ -4485,6 +4593,8 @@ export interface components {
             /** Says */
             says: string;
         };
+        /** @enum {string} */
+        Unit: "day" | "week" | "month";
         /** Update */
         Update: {
             /**
@@ -4567,6 +4677,18 @@ export interface components {
              */
             shared?: boolean;
         };
+        /** Waited */
+        Waited: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Title */
+            title: string;
+        };
         /** Welcome */
         Welcome: {
             /** Recovery Codes */
@@ -4635,6 +4757,8 @@ export interface components {
             project_name: string;
             /** Rank */
             rank: string;
+            /** Repeat Id */
+            repeat_id: string | null;
             /** Role */
             role: string | null;
             /** Start On */
@@ -4649,6 +4773,8 @@ export interface components {
             title: string;
             /** Version */
             version: number;
+            /** Waits For */
+            waits_for: components["schemas"]["Waited"][];
         };
         /** WorkingCalendar */
         WorkingCalendar: {
@@ -4769,6 +4895,7 @@ export type NewOrganization = components['schemas']['NewOrganization'];
 export type NewOwner = components['schemas']['NewOwner'];
 export type NewPassword = components['schemas']['NewPassword'];
 export type NewProject = components['schemas']['NewProject'];
+export type NewRule = components['schemas']['NewRule'];
 export type NewStatus = components['schemas']['NewStatus'];
 export type NewTask = components['schemas']['NewTask'];
 export type NewTemplate = components['schemas']['NewTemplate'];
@@ -4808,6 +4935,7 @@ export type ProjectOutline = components['schemas']['ProjectOutline'];
 export type ProjectPlan = components['schemas']['ProjectPlan'];
 export type ProjectView = components['schemas']['ProjectView'];
 export type Prove = components['schemas']['Prove'];
+export type Repeat = components['schemas']['Repeat'];
 export type Role = components['schemas']['Role'];
 export type RoleChange = components['schemas']['RoleChange'];
 export type RoleName = components['schemas']['RoleName'];
@@ -4822,6 +4950,7 @@ export type Shift = components['schemas']['Shift'];
 export type SignIn = components['schemas']['SignIn'];
 export type Skipped = components['schemas']['Skipped'];
 export type StartProvider = components['schemas']['StartProvider'];
+export type Starter = components['schemas']['Starter'];
 export type Status = components['schemas']['Status'];
 export type StatusMatch = components['schemas']['StatusMatch'];
 export type StatusName = components['schemas']['StatusName'];
@@ -4842,12 +4971,14 @@ export type Text = components['schemas']['Text'];
 export type TimeOff = components['schemas']['TimeOff'];
 export type Trashed = components['schemas']['Trashed'];
 export type Trouble = components['schemas']['Trouble'];
+export type Unit = components['schemas']['Unit'];
 export type Update = components['schemas']['Update'];
 export type UsePasskey = components['schemas']['UsePasskey'];
 export type User = components['schemas']['User'];
 export type ValidationError = components['schemas']['ValidationError'];
 export type Value = components['schemas']['Value'];
 export type View = components['schemas']['View'];
+export type Waited = components['schemas']['Waited'];
 export type Welcome = components['schemas']['Welcome'];
 export type Word = components['schemas']['Word'];
 export type WorkItem = components['schemas']['WorkItem'];
@@ -8815,6 +8946,37 @@ export interface operations {
             };
         };
     };
+    listStarters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Starter"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listTasks: {
         parameters: {
             query: {
@@ -9078,6 +9240,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Page_Change_"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repeatTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repeat"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stopRepeating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

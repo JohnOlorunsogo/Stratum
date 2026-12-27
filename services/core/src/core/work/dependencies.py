@@ -10,10 +10,9 @@ from pydantic import BaseModel
 from core.kit import events
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
-from core.kit.events import EventData
-from core.work import history
+from core.work import history, tell
 from core.work.base import hold, org_of, read
-from core.work.happenings import PLAN_CHANGED
+from core.work.happenings import PLAN_CHANGED, TaskData
 from core.work.history import Changed
 from core.work.schedule import Kind, Link, circle
 
@@ -35,11 +34,12 @@ def link(d: Dependency) -> Link:
     return Link(d.before_id, d.after_id, d.kind, d.lag_days)
 
 
-async def told(tx: Tx, project_id: UUID, *changed: str) -> None:
-    """Something about the plan changed that is no part of any one task."""
+async def told(tx: Tx, project_id: UUID, changed: str, waiting: Collection[UUID] = ()) -> None:
+    """Something about the plan changed that is no part of any one task. `waiting` are the tasks
+    that now wait for something else."""
     await events.emit(
         tx, PLAN_CHANGED, subject=project_id, key=project_id,
-        data=EventData(version=1, changed=list(changed)),
+        data=TaskData(version=1, changed=[changed], people=await tell.whose(tx, waiting)),
     )  # fmt: skip
 
 
@@ -141,7 +141,7 @@ async def _noted(
         ):
             notes.append((project_id, task, Changed(field, said(old, other), said(new, other))))
     await history.note_all(tx, notes)
-    await told(tx, project_id, "dependencies")
+    await told(tx, project_id, "dependencies", {d.after_id for pair in changes for d in pair if d})
 
 
 async def refuse_circle(
@@ -232,4 +232,4 @@ async def give(tx: Tx, project_id: UUID, links: Collection[Dependency]) -> None:
         org=org_of(tx), p=project_id, by=tx.user_id,
         rows=json.dumps([d.model_dump(mode="json") for d in links]),
     )  # fmt: skip
-    await told(tx, project_id, "dependencies")
+    await told(tx, project_id, "dependencies", {d.after_id for d in links})

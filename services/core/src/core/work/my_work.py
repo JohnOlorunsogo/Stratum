@@ -4,6 +4,8 @@ from collections.abc import Collection
 from datetime import date
 from uuid import UUID
 
+from pydantic import BaseModel
+
 from core.kit.db import Tx
 from core.work import tasks
 from core.work.base import org_of, read
@@ -13,10 +15,18 @@ from core.work.tasks import Task
 type Place = tuple[str, int, UUID]
 
 
+class Waited(BaseModel):
+    id: UUID
+    number: int
+    title: str
+
+
 class WorkItem(Task):
     project_code: str
     project_name: str
     status: Status
+    # Open tasks that have to start or finish before this one can start
+    waits_for: list[Waited]
 
 
 def place(item: WorkItem) -> Place:
@@ -53,6 +63,20 @@ _NEEDS_OWNER = (
 )
 
 
+# Only what holds back its start, and only while it has not started. A start waits for a start until
+# the other is under way
+_WAITS_FOR = (
+    "SELECT coalesce(jsonb_agg(jsonb_build_object("
+    "   'id', b.id, 'number', b.number, 'title', b.title) ORDER BY b.number), '[]')"
+    " FROM work.dependency d"
+    " JOIN work.task b ON b.org_id = d.org_id AND b.id = d.before_id AND b.deleted_at IS NULL"
+    " JOIN work.workflow_status bw ON bw.org_id = b.org_id AND bw.id = b.status_id"
+    " WHERE d.org_id = t.org_id AND d.after_id = t.id AND w.category IN ('backlog', 'ready')"
+    "   AND ((d.kind = 'FS' AND bw.category NOT IN ('done', 'cancelled'))"
+    "     OR (d.kind = 'SS' AND bw.category IN ('backlog', 'ready')))"
+)
+
+
 async def candidates(
     tx: Tx, *, needs_owner: bool, teams: Collection[UUID], open_too: bool,
     after: Place | None, limit: int,
@@ -75,7 +99,8 @@ async def candidates(
         "        > (CAST(:due AS date), CAST(:priority AS smallint), CAST(:id AS uuid)))"
         "   ORDER BY coalesce(t.due_on, 'infinity'), t.priority, t.id LIMIT :limit)"
         f" SELECT {tasks.COLUMNS}, p.code AS project_code, p.name AS project_name,"
-        " jsonb_build_object('id', w.id, 'name', w.name, 'category', w.category) AS status"
+        " jsonb_build_object('id', w.id, 'name', w.name, 'category', w.category) AS status,"
+        f" ({_WAITS_FOR}) AS waits_for"
         f"{tasks.FROM} JOIN next ON next.id = t.id"
         " JOIN work.project p ON p.org_id = t.org_id AND p.id = t.project_id"
         " JOIN work.workflow_status w ON w.org_id = t.org_id AND w.id = t.status_id"

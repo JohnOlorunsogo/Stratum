@@ -2,11 +2,13 @@
 
 from datetime import date, timedelta
 from typing import Any
+from uuid import uuid7
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from core.work import schedule, starters
 from core.work.schedule import Calendar, Ruler
 from tests.test_planning import Desk, day
 from tests.world import World
@@ -287,3 +289,48 @@ async def test_what_was_under_a_cancelled_task_goes_up(desk: Desk) -> None:
     tasks = await tasks_of(desk, made["id"])
     assert set(tasks) == {"Top", "Low"}
     assert tasks["Low"]["parent_id"] == tasks["Top"]["id"]
+
+
+# --- plans that come with Stratum -------------------------------------------
+
+
+async def test_a_new_organization_has_plans_to_begin_with(desk: Desk) -> None:
+    offered = await desk.call("GET", "starters")
+    assert len(offered) >= 3
+    for i, s in enumerate(offered):
+        made = await make(desk, f"ST{i}", starter=s["key"], start_on=day(0))
+        found = await tasks_of(desk, made["id"])
+        assert len(found) == s["outline"]["tasks"]
+        assert min(t["start_on"] for t in found.values() if t["start_on"]) == day(0)
+        assert max(t["due_on"] for t in found.values()) == made["due_on"]
+        assert all(t["role"] or t["children"] for t in found.values())
+        # As planned: nothing lies earlier than what it waits for allows
+        plan = await desk.call("GET", f"projects/{made['id']}/plan")
+        assert plan["too_early"] == []
+        assert 0 in plan["slack"].values()
+        # And it can become a template of their own
+        desk.project = made["id"]
+        await save(desk, name=s["name"])
+
+
+@pytest.mark.parametrize("key", list(starters._PLANS))
+def test_starters_need_no_rearranging(key: str) -> None:
+    draft = starters.draft(key)
+    ids = [uuid7() for _ in draft.tasks]
+    ruler = Ruler(Calendar(), date(2026, 3, 9))
+    items = [
+        schedule.Item(
+            ids[i], None if t.start is None else ruler.day(t.start),
+            None if t.due is None else ruler.day(t.due), t.days, t.milestone, "open", None,
+            None if t.parent is None else ids[t.parent],
+        )
+        for i, t in enumerate(draft.tasks)
+    ]  # fmt: skip
+    links = [schedule.Link(ids[d.before], ids[d.after], d.kind, d.lag) for d in draft.links]
+    assert schedule.plan(items, links, Calendar(), {}).changed == {}
+
+
+async def test_only_plans_there_are(desk: Desk) -> None:
+    assert (await make(desk, "NO", 422, starter="castle"))["code"] == "unknown_template"
+    both = {"starter": "website", "copy_of": desk.project}
+    assert (await make(desk, "NO", 422, **both))["code"] == "invalid_request"

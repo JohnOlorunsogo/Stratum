@@ -244,6 +244,11 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
         headers=VERSION,
     ),
     "DELETE /calendars/{calendar_id}": lambda o: on(f"/calendars/{o.calendar['id']}"),
+    "PUT /tasks/{task_id}/repeat": lambda o: on(
+        f"/tasks/{o.series['id']}/repeat", json={"unit": "day"}
+    ),
+    "DELETE /tasks/{task_id}/repeat": lambda o: on(f"/tasks/{o.series['id']}/repeat"),
+    "GET /starters": None,
     "GET /templates": None,
     "POST /templates": lambda o: on("/templates", json={"name": "Taken over"} | as_template(o)),
     "GET /templates/{template_id}": lambda o: on(f"/templates/{o.template['id']}"),
@@ -367,7 +372,7 @@ async def test_own_organization_with_anothers_record(world: World, case: str) ->
 async def test_the_same_calls_work_for_the_owner(world: World, case: str) -> None:
     """Without this, a broken endpoint that always answers 404 would look safe."""
     fresh = await world.org("Gamma")
-    if any(w in case for w in ("restore", "undo", "dependencies")):
+    if any(w in case for w in ("restore", "undo", "dependencies", "repeat")):
         await world.throw_away(fresh)
     method, template = case.split(" ")
     build = CASES[case]

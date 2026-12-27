@@ -177,8 +177,8 @@ async def empty(engine: AsyncEngine) -> int:
                 project._asdict(),
             )
             for table in (
-                "project_update", "dependency", "baseline_item", "baseline", "task", "label",
-                "custom_field", "saved_view", "workflow_status", "project_member",
+                "project_update", "dependency", "baseline_item", "baseline", "task", "repeat",
+                "label", "custom_field", "saved_view", "workflow_status", "project_member",
             ):  # fmt: skip
                 await conn.execute(
                     text(f"DELETE FROM work.{table} WHERE org_id = :org AND project_id = :p"),  # noqa: S608

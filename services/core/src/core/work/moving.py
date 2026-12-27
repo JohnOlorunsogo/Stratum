@@ -53,6 +53,8 @@ class Fit(BaseModel):
     contributors: list[LostPerson]
     # Dependencies on tasks that do not come along
     dependencies: int
+    # Tasks that come again. In the other project they no longer do
+    repeating: int
 
 
 async def trees(tx: Tx, project_id: UUID, wanted: Collection[UUID]) -> list[TaskDetail]:
@@ -209,6 +211,7 @@ def fit(going: Sequence[TaskDetail], to: Translation, crossing: int) -> Fit:
         owners=_people(t.owner_id for t in going if t.owner_id and t.owner_id not in to.staff),
         contributors=_people(c for t in going for c in t.contributor_ids if c not in to.staff),
         dependencies=crossing,
+        repeating=sum(t.repeat_id is not None for t in going),
     )
 
 
@@ -267,7 +270,8 @@ async def relocate(
     done = {s.id for s in to.statuses if s.category == "done"}
     saved = await tx.all(
         "UPDATE work.task t SET project_id = :to, parent_id = n.parent_id, number = n.number,"
-        " rank = n.rank, status_id = n.status_id, owner_id = n.owner_id, custom = n.custom,"
+        " rank = n.rank, repeat_id = NULL,"
+        " status_id = n.status_id, owner_id = n.owner_id, custom = n.custom,"
         " completed_at = CASE WHEN n.done THEN coalesce(t.completed_at, now()) END,"
         " version = version + 1"
         " FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS n(id uuid, parent_id uuid, number int,"

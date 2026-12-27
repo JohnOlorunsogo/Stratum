@@ -11,13 +11,14 @@ from core.identity.public import InOrg, OrgContext, roles_of
 from core.kit.api import Body, conflict
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
-from core.work import baselines, bulk, calendars, dependencies, plan
+from core.work import baselines, bulk, calendars, dependencies, plan, repeats
 from core.work.base import MANY_AT_ONCE, Repeatable, Stale, Version, hold, work
 from core.work.bulk import Outcome
 from core.work.calendars import Holiday, HolidayCountry, TimeOff, WorkingCalendar
 from core.work.dependencies import Dependency
 from core.work.members_api import administrator
 from core.work.plan import Move, PlanPreview, ProjectPlan
+from core.work.repeats import Repeat, Rule, Unit
 from core.work.schedule import Kind
 from core.work.tasks_api import readable
 
@@ -65,6 +66,50 @@ async def remove_dependency(task_id: UUID, before_id: UUID, org: InOrg, run: Run
     await _planner(run, org, task.project_id)
     async with work(run, org) as tx:
         await dependencies.remove(tx, task.project_id, task_id, before_id)
+
+
+# --- repeating --------------------------------------------------------------
+
+
+class NewRule(Body):
+    """Every so many working days, weeks or months. Weeks and months are counted from the first
+    task of the series."""
+
+    unit: Unit
+    every: int = Field(default=1, ge=1, le=99)
+    weekdays: list[Annotated[int, Field(ge=0, le=6)]] = Field(
+        default=[], max_length=7, description="For weeks: on which days. Monday is 0"
+    )
+    until: date | None = Field(default=None, description="None after this day")
+
+    @model_validator(mode="after")
+    def _days_for_weeks(self) -> Self:
+        if (self.unit == "week") != bool(self.weekdays):
+            raise ValueError("weekdays go with weeks, and only with weeks")
+        return self
+
+    def rule(self) -> Rule:
+        return Rule(
+            unit=self.unit, every=self.every, weekdays=sorted(set(self.weekdays)), until=self.until
+        )  # fmt: skip
+
+
+@router.put("/tasks/{task_id}/repeat", operation_id="repeatTask")
+async def repeat_task(task_id: UUID, body: NewRule, org: InOrg, run: Run) -> Repeat:
+    """Makes it come again. The next one is made the day before, from the newest in the series."""
+    task = await readable(run, org, task_id)
+    await _planner(run, org, task.project_id)
+    async with work(run, org) as tx:
+        return await repeats.put(tx, task.project_id, task_id, body.rule())
+
+
+@router.delete("/tasks/{task_id}/repeat", status_code=204, operation_id="stopRepeating")
+async def stop_repeating(task_id: UUID, org: InOrg, run: Run) -> None:
+    """No more after those that are there."""
+    task = await readable(run, org, task_id)
+    await _planner(run, org, task.project_id)
+    async with work(run, org) as tx:
+        await repeats.stop(tx, task.project_id, task_id)
 
 
 # --- schedule ---------------------------------------------------------------

@@ -11,10 +11,11 @@ from pydantic import BaseModel
 
 from core.kit.db import Tx
 from core.kit.errors import Problem
-from core.work import baselines, calendars, dependencies, schedule, tasks
+from core.work import baselines, calendars, dependencies, repeats, schedule, tasks
 from core.work.base import hold, org_of
 from core.work.baselines import Baseline
 from core.work.dependencies import Dependency
+from core.work.repeats import Repeat
 
 
 class Dates(BaseModel):
@@ -67,6 +68,8 @@ class ProjectPlan(BaseModel):
     work_days: dict[UUID, int]
     working: WorkingDays
     baseline: Baseline | None
+    # What comes again. A task names its own by `repeat_id`
+    repeats: list[Repeat]
 
 
 class _Loaded(BaseModel):
@@ -135,6 +138,7 @@ async def of_project(tx: Tx, project_id: UUID) -> ProjectPlan:
             weekdays=sorted(now.calendar.weekdays), holidays=calendar.holidays if calendar else []
         ),
         baseline=await baselines.of_project(tx, project_id),
+        repeats=await repeats.of_project(tx, project_id),
     )  # fmt: skip
 
 

@@ -1440,6 +1440,10 @@
             "title": "Owners",
             "type": "array"
           },
+          "repeating": {
+            "title": "Repeating",
+            "type": "integer"
+          },
           "statuses": {
             "items": {
               "$ref": "#/components/schemas/StatusMatch"
@@ -1459,7 +1463,8 @@
           "labels",
           "owners",
           "contributors",
-          "dependencies"
+          "dependencies",
+          "repeating"
         ],
         "title": "Fit",
         "type": "object"
@@ -2830,6 +2835,19 @@
             "description": "Without it, tasks from a template or copy have no dates",
             "title": "Start On"
           },
+          "starter": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A plan that comes with Stratum, by its key",
+            "title": "Starter"
+          },
           "template_version_id": {
             "anyOf": [
               {
@@ -2857,6 +2875,52 @@
           "code"
         ],
         "title": "NewProject",
+        "type": "object"
+      },
+      "NewRule": {
+        "additionalProperties": false,
+        "description": "Every so many working days, weeks or months. Weeks and months are counted from the first\ntask of the series.",
+        "properties": {
+          "every": {
+            "default": 1,
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Every",
+            "type": "integer"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None after this day",
+            "title": "Until"
+          },
+          "weekdays": {
+            "default": [],
+            "description": "For weeks: on which days. Monday is 0",
+            "items": {
+              "maximum": 6.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "title": "Weekdays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "unit"
+        ],
+        "title": "NewRule",
         "type": "object"
       },
       "NewStatus": {
@@ -4538,6 +4602,13 @@
             ],
             "title": "Ends On"
           },
+          "repeats": {
+            "items": {
+              "$ref": "#/components/schemas/Repeat"
+            },
+            "title": "Repeats",
+            "type": "array"
+          },
           "slack": {
             "additionalProperties": {
               "type": "integer"
@@ -4576,7 +4647,8 @@
           "ends_on",
           "work_days",
           "working",
-          "baseline"
+          "baseline",
+          "repeats"
         ],
         "title": "ProjectPlan",
         "type": "object"
@@ -4783,6 +4855,63 @@
           "code"
         ],
         "title": "Prove",
+        "type": "object"
+      },
+      "Repeat": {
+        "properties": {
+          "every": {
+            "title": "Every",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "next_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next On"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "weekdays": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Weekdays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "unit",
+          "every",
+          "weekdays",
+          "until",
+          "id",
+          "next_on"
+        ],
+        "title": "Repeat",
         "type": "object"
       },
       "Role": {
@@ -5327,6 +5456,33 @@
         "title": "StartProvider",
         "type": "object"
       },
+      "Starter": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outline": {
+            "$ref": "#/components/schemas/Outline"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "outline"
+        ],
+        "title": "Starter",
+        "type": "object"
+      },
       "Status": {
         "properties": {
           "category": {
@@ -5551,6 +5707,18 @@
             "title": "Rank",
             "type": "string"
           },
+          "repeat_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeat Id"
+          },
           "role": {
             "anyOf": [
               {
@@ -5604,6 +5772,7 @@
           "milestone",
           "estimate_secs",
           "role",
+          "repeat_id",
           "custom",
           "rank",
           "children",
@@ -5912,6 +6081,18 @@
             "title": "Rank",
             "type": "string"
           },
+          "repeat_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeat Id"
+          },
           "role": {
             "anyOf": [
               {
@@ -5965,6 +6146,7 @@
           "milestone",
           "estimate_secs",
           "role",
+          "repeat_id",
           "custom",
           "rank",
           "children",
@@ -6391,6 +6573,14 @@
         "title": "Trouble",
         "type": "object"
       },
+      "Unit": {
+        "enum": [
+          "day",
+          "week",
+          "month"
+        ],
+        "type": "string"
+      },
       "Update": {
         "properties": {
           "at": {
@@ -6577,6 +6767,30 @@
         "title": "View",
         "type": "object"
       },
+      "Waited": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title"
+        ],
+        "title": "Waited",
+        "type": "object"
+      },
       "Welcome": {
         "properties": {
           "recovery_codes": {
@@ -6755,6 +6969,18 @@
             "title": "Rank",
             "type": "string"
           },
+          "repeat_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeat Id"
+          },
           "role": {
             "anyOf": [
               {
@@ -6793,6 +7019,13 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "waits_for": {
+            "items": {
+              "$ref": "#/components/schemas/Waited"
+            },
+            "title": "Waits For",
+            "type": "array"
           }
         },
         "required": [
@@ -6811,6 +7044,7 @@
           "milestone",
           "estimate_secs",
           "role",
+          "repeat_id",
           "custom",
           "rank",
           "children",
@@ -6820,7 +7054,8 @@
           "version",
           "project_code",
           "project_name",
-          "status"
+          "status",
+          "waits_for"
         ],
         "title": "WorkItem",
         "type": "object"
@@ -13946,6 +14181,54 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/starters": {
+      "get": {
+        "description": "Plans that come with Stratum. A project is made from one with `starter`.",
+        "operationId": "listStarters",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Starter"
+                  },
+                  "title": "Response Liststarters",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Starters",
+        "tags": [
+          "work"
+        ]
+      }
+    },
     "/v1/orgs/{org_id}/tasks": {
       "get": {
         "operationId": "listTasks",
@@ -14476,6 +14759,115 @@
           }
         },
         "summary": "List Task History",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/tasks/{task_id}/repeat": {
+      "delete": {
+        "description": "No more after those that are there.",
+        "operationId": "stopRepeating",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Repeating",
+        "tags": [
+          "work"
+        ]
+      },
+      "put": {
+        "description": "Makes it come again. The next one is made the day before, from the newest in the series.",
+        "operationId": "repeatTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Repeat"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Repeat Task",
         "tags": [
           "work"
         ]

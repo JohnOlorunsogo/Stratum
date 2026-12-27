@@ -22,6 +22,7 @@ from core.work import (
     members,
     outline,
     projects,
+    starters,
     templates,
     updates,
     workflow,
@@ -58,9 +59,12 @@ class NewProject(Body):
     code: str = Field(pattern=r"^[A-Z][A-Z0-9]{1,9}$", description="Prefix for task numbers")
     visibility: Visibility = "private"
     client_id: UUID | None = None
-    # At most one of these. Without either it is blank
+    # At most one of these three. Without any it is blank
     template_version_id: UUID | None = None
     copy_of: UUID | None = Field(default=None, description="A project of the organization")
+    starter: str | None = Field(
+        default=None, max_length=40, description="A plan that comes with Stratum, by its key"
+    )
     start_on: date | None = Field(
         default=None, description="Without it, tasks from a template or copy have no dates"
     )
@@ -71,9 +75,10 @@ class NewProject(Body):
 
     @model_validator(mode="after")
     def _one_source(self) -> Self:
-        if self.template_version_id and self.copy_of:
-            raise ValueError("choose a template or a project, not both")
-        if self.people and not (self.template_version_id or self.copy_of):
+        sources = [s for s in (self.template_version_id, self.copy_of, self.starter) if s]
+        if len(sources) > 1:
+            raise ValueError("choose one thing to start from")
+        if self.people and not sources:
             raise ValueError("a blank project has no roles")
         if len({p.key for p in self.people}) != len(self.people):
             raise ValueError("fill each role once")
@@ -123,8 +128,7 @@ async def may_create_projects(org: OrgContext, run: Runtime) -> None:
 @router.post("/projects", status_code=201, operation_id="createProject")
 async def create_project(body: NewProject, org: InOrg, run: Run, once: Repeatable) -> ProjectDetail:
     await may_create_projects(org, run)
-    source = body.template_version_id or body.copy_of
-    if source:
+    if body.template_version_id or body.copy_of or body.starter:
         await run.limits.hit(HEAVY, str(org.user_id))
     if body.copy_of:
         await run.authz.require_read(org.user_id, "can_view_internal", f"project:{body.copy_of}")
@@ -141,6 +145,8 @@ async def create_project(body: NewProject, org: InOrg, run: Run, once: Repeatabl
             draft = await outline.of_project(tx, body.copy_of)
         elif body.template_version_id:
             draft = await templates.draft(tx, body.template_version_id)
+        elif body.starter:
+            draft = starters.draft(body.starter)
         else:
             return await projects.create(
                 tx, run.authz, **basics, start=Start(start_on=body.start_on)

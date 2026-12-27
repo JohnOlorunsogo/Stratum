@@ -298,6 +298,56 @@ async def test_events_say_whose_work_changed(world: World, relay_engine: AsyncEn
     assert people == [{str(one.id)}, {str(one.id), str(two.id)}]
 
 
+async def test_what_has_to_wait_says_for_what(world: World, relay_engine: AsyncEngine) -> None:
+    org = await world.org("Waiting")
+    pat = await world.join(org, project_role="contributor")
+    me = str(pat.id)
+    first, start, both = [await new_task(org, title=t) for t in ("First", "Start", "Both")]
+    end = await new_task(org, title="Only its end", owner_id=me)
+    last = await new_task(org, title="Last", owner_id=me)
+    for before, after, kind in (
+        (first, last, "FS"), (start, last, "SS"), (both, last, "FS"), (first, end, "FF"),
+    ):  # fmt: skip
+        path = f"{org.path}/tasks/{after['id']}/dependencies/{before['id']}"
+        assert (await org.owner.http.put(path, json={"kind": kind})).status_code == 200
+
+    async def waits() -> dict[str, list[str]]:
+        return {t["title"]: [w["title"] for w in t["waits_for"]] for t in await mine(org, pat)}
+
+    async def put(what: dict[str, Any], category: str) -> None:
+        status = next(s["id"] for s in org.project["statuses"] if s["category"] == category)
+        was = await now(org, what)
+        r = await org.owner.http.patch(
+            f"{org.path}/tasks/{what['id']}", json={"status_id": status},
+            headers={"If-Match": f'"{was["version"]}"'},
+        )  # fmt: skip
+        assert r.status_code == 200, r.text
+
+    assert await waits() == {"Last": ["First", "Start", "Both"], "Only its end": []}
+    await put(first, "active")
+    await put(start, "active")
+    assert (await waits())["Last"] == ["First", "Both"]
+    await put(first, "done")
+    r = await org.owner.http.delete(f"{org.path}/tasks/{both['id']}")
+    assert r.status_code == 204
+    assert (await waits())["Last"] == []
+
+    # Whoever waits hears of each step, though the tasks belong to someone else
+    await audited(world, org)
+    async with relay_engine.connect() as conn:
+        rows = await conn.execute(
+            text(
+                "SELECT envelope->>'type' AS type, envelope->'data'->'people' AS people"
+                " FROM events.event_log WHERE org_id = :o AND envelope->>'type' IN"
+                " ('work.task.changed', 'work.task.trashed', 'work.plan.changed') ORDER BY position"
+            ),
+            {"o": org.id},
+        )
+        told = [(r.type, me in r.people) for r in rows]
+    assert len(told) >= 8
+    assert all(heard for _, heard in told), told
+
+
 async def test_two_leave_at_once_with_shared_projects(
     world: World, db: Database, relay_engine: AsyncEngine
 ) -> None:

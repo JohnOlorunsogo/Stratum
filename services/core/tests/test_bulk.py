@@ -408,7 +408,9 @@ async def test_two_at_once_do_not_wait_for_each_other(world: World) -> None:
         10,
     )
     assert done[-1].status_code == 204
-    assert {r.status_code for r in done[3:-1]} <= {200, 412}
+    for i, r in zip(range(0, 30, 3), done[3:-1], strict=True):
+        # One that moves in between has left the project where the right to change it was checked
+        assert r.status_code in ({200, 412, 404} if 10 <= i < 20 else {200, 412}), r.text
     here, there = await listed(org), await listed(org, target)
     assert len(here) + len(there) == 31
 

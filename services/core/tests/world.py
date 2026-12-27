@@ -60,6 +60,8 @@ class Org:
     bulk: dict[str, Any] = field(init=False)
     # The first task waits for this one
     before: dict[str, Any] = field(init=False)
+    # A task that repeats
+    series: dict[str, Any] = field(init=False)
     # On the project as a viewer. `member` is only in the organization
     viewer: Person = field(init=False)
 
@@ -211,7 +213,8 @@ class World:
         return org
 
     async def throw_away(self, org: Org) -> None:
-        """Gives it a task in the trash, a deleted project, a bulk change and a dependency."""
+        """Gives it a task in the trash, a deleted project, a bulk change, a dependency
+        and a task that repeats."""
         http = org.owner.http
         r = await http.post(
             f"{org.path}/tasks", json={"project_id": org.project["id"], "title": "Hidden cause"}
@@ -221,6 +224,15 @@ class World:
         r = await http.put(
             f"{org.path}/tasks/{org.task['id']}/dependencies/{org.before['id']}", json={}
         )
+        assert r.status_code == 200, r.text
+        r = await http.post(
+            f"{org.path}/tasks",
+            json={
+                "project_id": org.project["id"], "title": "Hidden series", "due_on": "2099-01-05"
+            },
+        )  # fmt: skip
+        org.series = r.json()
+        r = await http.put(f"{org.path}/tasks/{org.series['id']}/repeat", json={"unit": "day"})
         assert r.status_code == 200, r.text
         r = await http.post(
             f"{org.path}/tasks", json={"project_id": org.project["id"], "title": "Binned"}

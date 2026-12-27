@@ -9,7 +9,8 @@ from core.kit.events import EventData
 
 
 class TaskData(EventData):
-    # The owner and helpers, before and after: whose own list of work this may change
+    # The owner and helpers, before and after, and those of tasks that wait for this one: whose own
+    # list of work this may change
     people: list[UUID] = Field(default=[])
 
 
@@ -23,5 +24,5 @@ TASK_MOVED = events.define("work.task.moved", "work.events", TaskData)
 TASK_TRASHED = events.define("work.task.trashed", "work.events", TaskData)
 TASK_RESTORED = events.define("work.task.restored", "work.events", TaskData)
 # Dependencies or the baseline: what belongs to the plan and to no one task
-PLAN_CHANGED = events.define("work.plan.changed", "work.events", EventData)
+PLAN_CHANGED = events.define("work.plan.changed", "work.events", TaskData)
 CLIENT_CHANGED = events.define("work.client.changed", "work.events", EventData)

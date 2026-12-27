@@ -10,9 +10,10 @@ from core.identity.public import InOrg, OrgContext
 from core.kit.api import Body, conflict
 from core.kit.errors import Problem
 from core.kit.runtime import Run, Runtime
-from core.work import members, outline, templates
+from core.work import members, outline, starters, templates
 from core.work.base import MANY_AT_ONCE, Repeatable, Stale, Version, work
 from core.work.outline import Outline
+from core.work.starters import Starter
 from core.work.templates import MadeFrom, Template, TemplateDetail
 
 router = APIRouter()
@@ -72,6 +73,13 @@ async def list_templates(org: InOrg, run: Run) -> list[Template]:
     await _staff(run, org)
     async with work(run, org) as tx:
         return await templates.every(tx)
+
+
+@router.get("/starters", operation_id="listStarters")
+async def list_starters(org: InOrg, run: Run) -> list[Starter]:
+    """Plans that come with Stratum. A project is made from one with `starter`."""
+    await _staff(run, org)
+    return starters.every()
 
 
 @router.get("/templates/{template_id}", operation_id="getTemplate")
