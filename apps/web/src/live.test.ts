@@ -164,3 +164,28 @@ test("a session that ended does not come back at once", async () => {
   expect(FakeSocket.all).toHaveLength(1);
   expect(live.state).toBe("polling");
 });
+
+test("a connection that falls silent is given up, though nothing closed it", async () => {
+  const h = handlers();
+  const l = make();
+  l.listen("o", "p", h);
+  const first = latest();
+  first.open();
+  first.get({ op: "listening", project: "p", seq: 4 });
+  for (let i = 0; i < 6; i++) {
+    await vi.advanceTimersByTimeAsync(25_000);
+    first.get({ op: "beat" });
+  }
+  expect(l.state).toBe("live");
+  expect(h.onReload).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(l.state).toBe("polling");
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(FakeSocket.all).toHaveLength(2);
+  latest().open();
+  latest().get({ op: "listening", project: "p", seq: 9 });
+  expect(l.state).toBe("live");
+  // Whatever the old one still says is not heard
+  first.get(change(10));
+  expect(h.onChange).not.toHaveBeenCalled();
+});

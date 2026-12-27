@@ -25,7 +25,9 @@ export type ServerMessage =
   /** No access, or access has ended. */
   | { op: "refused"; project: string }
   /** Something may have been missed: load again. */
-  | { op: "reload" };
+  | { op: "reload" }
+  /** Nothing new. A browser cannot see pings, and must know when a connection died in silence. */
+  | { op: "beat" };
 
 /** Closing code: the session ended or needs a new token. Refresh it, then connect again. */
 export const SIGNED_OUT = 4401;

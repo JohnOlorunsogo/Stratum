@@ -155,6 +155,7 @@ export class Screen {
     this.#alive = false;
     this.#messages = 0;
     this.#socket.ping();
+    this.send({ op: "beat" });
     await this.check();
   }
 

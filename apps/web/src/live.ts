@@ -25,6 +25,8 @@ interface Project {
 
 const POLL_MS = 30_000;
 const MAX_WAIT_MS = 30_000;
+/** Realtime says something every 25 seconds. After two that did not come, nobody is there. */
+const SILENT_MS = 60_000;
 
 export class Live {
   readonly #open: () => WebSocket;
@@ -34,6 +36,7 @@ export class Live {
   #socket: WebSocket | null = null;
   #retry: ReturnType<typeof setTimeout> | null = null;
   #poll: ReturnType<typeof setInterval> | null = null;
+  #silence: ReturnType<typeof setTimeout> | null = null;
   #failures = 0;
   state: LiveState = "connecting";
 
@@ -78,7 +81,11 @@ export class Live {
     socket.onopen = () => {
       for (const [project, { org }] of this.#projects) this.#send({ op: "listen", org, project });
     };
-    socket.onmessage = (e) => this.#receive(JSON.parse(String(e.data)) as ServerMessage);
+    socket.onmessage = (e) => {
+      if (this.#socket !== socket) return;
+      this.#listenFor(socket);
+      this.#receive(JSON.parse(String(e.data)) as ServerMessage);
+    };
     socket.onclose = async (e) => {
       if (this.#socket !== socket) return;
       if (e.code === SIGNED_OUT && this.#failures === 0) {
@@ -88,21 +95,36 @@ export class Live {
         if (this.#socket !== socket) return;
         if (fresh) return this.#connect();
       }
-      this.#socket = null;
-      this.#failures += 1;
-      this.#set("polling");
-      this.#poll ??= setInterval(() => this.#reloadAll(), POLL_MS);
-      // A random wait, so a restart does not bring every screen back at the same moment
-      const longest = Math.min(MAX_WAIT_MS, 1_000 * 2 ** (this.#failures - 1));
-      this.#retry = setTimeout(() => this.#connect(), longest * (0.5 + Math.random() / 2));
+      this.#lost();
     };
+    this.#listenFor(socket);
+  }
+
+  /** A changed network or a frozen server closes nothing: the connection just falls silent. */
+  #listenFor(socket: WebSocket): void {
+    if (this.#silence) clearTimeout(this.#silence);
+    this.#silence = setTimeout(() => {
+      if (this.#socket !== socket) return;
+      this.#lost();
+      socket.close();
+    }, SILENT_MS);
+  }
+
+  #lost(): void {
+    if (this.#silence) clearTimeout(this.#silence);
+    this.#silence = null;
+    this.#socket = null;
+    this.#failures += 1;
+    this.#set("polling");
+    this.#poll ??= setInterval(() => this.#reloadAll(), POLL_MS);
+    // A random wait, so a restart does not bring every screen back at the same moment
+    const longest = Math.min(MAX_WAIT_MS, 1_000 * 2 ** (this.#failures - 1));
+    this.#retry = setTimeout(() => this.#connect(), longest * (0.5 + Math.random() / 2));
   }
 
   #receive(message: ServerMessage): void {
-    if (message.op === "reload") {
-      this.#reloadAll();
-      return;
-    }
+    if (message.op === "beat") return;
+    if (message.op === "reload") return this.#reloadAll();
     const item = this.#projects.get(message.project);
     if (!item) return;
     if (message.op === "listening") {
@@ -145,7 +167,8 @@ export class Live {
     this.#socket = null;
     if (this.#retry) clearTimeout(this.#retry);
     if (this.#poll) clearInterval(this.#poll);
-    this.#retry = this.#poll = null;
+    if (this.#silence) clearTimeout(this.#silence);
+    this.#retry = this.#poll = this.#silence = null;
     this.#failures = 0;
     this.#set("connecting");
     socket?.close();
