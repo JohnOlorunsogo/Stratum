@@ -2,3 +2,4 @@
 79c2004244f771a21b3d332cd779cde14c53b773:services/core/tests/test_work.py:generic-api-key:114
 a978e0218de9b163d070acacef0e484bae7553df:infra/compose/compose.yaml:generic-api-key:58
 a978e0218de9b163d070acacef0e484bae7553df:infra/compose/compose.yaml:generic-api-key:59
+fec0a263e8fbdaed50a7c587dd262637074e40f5:services/core/src/core/kit/config.py:generic-api-key:8
