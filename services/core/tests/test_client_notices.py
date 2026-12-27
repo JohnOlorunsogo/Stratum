@@ -138,9 +138,9 @@ async def test_what_clients_usually_get(world: World) -> None:
     org = await world.org("Usual")
     kim = await client(world, org, "Kim")
     r = await kim.http.get(f"{org.path}/notification-preferences")
-    assert r.json()["kinds"]["commented"] == {"app": True, "email": True}
+    assert r.json()["kinds"]["commented"] == {"app": True, "email": True, "push": True}
     r = await org.owner.http.get(f"{org.path}/notification-preferences")
-    assert r.json()["kinds"]["commented"] == {"app": True, "email": False}
+    assert r.json()["kinds"]["commented"] == {"app": True, "email": False, "push": False}
     # The browser saves the time zone by itself, which changes nothing about it
     saved = await prefer(org, kim, zone="Europe/Oslo")
-    assert saved["kinds"]["commented"] == {"app": True, "email": True}
+    assert saved["kinds"]["commented"] == {"app": True, "email": True, "push": True}

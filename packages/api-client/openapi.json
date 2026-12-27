@@ -29,6 +29,22 @@
         "title": "AddPasskey",
         "type": "object"
       },
+      "AllowPhone": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge": {
+            "description": "base64url(sha256(verifier))",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Challenge",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge"
+        ],
+        "title": "AllowPhone",
+        "type": "object"
+      },
       "Answer": {
         "additionalProperties": false,
         "properties": {
@@ -5924,6 +5940,40 @@
         "title": "OneCode",
         "type": "object"
       },
+      "OpenPhone": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 200,
+            "title": "Code",
+            "type": "string"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From an earlier sign-in on this phone",
+            "title": "Device"
+          },
+          "verifier": {
+            "pattern": "^[A-Za-z0-9_.~-]{43,128}$",
+            "title": "Verifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "verifier"
+        ],
+        "title": "OpenPhone",
+        "type": "object"
+      },
       "OpenTasks": {
         "properties": {
           "count": {
@@ -6964,6 +7014,57 @@
           "roles"
         ],
         "title": "PersonRoles",
+        "type": "object"
+      },
+      "PhoneCode": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "PhoneCode",
+        "type": "object"
+      },
+      "PhoneTokens": {
+        "description": "To keep in the phone's own safe place. `access` goes in the Authorization header.",
+        "properties": {
+          "access": {
+            "title": "Access",
+            "type": "string"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "expires_in": {
+            "description": "Seconds until `access` runs out",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "refresh": {
+            "description": "Works once, then the new one counts",
+            "title": "Refresh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access",
+          "expires_in",
+          "refresh",
+          "device"
+        ],
+        "title": "PhoneTokens",
         "type": "object"
       },
       "Picked": {
@@ -9163,6 +9264,36 @@
         "title": "Prove",
         "type": "object"
       },
+      "PushAddress": {
+        "additionalProperties": false,
+        "properties": {
+          "platform": {
+            "enum": [
+              "ios",
+              "android"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "sandbox": {
+            "default": false,
+            "description": "From Apple's test service",
+            "title": "Sandbox",
+            "type": "boolean"
+          },
+          "token": {
+            "maxLength": 400,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "token"
+        ],
+        "title": "PushAddress",
+        "type": "object"
+      },
       "Rate": {
         "description": "For one person, for a job role, or for everyone else.",
         "properties": {
@@ -9597,6 +9728,28 @@
           "project_name"
         ],
         "title": "RecentView",
+        "type": "object"
+      },
+      "Refresh": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "description": "Random, and kept on the phone before asking. Repeat it if no reply came",
+            "format": "uuid",
+            "title": "Attempt",
+            "type": "string"
+          },
+          "refresh": {
+            "maxLength": 200,
+            "title": "Refresh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refresh",
+          "attempt"
+        ],
+        "title": "Refresh",
         "type": "object"
       },
       "Repeat": {
@@ -13070,11 +13223,16 @@
           "email": {
             "title": "Email",
             "type": "boolean"
+          },
+          "push": {
+            "title": "Push",
+            "type": "boolean"
           }
         },
         "required": [
           "app",
-          "email"
+          "email",
+          "push"
         ],
         "title": "Ways",
         "type": "object"
@@ -13089,6 +13247,18 @@
           "email": {
             "title": "Email",
             "type": "boolean"
+          },
+          "push": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Without it, that stays as it is",
+            "title": "Push"
           }
         },
         "required": [
@@ -14042,6 +14212,130 @@
         ]
       }
     },
+    "/v1/auth/phone-codes": {
+      "post": {
+        "description": "For the page the app opened. The person has just proven who they are.",
+        "operationId": "allowPhone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowPhone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneCode"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Allow Phone",
+        "tags": [
+          "phones"
+        ]
+      }
+    },
+    "/v1/auth/phone-sessions": {
+      "post": {
+        "operationId": "openPhoneSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenPhone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneTokens"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Phone Session",
+        "tags": [
+          "phones"
+        ]
+      }
+    },
+    "/v1/auth/phone-sessions/refresh": {
+      "post": {
+        "operationId": "refreshPhoneSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Refresh"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneTokens"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Phone Session",
+        "tags": [
+          "phones"
+        ]
+      }
+    },
     "/v1/auth/provider/{name}": {
       "post": {
         "operationId": "startProvider",
@@ -14639,6 +14933,53 @@
         "summary": "Set Password",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/v1/me/push-address": {
+      "delete": {
+        "operationId": "removePushAddress",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Remove Push Address",
+        "tags": [
+          "phones"
+        ]
+      },
+      "put": {
+        "description": "Notices go to this phone until its session ends.",
+        "operationId": "setPushAddress",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushAddress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Push Address",
+        "tags": [
+          "phones"
         ]
       }
     },

@@ -54,6 +54,16 @@ class Settings(BaseSettings):
     # The most that clamd takes at once. Larger files go in parts
     scan_at_once: int = 1900 * 2**20
     office_url: str = "http://127.0.0.1:53030"
+    # Pushes to phones. Each works once its key is set: the .p8 file from Apple, and the service
+    # account of a Firebase project as JSON
+    apns_key: str = ""
+    apns_key_id: str = ""
+    apns_team_id: str = ""
+    apns_topic: str = "app.stratum.mobile"
+    apns_url: str = "https://api.push.apple.com"
+    apns_sandbox_url: str = "https://api.sandbox.push.apple.com"
+    fcm_account: str = ""
+    fcm_url: str = "https://fcm.googleapis.com"
     mail_from: str = "Stratum <no-reply@stratum.test>"
 
     @model_validator(mode="after")

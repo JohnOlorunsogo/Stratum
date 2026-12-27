@@ -9,7 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from core.kit.db import Tx
-from core.notification.timing import MORNING, Clock, email_at, next_time
+from core.notification.timing import MORNING, Clock, email_at, next_time, push_at
 
 Kind = Literal[
     "assigned", "mentioned", "commented", "approval", "client", "due", "status", "budget"
@@ -22,6 +22,8 @@ class Ways(BaseModel):
 
     app: bool
     email: bool
+    # To their phones
+    push: bool
 
 
 # With choices of their own, for one person
@@ -31,20 +33,23 @@ type Kinds = dict[Kind, Ways]
 
 # Until someone chooses. By email only what is meant for them and may not wait
 USUAL: Mapping[Kind, Ways] = {
-    "assigned": Ways(app=True, email=True),
-    "mentioned": Ways(app=True, email=True),
-    "commented": Ways(app=True, email=False),
-    "approval": Ways(app=True, email=True),
+    "assigned": Ways(app=True, email=True, push=True),
+    "mentioned": Ways(app=True, email=True, push=True),
+    "commented": Ways(app=True, email=False, push=False),
+    "approval": Ways(app=True, email=True, push=True),
     # Between the team and its clients: whose turn it is, and what was decided
-    "client": Ways(app=True, email=True),
-    "due": Ways(app=True, email=True),
-    "status": Ways(app=True, email=False),
-    "budget": Ways(app=True, email=True),
+    "client": Ways(app=True, email=True, push=True),
+    "due": Ways(app=True, email=True, push=True),
+    "status": Ways(app=True, email=False, push=False),
+    "budget": Ways(app=True, email=True, push=True),
 }
 
 
 # Clients are not here every day, so what is said to them goes out by email too
-USUAL_FOR_CLIENTS: Mapping[Kind, Ways] = {**USUAL, "commented": Ways(app=True, email=True)}
+USUAL_FOR_CLIENTS: Mapping[Kind, Ways] = {
+    **USUAL,
+    "commented": Ways(app=True, email=True, push=True),
+}
 
 
 class Preferences(Clock):
@@ -65,7 +70,12 @@ def org_of(tx: Tx) -> UUID:
 
 def _kinds(saved: Mapping[str, object] | None, usual: Mapping[Kind, Ways] = USUAL) -> Kinds:
     """One that was added after they chose is as usual."""
-    return dict(usual) | {k: Ways.model_validate(v) for k, v in (saved or {}).items() if k in KINDS}
+    return dict(usual) | {k: _ways(v) for k, v in (saved or {}).items() if k in KINDS}
+
+
+def _ways(saved: object) -> Ways:
+    """Whoever chose before there were phones gets there what they get by email."""
+    return Ways.model_validate({"push": saved["email"]} | saved if isinstance(saved, dict) else 0)
 
 
 async def clocks(tx: Tx, people: Collection[UUID]) -> dict[UUID, Clock]:
@@ -159,13 +169,16 @@ async def save(tx: Tx, user_id: UUID, version: int, clock: Clock, kinds: Kinds) 
     await choose(tx, user_id, None, kinds)
     # What waits already goes out as they want it from now on
     for r in await tx.all(
-        "SELECT id, first_at FROM notification.notice"
-        " WHERE org_id = :org AND user_id = :who AND email_at IS NOT NULL FOR UPDATE",
+        "SELECT id, first_at, email_at IS NOT NULL AS email, push_at IS NOT NULL AS push"
+        " FROM notification.notice WHERE org_id = :org AND user_id = :who"
+        "   AND (email_at IS NOT NULL OR push_at IS NOT NULL) FOR UPDATE",
         org=org_of(tx), who=user_id,
     ):  # fmt: skip
         await tx.run(
-            "UPDATE notification.notice SET email_at = :at WHERE org_id = :org AND id = :id",
-            org=org_of(tx), id=r.id, at=email_at(r.first_at, clock),
+            "UPDATE notification.notice SET email_at = CAST(:email AS timestamptz),"
+            "   push_at = CAST(:push AS timestamptz) WHERE org_id = :org AND id = :id",
+            org=org_of(tx), id=r.id, email=email_at(r.first_at, clock) if r.email else None,
+            push=push_at(r.first_at, clock) if r.push else None,
         )  # fmt: skip
     return await preferences(tx, user_id)
 

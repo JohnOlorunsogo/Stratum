@@ -8,6 +8,7 @@ from uuid import UUID
 from core.identity.public import Mail, letter
 from core.kit.config import settings
 from core.notification.notices import Notice
+from core.notification.push import Push
 from core.notification.showing import NoticeView, Subject
 
 # In one email, and in one notice. The rest is only counted
@@ -107,6 +108,21 @@ def link(org_id: UUID, n: NoticeView) -> str:
         return project
     place = f"/files?file={n.about_ids[0]}" if n.about == "file" else f"?task={n.about_ids[0]}"
     return project + place + (f"&{comment}" if comment else "")
+
+
+def push(org_id: UUID, n: NoticeView) -> Push:
+    """Names and titles, as in the subject of an email. Never what someone wrote."""
+    return Push(
+        id=n.id, title=_short(n.project), text=" ".join(headline(n).split()),
+        path=link(org_id, n).removeprefix(settings().web_url),
+    )  # fmt: skip
+
+
+def push_of_many(org_id: UUID, org: str, found: Sequence[NoticeView]) -> Push:
+    return Push(
+        id=found[0].id, title=_short(org), text=f"{len(found)} updates",
+        path=f"/o/{org_id}/notifications",
+    )  # fmt: skip
 
 
 def mail(to: str, org_id: UUID, org: str, found: Sequence[NoticeView], more: int) -> Mail:

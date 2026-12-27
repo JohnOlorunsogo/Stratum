@@ -117,18 +117,21 @@ async def audit_everywhere(
 
 
 async def start(
-    tx: Tx, user_id: UUID, methods: list[Method], *, strong: bool, device: str | None
-) -> Tokens:
+    tx: Tx, user_id: UUID, methods: list[Method], *, strong: bool, device: str | None,
+    phone: bool = False, confirmed_at: datetime | None = None,
+) -> Tokens:  # fmt: skip
     """`tx` acts as this user. `device` is the browser's lasting cookie, if it has one."""
     assert tx.user_id == user_id  # noqa: S101
     caller = current_caller.get()
     session_id = uuid7()
     name = device_name(caller.agent)
     await tx.run(
-        "INSERT INTO identity.session (id, user_id, methods, strong, device, ip, expires_at)"
-        " VALUES (:id, :user, :methods, :strong, :device, :ip, now() + :longest)",
+        "INSERT INTO identity.session"
+        " (id, user_id, methods, strong, device, ip, expires_at, phone, confirmed_at)"
+        " VALUES (:id, :user, :methods, :strong, :device, :ip, now() + :longest, :phone,"
+        "   coalesce(CAST(:confirmed AS timestamptz), now()))",
         id=session_id, user=user_id, methods=methods, strong=strong, device=name,
-        ip=caller.ip, longest=LONGEST,
+        ip=caller.ip, longest=LONGEST, phone=phone, confirmed=confirmed_at,
     )  # fmt: skip
     new_device = await _remember_device(tx, user_id, device, name)
     await audit_everywhere(
@@ -197,20 +200,25 @@ async def strengthen(tx: Tx, session_id: UUID, method: Method) -> None:
 # --- continuing -------------------------------------------------------------
 
 
-async def refresh(db: Database, token: str) -> Tokens | None:
+async def refresh(db: Database, token: str, *, attempt: str | None = None) -> Tokens | None:
+    """Tokens of a browser stay in its cookies, and those of a phone out of them. A phone names its
+    `attempt`: when the reply was lost it asks again under the same name, however much later. The
+    old token under any other name comes from a thief, or from the owner after a thief."""
     read = _read_refresh_token(token)
     if read is None:
         return None
     session_id, number = read
+    named = hashlib.sha256(attempt.encode()).digest() if attempt else None
     async with db.transaction(Module.IDENTITY, org_id=None) as tx:
         # First the lock, then the look: a second tab waits here and then sees the new number
         await tx.run("SELECT FROM identity.session WHERE id = :id FOR UPDATE", id=session_id)
         row = await tx.one(
             "SELECT s.user_id, s.refresh_count, s.device, u.email,"
-            "       now() - s.refreshed_at < :moment AS same_moment"
+            "       CASE WHEN s.phone THEN s.refresh_attempt = CAST(:named AS bytea)"
+            "         ELSE now() - s.refreshed_at < :moment END AS again"
             " FROM identity.live_session s JOIN identity.user_account u ON u.id = s.user_id"
-            " WHERE s.id = :id",
-            id=session_id, moment=SAME_MOMENT,
+            " WHERE s.id = :id AND s.phone = :phone",
+            id=session_id, moment=SAME_MOMENT, named=named, phone=attempt is not None,
         )  # fmt: skip
         if row is None or number > row.refresh_count:
             return None
@@ -218,11 +226,12 @@ async def refresh(db: Database, token: str) -> Tokens | None:
         if number == latest:
             latest += 1
             await tx.run(
-                "UPDATE identity.session SET refresh_count = :n, refreshed_at = now(), ip = :ip"
+                "UPDATE identity.session SET refresh_count = :n, refreshed_at = now(), ip = :ip,"
+                "   refresh_attempt = :named"
                 " WHERE id = :id",
-                id=session_id, n=latest, ip=current_caller.get().ip,
+                id=session_id, n=latest, ip=current_caller.get().ip, named=named,
             )  # fmt: skip
-        elif number < latest - 1 or not row.same_moment:
+        elif number < latest - 1 or not row.again:
             await act_as(tx, row.user_id)
             await end_in(tx, row.user_id, session_id, "reused")
             await mails.queue(tx, "refresh_reused", row.email, device=row.device)

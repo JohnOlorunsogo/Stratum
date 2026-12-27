@@ -30,7 +30,8 @@ from core.kit.logs import log
 from core.kit.runtime import Runtime
 from core.notification.following import NoticeWriter
 from core.notification.jobs import forget_old as forget_notices
-from core.notification.jobs import remind, send_emails
+from core.notification.jobs import remind, send_emails, send_pushes
+from core.notification.push import Pusher
 from core.notification.service import MailSender
 from core.platform import audit_log
 from core.platform.audit_log import AuditWriter
@@ -185,6 +186,11 @@ async def main(argv: list[str]) -> None:
     async def send_notices() -> int:
         return await send_emails(relay_engine, run)
 
+    pusher = Pusher(s)
+
+    async def push_notices() -> int:
+        return await send_pushes(relay_engine, run, pusher)
+
     async def remind_people() -> int:
         return await remind(relay_engine, run)
 
@@ -238,6 +244,7 @@ async def main(argv: list[str]) -> None:
             ("bulk changes", forget_bulk_changes, 3600),
             ("old notices", forget_old_notices, 24 * 3600),
             ("notice emails", send_notices, 5),
+            ("pushes", push_notices, 2),
             ("reminders", remind_people, 60),
             ("repeating tasks", repeat_tasks, 3600),
             ("history months", prepare_history, 24 * 3600),
@@ -265,6 +272,7 @@ async def main(argv: list[str]) -> None:
         t.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
     await bus.aclose()
+    await pusher.close()
     await relay_engine.dispose()
     await run.close()
 

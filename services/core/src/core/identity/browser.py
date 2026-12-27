@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import Depends, Request, Response
 
 from core.identity import sessions
-from core.identity.public import access_cookie
+from core.identity.public import access_cookie, access_of
 from core.identity.sessions import Method, SignedIn, Tokens
 from core.kit.config import settings
 from core.kit.db import Tx
@@ -32,6 +32,7 @@ def _tie() -> str:
 class Browser:
     def __init__(self, request: Request, response: Response, run: Run) -> None:
         self._cookies, self._response, self._run = request.cookies, response, run
+        self._access = access_of(request)
 
     @property
     def refresh_token(self) -> str | None:
@@ -85,8 +86,7 @@ class Browser:
     # --- finishing a sign-in ------------------------------------------------
 
     async def current(self) -> SignedIn | None:
-        token = self._cookies.get(access_cookie())
-        return await sessions.who(self._run.db, token) if token else None
+        return await sessions.who(self._run.db, self._access) if self._access else None
 
     async def sign_in(
         self, tx: Tx, user_id: UUID, methods: list[Method], *, strong: bool,

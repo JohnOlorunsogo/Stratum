@@ -40,6 +40,20 @@ def is_quiet(at: datetime, clock: Clock) -> bool:
     return start <= shown < end if start < end else shown >= start or shown < end
 
 
+# So that what happens in one go is pushed as one
+PUSH_SOON = timedelta(seconds=10)
+# What joins a notice that was pushed already
+PUSH_MORE = timedelta(minutes=1)
+
+
+def push_at(at: datetime, clock: Clock, after: timedelta = PUSH_SOON) -> datetime:
+    """At once, except in quiet hours. The daily email changes nothing about it."""
+    ready = at + after
+    if clock.quiet_to is not None and is_quiet(ready, clock):
+        return next_time(ready, clock.quiet_to, clock.zone)
+    return ready
+
+
 def email_at(first: datetime, clock: Clock) -> datetime:
     """For a notice that began at `first`."""
     ready = first + TOGETHER

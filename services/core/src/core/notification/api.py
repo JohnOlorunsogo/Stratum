@@ -77,6 +77,7 @@ class PreferencesView(Preferences):
 class WaysChange(Body):
     app: bool
     email: bool
+    push: bool | None = Field(default=None, description="Without it, that stays as it is")
 
 
 class KindsChange(Body):
@@ -91,7 +92,7 @@ class KindsChange(Body):
 
     def over(self, now: Kinds) -> Kinds:
         sent = self.model_dump(exclude_none=True)
-        return {k: Ways.model_validate(sent.get(k, w.model_dump())) for k, w in now.items()}
+        return {k: Ways.model_validate(w.model_dump() | sent.get(k, {})) for k, w in now.items()}
 
 
 class PreferencesChange(Body):

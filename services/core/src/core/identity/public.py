@@ -3,10 +3,11 @@
 import asyncio
 from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Depends, Request, Response
+from pydantic import Field, model_validator
 
 from core.identity import accounts, guests, mails, sessions, teams
 from core.identity.addresses import Email, count_invitation, slow_mail_to
@@ -15,6 +16,7 @@ from core.identity.mails import MAIL_REQUESTED, Mail, letter
 from core.identity.organizations import MEMBER_CHANGED, MEMBER_ENDED, ORG_CHANGED
 from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
 from core.identity.teams import TEAM_CHANGED, TEAM_ENDED
+from core.kit.api import Body
 from core.kit.config import settings
 from core.kit.db import Module
 from core.kit.errors import Problem, not_found
@@ -26,15 +28,34 @@ from core.kit.runtime import Run, Runtime
 
 __all__ = [
     "GUEST_JOINED", "MAIL_REQUESTED", "MEMBER_ENDED", "TEAM_ENDED", "CurrentUser", "Email",
-    "GuestInvitation", "InOrg", "Mail", "OrgContext",
+    "GuestInvitation", "InOrg", "Mail", "OrgContext", "PushAddress",
     "Recently", "Session",
-    "ends_access", "ensure_recent", "ensure_strong", "find_mail", "guest_addresses",
+    "drop_push_address", "ends_access", "ensure_recent", "ensure_strong", "find_mail",
+    "guest_addresses",
     "guest_invitations",
     "invite_guest", "letter",
     "mail_address", "members_by_email", "names",
-    "org_for_access", "org_name", "roles_of", "team_names", "team_people", "teams_of",
+    "org_for_access", "org_name", "push_addresses", "roles_of", "team_names",
+    "team_people", "teams_of",
     "withdraw_guest",
 ]  # fmt: skip
+
+
+class PushAddress(Body):
+    platform: Literal["ios", "android"]
+    token: str = Field(max_length=400)
+    sandbox: bool = Field(default=False, description="From Apple's test service")
+
+    @model_validator(mode="after")
+    def _shape(self) -> PushAddress:
+        # It becomes part of an address we call
+        good = "0123456789abcdefABCDEF" if self.platform == "ios" else None
+        plain = self.token.replace("-", "").replace("_", "").replace(":", "")
+        if len(self.token) < 20 or not (
+            all(c in good for c in self.token) if good else plain.isascii() and plain.isalnum()
+        ):
+            raise ValueError("not a push token")
+        return self
 
 
 def access_cookie() -> str:
@@ -42,12 +63,20 @@ def access_cookie() -> str:
     return "__Host-access" if settings().secure_cookies else "access"
 
 
+def access_of(request: Request) -> str | None:
+    """A browser sends it by itself, in a cookie. The app on a phone says it."""
+    kind, _, token = request.headers.get("authorization", "").partition(" ")
+    if kind.lower() == "bearer":
+        return token or None
+    return request.cookies.get(access_cookie())
+
+
 def _sign_in_required() -> Problem:
     return Problem(401, "sign_in_required", "Sign in to continue")
 
 
 async def _session(request: Request, response: Response, run: Run) -> SignedIn:
-    token = request.cookies.get(access_cookie())
+    token = access_of(request)
     found = await sessions.who(run.db, token) if token else None
     if found is None:
         raise _sign_in_required()
@@ -127,7 +156,7 @@ def _for_guests(request: Request) -> bool:
 
 
 async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> OrgContext:
-    token = request.cookies.get(access_cookie())
+    token = access_of(request)
     read = keys().read_access_token(token) if token else None
     entry = await sessions.enter(run.db, read[1], org_id) if read else None
     if entry is None:
@@ -213,6 +242,22 @@ async def guest_addresses(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> 
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.user_id: r.email for r in rows}
+
+
+async def push_addresses(run: Runtime, org_id: UUID, user_id: UUID) -> list[PushAddress]:
+    from core.identity import phones
+
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await phones.addresses(tx, user_id)
+
+
+async def drop_push_address(run: Runtime, address: PushAddress) -> None:
+    """The app is no longer on that phone."""
+    async with run.db.transaction(Module.IDENTITY, org_id=None) as tx:
+        await tx.run(
+            "DELETE FROM identity.push_address WHERE platform = :platform AND token = :token",
+            platform=address.platform, token=address.token,
+        )  # fmt: skip
 
 
 async def org_name(run: Runtime, org_id: UUID) -> str:

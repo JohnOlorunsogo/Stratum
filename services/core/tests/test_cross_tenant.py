@@ -33,6 +33,8 @@ NOT_TENANT = {
             "POST /v1/auth/passkey/options",
             "POST /v1/auth/passkey",
             "POST /v1/auth/refresh",
+            "POST /v1/auth/phone-sessions",
+            "POST /v1/auth/phone-sessions/refresh",
             "POST /v1/auth/recover",
             "POST /v1/auth/recover/prove",
             "GET /v1/auth/providers",
@@ -44,6 +46,9 @@ NOT_TENANT = {
     **dict.fromkeys(
         (
             "POST /v1/auth/sign-out",
+            "POST /v1/auth/phone-codes",
+            "PUT /v1/me/push-address",
+            "DELETE /v1/me/push-address",
             "PATCH /v1/me",
             "GET /v1/me/methods",
             "DELETE /v1/me/methods/{method_id}",

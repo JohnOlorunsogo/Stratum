@@ -11,7 +11,7 @@ from core.kit import events
 from core.kit.db import Tx
 from core.notification.choices import Kind, clocks, org_of, ways
 from core.notification.happenings import NOTICES_CHANGED, NoticeData
-from core.notification.timing import TOGETHER, email_at
+from core.notification.timing import PUSH_MORE, TOGETHER, email_at, push_at
 
 About = Literal["project", "task", "file", "timesheet"]
 # How many are kept by name. The rest are only counted
@@ -65,7 +65,7 @@ async def tell(
     when = await clocks(tx, told)
     listed = []
     for person in told:
-        if not how[person].app and not how[person].email:
+        if not (how[person].app or how[person].email or how[person].push):
             continue
         if how[person].app:
             listed.append(person)
@@ -84,7 +84,8 @@ async def tell(
             "     OR CAST(:actor AS uuid) = ANY(actor_ids) OR cardinality(actor_ids) >= :most"
             "     THEN actor_ids ELSE actor_ids || CAST(:actor AS uuid) END,"
             "   comment_id = coalesce(CAST(:comment AS uuid), comment_id),"
-            "   last_at = greatest(last_at, :at)"
+            "   last_at = greatest(last_at, :at),"
+            "   push_at = coalesce(push_at, CAST(:push AS timestamptz))"
             " WHERE org_id = :org AND id = (SELECT id FROM notification.notice"
             "   WHERE org_id = :org AND user_id = :who AND read_at IS NULL"
             "     AND first_at > :since AND kind = :kind AND what = :what AND project_id = :p"
@@ -92,16 +93,19 @@ async def tell(
             "       AND actor_ids = array_remove(ARRAY[CAST(:actor AS uuid)], NULL)))"
             "   ORDER BY :id = ANY(about_ids) DESC, first_at DESC LIMIT 1 FOR UPDATE SKIP LOCKED)",
             **values, most=MOST, since=at - TOGETHER, by_actor=news.kind in _TOGETHER_BY_ACTOR,
+            push=push_at(at, when[person], PUSH_MORE) if how[person].push else None,
         )  # fmt: skip
         if not added:
             await tx.run(
                 "INSERT INTO notification.notice (org_id, user_id, kind, what, project_id, about,"
-                "   about_ids, actor_ids, comment_id, first_at, last_at, listed, email_at)"
+                "   about_ids, actor_ids, comment_id, first_at, last_at, listed, email_at,"
+                "   push_at)"
                 " VALUES (:org, :who, :kind, :what, :p, :about, ARRAY[CAST(:id AS uuid)],"
                 "   array_remove(ARRAY[CAST(:actor AS uuid)], NULL), CAST(:comment AS uuid), :at,"
-                "   :at, :listed, CAST(:email AS timestamptz))",
+                "   :at, :listed, CAST(:email AS timestamptz), CAST(:push AS timestamptz))",
                 **values, listed=how[person].app,
                 email=email_at(at, when[person]) if how[person].email else None,
+                push=push_at(at, when[person]) if how[person].push else None,
             )  # fmt: skip
     await changed(tx, listed)
 
@@ -159,10 +163,10 @@ async def read(
     tx: Tx, user_id: UUID, *, ids: Sequence[UUID] = (), about_id: UUID | None = None,
     until: datetime | None = None,
 ) -> None:  # fmt: skip
-    """These, those that are about this and nothing else, or all up to a moment. No email comes
-    any more for what was read."""
+    """These, those that are about this and nothing else, or all up to a moment. No email or push
+    comes any more for what was read."""
     done = await tx.run(
-        "UPDATE notification.notice SET read_at = now(), email_at = NULL"
+        "UPDATE notification.notice SET read_at = now(), email_at = NULL, push_at = NULL"
         " WHERE org_id = :org AND user_id = :who AND read_at IS NULL AND listed"
         "   AND (id = ANY(:ids) OR (count = 1 AND CAST(:about AS uuid) = ANY(about_ids))"
         "     OR last_at <= CAST(:until AS timestamptz))",
@@ -172,19 +176,24 @@ async def read(
         await changed(tx, [user_id])
 
 
-async def to_email(tx: Tx, user_id: UUID) -> list[Notice]:
+Way = Literal["email", "push"]
+
+
+async def waiting(tx: Tx, user_id: UUID, way: Way) -> list[Notice]:
+    """Locked, so nobody else sends the same."""
     rows = await tx.all(
         f"SELECT {_COLUMNS} FROM notification.notice"  # noqa: S608
-        " WHERE org_id = :org AND user_id = :who AND email_at <= now()"
+        f" WHERE org_id = :org AND user_id = :who AND {way}_at <= now()"
         " ORDER BY first_at, id LIMIT 500 FOR UPDATE SKIP LOCKED",
         org=org_of(tx), who=user_id,
     )  # fmt: skip
     return [Notice.model_validate(r, from_attributes=True) for r in rows]
 
 
-async def email_again(tx: Tx, ids: Sequence[UUID], at: datetime | None) -> None:
+async def send_again(tx: Tx, ids: Sequence[UUID], way: Way, at: datetime | None) -> None:
+    """None when it is done with."""
     await tx.run(
-        "UPDATE notification.notice SET email_at = CAST(:at AS timestamptz)"
+        f"UPDATE notification.notice SET {way}_at = CAST(:at AS timestamptz)"  # noqa: S608
         " WHERE org_id = :org AND id = ANY(:ids)",
         org=org_of(tx), ids=list(ids), at=at,
     )  # fmt: skip

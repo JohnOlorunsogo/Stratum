@@ -26,6 +26,7 @@ class Caller:
 current_caller: ContextVar[Caller] = ContextVar("current_caller", default=Caller())  # noqa: B039
 
 _BROWSERS = (
+    ("Stratum app", r"^Stratum/"),
     ("Edge", r"Edg(e|A|iOS)?/"),
     ("Opera", r"OPR/"),
     ("Samsung Internet", r"SamsungBrowser/"),

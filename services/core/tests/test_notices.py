@@ -220,7 +220,7 @@ async def test_choices(world: World, follow: Any) -> None:
     org = await world.org("Choices")
     ann = await world.join(org, project_role="contributor")
     task = await new_task(org, org.owner, title="Paint", owner_id=str(ann.id))
-    off = {"app": False, "email": False}
+    off = {"app": False, "email": False, "push": False}
     now = await prefer(org, ann, kinds={"commented": off}, zone="Asia/Tokyo")
     assert (now["zone"], now["kinds"]["commented"], now["kinds"]["assigned"]["app"]) == (
         "Asia/Tokyo", off, True,

@@ -203,6 +203,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/phone-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allow Phone
+         * @description For the page the app opened. The person has just proven who they are.
+         */
+        post: operations["allowPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/phone-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Phone Session */
+        post: operations["openPhoneSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/phone-sessions/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh Phone Session */
+        post: operations["refreshPhoneSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/provider/{name}": {
         parameters: {
             query?: never;
@@ -503,6 +557,27 @@ export interface paths {
         put: operations["setPassword"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/push-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Push Address
+         * @description Notices go to this phone until its session ends.
+         */
+        put: operations["setPushAddress"];
+        post?: never;
+        /** Remove Push Address */
+        delete: operations["removePushAddress"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3370,6 +3445,14 @@ export interface components {
              */
             name?: string;
         };
+        /** AllowPhone */
+        AllowPhone: {
+            /**
+             * Challenge
+             * @description base64url(sha256(verifier))
+             */
+            challenge: string;
+        };
         /** Answer */
         Answer: {
             /**
@@ -5696,6 +5779,18 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** OpenPhone */
+        OpenPhone: {
+            /** Code */
+            code: string;
+            /**
+             * Device
+             * @description From an earlier sign-in on this phone
+             */
+            device?: string | null;
+            /** Verifier */
+            verifier: string;
+        };
         /** OpenTasks */
         OpenTasks: {
             /** Count */
@@ -6025,6 +6120,31 @@ export interface components {
         PersonRoles: {
             /** Roles */
             roles: components["schemas"]["PersonRole"][];
+        };
+        /** PhoneCode */
+        PhoneCode: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * PhoneTokens
+         * @description To keep in the phone's own safe place. `access` goes in the Authorization header.
+         */
+        PhoneTokens: {
+            /** Access */
+            access: string;
+            /** Device */
+            device: string | null;
+            /**
+             * Expires In
+             * @description Seconds until `access` runs out
+             */
+            expires_in: number;
+            /**
+             * Refresh
+             * @description Works once, then the new one counts
+             */
+            refresh: string;
         };
         /** Picked */
         Picked: {
@@ -6699,6 +6819,22 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** PushAddress */
+        PushAddress: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "ios" | "android";
+            /**
+             * Sandbox
+             * @description From Apple's test service
+             * @default false
+             */
+            sandbox?: boolean;
+            /** Token */
+            token: string;
+        };
         /**
          * Rate
          * @description For one person, for a job role, or for everyone else.
@@ -6848,6 +6984,17 @@ export interface components {
              * @enum {string}
              */
             topic: "tasks" | "comments" | "files" | "approvals" | "plan" | "project";
+        };
+        /** Refresh */
+        Refresh: {
+            /**
+             * Attempt
+             * Format: uuid
+             * @description Random, and kept on the phone before asking. Repeat it if no reply came
+             */
+            attempt: string;
+            /** Refresh */
+            refresh: string;
         };
         /** Repeat */
         Repeat: {
@@ -8156,6 +8303,8 @@ export interface components {
             app: boolean;
             /** Email */
             email: boolean;
+            /** Push */
+            push: boolean;
         };
         /** WaysChange */
         WaysChange: {
@@ -8163,6 +8312,11 @@ export interface components {
             app: boolean;
             /** Email */
             email: boolean;
+            /**
+             * Push
+             * @description Without it, that stays as it is
+             */
+            push?: boolean | null;
         };
         /** Week */
         Week: {
@@ -8330,6 +8484,7 @@ export interface components {
     pathItems: never;
 }
 export type AddPasskey = components['schemas']['AddPasskey'];
+export type AllowPhone = components['schemas']['AllowPhone'];
 export type Answer = components['schemas']['Answer'];
 export type AppCode = components['schemas']['AppCode'];
 export type AppSetup = components['schemas']['AppSetup'];
@@ -8465,6 +8620,7 @@ export type NextStep = components['schemas']['NextStep'];
 export type NoticeView = components['schemas']['NoticeView'];
 export type Offer = components['schemas']['Offer'];
 export type OneCode = components['schemas']['OneCode'];
+export type OpenPhone = components['schemas']['OpenPhone'];
 export type OpenTasks = components['schemas']['OpenTasks'];
 export type Opened = components['schemas']['Opened'];
 export type Order = components['schemas']['Order'];
@@ -8501,6 +8657,8 @@ export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
 export type PersonRole = components['schemas']['PersonRole'];
 export type PersonRoles = components['schemas']['PersonRoles'];
+export type PhoneCode = components['schemas']['PhoneCode'];
+export type PhoneTokens = components['schemas']['PhoneTokens'];
 export type Picked = components['schemas']['Picked'];
 export type Picture = components['schemas']['Picture'];
 export type Pictures = components['schemas']['Pictures'];
@@ -8537,6 +8695,7 @@ export type ProjectRates = components['schemas']['ProjectRates'];
 export type ProjectSummary = components['schemas']['ProjectSummary'];
 export type ProjectView = components['schemas']['ProjectView'];
 export type Prove = components['schemas']['Prove'];
+export type PushAddress = components['schemas']['PushAddress'];
 export type Rate = components['schemas']['Rate'];
 export type RateCard = components['schemas']['RateCard'];
 export type RateCardChange = components['schemas']['RateCardChange'];
@@ -8545,6 +8704,7 @@ export type RateCards = components['schemas']['RateCards'];
 export type ReadNotices = components['schemas']['ReadNotices'];
 export type Receipt = components['schemas']['Receipt'];
 export type RecentView = components['schemas']['RecentView'];
+export type Refresh = components['schemas']['Refresh'];
 export type Repeat = components['schemas']['Repeat'];
 export type Returning = components['schemas']['Returning'];
 export type Role = components['schemas']['Role'];
@@ -8963,6 +9123,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NextStep"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    allowPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllowPhone"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCode"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    openPhoneSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenPhone"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneTokens"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refreshPhoneSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Refresh"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneTokens"];
                 };
             };
             /** @description Validation Error */
@@ -9466,6 +9725,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    setPushAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushAddress"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removePushAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

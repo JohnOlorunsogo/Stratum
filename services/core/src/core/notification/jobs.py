@@ -9,32 +9,56 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.collaboration.public import still_asked
-from core.identity.public import mail_address, org_name
+from core.identity.public import (
+    drop_push_address,
+    mail_address,
+    org_name,
+    push_addresses,
+)
 from core.kit.db import Module, Tx
 from core.kit.logs import log
 from core.kit.runtime import Runtime
 from core.notification import notices, service, showing, words
 from core.notification.choices import org_of
-from core.notification.notices import KEPT, News, Notice
+from core.notification.notices import KEPT, News, Notice, Way
+from core.notification.push import Pusher
+from core.notification.showing import NoticeView
 from core.notification.timing import MORNING, next_time
 from core.work.public import due_tasks
 
 _AT_ONCE = 50
 _LATER = timedelta(minutes=15)
+_PUSH_LATER = timedelta(minutes=1)
+_PUSH_TRIES = timedelta(hours=1)
+# More at once, as after quiet hours, become one
+MOST_PUSHES = 3
+
+
+async def _whose_time_came(relay_engine: AsyncEngine, way: Way) -> list[tuple[UUID, UUID]]:
+    async with relay_engine.begin() as conn:
+        found = await conn.execute(
+            text(
+                f"SELECT org_id, user_id FROM notification.notice WHERE {way}_at <= now()"  # noqa: S608
+                f" GROUP BY org_id, user_id ORDER BY min({way}_at) LIMIT :n"
+            ),
+            {"n": _AT_ONCE},
+        )
+        return [(r.org_id, r.user_id) for r in found]
+
+
+async def _worth_it(run: Runtime, org_id: UUID, found: list[NoticeView]) -> list[NoticeView]:
+    """What is gone needs no message, and neither does a question somebody answered meanwhile."""
+    asked = await still_asked(run, org_id, {n.project_id for n in found if n.what == "asked"})
+    return [
+        n for n in found
+        if any(s.title is not None for s in n.subjects)
+        and (n.kind != "client" or n.what != "asked" or not asked.isdisjoint(n.about_ids))
+    ]  # fmt: skip
 
 
 async def send_emails(relay_engine: AsyncEngine, run: Runtime) -> int:
     """One to each person whose time has come, with everything that waits for them."""
-    async with relay_engine.begin() as conn:
-        due = (
-            await conn.execute(
-                text(
-                    "SELECT org_id, user_id FROM notification.notice WHERE email_at <= now()"
-                    " GROUP BY org_id, user_id ORDER BY min(email_at) LIMIT :n"
-                ),
-                {"n": _AT_ONCE},
-            )
-        ).all()
+    due = await _whose_time_came(relay_engine, "email")
     for org_id, user_id in due:
         async with run.db.transaction(Module.NOTIFICATION, org_id=org_id) as tx:
             await _write_to(tx, run, user_id)
@@ -44,15 +68,15 @@ async def send_emails(relay_engine: AsyncEngine, run: Runtime) -> int:
 async def _write_to(tx: Tx, run: Runtime, user_id: UUID) -> None:
     org_id = org_of(tx)
     # Locked while it is sent: what happens meanwhile begins a new notice, and nobody sends twice
-    waiting = await notices.to_email(tx, user_id)
+    waiting = await notices.waiting(tx, user_id, "email")
     if not waiting:
         return
     result = await _send(run, org_id, user_id, waiting)
     ids = [n.id for n in waiting]
     if result == "later":
-        await notices.email_again(tx, ids, datetime.now(UTC) + _LATER)
+        await notices.send_again(tx, ids, "email", datetime.now(UTC) + _LATER)
         return
-    await notices.email_again(tx, ids, None)
+    await notices.send_again(tx, ids, "email", None)
     if result:
         await tx.run(
             "INSERT INTO notification.delivery (org_id, mail_id, kind, result)"
@@ -68,14 +92,7 @@ async def _send(
     to = await mail_address(run, org_id, user_id)
     if to is None:
         return None
-    found = await showing.views(run, org_id, user_id, waiting)
-    # What is gone needs no email, and neither does a question that somebody answered meanwhile
-    asked = await still_asked(run, org_id, {n.project_id for n in found if n.what == "asked"})
-    found = [
-        n for n in found
-        if any(s.title is not None for s in n.subjects)
-        and (n.kind != "client" or n.what != "asked" or not asked.isdisjoint(n.about_ids))
-    ]  # fmt: skip
+    found = await _worth_it(run, org_id, await showing.views(run, org_id, user_id, waiting))
     if not found:
         return None
     shown = found[: words.MOST_NOTICES]
@@ -90,6 +107,45 @@ async def _send(
         log.warning("email refused", extra={"mail": str(waiting[0].id), "kind": mail.kind})
         return "refused"
     return "sent"
+
+
+async def send_pushes(relay_engine: AsyncEngine, run: Runtime, pusher: Pusher) -> int:
+    due = await _whose_time_came(relay_engine, "push")
+    for org_id, user_id in due:
+        async with run.db.transaction(Module.NOTIFICATION, org_id=org_id) as tx:
+            await _push_to(tx, run, user_id, pusher)
+    return len(due)
+
+
+async def _push_to(tx: Tx, run: Runtime, user_id: UUID, pusher: Pusher) -> None:
+    org_id, now = org_of(tx), datetime.now(UTC)
+    waiting = await notices.waiting(tx, user_id, "push")
+    if not waiting:
+        return
+    ids = [n.id for n in waiting]
+    phones = await push_addresses(run, org_id, user_id)
+    found = (
+        await _worth_it(run, org_id, await showing.views(run, org_id, user_id, waiting))
+        if phones else []
+    )  # fmt: skip
+    if len(found) > MOST_PUSHES:
+        pushes = [words.push_of_many(org_id, await org_name(run, org_id), found)]
+    else:
+        pushes = [words.push(org_id, n) for n in found]
+    late = False
+    for phone in phones:
+        for push in pushes:
+            result = await pusher.send(phone, push)
+            late = late or result == "later"
+            if result == "gone":
+                await drop_push_address(run, phone)
+            if result != "sent":
+                break
+    # Sent to some and not to others: the phone that has it already shows it once all the same.
+    # What is an hour old helps nobody, and it is in the app
+    fresh = [n.id for n in waiting if n.last_at > now - _PUSH_TRIES] if late else []
+    await notices.send_again(tx, ids, "push", None)
+    await notices.send_again(tx, fresh, "push", now + _PUSH_LATER)
 
 
 async def remind(relay_engine: AsyncEngine, run: Runtime) -> int:
