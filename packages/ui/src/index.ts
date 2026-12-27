@@ -9,6 +9,7 @@ export {
   Field,
   Input,
   Pick,
+  SearchInput,
   Tick,
   TimeInput,
 } from "./fields.tsx";

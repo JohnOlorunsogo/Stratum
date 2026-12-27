@@ -8,6 +8,7 @@ import {
   ListBox,
   ListBoxItem,
   Popover,
+  SearchField,
   Select,
   SelectValue,
   Text,
@@ -60,6 +61,24 @@ export function Field(all: FieldProps) {
       )}
       <FieldError className="field-error">{error}</FieldError>
     </TextField>
+  );
+}
+
+interface SearchInputProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  maxLength?: number;
+  inputRef?: React.Ref<HTMLInputElement>;
+}
+
+/** Escape empties it. */
+export function SearchInput({ label, maxLength, inputRef, ...props }: SearchInputProps) {
+  return (
+    <SearchField {...props} {...(maxLength ? { maxLength } : {})} className="field">
+      <Label>{label}</Label>
+      <Input ref={inputRef ?? null} />
+    </SearchField>
   );
 }
 

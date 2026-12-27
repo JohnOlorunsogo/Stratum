@@ -80,9 +80,11 @@ interface HappeningsProps {
   items: HappeningView[];
   me: string;
   codeOf: (project: string) => string;
+  /** For a list over several projects. */
+  nameOf?: (project: string) => string;
 }
 
-export function Happenings({ org, items, me, codeOf }: HappeningsProps) {
+export function Happenings({ org, items, me, codeOf, nameOf }: HappeningsProps) {
   return (
     <ol className="history" aria-label="Activity">
       {items.map((h) => (
@@ -121,7 +123,10 @@ export function Happenings({ org, items, me, codeOf }: HappeningsProps) {
                 </Link>
               ))}
           </p>
-          <p className="quiet">{when(h.at)}</p>
+          <p className="quiet">
+            {nameOf && `${nameOf(h.project_id)} · `}
+            {when(h.at)}
+          </p>
         </li>
       ))}
     </ol>

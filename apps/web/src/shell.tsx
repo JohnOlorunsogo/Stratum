@@ -1,7 +1,7 @@
 import { Button, Pick } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
-import { type ReactNode, Suspense, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useState } from "react";
 import { meQuery, projectQuery, projectsQuery } from "./data.ts";
 import { unreadQuery, useLiveNotices, useZone } from "./notices.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
@@ -143,6 +143,28 @@ function Waiting({ org }: { org: string }) {
   return mine ? ` (${mine} waiting)` : null;
 }
 
+const MAC = /Mac|iP(hone|ad)/.test(navigator.platform);
+const KEY = MAC ? "Meta" : "Control";
+
+/** Cmd or Ctrl with K opens the search, or goes back to its box. */
+function useSearchKey(org: string): void {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const only = MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      // In a text, someone may mean to make a link with it
+      const writing = e.target instanceof HTMLElement && e.target.isContentEditable;
+      if (e.key.toLowerCase() !== "k" || !only || e.shiftKey || e.altKey || writing) return;
+      e.preventDefault();
+      const box = document.querySelector<HTMLInputElement>(".find-box input");
+      if (box) box.select();
+      else void navigate({ to: "/o/$org/search", params: { org } });
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [org, navigate]);
+}
+
 function Unread({ org }: { org: string }) {
   const { data: unread } = useQuery(unreadQuery(org));
   return unread ? ` (${unread >= 100 ? "99+" : unread} new)` : null;
@@ -151,6 +173,7 @@ function Unread({ org }: { org: string }) {
 function Shell({ org }: { org: string }) {
   useLiveNotices(org);
   useZone(org);
+  useSearchKey(org);
   const { data: me } = useSuspenseQuery(meQuery);
   const { data: projects } = useSuspenseQuery(projectsQuery(org));
   const navigate = useNavigate();
@@ -195,6 +218,18 @@ function Shell({ org }: { org: string }) {
                   className="rail-link rail-plain"
                 >
                   My Work
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/o/$org/search"
+                  params={{ org }}
+                  className="rail-link rail-plain"
+                  aria-keyshortcuts={`${KEY}+K`}
+                >
+                  <span className="rail-keyed">
+                    Search <span aria-hidden="true">{MAC ? "⌘K" : "Ctrl K"}</span>
+                  </span>
                 </Link>
               </li>
               <li>

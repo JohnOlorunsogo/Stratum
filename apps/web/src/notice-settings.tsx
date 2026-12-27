@@ -16,7 +16,7 @@ export function NoticeSettings({ org }: { org: string }) {
   const { data: now } = useSuspenseQuery(preferencesQuery(org));
   return (
     <Page title="Notification settings">
-      <p className="quiet">
+      <p className="page-back">
         <Link to="/o/$org/notifications" params={{ org }}>
           Back to notifications
         </Link>

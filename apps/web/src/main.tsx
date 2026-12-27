@@ -25,6 +25,8 @@ import { Organizations } from "./organizations.tsx";
 import { planQuery } from "./plan.ts";
 import { boardQuery, calendarQuery, ganttQuery, ProjectPage } from "./project.tsx";
 import { Projects } from "./projects.tsx";
+// Not loaded by itself: the first letters after its key would be lost
+import { Search } from "./search.tsx";
 import { whenSessionEnds } from "./session.ts";
 import { Gate, Inside } from "./shell.tsx";
 import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
@@ -273,6 +275,18 @@ const projects = createRoute({
     return <Projects org={projects.useRouteContext().here} />;
   },
 });
+const search = createRoute({
+  getParentRoute: () => org,
+  path: "/search",
+  validateSearch: (s: Record<string, unknown>): { q?: string } =>
+    // The router reads a number as a number
+    typeof s.q === "number" ? { q: String(s.q) } : text(s, "q"),
+  component: function Route() {
+    const { org: id } = search.useParams();
+    const { q } = search.useSearch();
+    return <Search key={id} org={id} q={q ?? ""} />;
+  },
+});
 const notifications = createRoute({
   getParentRoute: () => org,
   path: "/notifications",
@@ -451,6 +465,7 @@ const router = createRouter({
     org.addChildren([
       orgHome,
       projects,
+      search,
       notifications,
       noticeSettings,
       projectRoute,

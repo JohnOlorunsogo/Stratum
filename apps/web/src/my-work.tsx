@@ -4,11 +4,16 @@ import { Button, StatusMark } from "@stratum/ui";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { Happenings } from "./activity.tsx";
 import { meQuery, myWorkQuery, needsOwnerQuery, projectsQuery, useLiveWork } from "./data.ts";
 import { day, today } from "./day.ts";
 import { type Horizon, horizon, readyFirst } from "./horizon.ts";
 import { LiveNote, Loading } from "./project.tsx";
+import { recentQuery } from "./talk-data.ts";
 import { PRIORITY } from "./task-words.tsx";
+import { weekQuery } from "./time.ts";
+import { Ruler } from "./week-ruler.tsx";
+import { mondayOf } from "./weeks.ts";
 
 const HORIZONS: [Horizon, string][] = [
   ["overdue", "Overdue"],
@@ -38,22 +43,68 @@ export function MyWork({ org }: { org: string }) {
         <h1 id="page-title">My Work</h1>
         <LiveNote />
       </header>
-      {work.data.length === 0 &&
-        (projects.length === 0 ? (
-          <NoProjects org={org} />
-        ) : (
-          <div className="empty">
-            <h2>Nothing to do</h2>
-            <p>Open tasks you own or help with appear here.</p>
-          </div>
-        ))}
-      {HORIZONS.map(([id, title]) => {
-        const tasks = groups.get(id);
-        return (
-          tasks && <Group key={id} org={org} id={id} title={title} tasks={tasks} me={me.user.id} />
-        );
-      })}
-      <NeedsOwner org={org} />
+      <div className="my-work">
+        <div>
+          {work.data.length === 0 &&
+            (projects.length === 0 ? (
+              <NoProjects org={org} />
+            ) : (
+              <div className="empty">
+                <h2>Nothing to do</h2>
+                <p>Open tasks you own or help with appear here.</p>
+              </div>
+            ))}
+          {HORIZONS.map(([id, title]) => {
+            const tasks = groups.get(id);
+            return (
+              tasks && (
+                <Group key={id} org={org} id={id} title={title} tasks={tasks} me={me.user.id} />
+              )
+            );
+          })}
+          <NeedsOwner org={org} />
+        </div>
+        <aside aria-label="Your week">
+          <ThisWeek org={org} now={now} />
+          <Recent org={org} me={me.user.id} />
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+/** Their hours of this week. */
+function ThisWeek({ org, now }: { org: string; now: string }) {
+  const { data: week } = useQuery(weekQuery(org, mondayOf(now)));
+  return (
+    <section className="work-group" aria-labelledby="work-hours">
+      <h2 id="work-hours">Hours this week</h2>
+      {week && <Ruler week={week} now={now} />}
+      <Link to="/o/$org/time" params={{ org }}>
+        Go to my time
+      </Link>
+    </section>
+  );
+}
+
+function Recent({ org, me }: { org: string; me: string }) {
+  const { data: found } = useQuery(recentQuery(org));
+  const places = new Map(found?.map((h) => [h.project_id, h]));
+  return (
+    <section className="work-group" aria-labelledby="work-recent">
+      <h2 id="work-recent">Recent activity</h2>
+      {found?.length === 0 && (
+        <p className="quiet">What happens in the projects you are on appears here.</p>
+      )}
+      {found && found.length > 0 && (
+        <Happenings
+          org={org}
+          items={found}
+          me={me}
+          codeOf={(p) => places.get(p)?.project_code ?? ""}
+          nameOf={(p) => places.get(p)?.project_name ?? ""}
+        />
+      )}
     </section>
   );
 }

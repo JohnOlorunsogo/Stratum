@@ -1980,3 +1980,83 @@ main:focus {
     grid-column: 1 / -1;
   }
 }
+.page-back {
+  margin-bottom: 20px;
+}
+
+/* --- search: what was found, with the words underlined as on paper --- */
+.rail-keyed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.rail-keyed > span {
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+}
+.find-box {
+  display: block;
+  max-width: 560px;
+}
+.find-none {
+  padding-top: 20px;
+}
+.found {
+  max-width: 760px;
+  padding-top: 28px;
+}
+.found h2 {
+  font-size: var(--size-body);
+  font-weight: 650;
+}
+.found ul {
+  margin: 4px 0 8px;
+  padding: 0;
+  border-top: 1px solid var(--rule-strong);
+  list-style: none;
+}
+.found li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--graphite-2);
+  overflow-wrap: anywhere;
+}
+.found li > a {
+  justify-self: start;
+}
+.found mark {
+  background: none;
+  color: var(--graphite);
+  font-weight: 650;
+  text-decoration: underline 2px var(--blueprint);
+  text-underline-offset: 3px;
+}
+.found a mark {
+  color: inherit;
+}
+.find-where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+/* --- my work, with the week beside it where there is room --- */
+.my-work {
+  display: grid;
+  gap: 0 48px;
+}
+.my-work > aside .ruler {
+  width: 100%;
+  margin: 4px 0;
+}
+.my-work > aside .ruler-bar {
+  height: 56px;
+}
+@container (min-width: 1040px) {
+  .my-work {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}

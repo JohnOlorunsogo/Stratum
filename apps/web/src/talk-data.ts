@@ -1,7 +1,7 @@
 /** Comments, and what happened in a project. */
 import { data } from "@stratum/api-client";
 import type { Named } from "@stratum/ui";
-import { infiniteQueryOptions, useQuery } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { TopicChoice } from "./activity-words.ts";
 import { api, membersQuery, projectPeopleQuery, queries, teamsQuery } from "./data.ts";
@@ -47,6 +47,16 @@ export const activityQuery = (
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
     // In case the writing of it falls behind
+    refetchInterval: 30_000,
+  });
+
+/** The newest in all projects someone is on. */
+export const recentQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["activity", org_id, "recent"],
+    queryFn: async () =>
+      (await data(api.GET("/v1/orgs/{org_id}/recent-activity", { params: { path: { org_id } } })))
+        .items,
     refetchInterval: 30_000,
   });
 
