@@ -1,0 +1,124 @@
+"""Every endpoint about projects and tasks, called by every role: who may, who is refused, and that
+people who are not on a private project learn nothing of it."""
+
+from typing import Any
+
+import pytest
+
+from tests.test_cross_tenant import CASES, PLAIN, _dns  # noqa: F401
+from tests.world import Org, World
+
+OUTSIDE = ("guest", "member", "administrator")
+# Each may do all that the ones before it may
+INSIDE = ("viewer", "contributor", "manager", "lead")
+P, T = "/projects/{project_id}", "/tasks/{task_id}"
+
+# The first role on the project that may. Those before it are told 403, everyone outside it 404
+FROM = {
+    "viewer": (
+        f"GET {P}", f"GET {P}/members", f"GET {P}/updates", f"GET {P}/views", f"POST {P}/views",
+        f"GET {P}/bulk-changes", "GET /tasks", f"GET {T}", f"GET {T}/history",
+        "GET /matching-tasks", "POST /imports", "POST /imports/check",
+    ),
+    "contributor": (
+        "POST /tasks", f"GET {P}/trash", f"POST {P}/bulk-copy", f"POST {P}/bulk-fit",
+        # Of tasks that are not theirs, nothing changes: test_bulk.py
+        f"POST {P}/bulk-edit", f"POST {P}/bulk-trash",
+    ),
+    "manager": (
+        f"PATCH {T}", f"DELETE {T}", f"POST {P}/bulk-move", f"POST {P}/labels",
+        f"PUT {P}/labels/{{label_id}}", f"DELETE {P}/labels/{{label_id}}",
+        f"PUT {P}/views/{{view_id}}", f"DELETE {P}/views/{{view_id}}",
+    ),
+    "lead": (
+        f"PATCH {P}", f"DELETE {P}", f"POST {P}/archive", f"POST {P}/unarchive", f"POST {P}/export",
+        f"POST {P}/updates", f"POST {P}/fields", f"PUT {P}/fields/{{field_id}}",
+        f"DELETE {P}/fields/{{field_id}}", f"POST {P}/members",
+        f"PATCH {P}/members/{{principal_id}}", f"DELETE {P}/members/{{principal_id}}",
+        f"POST {P}/statuses", f"PUT {P}/statuses/order", f"PUT {P}/statuses/{{status_id}}",
+        f"DELETE {P}/statuses/{{status_id}}",
+    ),
+}  # fmt: skip
+ROLE = {case: role for role, cases in FROM.items() for case in cases}
+
+# Others, by what they answer to: guest, member, administrator. On the project, all are members
+ELSE: dict[str, tuple[int, int, int]] = {
+    "GET /projects": (200, 200, 200),
+    "POST /projects": (404, 201, 201),
+    "GET /my-work": (200, 200, 200),
+    "GET /deleted-projects": (200, 200, 200),
+    "GET /closed-projects": (404, 404, 200),
+    f"POST {P}/take-access": (404, 404, 204),
+    f"POST {P}/restore": (404, 404, 204),
+    "GET /members/{user_id}/open-tasks": (404, 404, 200),
+    # Of someone else, and in the trash of a project some of them can open
+    f"POST {T}/restore": (404, 404, 404),
+    "POST /bulk-changes/{change_id}/undo": (404, 404, 404),
+    "GET /clients": (404, 200, 200),
+    "POST /clients": (404, 201, 201),
+    "GET /clients/{client_id}": (404, 200, 200),
+    "PATCH /clients/{client_id}": (404, 403, 200),
+    "DELETE /clients/{client_id}": (404, 403, 204),
+    "GET /teams": (404, 200, 200),
+    "POST /teams": (404, 403, 201),
+    "PATCH /teams/{team_id}": (404, 403, 200),
+    "DELETE /teams/{team_id}": (404, 403, 204),
+}
+# These show an administrator the name and code of a project they are not on, and nothing else of it
+NAMES = {"GET /closed-projects", "GET /deleted-projects"}
+
+
+async def call(world: World, org: Org, case: str, role: str) -> Any:
+    outside = role in OUTSIDE
+    who = await (
+        world.join(org, "administrator" if role == "administrator" else "guest" if role == "guest"
+                   else "member")
+        if outside
+        else world.join(org, project_role=role)
+    )  # fmt: skip
+    method, template = case.split(" ")
+    build = CASES[case]
+    body = build(org) if build else dict(PLAIN.get(case, {}))
+    if not build and "json" in body:
+        own = {"name": f"By {role}", "code": role[:3].upper()}
+        body["json"] = {k: own.get(k, v) for k, v in body["json"].items()}
+    return await who.http.request(method, org.path + body.pop("path", template), **body)
+
+
+def secrets(org: Org) -> set[str]:
+    ids = {x["id"] for x in (org.project, org.task, org.label, org.extra, org.view, org.deleted)}
+    return ids | {"Website", '"First"', "Binned", "Gone", "Hidden", '"WEB"'}
+
+
+def test_no_endpoint_is_forgotten() -> None:
+    about = {c for c in CASES if any(w in c for w in ("project", "task", "import", "bulk", "work"))}
+    assert about - {"POST /invitations/import"} <= set(ROLE) | set(ELSE)
+
+
+@pytest.mark.parametrize("case", [*ROLE, *ELSE])
+async def test_outside_a_private_project(world: World, case: str) -> None:
+    org = await world.org("Outside")
+    await world.throw_away(org)
+    for i, role in enumerate(OUTSIDE):
+        r = await call(world, org, case, role)
+        assert r.status_code == (404 if case in ROLE else ELSE[case][i]), (role, r.text)
+        seen = {s for s in secrets(org) if s in r.text}
+        if role == "administrator" and case in NAMES:
+            seen -= {"Website", '"WEB"', "Gone", org.project["id"], org.deleted["id"]}
+        assert not seen, role
+
+
+@pytest.mark.parametrize("case", ROLE)
+async def test_on_the_project(world: World, case: str) -> None:
+    org = await world.org("Inside")
+    await world.throw_away(org)
+    first = INSIDE.index(ROLE[case])
+    for role in INSIDE[:first]:
+        r = await call(world, org, case, role)
+        assert r.status_code == 403, (role, r.text)
+    for role in INSIDE[first:]:
+        r = await call(world, org, case, role)
+        # The same call, so after the first one it may meet what that one did
+        assert r.status_code not in (401, 403, 500), (role, r.text)
+        if role == INSIDE[first]:
+            assert r.status_code != 404, r.text
