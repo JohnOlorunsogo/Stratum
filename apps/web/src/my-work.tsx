@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { meQuery, myWorkQuery, needsOwnerQuery, projectsQuery, useLiveWork } from "./data.ts";
 import { day, today } from "./day.ts";
-import { type Horizon, horizon } from "./horizon.ts";
+import { type Horizon, horizon, readyFirst } from "./horizon.ts";
 import { LiveNote, Loading } from "./project.tsx";
 import { PRIORITY } from "./task-words.tsx";
 
@@ -82,7 +82,8 @@ interface GroupProps {
 
 function Group({ org, id, title, tasks, me }: GroupProps) {
   const [all, setAll] = useState(false);
-  const shown = all ? tasks : tasks.slice(0, FIRST);
+  const sorted = readyFirst(tasks);
+  const shown = all ? sorted : sorted.slice(0, FIRST);
   return (
     <section className="work-group" data-horizon={id} aria-labelledby={`work-${id}`}>
       <h2 id={`work-${id}`}>
@@ -120,6 +121,12 @@ function NeedsOwner({ org }: { org: string }) {
   );
 }
 
+/** "Waits for WEB-3 Draw and 2 more" */
+function sayWaits({ project_code, waits_for: [first, ...more] }: WorkItem): string {
+  const rest = more.length > 0 ? ` and ${more.length} more` : "";
+  return `Waits for ${project_code}-${first?.number} ${first?.title}${rest}`;
+}
+
 interface WorkProps {
   org: string;
   tasks: WorkItem[];
@@ -147,6 +154,7 @@ function Work({ org, tasks, title, me }: WorkProps) {
               {t.priority < 2 && <span className="tag">{PRIORITY[t.priority]}</span>}{" "}
               {me !== null && t.owner_id !== me && <span className="tag">Helping</span>}
               <span className="quiet under">{t.project_name}</span>
+              {t.waits_for.length > 0 && <span className="under waits">{sayWaits(t)}</span>}
             </span>
             <StatusMark category={t.status.category} name={t.status.name} />
             <span className="work-due">{t.due_on && day.format(new Date(t.due_on))}</span>

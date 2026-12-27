@@ -33,6 +33,7 @@ import { Dependencies } from "./dependencies.tsx";
 import { readDuration, sayDuration } from "./duration.ts";
 import { mayChange } from "./may.ts";
 import { Problem, Sure } from "./parts.tsx";
+import { Repeating } from "./repeating.tsx";
 import { TaskHistory } from "./task-history.tsx";
 import { type Save, Typed, withFormer } from "./task-inputs.tsx";
 import { inWords, type Names, nameOfField, PRIORITY } from "./task-words.tsx";
@@ -289,6 +290,7 @@ export function TaskPanel(props: Props) {
                     isDisabled={!leads}
                   />
                 </div>
+                <Repeating {...{ org, view, task }} may={leads} />
                 <Dependencies {...{ org, view, task, tasks, onOpen }} may={leads} />
                 <Typed
                   label="Estimate"

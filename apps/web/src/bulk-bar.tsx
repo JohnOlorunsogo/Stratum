@@ -631,6 +631,14 @@ function Left({ fit, nameOf }: { fit: Fit; nameOf: (id: string) => string }) {
           },
         ]
       : []),
+    ...(fit.repeating > 0
+      ? [
+          {
+            id: "repeating",
+            text: `${count(fit.repeating)} no longer ${fit.repeating === 1 ? "repeats" : "repeat"}`,
+          },
+        ]
+      : []),
   ];
   if (lines.length === 0) return <p className="quiet">Everything else comes along.</p>;
   return (

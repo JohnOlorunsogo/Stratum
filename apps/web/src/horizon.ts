@@ -1,4 +1,5 @@
-/** Sorts work by how soon it is due, in the days of the person looking at it. */
+/** Sorts work by how soon it is due, in the days of the person looking at it, and by whether it can
+ * begin. */
 
 export type Horizon = "overdue" | "today" | "week" | "later" | "someday";
 
@@ -15,3 +16,9 @@ export function horizon(due: string | null, today: string): Horizon {
   if (due === today) return "today";
   return due <= weekEnd(today) ? "week" : "later";
 }
+
+/** What can be done now comes first, and what waits for others after it. Otherwise as it was. */
+export const readyFirst = <T extends { waits_for: unknown[] }>(tasks: T[]): T[] => [
+  ...tasks.filter((t) => t.waits_for.length === 0),
+  ...tasks.filter((t) => t.waits_for.length > 0),
+];

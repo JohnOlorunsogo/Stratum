@@ -24,6 +24,17 @@ export const templatesQuery = (org_id: string) =>
     queryFn: () => data(api.GET("/v1/orgs/{org_id}/templates", { params: { path: { org_id } } })),
   });
 
+/** Goes before the key of one, where templates of the organization have their id. */
+export const STARTER = "starter:";
+
+/** Plans that come with Stratum. They change only when it does. */
+export const startersQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["starters", org_id],
+    queryFn: () => data(api.GET("/v1/orgs/{org_id}/starters", { params: { path: { org_id } } })),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
 export const templateQuery = (org_id: string, template_id: string) =>
   queryOptions({
     queryKey: ["templates", org_id, template_id],
@@ -56,6 +67,25 @@ export function sayOutline(o: Outline): string {
   return `${count(o.tasks, "task")}${days}, ${count(o.roles.length, "role")}`;
 }
 
+/** "start with a plan for a new website, a brand identity or ..." */
+function Starters({ org }: { org: string }) {
+  const { data: starters = [] } = useQuery(startersQuery(org));
+  return (
+    <>
+      start with one that comes with Stratum:{" "}
+      {starters.map((s, i) => (
+        <span key={s.key}>
+          {i > 0 && (i === starters.length - 1 ? " or " : ", ")}
+          <Link to="/o/$org/new-project" params={{ org }} search={{ template: STARTER + s.key }}>
+            {s.name}
+          </Link>
+        </span>
+      ))}
+      .
+    </>
+  );
+}
+
 export function Templates({ org }: { org: Organization }) {
   const { data: me } = useSuspenseQuery(meQuery);
   const { data: list, error } = useQuery(templatesQuery(org.id));
@@ -73,6 +103,11 @@ export function Templates({ org }: { org: Organization }) {
         <div className="empty">
           <h2>No templates yet</h2>
           <p>Open a project that went well, then its overview, and save it as a template.</p>
+          {creates && (
+            <p>
+              Until then, <Starters org={org.id} />
+            </p>
+          )}
         </div>
       )}
       {list && list.length > 0 && (

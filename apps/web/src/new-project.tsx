@@ -9,7 +9,14 @@ import { api, clientsQuery, everyProjectQuery, membersQuery, meQuery, queries } 
 import { today } from "./day.ts";
 import { Page, Problem } from "./parts.tsx";
 import { nameIn } from "./project.tsx";
-import { outlineQuery, sayOutline, templateQuery, templatesQuery } from "./templates.tsx";
+import {
+  outlineQuery,
+  STARTER,
+  sayOutline,
+  startersQuery,
+  templateQuery,
+  templatesQuery,
+} from "./templates.tsx";
 
 /** A short code people can say out loud, taken from the name until they type their own. */
 function codeFor(name: string): string {
@@ -47,10 +54,15 @@ export function NewProject({ org, ...begin }: Props) {
   const [people, setPeople] = useState<Record<string, string>>({});
   const { data: clients = [] } = useQuery(clientsQuery(org));
   const templates = useQuery(templatesQuery(org));
+  const starters = useQuery(startersQuery(org));
   const projects = useQuery({ ...everyProjectQuery(org), enabled: from === "project" });
   const older = useQuery({
     ...templateQuery(org, template ?? ""),
-    enabled: from === "template" && template === begin.template && begin.version !== undefined,
+    enabled:
+      from === "template" &&
+      template === begin.template &&
+      begin.version !== undefined &&
+      !template?.startsWith(STARTER),
   });
   const copied = useQuery({
     ...outlineQuery(org, copy ?? ""),
@@ -60,13 +72,18 @@ export function NewProject({ org, ...begin }: Props) {
   const { busy, problem, run } = useAction();
   const attempt = useRef({ what: "", key: "" });
 
+  const starter = starters.data?.find((s) => STARTER + s.key === template);
   const chosen = templates.data?.find((t) => t.id === template);
   const version =
     older.data && older.data.id === template
       ? older.data.versions.find((v) => v.id === begin.version)
       : chosen?.newest;
   const outline: Outline | undefined =
-    from === "template" ? version?.outline : from === "project" ? copied.data : undefined;
+    from === "template"
+      ? (starter ?? version)?.outline
+      : from === "project"
+        ? copied.data
+        : undefined;
   const here = new Set(members.map((m) => m.user_id));
   // Whoever did it in the project being copied, unless they left
   const personFor = (role: Outline["roles"][number]) =>
@@ -86,6 +103,7 @@ export function NewProject({ org, ...begin }: Props) {
         client_id: client,
         start_on: start,
         ...(from === "template" && version ? { template_version_id: version.id } : {}),
+        ...(from === "template" && starter ? { starter: starter.key } : {}),
         ...(from === "project" ? { copy_of: copy } : {}),
         people: (outline?.roles ?? [])
           .map((r) => ({ key: r.key, user_id: personFor(r) }))
@@ -127,9 +145,7 @@ export function NewProject({ org, ...begin }: Props) {
           value={from}
           choices={[
             { id: "blank", text: "Nothing, a blank project" },
-            ...(templates.data?.length || from === "template"
-              ? [{ id: "template" as const, text: "A template" }]
-              : []),
+            { id: "template", text: "A template" },
             { id: "project", text: "A copy of another project" },
           ]}
           onChange={setFrom}
@@ -137,15 +153,21 @@ export function NewProject({ org, ...begin }: Props) {
         {from === "template" && (
           <Find
             // Its text is set when it first shows, so it waits for the names
-            key={templates.isPending ? "waiting" : "ready"}
+            key={templates.isPending || starters.isPending ? "waiting" : "ready"}
             label="Template"
             hint={
               version && chosen && version.number < chosen.newest.number
                 ? `Version ${version.number}. The newest is ${chosen.newest.number}`
-                : "Type part of its name"
+                : (starter?.description ?? "Type part of its name")
             }
             value={template}
-            choices={(templates.data ?? []).map((t) => ({ id: t.id, text: t.name }))}
+            choices={[
+              ...(templates.data ?? []).map((t) => ({ id: t.id, text: t.name })),
+              ...(starters.data ?? []).map((s) => ({
+                id: STARTER + s.key,
+                text: `${s.name} (comes with Stratum)`,
+              })),
+            ]}
             onChange={setTemplate}
           />
         )}

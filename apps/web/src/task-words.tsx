@@ -7,6 +7,7 @@ import { sayValue } from "./custom-fields.tsx";
 import { sayLink } from "./dependency-words.ts";
 import { sayDuration } from "./duration.ts";
 import { onDay } from "./projects.tsx";
+import { type Rule, sayRule } from "./repeat-words.ts";
 
 export const PRIORITY = ["Critical", "High", "Normal", "Low"] as const;
 
@@ -26,6 +27,7 @@ export const FIELDS: Record<string, string> = {
   milestone: "Milestone",
   waits_for: "Waits for",
   holds_back: "Holds back",
+  repeats: "Repeats",
 };
 
 export interface Names {
@@ -69,6 +71,8 @@ export function inWords(field: string, value: unknown, names: Names): ReactNode 
       const link = value as Link;
       return `${names.code}-${link.number} ${link.title}: ${sayLink(field, link.kind, link.lag)}`;
     }
+    case "repeats":
+      return sayRule(value as Rule);
     case "description":
       return <RichText doc={value as Record<string, unknown>} />;
     case "status_id": {

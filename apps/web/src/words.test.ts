@@ -3,6 +3,7 @@ import { tidy } from "@stratum/ui/editor";
 import { expect, test } from "vitest";
 import { readDuration, sayDuration } from "./duration.ts";
 import { outline } from "./outline.ts";
+import { sayRule, weekdayOf } from "./repeat-words.ts";
 
 test("durations are read the way people write them", () => {
   const hours: Record<string, number> = {
@@ -68,4 +69,18 @@ test("pasted text keeps only what the server accepts", () => {
       },
     ],
   });
+});
+
+test("how a task repeats reads as a sentence", () => {
+  const rule = { unit: "week", every: 1, weekdays: [0], until: null } as const;
+  const say = (more: object) => sayRule({ ...rule, weekdays: [0], ...more });
+  expect(say({})).toBe("Every week on Monday");
+  expect(say({ every: 2, weekdays: [0, 3], until: "2027-03-04" })).toBe(
+    "Every 2 weeks on Monday and Thursday, until Mar 4, 2027",
+  );
+  expect(say({ weekdays: [0, 2, 4] })).toBe("Every week on Monday, Wednesday and Friday");
+  expect(say({ unit: "day", weekdays: [] })).toBe("Every working day");
+  expect(say({ unit: "month", every: 3, weekdays: [] })).toBe("Every 3 months");
+  expect(weekdayOf("2027-03-01")).toBe(0);
+  expect(weekdayOf("2027-03-07")).toBe(6);
 });

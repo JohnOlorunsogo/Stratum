@@ -891,6 +891,19 @@ main:focus {
 .work-what {
   overflow-wrap: anywhere;
 }
+.work-item .waits {
+  margin-top: 2px;
+  color: var(--graphite-2);
+  font-size: var(--size-note);
+}
+.work-item .waits::before {
+  display: inline-block;
+  width: 7px;
+  height: 9px;
+  margin-right: 7px;
+  border-inline: 2px solid var(--graphite-3);
+  content: "";
+}
 .work-item .title {
   margin-right: 8px;
   color: var(--graphite);
