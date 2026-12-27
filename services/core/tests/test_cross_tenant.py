@@ -170,6 +170,12 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "DELETE /projects/{project_id}/views/{view_id}": lambda o: on(
         f"/projects/{o.project['id']}/views/{o.view['id']}"
     ),
+    "POST /imports/check": lambda o: on(
+        "/imports/check", json={"csv": "Title\nImported", "project_id": o.project["id"]}
+    ),
+    "POST /imports": lambda o: on(
+        "/imports", json={"csv": "Title\nImported", "project_id": o.project["id"], "plan": "none"}
+    ),
     "POST /projects/{project_id}/bulk-edit": lambda o: on(
         f"/projects/{o.project['id']}/bulk-edit", json=picked(o) | {"values": {"priority": 1}}
     ),
@@ -258,6 +264,7 @@ REACHED = {
     "POST /members/{user_id}/unlock": "not_locked",
     "POST /projects/{project_id}/take-access": "already_there",
     "POST /projects/{project_id}/bulk-move": "same_project",
+    "POST /imports": "changed_since_check",
 }
 ORG = "/v1/orgs/{org_id}"
 

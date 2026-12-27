@@ -1,7 +1,8 @@
-"""Tasks. Every change goes through `create` or `change`, so none misses its rules or history."""
+"""Tasks. Every change goes through `create`, `create_many` or `change`, so none misses its rules or
+history."""
 
 import json
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime
 from typing import Any, Literal, NamedTuple
 from uuid import UUID
@@ -207,6 +208,72 @@ async def create(
     await tell.tasks(tx, TASK_CREATED, project_id, [(task_id, 1)])
     await history.note(tx, project_id, task_id, [Changed("created")])
     return await _just_saved(tx, task_id)
+
+
+class Ready(BaseModel):
+    """A new task whose values were all checked already."""
+
+    id: UUID
+    parent_id: UUID | None
+    title: str
+    description: dict[str, Any] | None
+    status: Status
+    priority: int
+    owner_id: UUID | None
+    contributor_ids: list[UUID]
+    label_ids: list[UUID]
+    start_on: date | None
+    due_on: date | None
+    estimate_secs: int | None
+    custom: dict[str, JsonValue]
+
+
+async def create_many(tx: Tx, project_id: UUID, new: Sequence[Ready]) -> None:
+    """At the end of the project, in this order. Hold the project first, and check every value as
+    `create` does: by then nothing here may be wrong. One statement for all, because thousands of
+    single ones take minutes."""
+    org = org_of(tx)
+    first = await tx.value(
+        "UPDATE work.project SET next_task_number = next_task_number + :n"
+        " WHERE org_id = :org AND id = :p RETURNING next_task_number - :n",
+        org=org, p=project_id, n=len(new),
+    )  # fmt: skip
+    rank = await tx.value(
+        "SELECT rank FROM work.task WHERE project_id = :p AND deleted_at IS NULL"
+        " ORDER BY rank DESC, id DESC LIMIT 1",
+        p=project_id,
+    )
+    rows = []
+    for number, t in enumerate(new, first):
+        rank = after_last(rank)
+        rows.append(
+            t.model_dump(mode="json", exclude={"status", "contributor_ids", "label_ids"})
+            | {
+                "number": number, "rank": rank, "status_id": str(t.status.id),
+                "done": t.status.category == "done",
+            }
+        )  # fmt: skip
+    await tx.run(
+        "INSERT INTO work.task (org_id, project_id, created_by, id, parent_id, number, title,"
+        " description, status_id, priority, owner_id, start_on, due_on, estimate_secs, custom,"
+        " rank, completed_at)"
+        " SELECT :org, :p, :by, n.id, n.parent_id, n.number, n.title, n.description, n.status_id,"
+        " n.priority, n.owner_id, n.start_on, n.due_on, n.estimate_secs, n.custom, n.rank,"
+        " CASE WHEN n.done THEN now() END"
+        " FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS n(id uuid, parent_id uuid, number int,"
+        "   title text, description jsonb, status_id uuid, priority int, owner_id uuid,"
+        "   start_on date, due_on date, estimate_secs int, custom jsonb, rank text, done boolean)",
+        org=org, p=project_id, by=tx.user_id, rows=json.dumps(rows),
+    )  # fmt: skip
+    for field, (table, column) in _LINKS.items():
+        pairs = [(t.id, i) for t in new for i in getattr(t, field)]
+        await tx.run(
+            f"INSERT INTO {table} (org_id, project_id, task_id, {column})"  # noqa: S608
+            " SELECT :org, :p, * FROM unnest(CAST(:tasks AS uuid[]), CAST(:ids AS uuid[]))",
+            org=org, p=project_id, tasks=[t for t, _ in pairs], ids=[i for _, i in pairs],
+        )  # fmt: skip
+    await tell.tasks(tx, TASK_CREATED, project_id, [(t.id, 1) for t in new])
+    await history.note_all(tx, [(project_id, t.id, Changed("created")) for t in new])
 
 
 def _by_id(custom: Mapping[UUID, Any] | None) -> dict[str, Any]:

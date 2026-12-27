@@ -827,6 +827,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Tasks
+         * @description All of it or nothing. Refuses when anything changed since the check.
+         */
+        post: operations["importTasks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/imports/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Import
+         * @description Says what importing the file would do, and everything to put right first. Saves nothing.
+         */
+        post: operations["checkImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/invitations": {
         parameters: {
             query?: never;
@@ -2033,6 +2073,15 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * Column
+         * @description What a column of the file fills in. `field` is the name of one of the project's own.
+         */
+        Column: {
+            /** Field */
+            field?: string | null;
+            to?: components["schemas"]["Target"] | null;
+        };
         /** Contact */
         Contact: {
             /** Email */
@@ -2229,10 +2278,99 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * Going
+         * @description A project that gets tasks. Without an id it will be made.
+         */
+        Going: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: string | null;
+            /** Name */
+            name: string;
+            /** New Labels */
+            new_labels: string[];
+            /** Tasks */
+            tasks: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Import */
+        Import: {
+            /** Columns */
+            columns?: components["schemas"]["Column"][] | null;
+            /** Csv */
+            csv: string;
+            dates?: components["schemas"]["Order"] | null;
+            /**
+             * Leave People Out
+             * @description Import tasks without people who are not on the project
+             * @default false
+             */
+            leave_people_out?: boolean;
+            /**
+             * Plan
+             * @description From the check, so that what is saved is what it showed
+             */
+            plan: string;
+            /**
+             * Project Id
+             * @description For rows that name no project
+             */
+            project_id?: string | null;
+            /**
+             * Statuses
+             * @description Words in the file, and the status each stands for
+             * @default {}
+             */
+            statuses?: {
+                [key: string]: components["schemas"]["Text"];
+            };
+            /**
+             * @description For dates that could be read both ways
+             * @default day_first
+             */
+            usual_dates?: components["schemas"]["Order"];
+        };
+        /**
+         * ImportFile
+         * @description Tasks as CSV, with the names of its columns in the first row. Leave out what should be
+         *     guessed: the reply to a check says what was made of it.
+         */
+        ImportFile: {
+            /** Columns */
+            columns?: components["schemas"]["Column"][] | null;
+            /** Csv */
+            csv: string;
+            dates?: components["schemas"]["Order"] | null;
+            /**
+             * Leave People Out
+             * @description Import tasks without people who are not on the project
+             * @default false
+             */
+            leave_people_out?: boolean;
+            /**
+             * Project Id
+             * @description For rows that name no project
+             */
+            project_id?: string | null;
+            /**
+             * Statuses
+             * @description Words in the file, and the status each stands for
+             * @default {}
+             */
+            statuses?: {
+                [key: string]: components["schemas"]["Text"];
+            };
+            /**
+             * @description For dates that could be read both ways
+             * @default day_first
+             */
+            usual_dates?: components["schemas"]["Order"];
         };
         /** Imported */
         Imported: {
@@ -2247,6 +2385,13 @@ export interface components {
             result: string;
             /** Row */
             row: number;
+        };
+        /** ImportedTasks */
+        ImportedTasks: {
+            /** Projects */
+            projects: components["schemas"]["Going"][];
+            /** Tasks */
+            tasks: number;
         };
         /** Invitation */
         Invitation: {
@@ -2691,6 +2836,8 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** @enum {string} */
+        Order: "day_first" | "month_first";
         /** Organization */
         Organization: {
             /** Extras */
@@ -2854,6 +3001,57 @@ export interface components {
             version: number;
         };
         Place: components["schemas"]["Beside"] | null;
+        /** PlannedTask */
+        PlannedTask: {
+            /** Due On */
+            due_on: string | null;
+            /** Estimate Secs */
+            estimate_secs: number | null;
+            /** Labels */
+            labels: string[];
+            /** Owner Id */
+            owner_id: string | null;
+            /** Parent */
+            parent: string | null;
+            /** Priority */
+            priority: number;
+            /** Project */
+            project: string;
+            /** Row */
+            row: number;
+            /** Start On */
+            start_on: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** Preview */
+        Preview: {
+            /** Columns */
+            columns: components["schemas"]["SeenColumn"][];
+            dates: components["schemas"]["Order"];
+            /** People Left Out */
+            people_left_out: {
+                [key: string]: number;
+            };
+            /** Plan */
+            plan: string | null;
+            /** Projects */
+            projects: components["schemas"]["Going"][];
+            /** Rows */
+            rows: components["schemas"]["PlannedTask"][];
+            /** Status Names */
+            status_names: string[];
+            /** Tasks */
+            tasks: number;
+            /** Trouble Count */
+            trouble_count: number;
+            /** Troubles */
+            troubles: components["schemas"]["Trouble"][];
+            /** Words */
+            words: components["schemas"]["Word"][];
+        };
         /** Project */
         Project: {
             /** Archived At */
@@ -3089,6 +3287,16 @@ export interface components {
             /** Flow */
             flow: string;
         };
+        /** SeenColumn */
+        SeenColumn: {
+            /** Field */
+            field?: string | null;
+            /** Name */
+            name: string;
+            /** Samples */
+            samples: string[];
+            to?: components["schemas"]["Target"] | null;
+        };
         /** SessionInfo */
         SessionInfo: {
             /** Current */
@@ -3238,6 +3446,8 @@ export interface components {
             /** Ids */
             ids: string[];
         };
+        /** @enum {string} */
+        Target: "title" | "project" | "description" | "status" | "priority" | "owner" | "contributors" | "labels" | "start" | "due" | "estimate" | "key" | "parent" | "field";
         /** Task */
         Task: {
             /** Children */
@@ -3458,6 +3668,7 @@ export interface components {
              */
             name?: string;
         };
+        Text: string;
         /** Trashed */
         Trashed: {
             /**
@@ -3481,6 +3692,18 @@ export interface components {
             subtasks: number;
             /** Title */
             title: string;
+        };
+        /**
+         * Trouble
+         * @description Something to put right first. `row` counts as a spreadsheet does, with the heads as 1.
+         */
+        Trouble: {
+            /** Column */
+            column: string | null;
+            /** Row */
+            row: number | null;
+            /** Says */
+            says: string;
         };
         /** Update */
         Update: {
@@ -3568,6 +3791,18 @@ export interface components {
         Welcome: {
             /** Recovery Codes */
             recovery_codes: string[];
+        };
+        /**
+         * Word
+         * @description A word in the status column that is no status, and what it is taken to mean.
+         */
+        Word: {
+            /** Means */
+            means: string | null;
+            /** Tasks */
+            tasks: number;
+            /** Word */
+            word: string;
         };
         /** WorkItem */
         WorkItem: {
@@ -3657,6 +3892,7 @@ export type Client = components['schemas']['Client'];
 export type ClientChange = components['schemas']['ClientChange'];
 export type ClientView = components['schemas']['ClientView'];
 export type ClosedProject = components['schemas']['ClosedProject'];
+export type Column = components['schemas']['Column'];
 export type Contact = components['schemas']['Contact'];
 export type CustomField = components['schemas']['CustomField'];
 export type Decision = components['schemas']['Decision'];
@@ -3675,9 +3911,13 @@ export type FieldChoice = components['schemas']['FieldChoice'];
 export type Fit = components['schemas']['Fit'];
 export type FitQuestion = components['schemas']['FitQuestion'];
 export type GoTo = components['schemas']['GoTo'];
+export type Going = components['schemas']['Going'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
+export type Import = components['schemas']['Import'];
+export type ImportFile = components['schemas']['ImportFile'];
 export type Imported = components['schemas']['Imported'];
 export type ImportedRow = components['schemas']['ImportedRow'];
+export type ImportedTasks = components['schemas']['ImportedTasks'];
 export type Invitation = components['schemas']['Invitation'];
 export type InvitationFile = components['schemas']['InvitationFile'];
 export type InvitationState = components['schemas']['InvitationState'];
@@ -3714,6 +3954,7 @@ export type NextStep = components['schemas']['NextStep'];
 export type Offer = components['schemas']['Offer'];
 export type OneCode = components['schemas']['OneCode'];
 export type OpenTasks = components['schemas']['OpenTasks'];
+export type Order = components['schemas']['Order'];
 export type Organization = components['schemas']['Organization'];
 export type OrganizationChange = components['schemas']['OrganizationChange'];
 export type OrganizationDetail = components['schemas']['OrganizationDetail'];
@@ -3730,6 +3971,8 @@ export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
 export type Picked = components['schemas']['Picked'];
 export type Place = components['schemas']['Place'];
+export type PlannedTask = components['schemas']['PlannedTask'];
+export type Preview = components['schemas']['Preview'];
 export type Project = components['schemas']['Project'];
 export type ProjectChange = components['schemas']['ProjectChange'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
@@ -3740,6 +3983,7 @@ export type Prove = components['schemas']['Prove'];
 export type RoleChange = components['schemas']['RoleChange'];
 export type SavedView = components['schemas']['SavedView'];
 export type SecondFactor = components['schemas']['SecondFactor'];
+export type SeenColumn = components['schemas']['SeenColumn'];
 export type SessionInfo = components['schemas']['SessionInfo'];
 export type Settings = components['schemas']['Settings'];
 export type SignIn = components['schemas']['SignIn'];
@@ -3749,6 +3993,7 @@ export type Status = components['schemas']['Status'];
 export type StatusMatch = components['schemas']['StatusMatch'];
 export type StatusName = components['schemas']['StatusName'];
 export type StatusOrder = components['schemas']['StatusOrder'];
+export type Target = components['schemas']['Target'];
 export type Task = components['schemas']['Task'];
 export type TaskChange = components['schemas']['TaskChange'];
 export type TaskDetail = components['schemas']['TaskDetail'];
@@ -3756,7 +4001,9 @@ export type TaskPage = components['schemas']['TaskPage'];
 export type Team = components['schemas']['Team'];
 export type TeamBody = components['schemas']['TeamBody'];
 export type TeamChange = components['schemas']['TeamChange'];
+export type Text = components['schemas']['Text'];
 export type Trashed = components['schemas']['Trashed'];
+export type Trouble = components['schemas']['Trouble'];
 export type Update = components['schemas']['Update'];
 export type UsePasskey = components['schemas']['UsePasskey'];
 export type User = components['schemas']['User'];
@@ -3764,6 +4011,7 @@ export type ValidationError = components['schemas']['ValidationError'];
 export type Value = components['schemas']['Value'];
 export type View = components['schemas']['View'];
 export type Welcome = components['schemas']['Welcome'];
+export type Word = components['schemas']['Word'];
 export type WorkItem = components['schemas']['WorkItem'];
 export type CoreWorkBulkKind = components['schemas']['core__work__bulk__Kind'];
 export type CoreWorkFieldsKind = components['schemas']['core__work__fields__Kind'];
@@ -5324,6 +5572,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Domain"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importTasks: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Import"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportedTasks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
                 };
             };
             /** @description Validation Error */

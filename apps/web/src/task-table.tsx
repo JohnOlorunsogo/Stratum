@@ -254,7 +254,7 @@ export function TaskTable(props: Props) {
           No room here for {hidden.map((c) => c.name).join(", ")}. A wider window shows more.
         </p>
       )}
-      {room > 0 && (
+      {room > 0 && lines.length > 0 && (
         <Virtualizer layout={TableLayout} layoutOptions={LAYOUT} shouldObserveItemSize>
           <Table
             aria-label="Tasks"
@@ -314,11 +314,7 @@ export function TaskTable(props: Props) {
                 )}
               </Collection>
             </TableHeader>
-            <TableBody
-              items={lines}
-              dependencies={[view, nameOf, heads]}
-              renderEmptyState={() => empty}
-            >
+            <TableBody items={lines} dependencies={[view, nameOf, heads]}>
               {(line) =>
                 line.task ? (
                   <Row data-closed={closed(view, line.task) || undefined}>
@@ -346,6 +342,8 @@ export function TaskTable(props: Props) {
           </Table>
         </Virtualizer>
       )}
+      {/* In place of the table: inside it, a link could be reached neither by mouse nor by Tab */}
+      {lines.length === 0 && empty}
     </div>
   );
 }

@@ -65,6 +65,11 @@ export function Projects({ org }: { org: Organization }) {
           onChange={setStatus}
         />
       </div>
+      <p className="more">
+        <Link to="/o/$org/import" params={{ org: org.id }}>
+          Import tasks from a spreadsheet
+        </Link>
+      </p>
       {!projects && <p role="status">Loading projects</p>}
       {projects?.length === 0 && (
         <div className="empty">

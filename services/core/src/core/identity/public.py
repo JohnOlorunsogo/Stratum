@@ -25,8 +25,8 @@ from core.kit.runtime import Run, Runtime
 __all__ = [
     "MAIL_REQUESTED", "MEMBER_ENDED", "TEAM_ENDED", "CurrentUser", "InOrg", "Mail", "OrgContext",
     "Recently", "Session",
-    "ends_access", "ensure_recent", "ensure_strong", "find_mail", "names", "org_for_access",
-    "roles_of", "team_names", "team_people", "teams_of",
+    "ends_access", "ensure_recent", "ensure_strong", "find_mail", "members_by_email", "names",
+    "org_for_access", "roles_of", "team_names", "team_people", "teams_of",
 ]  # fmt: skip
 
 
@@ -178,6 +178,21 @@ async def names(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID,
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.id: r.name for r in rows}
+
+
+async def members_by_email(run: Runtime, org_id: UUID, emails: Collection[str]) -> dict[str, UUID]:
+    """Those of these addresses that belong to a member now, in small letters. Show nobody who
+    could not see the people anyway which addresses are missing."""
+    if not emails:
+        return {}
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        rows = await tx.all(
+            "SELECT u.id, lower(u.email) AS email FROM identity.membership m"
+            " JOIN identity.user_account u ON u.id = m.user_id"
+            " WHERE m.org_id = :org AND m.ended_at IS NULL AND lower(u.email) = ANY(:emails)",
+            org=org_id, emails=[e.lower() for e in emails],
+        )  # fmt: skip
+    return {r.email: r.id for r in rows}
 
 
 async def roles_of(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, OrgRole]:

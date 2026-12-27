@@ -707,6 +707,34 @@
         "title": "ClosedProject",
         "type": "object"
       },
+      "Column": {
+        "description": "What a column of the file fills in. `field` is the name of one of the project's own.",
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "Column",
+        "type": "object"
+      },
       "Contact": {
         "properties": {
           "email": {
@@ -1257,6 +1285,51 @@
         "title": "GoTo",
         "type": "object"
       },
+      "Going": {
+        "description": "A project that gets tasks. Without an id it will be made.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "New Labels",
+            "type": "array"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "tasks",
+          "new_labels"
+        ],
+        "title": "Going",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1268,6 +1341,169 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Import": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Column"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columns"
+          },
+          "csv": {
+            "maxLength": 5000000,
+            "minLength": 1,
+            "title": "Csv",
+            "type": "string"
+          },
+          "dates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Order"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leave_people_out": {
+            "default": false,
+            "description": "Import tasks without people who are not on the project",
+            "title": "Leave People Out",
+            "type": "boolean"
+          },
+          "plan": {
+            "description": "From the check, so that what is saved is what it showed",
+            "title": "Plan",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For rows that name no project",
+            "title": "Project Id"
+          },
+          "statuses": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "default": {},
+            "description": "Words in the file, and the status each stands for",
+            "maxProperties": 500,
+            "propertyNames": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "title": "Statuses",
+            "type": "object"
+          },
+          "usual_dates": {
+            "$ref": "#/components/schemas/Order",
+            "default": "day_first",
+            "description": "For dates that could be read both ways"
+          }
+        },
+        "required": [
+          "csv",
+          "plan"
+        ],
+        "title": "Import",
+        "type": "object"
+      },
+      "ImportFile": {
+        "additionalProperties": false,
+        "description": "Tasks as CSV, with the names of its columns in the first row. Leave out what should be\nguessed: the reply to a check says what was made of it.",
+        "properties": {
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Column"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columns"
+          },
+          "csv": {
+            "maxLength": 5000000,
+            "minLength": 1,
+            "title": "Csv",
+            "type": "string"
+          },
+          "dates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Order"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leave_people_out": {
+            "default": false,
+            "description": "Import tasks without people who are not on the project",
+            "title": "Leave People Out",
+            "type": "boolean"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For rows that name no project",
+            "title": "Project Id"
+          },
+          "statuses": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "default": {},
+            "description": "Words in the file, and the status each stands for",
+            "maxProperties": 500,
+            "propertyNames": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "title": "Statuses",
+            "type": "object"
+          },
+          "usual_dates": {
+            "$ref": "#/components/schemas/Order",
+            "default": "day_first",
+            "description": "For dates that could be read both ways"
+          }
+        },
+        "required": [
+          "csv"
+        ],
+        "title": "ImportFile",
         "type": "object"
       },
       "Imported": {
@@ -1307,6 +1543,27 @@
           "result"
         ],
         "title": "ImportedRow",
+        "type": "object"
+      },
+      "ImportedTasks": {
+        "properties": {
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Going"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tasks",
+          "projects"
+        ],
+        "title": "ImportedTasks",
         "type": "object"
       },
       "Invitation": {
@@ -2402,6 +2659,13 @@
         "title": "OpenTasks",
         "type": "object"
       },
+      "Order": {
+        "enum": [
+          "day_first",
+          "month_first"
+        ],
+        "type": "string"
+      },
       "Organization": {
         "properties": {
           "extras": {
@@ -2877,6 +3141,200 @@
             "type": "null"
           }
         ]
+      },
+      "PlannedTask": {
+        "properties": {
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "estimate_secs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Secs"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "title",
+          "project",
+          "status",
+          "priority",
+          "owner_id",
+          "start_on",
+          "due_on",
+          "estimate_secs",
+          "labels",
+          "parent"
+        ],
+        "title": "PlannedTask",
+        "type": "object"
+      },
+      "Preview": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/SeenColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "dates": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "people_left_out": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "People Left Out",
+            "type": "object"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Going"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedTask"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "status_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Status Names",
+            "type": "array"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          },
+          "trouble_count": {
+            "title": "Trouble Count",
+            "type": "integer"
+          },
+          "troubles": {
+            "items": {
+              "$ref": "#/components/schemas/Trouble"
+            },
+            "title": "Troubles",
+            "type": "array"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns",
+          "dates",
+          "status_names",
+          "words",
+          "troubles",
+          "trouble_count",
+          "people_left_out",
+          "tasks",
+          "projects",
+          "rows",
+          "plan"
+        ],
+        "title": "Preview",
+        "type": "object"
       },
       "Project": {
         "properties": {
@@ -3604,6 +4062,48 @@
         "title": "SecondFactor",
         "type": "object"
       },
+      "SeenColumn": {
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "samples"
+        ],
+        "title": "SeenColumn",
+        "type": "object"
+      },
       "SessionInfo": {
         "properties": {
           "current": {
@@ -3966,6 +4466,25 @@
         ],
         "title": "StatusOrder",
         "type": "object"
+      },
+      "Target": {
+        "enum": [
+          "title",
+          "project",
+          "description",
+          "status",
+          "priority",
+          "owner",
+          "contributors",
+          "labels",
+          "start",
+          "due",
+          "estimate",
+          "key",
+          "parent",
+          "field"
+        ],
+        "type": "string"
       },
       "Task": {
         "properties": {
@@ -4632,6 +5151,10 @@
         "title": "TeamChange",
         "type": "object"
       },
+      "Text": {
+        "maxLength": 200,
+        "type": "string"
+      },
       "Trashed": {
         "properties": {
           "deleted_at": {
@@ -4671,6 +5194,44 @@
           "deleted_by"
         ],
         "title": "Trashed",
+        "type": "object"
+      },
+      "Trouble": {
+        "description": "Something to put right first. `row` counts as a spreadsheet does, with the heads as 1.",
+        "properties": {
+          "column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "says": {
+            "title": "Says",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "column",
+          "says"
+        ],
+        "title": "Trouble",
         "type": "object"
       },
       "Update": {
@@ -4873,6 +5434,37 @@
           "recovery_codes"
         ],
         "title": "Welcome",
+        "type": "object"
+      },
+      "Word": {
+        "description": "A word in the status column that is no status, and what it is taken to mean.",
+        "properties": {
+          "means": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Means"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          },
+          "word": {
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "tasks",
+          "means"
+        ],
+        "title": "Word",
         "type": "object"
       },
       "WorkItem": {
@@ -7392,6 +7984,132 @@
         "summary": "Verify Domain",
         "tags": [
           "organization"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/imports": {
+      "post": {
+        "description": "All of it or nothing. Refuses when anything changed since the check.",
+        "operationId": "importTasks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Import"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedTasks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Tasks",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/imports/check": {
+      "post": {
+        "description": "Says what importing the file would do, and everything to put right first. Saves nothing.",
+        "operationId": "checkImport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Import",
+        "tags": [
+          "work"
         ]
       }
     },

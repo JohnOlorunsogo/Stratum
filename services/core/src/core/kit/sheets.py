@@ -16,6 +16,12 @@ def safe(value: object) -> str:
     return f"'{cell}" if cell[:1] in ("=", "+", "-", "@", "\t", "\r") else cell
 
 
+def unsafe(cell: str) -> str:
+    """What `safe` was given, so a file that came from here reads as it was."""
+    cell = cell[1:] if re.match(r"'[=+@\t\r-]", cell) else cell
+    return re.sub(r"([;,|\t\r\n]\s*)'(?=[=+@-])", r"\1", cell)
+
+
 def rows(cells: Iterable[Sequence[object]]) -> str:
     out = io.StringIO()
     csv.writer(out, quoting=csv.QUOTE_ALL).writerows([safe(c) for c in row] for row in cells)

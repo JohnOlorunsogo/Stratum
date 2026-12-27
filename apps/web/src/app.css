@@ -129,6 +129,35 @@ a.line-title {
   font-size: var(--size-body);
   font-weight: 650;
 }
+/* A section whose answers need the whole sheet */
+.import-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.import-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+}
+.import-columns > div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+.import-samples {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import-scroll {
+  max-height: 420px;
+  overflow: auto;
+}
+.import-go {
+  align-items: center;
+  padding: 20px 0;
+  border-top: 1px solid var(--rule);
+}
 .section-body {
   display: grid;
   gap: 16px;
@@ -1146,4 +1175,7 @@ main:focus {
   .option {
     min-height: 44px;
   }
+}
+.import-scroll .list {
+  margin-bottom: 0;
 }

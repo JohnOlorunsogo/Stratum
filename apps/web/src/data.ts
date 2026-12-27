@@ -154,6 +154,20 @@ export const projectListQuery = (org_id: string, filter: ProjectFilter) =>
     ...SLOW,
   });
 
+/** Everyone they may open, to choose from. */
+export const everyProjectQuery = (org_id: string) =>
+  queryOptions({
+    queryKey: ["projects", org_id, "every"],
+    queryFn: () =>
+      everything<Project>((cursor) =>
+        data(
+          api.GET("/v1/orgs/{org_id}/projects", {
+            params: { path: { org_id }, query: { limit: 200, ...(cursor ? { cursor } : {}) } },
+          }),
+        ),
+      ),
+  });
+
 export const clientsQuery = (org_id: string) =>
   queryOptions({
     queryKey: ["clients", org_id],

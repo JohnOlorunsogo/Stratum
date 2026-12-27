@@ -6,7 +6,6 @@ import {
   newKey,
   type Outcome,
   type Person,
-  type Project,
   type ProjectView,
   type Task,
   type TaskChange,
@@ -17,7 +16,7 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useAction, words } from "./action.ts";
 import { CustomFields } from "./custom-fields.tsx";
-import { api, everything, projectQuery, reloadTasks } from "./data.ts";
+import { api, everyProjectQuery, projectQuery, reloadTasks } from "./data.ts";
 import { readDuration, sayDuration } from "./duration.ts";
 import { Problem, Sure, when } from "./parts.tsx";
 import { type Save, Typed } from "./task-inputs.tsx";
@@ -503,19 +502,6 @@ function Change({ view, tasks, people, nameOf, onSave }: ChangeProps) {
 }
 
 // --- move and copy ------------------------------------------------------------
-
-const everyProjectQuery = (org_id: string) =>
-  queryOptions({
-    queryKey: ["projects", org_id, "every"],
-    queryFn: () =>
-      everything<Project>((cursor) =>
-        data(
-          api.GET("/v1/orgs/{org_id}/projects", {
-            params: { path: { org_id }, query: { limit: 200, ...(cursor ? { cursor } : {}) } },
-          }),
-        ),
-      ),
-  });
 
 interface ElsewhereProps extends Pick_<Props, "org" | "view" | "tasks" | "nameOf"> {
   copying: boolean;

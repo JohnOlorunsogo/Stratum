@@ -211,7 +211,18 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
                     ) : (
                       <div className="empty">
                         <h2>No tasks yet</h2>
-                        <p>Add the first piece of work above.</p>
+                        <p>
+                          Add the first piece of work above
+                          {view.data.actions.includes("can_create_task") && (
+                            <>
+                              , or{" "}
+                              <Link to="/o/$org/import" params={{ org }} search={{ project }}>
+                                import them from a spreadsheet
+                              </Link>
+                            </>
+                          )}
+                          .
+                        </p>
                       </div>
                     )
                   }

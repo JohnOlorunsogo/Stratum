@@ -216,9 +216,17 @@ test("a long list stays where it is while a task is open", async ({ browser }) =
   const title = unique("Checked");
   for (let i = 0; i < 6; i++) await addTask(page, unique("Checked"));
   await addTask(page, title);
-  const at = () => page.evaluate(() => scrollY);
-  const before = await at();
-  expect(before).toBeGreaterThan(100);
+  // Where the task is on the screen, once the pointer is on it and nothing moves any more. Other
+  // journeys add tasks to this project meanwhile, and a click scrolls first when it has to
+  const at = async () => (await row(page, title).boundingBox())?.y ?? Number.NaN;
+  let before = Number.NaN;
+  await expect(async () => {
+    await row(page, title).hover();
+    before = await at();
+    await page.waitForTimeout(150);
+    expect(await at()).toBe(before);
+  }).toPass({ timeout: 10_000 });
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);
   await row(page, title).click();
   await expect(titleField(page)).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();

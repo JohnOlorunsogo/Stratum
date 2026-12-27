@@ -31,6 +31,7 @@ import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
 const AuditLog = lazy(() => import("./audit.tsx").then((m) => ({ default: m.AuditLog })));
 const Clients = lazy(() => import("./clients.tsx").then((m) => ({ default: m.Clients })));
 const ClientPage = lazy(() => import("./clients.tsx").then((m) => ({ default: m.ClientPage })));
+const Import = lazy(() => import("./import.tsx").then((m) => ({ default: m.Import })));
 const Overview = lazy(() => import("./overview.tsx").then((m) => ({ default: m.Overview })));
 const People = lazy(() => import("./people.tsx").then((m) => ({ default: m.People })));
 const ProjectMembers = lazy(() =>
@@ -246,6 +247,16 @@ const newProject = createRoute({
     return <NewProject org={newProject.useParams().org} />;
   },
 });
+const importing = createRoute({
+  getParentRoute: () => org,
+  path: "/import",
+  validateSearch: (s): { project?: string } =>
+    typeof s.project === "string" ? { project: s.project } : {},
+  component: function Route() {
+    const { project } = importing.useSearch();
+    return <Import org={importing.useParams().org} project={project} />;
+  },
+});
 const people = createRoute({
   getParentRoute: () => org,
   path: "/people",
@@ -319,6 +330,7 @@ const router = createRouter({
       projectMembers,
       projectTrash,
       projectSetup,
+      importing,
       newProject,
       people,
       clients,

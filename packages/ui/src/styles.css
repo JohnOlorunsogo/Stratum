@@ -278,6 +278,8 @@ textarea.input {
 }
 .menu {
   min-width: var(--trigger-width);
+  /* It is given only the room there is. Without this, a long list covers its own field */
+  overflow-y: auto;
   padding: 4px;
   border-radius: var(--radius-panel);
   background: var(--lifted);

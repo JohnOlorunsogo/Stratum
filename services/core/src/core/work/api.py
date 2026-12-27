@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from core.work import (
     bulk_api,
     clients_api,
+    imports_api,
     members_api,
     my_work_api,
     projects_api,
@@ -13,5 +14,8 @@ from core.work import (
 )
 
 router = APIRouter(prefix="/v1/orgs/{org_id}", tags=["work"])
-for part in (clients_api, projects_api, members_api, tasks_api, my_work_api, views_api, bulk_api):
+for part in (
+    clients_api, projects_api, members_api, tasks_api, my_work_api, views_api, bulk_api,
+    imports_api,
+):  # fmt: skip
     router.include_router(part.router)
