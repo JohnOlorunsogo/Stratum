@@ -6,7 +6,7 @@ import { type FormEvent, useState } from "react";
 import { useAction } from "./action.ts";
 import { api, queries, saveTask, taskQuery } from "./data.ts";
 import { Problem } from "./parts.tsx";
-import { planQuery } from "./plan.ts";
+import { planQuery, reloadPlan } from "./plan.ts";
 import { onDay } from "./projects.tsx";
 import { sayRule, WEEKDAYS, weekdayOf } from "./repeat-words.ts";
 
@@ -34,7 +34,7 @@ export function Repeating({ org, view, task, may }: Props) {
   const reload = async () => {
     const now = await queries.fetchQuery({ ...taskQuery(org, task.id), staleTime: 0 });
     saveTask(org, now);
-    await queries.invalidateQueries({ queryKey: planQuery(org, view.id).queryKey });
+    await reloadPlan(org, view.id);
   };
   const from = task.start_on ?? task.due_on;
   return (

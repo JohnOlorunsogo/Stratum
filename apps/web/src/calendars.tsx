@@ -10,7 +10,7 @@ import {
 import { Button, Check, DateInput, Dialog, Field, Find, Pick } from "@stratum/ui";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useMemo, useRef, useState } from "react";
-import { useAction } from "./action.ts";
+import { useAction, useVersion } from "./action.ts";
 import { api, queries } from "./data.ts";
 import { day } from "./day.ts";
 import { Problem, Section, Sure } from "./parts.tsx";
@@ -123,6 +123,7 @@ function Edit({ org, calendar, first, onDone }: EditProps) {
   const [what, setWhat] = useState("");
   const { busy, problem, run } = useAction();
   const attempt = useRef({ what: "", key: "" });
+  const against = useVersion(calendar?.version ?? 0);
   const put = (more: Holiday[]) => {
     const known = new Set(holidays.map((h) => `${h.day} ${h.name}`));
     setHolidays(
@@ -140,13 +141,15 @@ function Edit({ org, calendar, first, onDone }: EditProps) {
         holidays,
       };
       if (calendar) {
-        await api.PUT("/v1/orgs/{org_id}/calendars/{calendar_id}", {
-          params: {
-            path: { org_id: org, calendar_id: calendar.id },
-            header: { "if-match": ifMatch(calendar.version) },
-          },
-          body,
-        });
+        await against((version) =>
+          api.PUT("/v1/orgs/{org_id}/calendars/{calendar_id}", {
+            params: {
+              path: { org_id: org, calendar_id: calendar.id },
+              header: { "if-match": ifMatch(version) },
+            },
+            body,
+          }),
+        );
       } else {
         const now = JSON.stringify(body);
         if (attempt.current.what !== now) attempt.current = { what: now, key: newKey() };

@@ -23,6 +23,16 @@ export const planQuery = (org_id: string, project_id: string) =>
       ),
   });
 
+/** After what a task waits for changed, or how it repeats: neither is part of the task itself. */
+export const reloadPlan = (org_id: string, project_id: string) =>
+  Promise.all([
+    queries.invalidateQueries({ queryKey: planQuery(org_id, project_id).queryKey }),
+    queries.invalidateQueries({
+      predicate: ({ queryKey: [what, org, , part] }) =>
+        what === "task" && org === org_id && part === "history",
+    }),
+  ]);
+
 export const previewQuery = (org_id: string, project_id: string, moves: Move[], since: number) =>
   queryOptions({
     queryKey: ["preview", org_id, project_id, moves, since],

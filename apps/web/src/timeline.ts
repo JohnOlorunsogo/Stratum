@@ -124,6 +124,19 @@ export const arrow = (b: End): string =>
 const n = (v: number) => Math.round(v * 2) / 2;
 
 /** Which days people work, from a list of weekdays and holidays. */
+/** As many working days as between these two, both included, from another day on. */
+export function sameLength(
+  from: string,
+  was: { start_on: string; due_on: string },
+  works: (day: number) => boolean,
+): string {
+  let left = 0;
+  for (let day = dayOf(was.start_on); day <= dayOf(was.due_on); day++) if (works(day)) left++;
+  let day = dayOf(from);
+  // A calendar always has a working day, and holidays come to an end
+  for (left = Math.max(1, left); ; day++) if (works(day) && --left === 0) return dateOf(day);
+}
+
 export function worksOn(working: { weekdays: number[]; holidays: { day: string }[] }) {
   const [days, off] = [
     new Set(working.weekdays),

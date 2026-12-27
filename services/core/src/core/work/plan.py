@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from core.kit.db import Tx
 from core.kit.errors import Problem
 from core.work import baselines, calendars, dependencies, repeats, schedule, tasks
-from core.work.base import hold, org_of
+from core.work.base import Day, hold, org_of
 from core.work.baselines import Baseline
 from core.work.dependencies import Dependency
 from core.work.repeats import Repeat
@@ -37,8 +37,8 @@ class Move(BaseModel):
 
     task_id: UUID
     version: int
-    start_on: date | None
-    due_on: date | None
+    start_on: Day | None
+    due_on: Day | None
     keep_days: bool = False
 
 
@@ -142,6 +142,10 @@ async def of_project(tx: Tx, project_id: UUID) -> ProjectPlan:
     )  # fmt: skip
 
 
+def _keeps_days(item: schedule.Item, m: Move) -> bool:
+    return bool(not item.milestone and m.start_on and m.keep_days and item.start and item.due)
+
+
 def _wished(now: _Loaded, moves: Sequence[Move]) -> dict[UUID, schedule.Dates]:
     items = {i.id: i for i in now.items}
     out: dict[UUID, schedule.Dates] = {}
@@ -154,7 +158,7 @@ def _wished(now: _Loaded, moves: Sequence[Move]) -> dict[UUID, schedule.Dates]:
         if item.milestone:
             if m.start_on:
                 raise Problem(422, "milestone_has_start", "A milestone has a single date")
-        elif m.start_on and m.keep_days and item.start and item.due:
+        elif _keeps_days(item, m) and m.start_on and item.start and item.due:
             away = now.away.get(item.owner, ()) if item.owner else ()
             try:
                 days = item.days or schedule.working_days(
@@ -205,7 +209,9 @@ async def save(
         )
     items = {i.id: i for i in now.items}
     # Only what a person placed is measured again. What was pushed takes as long as before
-    placed = {m.task_id for m in moves if not (m.keep_days and items[m.task_id].days)}
+    placed = {
+        m.task_id for m in moves if not (_keeps_days(items[m.task_id], m) and items[m.task_id].days)
+    }
     again = [s for s in found.shifts if s.task_id in placed]
     measured = await calendars.work_days(
         tx, project_id,

@@ -14,7 +14,7 @@ from core.kit.authz import Authz
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.work import calendars, dependencies, fields, labels, members, projects, schedule, tasks
-from core.work.base import org_of
+from core.work.base import hold, org_of
 from core.work.dependencies import Dependency
 from core.work.fields import Kind
 from core.work.projects import Category, ProjectDetail, Start, Status, Visibility
@@ -108,6 +108,8 @@ def key_of(role: str) -> str:
 async def of_project(tx: Tx, project_id: UUID) -> Draft:
     """Leaves out cancelled tasks, everything in the trash, and who helps. What is under a cancelled
     task goes to the one above."""
+    # Read in several steps, and nothing may be added between them
+    await hold(tx, project_id, archived_too=True)
     project = await projects.get(tx, project_id)
     if project is None:
         raise not_found()

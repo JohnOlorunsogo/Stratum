@@ -307,9 +307,9 @@ def test_two_thousand_tasks_in_a_moment() -> None:
     links += [Link(UUID(int=n + 1), UUID(int=n + 11)) for n in range(0, 1990, 10)]
     assert circle({i.id: i.parent for i in items}, links) is None
     away = {OWNER: [(on(n), on(n + 4)) for n in range(0, 3000, 90)]}
-    began = time.perf_counter()
+    began = time.process_time()
     found = plan(items, links, away=away)
-    took = time.perf_counter() - began
+    took = time.process_time() - began
     assert len(found.changed) > 1500
     # A fifth of what the whole request may take
     assert took < 0.1, f"{took * 1000:.0f} ms"

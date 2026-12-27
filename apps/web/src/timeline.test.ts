@@ -8,6 +8,7 @@ import {
   marks,
   monthFrom,
   route,
+  sameLength,
   sayLate,
   saySpan,
   stripes,
@@ -68,6 +69,16 @@ test("days off are shaded in runs, until they are too narrow to see", () => {
     { from: monday + 12, days: 2 },
   ]);
   expect(stripes({ ...scale, width: 14 }, works)).toEqual([]);
+});
+
+test("a bar that was made longer keeps its working days when it moves again", () => {
+  const works = worksOn({ weekdays: [0, 1, 2, 3, 4], holidays: [{ day: "2027-03-08" }] });
+  const was = { start_on: "2027-03-01", due_on: "2027-03-05" };
+  expect(sameLength("2027-03-03", was, works)).toBe("2027-03-10");
+  // Wholly on a weekend still takes a day
+  expect(sameLength("2027-03-06", { start_on: "2027-03-06", due_on: "2027-03-07" }, works)).toBe(
+    "2027-03-09",
+  );
 });
 
 test("a line between two bars goes straight in, or around", () => {

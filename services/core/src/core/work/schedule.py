@@ -253,6 +253,10 @@ def span(
     raise TooFar
 
 
+# How often a plan is worked out again when parents without dates move along with their subtasks
+_ROUNDS = 20
+
+
 def plan(
     items: Sequence[Item],
     links: Sequence[Link],
@@ -262,6 +266,38 @@ def plan(
 ) -> Plan:
     """Where every task goes once links and time off are respected. `moves` are wished for: they are
     kept unless a link needs them later, and subtasks move along with their parent."""
+    found = _pass(items, links, calendar, away, moves)
+    holds = {k.before for k in links if k.kind[0] == "S"}
+    if not found.changed or not any(i.id in holds and not (i.start or i.due) for i in items):
+        return found
+    # A parent without dates begins where its first subtask does, and that is known only once they
+    # have moved. What waits for its start then has to look again
+    known = {i.id: i for i in items}
+    changed = dict(found.changed)
+    for _ in range(_ROUNDS):
+        now = [
+            replace(
+                i, start=changed[i.id][0], due=changed[i.id][1],
+                days=None if moves and i.id in moves else i.days,
+            )
+            if i.id in changed
+            else i
+            for i in items
+        ]  # fmt: skip
+        found = _pass(now, links, calendar, away, None)
+        if not found.changed:
+            break
+        changed |= found.changed
+    return replace(found, changed={t: d for t, d in changed.items() if d != _dates(known[t])})
+
+
+def _pass(
+    items: Sequence[Item],
+    links: Sequence[Link],
+    calendar: Calendar,
+    away: Mapping[UUID, Iterable[tuple[date, date]]] | None,
+    moves: Mapping[UUID, Dates] | None,
+) -> Plan:
     moves = moves or {}
     known = {i.id: i for i in items}
     wished = {
@@ -514,9 +550,25 @@ def _slack(
     return found
 
 
-def circle(parents: Mapping[UUID, UUID | None], links: Iterable[Link]) -> list[UUID] | None:
+def _within(parents: Mapping[UUID, UUID | None], links: Iterable[Link]) -> list[UUID] | None:
+    """A task and one that it is part of. Whatever holds one of them back, the other one feels, so
+    a gap between them would grow each time the plan is worked out."""
+    for link in links:
+        for low, high in ((link.before, link.after), (link.after, link.before)):
+            up, seen = parents.get(low), set[UUID]()
+            while up is not None and up not in seen:
+                if up == high:
+                    return [low, high]
+                seen.add(up)
+                up = parents.get(up)
+    return None
+
+
+def circle(parents: Mapping[UUID, UUID | None], links: Collection[Link]) -> list[UUID] | None:
     """Tasks that would wait for each other, in order, if there are any. `parents` has every task
     of the project."""
+    if found := _within(parents, links):
+        return found
     children: dict[UUID, list[UUID]] = defaultdict(list)
     for task, parent in parents.items():
         if parent in parents:

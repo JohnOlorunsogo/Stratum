@@ -2,7 +2,7 @@
 newest one, so a better description or another owner carries on by itself."""
 
 from calendar import monthrange
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid7
@@ -51,6 +51,8 @@ class Repeat(Rule):
 
 
 _RULE = "unit, every, weekdays, until"
+# In days. Every one that was missed since is walked past, so there must be an end to them
+OLDEST = 5 * 366
 
 
 # --- when -------------------------------------------------------------------
@@ -65,7 +67,9 @@ def following(rule: Rule, starts_on: date, after: date, calendar: schedule.Calen
             found = _week(rule, starts_on, after)
         case "month":
             found = _month(rule.every, starts_on, after)
-    return None if rule.until and found > rule.until else found
+    if rule.until and placed(rule, found, calendar) > rule.until:
+        return None
+    return found
 
 
 def _week(rule: Rule, starts_on: date, after: date) -> date:
@@ -152,6 +156,14 @@ async def put(tx: Tx, project_id: UUID, task_id: UUID, rule: Rule) -> Repeat:
     if old and old.unit == rule.unit:
         # The first of the month stays the first, though the newest one gave way to a Sunday
         first, last_on = old.starts_on, old.last_on
+    if last_on < _today() - timedelta(days=OLDEST):
+        raise Problem(
+            422,
+            "date_too_old",
+            "Give the task a date of the last five years. It repeats from there",
+        )
+    # Refuses a tree that the job could never copy
+    await moving.trees(tx, project_id, [newest.id])
     calendar = calendars.engine(await calendars.of_project(tx, project_id))
     try:
         next_on = following(rule, first, last_on, calendar)
@@ -201,6 +213,23 @@ async def stop(tx: Tx, project_id: UUID, task_id: UUID) -> None:
     await _noted(tx, project_id, task_id, old, None)
 
 
+async def join_again(tx: Tx, project_id: UUID, series: Mapping[UUID, UUID]) -> set[UUID]:
+    """Tasks that are back in the project, each with the series it was in. Returns those whose
+    series has ended meanwhile."""
+    for task_id, repeat_id in series.items():
+        await tx.run(
+            "UPDATE work.task SET repeat_id = :id WHERE org_id = :org AND id = :task"
+            " AND EXISTS (SELECT FROM work.repeat r"
+            "   WHERE r.org_id = :org AND r.project_id = :p AND r.id = :id)",
+            org=org_of(tx), id=repeat_id, task=task_id, p=project_id,
+        )  # fmt: skip
+    rows = await tx.all(
+        "SELECT id FROM work.task WHERE org_id = :org AND id = ANY(:ids) AND repeat_id IS NULL",
+        org=org_of(tx), ids=list(series),
+    )  # fmt: skip
+    return {r.id for r in rows}
+
+
 async def _here(tx: Tx, project_id: UUID, task_id: UUID) -> TaskDetail:
     task = await tasks.get(tx, task_id)
     if task is None or task.project_id != project_id:
@@ -231,9 +260,15 @@ async def make_due(engine: AsyncEngine, run: Runtime) -> int:
                 await conn.execute(
                     text(
                         "SELECT org_id, id, project_id FROM work.repeat"
-                        " WHERE next_on <= :day AND id > :after ORDER BY id LIMIT 500"
+                        " WHERE next_on <= CASE WHEN unit = 'month' THEN CAST(:month AS date)"
+                        "   ELSE CAST(:day AS date) END AND id > :after ORDER BY id LIMIT 500"
                     ),
-                    {"day": _today() + timedelta(days=1), "after": after},
+                    {
+                        "day": _today() + timedelta(days=1),
+                        # One that gives way to an earlier day does so within its month
+                        "month": _today() + timedelta(days=31),
+                        "after": after,
+                    },
                 )
             ).all()
         if not rows:
@@ -261,7 +296,10 @@ async def _make_next(run: Runtime, org_id: UUID, project_id: UUID, repeat_id: UU
             return False
         rule = await _of(tx, repeat_id)
         soon = _today() + timedelta(days=1)
-        if rule is None or rule.next_on is None or rule.next_on > soon:
+        if rule is None or rule.next_on is None:
+            return False
+        calendar = calendars.engine(await calendars.of_project(tx, project_id))
+        if placed(rule, rule.next_on, calendar) > soon:
             return False
         newest = await _newest(tx, repeat_id)
         if newest is None:
@@ -272,12 +310,13 @@ async def _make_next(run: Runtime, org_id: UUID, project_id: UUID, repeat_id: UU
                 org=org_id, id=repeat_id,
             )  # fmt: skip
             return False
-        calendar = calendars.engine(await calendars.of_project(tx, project_id))
         on = rule.next_on
-        while (then := following(rule, rule.starts_on, on, calendar)) and then <= soon:
+        while (then := following(rule, rule.starts_on, on, calendar)) and (
+            placed(rule, then, calendar) <= soon
+        ):
             on = then
         await _copy(tx, project_id, newest, repeat_id, placed(rule, on, calendar), calendar,
-                    set(staff), rule.created_by)  # fmt: skip
+                    set(staff), rule.created_by, weekly=rule.unit == "week")  # fmt: skip
         await tx.run(
             "UPDATE work.repeat SET last_on = :last, next_on = :next"
             " WHERE org_id = :org AND id = :id",
@@ -289,7 +328,7 @@ async def _make_next(run: Runtime, org_id: UUID, project_id: UUID, repeat_id: UU
 
 async def _copy(
     tx: Tx, project_id: UUID, newest: UUID, repeat_id: UUID, on: date,
-    calendar: schedule.Calendar, staff: Collection[UUID], created_by: UUID,
+    calendar: schedule.Calendar, staff: Collection[UUID], created_by: UUID, *, weekly: bool,
 ) -> None:  # fmt: skip
     """With its subtasks, which keep their distance in working days."""
     found = await moving.trees(tx, project_id, [newest])
@@ -315,6 +354,14 @@ async def _copy(
         root = t is first
         start, due = day(t.start_on, last=False), day(t.due_on, last=True)
         if root:
+            if (
+                weekly
+                and t.start_on
+                and t.due_on
+                and not (calendar.works(t.start_on) and calendar.works(t.due_on))
+            ):
+                # Work on a weekend is meant to be there, and has no length in working days
+                due = on + (t.due_on - t.start_on)
             start, due = (on, max(due or on, on)) if t.start_on else (None, on)
             due = due if t.due_on or not t.start_on else None
         elif start and due:

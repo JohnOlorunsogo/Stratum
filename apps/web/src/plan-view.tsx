@@ -19,7 +19,7 @@ import type { Group } from "./look.ts";
 import { Problem } from "./parts.tsx";
 import { afterOf, type Move, planQuery, previewQuery, startProject } from "./plan.ts";
 import { onDay } from "./projects.tsx";
-import { type Dates, lastDay, sayLate, saySpan, worksOn } from "./timeline.ts";
+import { type Dates, lastDay, sameLength, sayLate, saySpan, worksOn } from "./timeline.ts";
 
 interface Props {
   org: string;
@@ -76,6 +76,18 @@ export function PlanView({ org, view, groups, tasks, onOpen, empty }: Props) {
     setSaved(null);
     setAgain(false);
     setWishes((now) => new Map(now).set(task.id, dates));
+  };
+
+  const place = (task: Task, dates: Dates) => {
+    const before = wishes?.get(task.id);
+    if (!before || before.keep_days) return wish(task, { ...dates, keep_days: true });
+    // Its length was changed a moment ago. Only this screen knows the new one
+    const was = tried.get(task.id) ?? before;
+    const due =
+      dates.start_on && was.start_on && was.due_on
+        ? sameLength(dates.start_on, { start_on: was.start_on, due_on: was.due_on }, works)
+        : dates.due_on;
+    wish(task, { start_on: dates.start_on, due_on: due, keep_days: false });
   };
 
   if (plan.isError && !plan.data)
@@ -146,15 +158,12 @@ export function PlanView({ org, view, groups, tasks, onOpen, empty }: Props) {
         links={plan.data.dependencies}
         {...{ slack, baseline, works, tried, onOpen, empty }}
         mayMove={() => may}
-        onMove={(task, dates, how) =>
-          how === "ask"
-            ? setAsking(task)
-            : wish(task, {
-                start_on: dates.start_on,
-                due_on: dates.due_on,
-                keep_days: how === "place",
-              })
-        }
+        onMove={(task, dates, how) => {
+          const { start_on, due_on } = dates;
+          if (how === "ask") setAsking(task);
+          else if (how === "place") place(task, { start_on, due_on });
+          else wish(task, { start_on, due_on, keep_days: false });
+        }}
       />
       {wishes && (
         <section className="try-bar" aria-label="New dates">

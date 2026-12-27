@@ -556,8 +556,11 @@ class _Planner:
         dates: dict[Target, date | None] = {}
         for f in ("start", "due"):
             dates[f] = cells.day(cell(f), self.dates) if cell(f) else None
-            if cell(f) and dates[f] is None:
+            found = dates[f]
+            if cell(f) and found is None:
                 self.trouble(n, f, f"“{cell(f)[:60]}” is not a date")
+            elif found and not 1970 <= found.year <= 2100:
+                self.trouble(n, f, "The year must be between 1970 and 2100")
         starts, ends = dates["start"], dates["due"]
         if starts and ends and ends < starts:
             self.trouble(n, "due", "The due date is before the start date")

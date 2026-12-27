@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -10,7 +10,7 @@ from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_curs
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
 from core.work import fields, history, members, projects, tasks, trash
-from core.work.base import Repeatable, Stale, Version, work
+from core.work.base import Day, Repeatable, Stale, Version, work
 from core.work.history import Change
 from core.work.rich_text import RichText
 from core.work.tasks import Rights, Task, TaskDetail
@@ -36,8 +36,8 @@ class NewTask(Body):
     status_id: UUID | None = None
     priority: int = Field(default=2, ge=0, le=3, description="0 critical, 3 low")
     owner_id: UUID | None = None
-    start_on: date | None = None
-    due_on: date | None = None
+    start_on: Day | None = None
+    due_on: Day | None = None
     milestone: bool = Field(default=False, description="Has a due date and no start")
     estimate_secs: int | None = Field(default=None, ge=0, le=2**31 - 1)
     description: RichText = None
@@ -64,8 +64,8 @@ class TaskChange(Body):
     status_id: UUID | None = None
     priority: int | None = Field(default=None, ge=0, le=3)
     owner_id: UUID | None = None
-    start_on: date | None = None
-    due_on: date | None = None
+    start_on: Day | None = None
+    due_on: Day | None = None
     milestone: bool = Field(default=False, description="Setting it takes the start date away")
     estimate_secs: int | None = Field(default=None, ge=0, le=2**31 - 1)
     description: RichText = None

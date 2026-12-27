@@ -392,3 +392,81 @@ async def test_a_large_plan_is_worked_out_quickly(desk: Desk) -> None:
     assert done["tasks"] == 1999
     assert (await desk.call("POST", f"bulk-changes/{done['id']}/undo"))["tasks"] == 1999
     assert plan.ProjectPlan.model_validate(await desk.plan()).ends_on == MONDAY
+
+
+async def another(desk: Desk, code: str) -> str:
+    here = desk.project
+    await desk.start(code)
+    there, desk.project = desk.project, here
+    return there
+
+
+async def test_an_undone_move_closes_no_circle_through_its_old_parents(desk: Desk) -> None:
+    p, q = await desk.task("P", 0, 9), await desk.task("Q", 0, 9)
+    c = await desk.task("C", 0, 1, parent_id=p["id"])
+    d = await desk.task("D", 2, 3, parent_id=q["id"])
+    await desk.link(c, d)
+    there = await another(desk, "OTH")
+    body = {"tasks": picked(c, d), "to_project_id": there}
+    done = await desk.call("POST", f"projects/{desk.project}/bulk-move", json=body)
+    # Fine while C and D are away
+    await desk.link(q, p)
+    back = await desk.call("POST", f"bulk-changes/{done['id']}/undo")
+    assert back["tasks"] == 2
+    assert {s["code"] for s in back["skipped"]} == {"partly"}
+    x, y = await desk.task("X", 0, 0), await desk.task("Y", 1, 1)
+    await desk.link(x, y)
+
+
+async def test_a_length_typed_by_hand_counts_when_the_task_moves_again(desk: Desk) -> None:
+    t = await desk.task("T", None, 0)
+    # It had no start, so there was no length to keep, and what was wished for stands
+    wish = move(t, 0, 4, keep_days=True)
+    await desk.save(wish, token=(await desk.preview(wish))["token"])
+    assert (await desk.plan())["work_days"][t["id"]] == 5
+    t = await desk.call("GET", f"tasks/{t['id']}")
+    [shift] = (await desk.preview(move(t, 7, 7, keep_days=True)))["shifts"]
+    assert shift["after"] == {"start_on": day(7), "due_on": day(11)}
+
+
+async def test_a_phase_without_dates_settles_at_once(desk: Desk) -> None:
+    a, b = await desk.task("A", 0, 1), await desk.task("B", 0, 0)
+    phase = await desk.task("Phase", None, None)
+    c = await desk.task("C", 0, 0, parent_id=phase["id"])
+    await desk.link(a, c)
+    await desk.link(phase, b, kind="SS")
+    seen = await desk.preview()
+    assert {s["task_id"]: s["after"]["start_on"] for s in seen["shifts"]} == {
+        c["id"]: day(2), b["id"]: day(2),
+    }  # fmt: skip
+    await desk.save(token=seen["token"])
+    assert (await desk.plan())["too_early"] == []
+
+
+async def test_a_task_never_waits_for_what_it_is_part_of(desk: Desk) -> None:
+    phase = await desk.task("Phase", None, None)
+    c = await desk.task("C", 0, 0, parent_id=phase["id"])
+    for one, other in ((phase, c), (c, phase)):
+        for kind in ("FS", "SS", "FF", "SF"):
+            refused = await desk.link(one, other, 422, kind=kind)
+            assert refused["code"] == "circular_dependency"
+
+
+async def test_a_mistyped_year_is_refused(desk: Desk) -> None:
+    t = await desk.task("T", 0, 0)
+    for year in ("0026", "2206"):
+        refused = await desk.change(t, 422, due_on=f"{year}-03-09")
+        assert refused["code"] == "invalid_request"
+
+
+async def test_a_guest_does_not_learn_the_name_of_a_template(desk: Desk, world: World) -> None:
+    body = {"name": "Hidden recipe", "project_id": desk.project, "roles": []}
+    template = await desk.call("POST", "templates", 201, json=body)
+    new = {"name": "Made", "code": "MADE", "template_version_id": template["newest"]["id"]}
+    made = await desk.call("POST", "projects", 201, json=new)
+    guest = await world.join(desk.org, "guest")
+    member = {"id": str(guest.id), "role": "viewer"}
+    await desk.call("POST", f"projects/{made['id']}/members", 201, json=member)
+    path = f"projects/{made['id']}/outline"
+    assert (await desk.call("GET", path))["made_from"]["name"] == "Hidden recipe"
+    assert (await guest.http.get(f"{desk.org.path}/{path}")).json()["made_from"] is None

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
-from core.work import dependencies, moving, plan, projects, tasks, trash
+from core.work import dependencies, moving, plan, projects, repeats, tasks, trash
 from core.work.base import Stale, columns, hold, org_of, read
 from core.work.dependencies import Dependency
 from core.work.fields import possible
@@ -255,6 +255,7 @@ async def move(
             "done": _done(t),
             "links": ended.get(t.id, []),
             "behind": [str(child) for child, up in behind.items() if up == t.id],
+            "repeat": str(t.repeat_id) if t.repeat_id else None,
         }
         for t in going
     ]  # fmt: skip
@@ -556,31 +557,40 @@ async def undo_move(tx: Tx, change: BulkChange, staff: Collection[UUID]) -> Outc
     assert there is not None  # noqa: S101
     await moving.relocate(tx, going, there, back, places)
     await tasks.finished(tx, _finished([steps[t.id] for t in going]))
+    partly = await _link_again(tx, back.id, going, steps)
+    partly |= await repeats.join_again(
+        tx, back.id, {t.id: UUID(r) for t in going if (r := steps[t.id].get("repeat"))}
+    )
     await trash.under_again(
         tx, back.id, {UUID(c): t for t in going for c in steps[t.id].get("behind", ())}
     )
-    skipped += await _link_again(tx, back.id, going, steps)
+    skipped += [_left(t, _PARTLY) for t in going if t.id in partly]
     return Outcome(id=None, tasks=len(going), skipped=skipped)
 
 
 async def _link_again(
     tx: Tx, project_id: UUID, going: Sequence[TaskDetail], steps: Mapping[UUID, Mapping[str, Any]]
-) -> list[Skipped]:
+) -> set[UUID]:
     """What these waited for before they left. Not when others were made to wait meanwhile in a way
-    that closes a circle."""
+    that closes a circle. Then they come back without, and so does what they brought along, if
+    being under their old parents is enough to close one. Returns those that lack something."""
     links = {
         t.id: [Dependency.model_validate(d) for d in steps[t.id].get("links", ())] for t in going
     }
     old = [d for some in links.values() for d in some]
-    if not old:
-        return []
     now = await dependencies.of_project(tx, project_id, trashed_too=True)
     try:
         await dependencies.refuse_circle(tx, project_id, [*now, *old])
     except Problem:
-        return [_left(t, _PARTLY) for t in going if links[t.id]]
-    await dependencies.give(tx, project_id, old)
-    return []
+        lacking = {t.id for t in going if links[t.id]}
+    else:
+        await dependencies.give(tx, project_id, old)
+        return set()
+    try:
+        await dependencies.refuse_circle(tx, project_id, now)
+    except Problem:
+        lacking |= await dependencies.drop_among(tx, project_id, [t.id for t in going])
+    return lacking
 
 
 def _back(

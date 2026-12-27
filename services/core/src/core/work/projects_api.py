@@ -1,6 +1,6 @@
 import asyncio
 from collections.abc import Iterator
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Self
 from uuid import UUID
 
@@ -27,7 +27,7 @@ from core.work import (
     updates,
     workflow,
 )
-from core.work.base import Repeatable, Stale, Version, work
+from core.work.base import Day, Repeatable, Stale, Version, work
 from core.work.clients import Currency
 from core.work.fields import CustomField, Kind
 from core.work.labels import Label
@@ -65,7 +65,7 @@ class NewProject(Body):
     starter: str | None = Field(
         default=None, max_length=40, description="A plan that comes with Stratum, by its key"
     )
-    start_on: date | None = Field(
+    start_on: Day | None = Field(
         default=None, description="Without it, tasks from a template or copy have no dates"
     )
     people: list[RolePerson] = Field(
@@ -91,8 +91,8 @@ class ProjectChange(Body):
     name: str = Field(default="", min_length=1, max_length=200)
     client_id: UUID | None = None
     lead_id: UUID | None = None
-    start_on: date | None = None
-    due_on: date | None = None
+    start_on: Day | None = None
+    due_on: Day | None = None
     status: ProjectStatus = "active"
     visibility: Visibility = "private"
     description: str = Field(default="", max_length=5000)

@@ -9,10 +9,10 @@ from hypothesis import strategies as st
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from core.kit.config import settings
-from core.work import repeats
+from core.work import moving, repeats
 from core.work.repeats import Rule, following, placed
 from core.work.schedule import Calendar
-from tests.test_planning import MONDAY, Desk, day
+from tests.test_planning import MONDAY, Desk, day, picked
 from tests.world import World
 
 days = st.dates(date(2025, 1, 1), date(2030, 12, 31))
@@ -205,7 +205,7 @@ async def test_the_first_of_the_month_stays_the_first(desk: Series) -> None:
     # The 1st of April 2026 is a Wednesday, of May a Friday, of August a Saturday
     task = await desk.task("Invoice", None, (date(2026, 7, 1) - MONDAY).days)
     await desk.repeat(task, unit="month", weekdays=[])
-    new = (await desk.on((date(2026, 7, 31) - MONDAY).days))[-1]
+    new = (await desk.on((date(2026, 8, 2) - MONDAY).days))[-1]
     assert new["due_on"] == "2026-08-03"
     # Changing the rule does not make it the third
     again = await desk.repeat(new, unit="month", weekdays=[], every=2)
@@ -239,3 +239,67 @@ async def test_in_another_project_it_no_longer_repeats(desk: Series) -> None:
     asked = {"task_ids": [task["id"]], "to_project_id": other["id"]}
     fit = await desk.call("POST", f"projects/{desk.project}/bulk-fit", json=asked)
     assert fit["repeating"] == 1
+
+
+async def test_the_last_day_of_a_month_is_made_before_it(desk: Series) -> None:
+    # 31 January 2027 is a Sunday, so the task goes to Friday the 29th
+    first = (date(2026, 12, 31) - MONDAY).days
+    t = await desk.task("Payroll", None, first)
+    await desk.repeat(t, unit="month", weekdays=[])
+    early, ready = ((date(2027, 1, d) - MONDAY).days for d in (27, 28))
+    assert len(await desk.on(early)) == 1
+    assert [x["due_on"] for x in await desk.on(ready)] == ["2026-12-31", "2027-01-29"]
+    # Once is enough, and the next one is that of February
+    assert len(await desk.on(ready + 3)) == 2
+
+
+async def test_giving_way_does_not_pass_the_last_day(desk: Series) -> None:
+    # 14 March 2026 is a Saturday, and the Monday after it lies past the end
+    t = await desk.task("Invoice", None, (date(2026, 2, 14) - MONDAY).days)
+    r = await desk.repeat(t, unit="month", weekdays=[], until="2026-03-15")
+    assert r["next_on"] is None
+
+
+async def test_a_weekend_shift_stays_a_weekend(desk: Series) -> None:
+    on_call = await desk.task("On call", 5, 6)
+    event = await desk.task("Event", 4, 6)
+    await desk.repeat(on_call, weekdays=[5])
+    await desk.repeat(event, weekdays=[4])
+    found = {(x["title"], x["start_on"], x["due_on"]) for x in await desk.on(11)}
+    assert ("On call", day(12), day(13)) in found
+    assert ("Event", day(11), day(13)) in found
+
+
+async def test_a_series_does_not_start_in_another_age(desk: Series) -> None:
+    t = await desk.task("Old", None, -6 * 366)
+    refused = await desk.repeat(t, 422, unit="day", weekdays=[])
+    assert refused["code"] == "date_too_old"
+
+
+async def test_a_series_too_large_to_copy_is_refused(desk: Series, monkeypatch: Any) -> None:
+    monkeypatch.setattr(moving, "MOST", 2)
+    root = await desk.task("Root", 0, 0)
+    for n in range(2):
+        await desk.task(f"Part {n}", 0, 0, parent_id=root["id"])
+    assert (await desk.repeat(root, 422))["code"] == "too_many_tasks"
+
+
+async def test_an_undone_move_joins_its_series_again(desk: Series) -> None:
+    kept, ended = await desk.task("Kept", None, 0), await desk.task("Ended", None, 0)
+    here = desk.project
+    await desk.start("OTH")
+    there, desk.project = desk.project, here
+    done = []
+    for t in (kept, ended):
+        await desk.repeat(t)
+        now = await desk.call("GET", f"tasks/{t['id']}")
+        body = {"tasks": picked(now), "to_project_id": there}
+        done.append(await desk.call("POST", f"projects/{here}/bulk-move", json=body))
+    back = await desk.call("POST", f"bulk-changes/{done[0]['id']}/undo")
+    assert back["skipped"] == []
+    assert (await desk.call("GET", f"tasks/{kept['id']}"))["repeat_id"]
+    # The job found nothing left of the other series, and ended it
+    await desk.on(6)
+    back = await desk.call("POST", f"bulk-changes/{done[1]['id']}/undo")
+    assert [s["code"] for s in back["skipped"]] == ["partly"]
+    assert (await desk.call("GET", f"tasks/{ended['id']}"))["repeat_id"] is None

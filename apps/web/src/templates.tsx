@@ -13,7 +13,7 @@ import { Area, Button, Dialog, Field, Pick } from "@stratum/ui";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { useAction } from "./action.ts";
+import { useAction, useVersion } from "./action.ts";
 import { api, membersQuery, meQuery, queries } from "./data.ts";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
 import { nameIn } from "./project.tsx";
@@ -258,15 +258,18 @@ function Rename({
   const [name, setName] = useState(template.name);
   const [description, setDescription] = useState(template.description);
   const { busy, problem, run } = useAction();
+  const against = useVersion(template.version);
   const save = () =>
     run(async () => {
-      await api.PUT("/v1/orgs/{org_id}/templates/{template_id}", {
-        params: {
-          path: { org_id: org, template_id: template.id },
-          header: { "if-match": ifMatch(template.version) },
-        },
-        body: { name: name.trim(), description: description.trim() },
-      });
+      await against((version) =>
+        api.PUT("/v1/orgs/{org_id}/templates/{template_id}", {
+          params: {
+            path: { org_id: org, template_id: template.id },
+            header: { "if-match": ifMatch(version) },
+          },
+          body: { name: name.trim(), description: description.trim() },
+        }),
+      );
       await reload(org);
       onDone();
     });

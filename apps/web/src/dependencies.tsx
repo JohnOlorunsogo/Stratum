@@ -4,10 +4,10 @@ import { Button, Field, Find, Pick } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useAction } from "./action.ts";
-import { api, queries } from "./data.ts";
+import { api } from "./data.ts";
 import { HOW, sayLink } from "./dependency-words.ts";
 import { Problem } from "./parts.tsx";
-import { planQuery } from "./plan.ts";
+import { planQuery, reloadPlan } from "./plan.ts";
 import { sayLate, saySpan } from "./timeline.ts";
 
 type Kind = Dependency["kind"];
@@ -32,7 +32,7 @@ export function Dependencies({ org, view, task, tasks, may, onOpen }: Props) {
   const waits = plan.dependencies.filter((d) => d.after_id === task.id);
   const holds = plan.dependencies.filter((d) => d.before_id === task.id);
   const planned = plan.baseline?.items.find((i) => i.task_id === task.id);
-  const reload = () => queries.invalidateQueries({ queryKey: planQuery(org, view.id).queryKey });
+  const reload = () => reloadPlan(org, view.id);
   const drop = (d: Dependency) =>
     run(async () => {
       await api.DELETE("/v1/orgs/{org_id}/tasks/{task_id}/dependencies/{before_id}", {

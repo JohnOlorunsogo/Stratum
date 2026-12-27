@@ -1,5 +1,4 @@
 from collections.abc import Mapping
-from datetime import date
 from typing import Annotated, Self
 from uuid import UUID
 
@@ -10,7 +9,7 @@ from core.identity.public import InOrg, OrgContext
 from core.kit.api import Body
 from core.kit.runtime import Run, Runtime
 from core.work import bulk, dependencies, members, moving
-from core.work.base import MANY_AT_ONCE, Repeatable, work
+from core.work.base import MANY_AT_ONCE, Day, Repeatable, work
 from core.work.bulk import BulkChange, Lists, Outcome
 from core.work.moving import Fit
 from core.work.tasks import Rights
@@ -41,8 +40,8 @@ class BulkValues(Body):
     status_id: UUID | None = None
     priority: int | None = Field(default=None, ge=0, le=3)
     owner_id: UUID | None = None
-    start_on: date | None = None
-    due_on: date | None = None
+    start_on: Day | None = None
+    due_on: Day | None = None
     estimate_secs: int | None = Field(default=None, ge=0, le=2**31 - 1)
     custom: Custom = Field(default={})
     add_contributor_ids: Ids = Field(default=[])

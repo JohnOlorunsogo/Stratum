@@ -1,11 +1,12 @@
 """What every part of the work module shares."""
 
 from contextlib import AbstractAsyncContextManager
+from datetime import date
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import Depends
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel
 
 from core.identity.public import InOrg, OrgContext
 from core.kit.api import Idempotency, if_match
@@ -24,6 +25,16 @@ async def _heavy(org: InOrg, run: Run) -> None:
 
 # For endpoints where one request does the work of hundreds
 MANY_AT_ONCE = [Depends(_heavy)]
+
+
+def _sensible(day: date) -> date:
+    if not 1970 <= day.year <= 2100:
+        raise ValueError("must be a year between 1970 and 2100")
+    return day
+
+
+# When something is planned. One mistyped year would stretch the plan of a whole project
+Day = Annotated[date, AfterValidator(_sensible)]
 
 
 def org_of(tx: Tx) -> UUID:

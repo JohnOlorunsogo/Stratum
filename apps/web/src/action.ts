@@ -30,6 +30,23 @@ export function useAction() {
   return { busy, problem, run };
 }
 
+/**
+ * The version a form changes. When someone else was first, the server says so and what the version
+ * is now, so what was typed is still there and saving once more puts it on top.
+ */
+export function useVersion(first: number) {
+  const [version, setVersion] = useState(first);
+  async function against<T>(change: (version: number) => Promise<T>): Promise<T> {
+    try {
+      return await change(version);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 412 && e.current) setVersion(e.current.version);
+      throw e;
+    }
+  }
+  return against;
+}
+
 /** What a page address may say after a visit to Google or Microsoft. */
 const PROBLEMS: Record<string, string> = {
   expired: "That took too long, or was already used. Try again",

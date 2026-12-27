@@ -93,9 +93,12 @@ async def get_template(template_id: UUID, org: InOrg, run: Run) -> TemplateDetai
 async def get_project_outline(project_id: UUID, org: InOrg, run: Run) -> ProjectOutline:
     """What a template or a copy of the project would hold."""
     await run.authz.require_read(org.user_id, "can_view_internal", f"project:{project_id}")
+    # Guests do not see the templates of the organization, not even by name
+    staff = org.role != "guest"
     async with work(run, org) as tx:
         found = (await outline.of_project(tx, project_id)).outline()
-        return ProjectOutline(**dict(found), made_from=await templates.behind(tx, project_id))
+        made_from = await templates.behind(tx, project_id) if staff else None
+        return ProjectOutline(**dict(found), made_from=made_from)
 
 
 @router.post(

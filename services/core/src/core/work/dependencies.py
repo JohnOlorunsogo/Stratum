@@ -215,6 +215,21 @@ async def take(
     return inner, cut
 
 
+async def drop_among(tx: Tx, project_id: UUID, tasks: Collection[UUID]) -> set[UUID]:
+    """Ends those between these tasks. Returns the tasks that had one."""
+    rows = await tx.all(
+        "DELETE FROM work.dependency WHERE org_id = :org AND project_id = :p"
+        " AND after_id = ANY(:ids) AND before_id = ANY(:ids)"
+        " RETURNING before_id, after_id, kind, lag_days",
+        org=org_of(tx), p=project_id, ids=list(tasks),
+    )  # fmt: skip
+    gone = [read(Dependency, r) for r in rows]
+    ends = {i for d in gone for i in (d.before_id, d.after_id)}
+    if gone:
+        await _noted(tx, project_id, await _named(tx, ends), [(d, None) for d in gone])
+    return ends
+
+
 async def give(tx: Tx, project_id: UUID, links: Collection[Dependency]) -> None:
     """Adds them all. Check for circles first, unless these came from where there were none."""
     if not links:
