@@ -619,7 +619,10 @@ export function useLiveWork(org: string): void {
       clearTimeout(timer);
       timer = setTimeout(reload, 100);
     };
-    const stop = live.listen(org, MINE, { onChange: soon, onReload: reload });
+    const stop = live.listen(org, MINE, {
+      onChange: (c) => c.type !== "notices.changed" && soon(),
+      onReload: reload,
+    });
     return () => {
       stop();
       clearTimeout(timer);

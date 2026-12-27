@@ -3,6 +3,7 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { type ReactNode, Suspense, useState } from "react";
 import { meQuery, projectQuery, projectsQuery } from "./data.ts";
+import { unreadQuery, useLiveNotices, useZone } from "./notices.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
 import { Loading } from "./project.tsx";
 import { ConfirmDialog } from "./prove.tsx";
@@ -142,7 +143,14 @@ function Waiting({ org }: { org: string }) {
   return mine ? ` (${mine} waiting)` : null;
 }
 
+function Unread({ org }: { org: string }) {
+  const { data: unread } = useQuery(unreadQuery(org));
+  return unread ? ` (${unread >= 100 ? "99+" : unread} new)` : null;
+}
+
 function Shell({ org }: { org: string }) {
+  useLiveNotices(org);
+  useZone(org);
   const { data: me } = useSuspenseQuery(meQuery);
   const { data: projects } = useSuspenseQuery(projectsQuery(org));
   const navigate = useNavigate();
@@ -187,6 +195,12 @@ function Shell({ org }: { org: string }) {
                   className="rail-link rail-plain"
                 >
                   My Work
+                </Link>
+              </li>
+              <li>
+                <Link to="/o/$org/notifications" params={{ org }} className="rail-link rail-plain">
+                  Notifications
+                  <Unread org={org} />
                 </Link>
               </li>
               <li>

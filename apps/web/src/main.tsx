@@ -42,6 +42,12 @@ const ClientPage = lazy(() => import("./clients.tsx").then((m) => ({ default: m.
 const Import = lazy(() => import("./import.tsx").then((m) => ({ default: m.Import })));
 const MyTime = lazy(() => import("./my-time.tsx").then((m) => ({ default: m.MyTime })));
 const NewProject = lazy(() => import("./new-project.tsx").then((m) => ({ default: m.NewProject })));
+const NoticeSettings = lazy(() =>
+  import("./notice-settings.tsx").then((m) => ({ default: m.NoticeSettings })),
+);
+const Notifications = lazy(() =>
+  import("./notifications.tsx").then((m) => ({ default: m.Notifications })),
+);
 const Overview = lazy(() => import("./overview.tsx").then((m) => ({ default: m.Overview })));
 const People = lazy(() => import("./people.tsx").then((m) => ({ default: m.People })));
 const ProjectMembers = lazy(() =>
@@ -267,6 +273,22 @@ const projects = createRoute({
     return <Projects org={projects.useRouteContext().here} />;
   },
 });
+const notifications = createRoute({
+  getParentRoute: () => org,
+  path: "/notifications",
+  component: function Route() {
+    const { org: id } = notifications.useParams();
+    return <Notifications key={id} org={id} />;
+  },
+});
+const noticeSettings = createRoute({
+  getParentRoute: () => org,
+  path: "/notifications/settings",
+  component: function Route() {
+    const { org: id } = noticeSettings.useParams();
+    return <NoticeSettings key={id} org={id} />;
+  },
+});
 const clients = createRoute({
   getParentRoute: () => org,
   path: "/clients",
@@ -429,6 +451,8 @@ const router = createRouter({
     org.addChildren([
       orgHome,
       projects,
+      notifications,
+      noticeSettings,
       projectRoute,
       overview,
       projectMembers,

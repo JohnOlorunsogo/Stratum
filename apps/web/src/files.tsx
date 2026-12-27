@@ -15,6 +15,7 @@ import { useAction, useVersion } from "./action.ts";
 import { api, meQuery, projectQuery, tasksQuery, useLiveProject } from "./data.ts";
 import { sayCheck, saySize, sayState } from "./file-words.ts";
 import { fileQuery, filesQuery, picturesQuery, save, versionsQuery } from "./files-data.ts";
+import { useSeen } from "./notices.ts";
 import { Problem, Section, Sure, when } from "./parts.tsx";
 import { Loading, ProjectHead } from "./project.tsx";
 import { Talk } from "./talk.tsx";
@@ -230,6 +231,7 @@ interface OneFileProps {
 function OneFile({ org, view, id, me, at }: OneFileProps) {
   const navigate = useNavigate();
   const found = useQuery(fileQuery(org, id));
+  useSeen(org, id);
   const [doing, setDoing] = useState<"rename" | "delete" | null>(null);
   const [shown, setShown] = useState<number | null>(null);
   const { busy, problem, run } = useAction();

@@ -155,6 +155,28 @@ export function DateInput({ label, value, onChange, isDisabled }: DateProps) {
   );
 }
 
+interface TimeProps {
+  label: string;
+  /** Such as 08:30. */
+  value: string;
+  onChange: (value: string) => void;
+}
+
+/** A time of day, on whatever clock the label says. */
+export function TimeInput({ label, value, onChange }: TimeProps) {
+  return (
+    <TextField className="field">
+      <Label>{label}</Label>
+      {/* While one half is being typed it holds nothing */}
+      <Input
+        type="time"
+        value={value}
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+      />
+    </TextField>
+  );
+}
+
 export interface Choice<K extends string> {
   id: K;
   text: string;

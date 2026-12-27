@@ -32,6 +32,7 @@ import { api, Clash, changeTask, createTask, dropTask, taskQuery } from "./data.
 import { Dependencies } from "./dependencies.tsx";
 import { readDuration, sayDuration } from "./duration.ts";
 import { mayChange } from "./may.ts";
+import { useSeen } from "./notices.ts";
 import { Problem, Sure } from "./parts.tsx";
 import { Repeating } from "./repeating.tsx";
 import { TaskHistory } from "./task-history.tsx";
@@ -72,6 +73,7 @@ interface Props {
 export function TaskPanel(props: Props) {
   const { org, view, task, tasks, levels, me, people, comment, nameOf, onOpen, onClose } = props;
   const [title, setTitle] = useState(task.title);
+  useSeen(org, task.id);
   // The task as it was when typing began. Saving against a newer one would hide a conflict.
   const base = useRef<Task | null>(null);
   const [clash, setClash] = useState<{ from: Task; current: Task; change: TaskChange } | null>(

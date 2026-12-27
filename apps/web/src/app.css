@@ -1933,3 +1933,50 @@ main:focus {
 .tray .row {
   margin-left: -14px;
 }
+
+/* --- notifications: one ruled line for each, new ones in ink --- */
+.notices-tools {
+  align-items: end;
+  justify-content: space-between;
+}
+.notices {
+  margin: 0 0 20px;
+  padding: 0;
+  border-top: 1px solid var(--rule-strong);
+  list-style: none;
+}
+.notices > li {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--graphite-2);
+}
+.notices > li[data-unread] {
+  color: var(--graphite);
+}
+.notice-line {
+  overflow-wrap: anywhere;
+}
+.notice-things {
+  margin: 4px 0;
+}
+.notice-things > li {
+  padding: 2px 0;
+  border: 0;
+}
+.notice-ways > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 16px;
+}
+@media (max-width: 760px) {
+  .notice-ways > li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .notice-ways > li > span:first-child {
+    grid-column: 1 / -1;
+  }
+}
