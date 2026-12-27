@@ -123,7 +123,10 @@ test("polls every 30 seconds while down, and stops once live again", () => {
   latest().get({ op: "listening", project: "p", seq: 9 });
   expect(l.state).toBe("live");
   const before = h.onReload.mock.calls.length;
-  vi.advanceTimersByTime(120_000);
+  for (let i = 0; i < 5; i++) {
+    vi.advanceTimersByTime(25_000);
+    latest().get({ op: "beat" });
+  }
   expect(h.onReload).toHaveBeenCalledTimes(before);
 });
 

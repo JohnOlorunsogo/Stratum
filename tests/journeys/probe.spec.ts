@@ -77,7 +77,7 @@ test("the outside check uses the app, writes when it fails, and shows it", async
   const status = await visitor(browser);
   await status.goto(`file://${folder}/index.html`);
   await expect(status.getByRole("heading", { name: "Everything works" })).toBeVisible();
-  await noProblems(status);
+  await noProblems(status, "status page");
 
   // One failure is not told, two in a row are
   expect(round("http://127.0.0.1:9")).toContain("Sign in: POST /v1/auth/password: ");
@@ -87,7 +87,7 @@ test("the outside check uses the app, writes when it fails, and shows it", async
   expect(await written(told, "does not work")).toContain("Edit tasks: ");
   await status.reload();
   await expect(status.getByRole("heading", { name: "Stratum does not work" })).toBeVisible();
-  await noProblems(status);
+  await noProblems(status, "status page");
   if (process.env.PIC) await status.screenshot({ path: process.env.PIC });
   // Nothing on the public page says who checks, or how
   const shown = readFileSync(join(folder, "index.html"), "utf8");

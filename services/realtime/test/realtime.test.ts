@@ -79,13 +79,19 @@ async function screen(n: Running, headers: Record<string, string> = {}) {
   screens.push(ws);
   const got: ServerMessage[] = [];
   let closed: number | null = null;
-  ws.on("message", (raw) => got.push(JSON.parse(String(raw)) as ServerMessage));
+  let beats = 0;
+  ws.on("message", (raw) => {
+    const message = JSON.parse(String(raw)) as ServerMessage;
+    if (message.op === "beat") beats += 1;
+    else got.push(message);
+  });
   ws.on("close", (code) => {
     closed = code;
   });
   await new Promise<void>((resolve, reject) => ws.once("open", resolve).once("error", reject));
   return {
     got,
+    beats: () => beats,
     closed: () => closed,
     listen: (project: string) => ws.send(JSON.stringify({ op: "listen", org, project })),
     send: (raw: string) => ws.send(raw),
@@ -265,4 +271,13 @@ test("a flood of messages ends the connection", async () => {
   const stop = JSON.stringify({ op: "stop", org, project: randomUUID() });
   for (let i = 0; i < 400; i++) s.send(stop);
   await vi.waitFor(() => expect(s.closed()).toBe(1008));
+});
+
+test("a screen hears a beat while nothing happens, and measurements say how many there are", async () => {
+  const n = await node();
+  const s = await screen(n);
+  await vi.waitFor(() => expect(s.beats()).toBeGreaterThan(1));
+  const said = await (await fetch(`http://127.0.0.1:${n.port}/metrics`)).text();
+  expect(said).toContain("stratum_screens 1\n");
+  expect(said).toContain("stratum_feed_connected 1\n");
 });
