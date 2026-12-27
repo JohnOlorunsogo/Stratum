@@ -683,6 +683,11 @@ textarea.input {
   background: var(--blueprint);
 }
 @media (pointer: coarse) {
+  /* Safari zooms into smaller words when a field is tapped, and stays there */
+  .input,
+  .editor .rich {
+    font-size: 1rem;
+  }
   .card-grip {
     width: 44px;
     height: 44px;
