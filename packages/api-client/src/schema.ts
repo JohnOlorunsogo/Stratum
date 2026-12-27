@@ -3452,6 +3452,12 @@ export interface components {
              * @description base64url(sha256(verifier))
              */
             challenge: string;
+            /**
+             * Only For App
+             * @description End the session of the browser once the app has one. It was begun for this
+             * @default false
+             */
+            only_for_app?: boolean;
         };
         /** Answer */
         Answer: {

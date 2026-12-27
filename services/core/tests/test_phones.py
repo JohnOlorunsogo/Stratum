@@ -6,7 +6,9 @@ from typing import Any
 from uuid import uuid7
 
 import httpx
+import pytest
 
+from core.identity import phones
 from tests.test_sessions import age
 from tests.world import Person, World, letters
 
@@ -137,3 +139,29 @@ async def test_a_wrong_header_does_not_fall_back_to_the_cookie(world: World) -> 
     who = await world.person()
     r = await who.http.get("/v1/me", headers={"authorization": "Bearer nonsense"})
     assert r.status_code == 401
+
+
+async def test_a_browser_session_begun_only_for_the_app_ends_with_it(world: World) -> None:
+    who = await world.person()
+    body = {"challenge": challenge(), "only_for_app": True}
+    r = await who.http.post("/v1/auth/phone-codes", json=body)
+    assert (await who.http.get("/v1/me")).status_code == 200
+    opened = await exchange(world, r.json()["code"])
+    assert opened.status_code == 201, opened.text
+    async with world.browser() as app:
+        app.headers["authorization"] = f"Bearer {opened.json()['access']}"
+        assert (await app.get("/v1/me")).status_code == 200
+        [left] = (await app.get("/v1/me/sessions")).json()
+    assert left["device"] == "Stratum app on iPhone"
+
+
+async def test_one_person_has_only_so_many_phones(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(phones, "MOST_PHONES", 2)
+    who = await world.person()
+    first, second, third = [(await phone(world, who))[1] for _ in range(3)]
+    async with world.browser() as http:
+        codes = [(await again(http, t["refresh"], str(uuid7()))).status_code
+                 for t in (first, second, third)]  # fmt: skip
+    assert codes == [401, 200, 200]

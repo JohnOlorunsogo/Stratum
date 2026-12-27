@@ -1,5 +1,6 @@
 """Pushes to phones, straight to Apple and to Google. Without keys for one, its phones get none."""
 
+import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -7,15 +8,18 @@ from uuid import UUID
 
 import httpx
 import jwt
+from opentelemetry.instrumentation.utils import suppress_instrumentation
 from pydantic import BaseModel
 
 from core.identity.public import PushAddress
 from core.kit.config import Settings
 from core.kit.logs import log
 
-Result = Literal["sent", "gone", "later", "off"]
+Result = Literal["sent", "gone", "later", "refused", "off"]
 # Apple wants the same one for at least 20 minutes, and takes none older than an hour
 _APPLE_TOKEN = timedelta(minutes=40)
+# For as long as a push is tried again
+_REMEMBER = timedelta(hours=1)
 _SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 
 
@@ -45,16 +49,32 @@ class Pusher:
         self._account: dict[str, str] = json.loads(s.fcm_account) if s.fcm_account else {}
         self._apple: _Kept | None = None
         self._google: _Kept | None = None
+        self._sent: dict[bytes, datetime] = {}
 
     async def close(self) -> None:
         await self._http.aclose()
 
     async def send(self, to: PushAddress, push: Push) -> Result:
+        """Once to each phone, also when it is tried again because another phone failed."""
+        now = datetime.now(UTC)
+        self._sent = {k: at for k, at in self._sent.items() if at > now - _REMEMBER}
+        mark = hashlib.sha256(
+            f"{to.platform}\n{to.token}\n{push.model_dump_json()}".encode()
+        ).digest()
+        if mark in self._sent:
+            return "sent"
         try:
-            return await (self._to_apple if to.platform == "ios" else self._to_google)(to, push)
+            # Not traced: with Apple, the address of the phone is part of the link
+            with suppress_instrumentation():
+                result = await (self._to_apple if to.platform == "ios" else self._to_google)(
+                    to, push
+                )
         except httpx.HTTPError as e:
             log.warning("push failed", extra={"platform": to.platform, "why": type(e).__name__})
             return "later"
+        if result == "sent":
+            self._sent[mark] = now
+        return result
 
     # --- Apple --------------------------------------------------------------
 
@@ -92,7 +112,7 @@ class Pusher:
         self._apple = None if r.status_code == 403 else self._apple
         log.warning("push refused", extra={"platform": "ios", "status": r.status_code,
                                            "why": reason})  # fmt: skip
-        return "later"
+        return _again(r)
 
     # --- Google -------------------------------------------------------------
 
@@ -139,11 +159,17 @@ class Pusher:
         if r.status_code == 200:
             return "sent"
         said = json.dumps(_json(r))
-        if r.status_code == 404 or "UNREGISTERED" in said:
+        nonsense = r.status_code == 400 and "registration token" in said
+        if r.status_code == 404 or nonsense or "UNREGISTERED" in said:
             return "gone"
         self._google = None if r.status_code == 401 else self._google
         log.warning("push refused", extra={"platform": "android", "status": r.status_code})
-        return "later"
+        return _again(r)
+
+
+def _again(r: httpx.Response) -> Result:
+    """What is wrong with the message itself will not pass by waiting."""
+    return "refused" if r.status_code in (400, 413) else "later"
 
 
 def _json(r: httpx.Response) -> dict[str, Any]:

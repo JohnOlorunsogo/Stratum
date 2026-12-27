@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.collaboration.public import still_asked
 from core.identity.public import (
+    PushAddress,
     drop_push_address,
     mail_address,
     org_name,
@@ -32,6 +33,8 @@ _PUSH_LATER = timedelta(minutes=1)
 _PUSH_TRIES = timedelta(hours=1)
 # More at once, as after quiet hours, become one
 MOST_PUSHES = 3
+# People whose phones are told at the same time
+_TOGETHER = 5
 
 
 async def _whose_time_came(relay_engine: AsyncEngine, way: Way) -> list[tuple[UUID, UUID]]:
@@ -111,9 +114,16 @@ async def _send(
 
 async def send_pushes(relay_engine: AsyncEngine, run: Runtime, pusher: Pusher) -> int:
     due = await _whose_time_came(relay_engine, "push")
-    for org_id, user_id in due:
-        async with run.db.transaction(Module.NOTIFICATION, org_id=org_id) as tx:
+    room = asyncio.Semaphore(_TOGETHER)
+
+    async def one(org_id: UUID, user_id: UUID) -> None:
+        async with room, run.db.transaction(Module.NOTIFICATION, org_id=org_id) as tx:
             await _push_to(tx, run, user_id, pusher)
+
+    # One slow phone does not hold up everyone else
+    async with asyncio.TaskGroup() as all_of_them:
+        for org_id, user_id in due:
+            all_of_them.create_task(one(org_id, user_id))
     return len(due)
 
 
@@ -132,16 +142,18 @@ async def _push_to(tx: Tx, run: Runtime, user_id: UUID, pusher: Pusher) -> None:
         pushes = [words.push_of_many(org_id, await org_name(run, org_id), found)]
     else:
         pushes = [words.push(org_id, n) for n in found]
-    late = False
-    for phone in phones:
+
+    async def tell(phone: PushAddress) -> bool:
+        """False when it has to be tried again."""
         for push in pushes:
             result = await pusher.send(phone, push)
-            late = late or result == "later"
             if result == "gone":
                 await drop_push_address(run, phone)
-            if result != "sent":
-                break
-    # Sent to some and not to others: the phone that has it already shows it once all the same.
+            if result in ("gone", "off", "later"):
+                return result != "later"
+        return True
+
+    late = not all(await asyncio.gather(*map(tell, phones)))
     # What is an hour old helps nobody, and it is in the app
     fresh = [n.id for n in waiting if n.last_at > now - _PUSH_TRIES] if late else []
     await notices.send_again(tx, ids, "push", None)

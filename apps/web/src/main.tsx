@@ -10,6 +10,7 @@ import {
   createRoute,
   createRouter,
   type ErrorComponentProps,
+  isRedirect,
   Outlet,
   RouterProvider,
   redirect,
@@ -20,6 +21,7 @@ import { Account } from "./account.tsx";
 import { forget, loadProject, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
 import { tokenFor } from "./emailed.ts";
 import { Invitation, Recover, Start } from "./enrol.tsx";
+import { onlyForApp } from "./for-app.ts";
 import { isShow, type Look, readLook, type Show } from "./look.ts";
 import { MyWork } from "./my-work.tsx";
 import { Organizations } from "./organizations.tsx";
@@ -52,6 +54,7 @@ const Notifications = lazy(() =>
 );
 const Overview = lazy(() => import("./overview.tsx").then((m) => ({ default: m.Overview })));
 const People = lazy(() => import("./people.tsx").then((m) => ({ default: m.People })));
+
 const Phone = lazy(() => import("./phone.tsx").then((m) => ({ default: m.Phone })));
 const ProjectMembers = lazy(() =>
   import("./project-members.tsx").then((m) => ({ default: m.ProjectMembers })),
@@ -136,7 +139,14 @@ const phone = createRoute({
     ...text(s, "challenge"),
     ...text(s, "state"),
   }),
-  beforeLoad: ({ location }) => signedIn(location.href),
+  beforeLoad: async ({ location, search }) => {
+    try {
+      await signedIn(location.href);
+    } catch (e) {
+      if (isRedirect(e)) onlyForApp(search.state);
+      throw e;
+    }
+  },
   component: Phone,
 });
 

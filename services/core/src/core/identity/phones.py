@@ -27,6 +27,8 @@ from core.kit.runtime import Run
 router = APIRouter(prefix="/v1", tags=["phones"])
 
 CODE_LASTS = timedelta(minutes=5)
+# For one person. Each costs a push for every notice
+MOST_PHONES = 10
 
 Challenge = Annotated[
     str, Field(pattern=r"^[A-Za-z0-9_-]{43}$", description="base64url(sha256(verifier))")
@@ -37,6 +39,10 @@ Token = Annotated[str, Field(max_length=200)]
 
 class AllowPhone(Body):
     challenge: Challenge
+    only_for_app: bool = Field(
+        default=False,
+        description="End the session of the browser once the app has one. It was begun for this",
+    )
 
 
 class PhoneCode(BaseModel):
@@ -79,9 +85,19 @@ async def allow_phone(body: AllowPhone, me: Recently, run: Run) -> PhoneCode:
         await flows.cancel(tx, "phone", me.user.id)
         flow = await flows.begin(
             tx, "phone", user_id=me.user.id, lasts=CODE_LASTS, challenge=body.challenge,
-            session=str(me.session_id),
+            session=str(me.session_id), only=body.only_for_app,
         )  # fmt: skip
     return PhoneCode(code=flows.handle(flow))
+
+
+async def _end_oldest(tx: Tx, user_id: UUID) -> None:
+    """Makes room for one more phone. Those that were not used for longest go."""
+    for row in await tx.all(
+        "SELECT id FROM identity.live_session WHERE user_id = :who AND phone"
+        " ORDER BY refreshed_at DESC OFFSET :most",
+        who=user_id, most=MOST_PHONES - 1,
+    ):  # fmt: skip
+        await sessions.end_in(tx, user_id, row.id, "ended_by_user")
 
 
 def _matches(verifier: str, challenge: str) -> bool:
@@ -104,12 +120,14 @@ async def open_phone_session(body: OpenPhone, run: Run) -> PhoneTokens:
             if by is None:
                 raise flows.expired()
             await sessions.act_as(tx, flow.user_id)
-            return _view(
-                await sessions.start(
-                    tx, flow.user_id, by.methods, strong=by.strong, device=body.device,
-                    phone=True, confirmed_at=by.confirmed_at,
-                )
+            await _end_oldest(tx, flow.user_id)
+            tokens = await sessions.start(
+                tx, flow.user_id, by.methods, strong=by.strong, device=body.device,
+                phone=True, confirmed_at=by.confirmed_at,
             )  # fmt: skip
+            if flow.data.get("only"):
+                await sessions.end_in(tx, flow.user_id, UUID(flow.data["session"]), "sign_out")
+            return _view(tokens)
         await flows.fail(tx, flow)
     raise Problem(401, "not_your_code", "This code was given to another app")
 

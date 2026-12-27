@@ -49,6 +49,28 @@ test("signing the phone app in, and ending it from the account page", async ({ b
   await expect.poll(async () => (await me()).status(), { timeout: 5_000 }).toBe(401);
 });
 
+test("signing in only for the app leaves nothing open in the browser", async ({ browser }) => {
+  const page = await visitor(browser);
+  const email = address("only");
+  await signUp(page, email, "Only Vik");
+  const verifier = randomBytes(32).toString("hex");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  await page.request.post("/v1/auth/sign-out");
+  await page.goto(`/phone?challenge=${challenge}&state=mine`);
+  await page.getByRole("button", { name: "Use a passkey" }).click();
+  await page.getByRole("button", { name: "Continue in the app" }).click();
+  const back = page.getByRole("link", { name: "open it here" });
+  const link = new URL((await back.getAttribute("href")) as string);
+  // Until the app has a session of its own, the page can still be used
+  expect((await page.request.get("/v1/me")).status()).toBe(200);
+  const app = (await visitor(browser)).request;
+  const reply = await app.post("/v1/auth/phone-sessions", {
+    data: { code: link.searchParams.get("code"), verifier },
+  });
+  expect(reply.status()).toBe(201);
+  await expect.poll(async () => (await page.request.get("/v1/me")).status()).toBe(401);
+});
+
 test("opened by itself, the page for the app says where to start", async ({ browser }) => {
   const page = await visitor(browser);
   await signUp(page, address("solo"), "Solo Berg");

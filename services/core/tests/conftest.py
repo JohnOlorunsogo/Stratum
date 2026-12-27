@@ -14,6 +14,7 @@ os.environ |= {
 }
 
 from collections.abc import AsyncIterator  # noqa: E402
+from datetime import timedelta  # noqa: E402
 from typing import Any  # noqa: E402
 
 import pytest  # noqa: E402
@@ -27,6 +28,7 @@ from core.app import create_app  # noqa: E402
 from core.collaboration.activity import ActivityFeed  # noqa: E402
 from core.collaboration.following import ApprovalsFollow  # noqa: E402
 from core.identity.public import Mail  # noqa: E402
+from core.kit import keys  # noqa: E402
 from core.kit.config import settings  # noqa: E402
 from core.kit.db import Database, engine  # noqa: E402
 from core.kit.events import Relay  # noqa: E402
@@ -68,6 +70,8 @@ async def relay_engine() -> AsyncIterator[AsyncEngine]:
 
 @pytest.fixture(scope="session")
 async def world() -> AsyncIterator[World]:
+    # The people shared by all tests sign in once, and a whole run can outlast a token
+    keys.ACCESS_LENGTH = timedelta(hours=3)
     app = create_app()
     async with app.router.lifespan_context(app):
         w = World(app)

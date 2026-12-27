@@ -37,6 +37,12 @@
             "pattern": "^[A-Za-z0-9_-]{43}$",
             "title": "Challenge",
             "type": "string"
+          },
+          "only_for_app": {
+            "default": false,
+            "description": "End the session of the browser once the app has one. It was begun for this",
+            "title": "Only For App",
+            "type": "boolean"
           }
         },
         "required": [

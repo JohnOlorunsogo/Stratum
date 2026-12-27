@@ -176,7 +176,7 @@ async def test_leaving_a_project_takes_its_notices(
     await soon(db, org)
     while await jobs.send_emails(relay_engine, world.run):
         pass
-    assert [m for m in sent if "Hidden" in m.text] == []
+    assert [m for m in sent if m.to == ann.email] == []
 
 
 async def test_nobody_reads_anothers_notices(world: World, follow: Any) -> None:

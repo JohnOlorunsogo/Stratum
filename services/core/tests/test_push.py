@@ -265,6 +265,45 @@ async def test_a_phone_without_the_app_is_forgotten_and_a_failure_tried_again(
     assert await pushed() == []
 
 
+async def test_only_the_phone_that_failed_is_told_again(
+    world: World, db: Database, follow: Any, pushed: Any, phones: Phones
+) -> None:
+    org = await world.org("Two phones")
+    ann = await world.join(org, project_role="contributor")
+    await carries(world, ann, fresh(11))
+    await carries(world, ann, fresh(12))
+    await new_task(org, org.owner, title="One", owner_id=str(ann.id))
+    await follow()
+    await ready(db, org)
+    phones.answers = [httpx.Response(200, json={}), httpx.Response(503, json={})]
+    assert len(await pushed()) == 2
+    told_first = phones.got[0]["url"]
+    await ready(db, org)
+    assert len(await pushed()) == 1
+    assert phones.got[0]["url"] != told_first
+    await ready(db, org)
+    assert await pushed() == []
+
+
+async def test_an_address_google_does_not_know_is_forgotten(
+    world: World, db: Database, follow: Any, pushed: Any, phones: Phones
+) -> None:
+    org = await world.org("Nonsense")
+    ann = await world.join(org, project_role="contributor")
+    await carries(world, ann, f"wrong:{ann.id}_x", "android")
+    await new_task(org, org.owner, title="One", owner_id=str(ann.id))
+    await follow()
+    await ready(db, org)
+    why = {"error": {"status": "INVALID_ARGUMENT", "message": "The registration token is not a"
+                     " valid FCM registration token"}}  # fmt: skip
+    phones.answers = [httpx.Response(400, json=why)]
+    assert len(await pushed()) == 1
+    async with db.transaction(Module.IDENTITY, org_id=None) as tx:
+        assert not await tx.value(
+            "SELECT count(*) FROM identity.push_address WHERE user_id = :id", id=ann.id
+        )
+
+
 @pytest.mark.parametrize(
     "body",
     [

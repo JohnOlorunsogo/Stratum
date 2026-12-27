@@ -9,6 +9,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAction } from "./action.ts";
 import { api, forget, meQuery } from "./data.ts";
+import { isOnlyForApp, onlyForApp } from "./for-app.ts";
 import { Plate, Problem } from "./parts.tsx";
 import { ConfirmDialog, surely } from "./prove.tsx";
 
@@ -24,7 +25,11 @@ export function Phone() {
 
   const open = async () => {
     const { code } = await surely(() =>
-      data(api.POST("/v1/auth/phone-codes", { body: { challenge: challenge ?? "" } })),
+      data(
+        api.POST("/v1/auth/phone-codes", {
+          body: { challenge: challenge ?? "", only_for_app: isOnlyForApp(state) },
+        }),
+      ),
     );
     const to = `${APP}?${new URLSearchParams({ code, state: state ?? "" })}`;
     setLink(to);
@@ -32,6 +37,7 @@ export function Phone() {
   };
   const other = async () => {
     await api.POST("/v1/auth/sign-out");
+    onlyForApp(state);
     const back = location.pathname + location.search;
     await navigate({ to: "/sign-in", search: { back } });
     forget();
