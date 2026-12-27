@@ -19,6 +19,7 @@ from core.time_budget.happenings import (
     SHEET_WITHDRAWN,
     TimeData,
 )
+from core.time_budget.rates import PRICE, Terms, pricing
 
 SheetState = Literal["submitted", "approved", "returned"]
 
@@ -159,9 +160,11 @@ async def withdraw(tx: Tx, user_id: UUID, week_on: date) -> None:
 
 
 async def decide(
-    tx: Tx, sheet_id: UUID, version: int, *, approve: bool, reason: str | None = None
-) -> Sheet:
-    """Only what the approver has seen: anything added since raises Stale."""
+    tx: Tx, sheet_id: UUID, version: int, terms: Terms, *, approve: bool,
+    reason: str | None = None,
+) -> Sheet:  # fmt: skip
+    """Only what the approver has seen: anything added since raises Stale. Approved time keeps the
+    rate it has now. Without one it takes the first that comes to fit it."""
     row = await tx.one(
         "SELECT state, version FROM time_budget.timesheet"
         " WHERE org_id = :org AND id = :id FOR UPDATE",
@@ -175,9 +178,12 @@ async def decide(
         raise Problem(409, "already_decided", "This timesheet does not wait for approval")
     if approve:
         await tx.run(
-            "UPDATE time_budget.time_entry SET state = 'approved', version = version + 1"
-            " WHERE org_id = :org AND timesheet_id = :sheet",
-            org=org_of(tx), sheet=sheet_id,
+            "UPDATE time_budget.time_entry t SET state = 'approved', version = t.version + 1,"  # noqa: S608
+            "   rate_minor = p.price, currency = CASE WHEN p.price IS NOT NULL THEN :currency END"
+            f" FROM (SELECT e.id, {PRICE} AS price FROM time_budget.time_entry e"
+            "        WHERE e.org_id = :org AND e.timesheet_id = :sheet) p"
+            " WHERE t.org_id = :org AND t.id = p.id",
+            org=org_of(tx), sheet=sheet_id, currency=terms.currency, **pricing(terms),
         )  # fmt: skip
     else:
         await _reopen(tx, sheet_id)

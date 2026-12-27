@@ -12,7 +12,7 @@ from core.identity.public import InOrg, OrgContext
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
-from core.time_budget import entries, sheets, timer
+from core.time_budget import entries, rates, sheets, timer
 from core.time_budget.base import (
     Monday,
     Note,
@@ -20,6 +20,7 @@ from core.time_budget.base import (
     Stale,
     Version,
     Worked,
+    a_project,
     books,
     open_project,
     require,
@@ -449,9 +450,13 @@ async def _decide(
     await require(run, org, "can_approve_time", sheet.project_id)
     if sheet.user_id == org.user_id and not await _may_decide(run, org, [sheet]):
         raise Problem(403, "own_timesheet", "Someone else has to approve your own time")
+    project = await a_project(run, org.org_id, sheet.project_id)
     try:
         async with books(run, org) as tx:
-            sheet = await sheets.decide(tx, sheet_id, version, approve=approve, reason=reason)
+            terms = await rates.terms(tx, project)
+            sheet = await sheets.decide(
+                tx, sheet_id, version, terms, approve=approve, reason=reason
+            )
     except Stale as e:
         raise conflict(e.current, e.version) from e
     [view] = await _sheet_views(run, org, [sheet])

@@ -66,6 +66,11 @@ class Org:
     before: dict[str, Any] = field(init=False)
     # A task that repeats
     series: dict[str, Any] = field(init=False)
+    # How the project is paid for, and what it was billed
+    job_role: dict[str, Any] = field(init=False)
+    card: dict[str, Any] = field(init=False)
+    expense: dict[str, Any] = field(init=False)
+    export: dict[str, Any] = field(init=False)
     # On the project as a viewer. `member` is only in the organization
     viewer: Person = field(init=False)
 
@@ -234,9 +239,10 @@ class World:
         assert r.status_code == 201, r.text
 
     async def throw_away(self, org: Org) -> None:
-        """Gives it a task in the trash, a deleted project, a bulk change, a dependency
-        and a task that repeats."""
+        """Gives it a task in the trash, a deleted project, a bulk change, a dependency,
+        a task that repeats, and a project that was billed for something."""
         http = org.owner.http
+        await self._bill(org)
         r = await http.post(
             f"{org.path}/tasks", json={"project_id": org.project["id"], "title": "Hidden cause"}
         )
@@ -271,6 +277,31 @@ class World:
         )
         assert r.status_code == 200, r.text
         org.bulk = r.json()
+
+    async def _bill(self, org: Org) -> None:
+        async def post(path: str, body: Any = None, version: int = 1) -> Any:
+            r = await org.owner.http.post(
+                org.path + path, json=body, headers={"If-Match": f'"{version}"'}
+            )
+            assert r.status_code in (200, 201), r.text
+            return r.json()
+
+        org.job_role = await post("/job-roles", {"name": "Designer"})
+        project = org.project["id"]
+        rate = {"amount_minor": 987654, "valid_from": "2026-01-01"}
+        org.card = await post(
+            "/rate-cards", {"project_id": project, "currency": "EUR", "rates": [rate]}
+        )
+        spent = {
+            "project_id": project, "spent_on": "2026-03-05", "description": "Hidden cost",
+            "amount_minor": 12345, "currency": "EUR",
+        }  # fmt: skip
+        billed = await post("/expenses", spent)
+        await post(f"/expenses/{billed['id']}/approve")
+        org.export = await post(
+            "/exports/billing", {"project_ids": [project], "through_on": "2026-03-31"}
+        )
+        org.expense = await post("/expenses", spent)
 
     async def join(self, org: Org, org_role: OrgRole = "member", project_role: str = "") -> Person:
         p = await self.person(project_role or org_role)

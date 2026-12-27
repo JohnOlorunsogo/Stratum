@@ -326,8 +326,65 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "POST /timesheets/{sheet_id}/return": lambda o: on(
         f"/timesheets/{o.sheet['id']}/return", json={"reason": "Intruder"}, headers=VERSION
     ),
+    "GET /job-roles": None,
+    "POST /job-roles": None,
+    "PUT /job-roles/{role_id}": lambda o: on(
+        f"/job-roles/{o.job_role['id']}", json={"name": "Taken over"}, headers=VERSION
+    ),
+    "DELETE /job-roles/{role_id}": lambda o: on(f"/job-roles/{o.job_role['id']}"),
+    "PUT /members/{user_id}/job-roles": lambda o: on(
+        f"/members/{o.member.id}/job-roles", json={"roles": []}
+    ),
+    "GET /rate-cards": None,
+    # A client of others is refused in the body too: test_money.py
+    "POST /rate-cards": lambda o: on(
+        "/rate-cards", json={"project_id": o.project["id"], "currency": "EUR", "rates": []}
+    ),
+    "PUT /rate-cards/{card_id}": lambda o: on(
+        f"/rate-cards/{o.card['id']}", json={"rates": []}, headers=VERSION
+    ),
+    "DELETE /rate-cards/{card_id}": lambda o: on(f"/rate-cards/{o.card['id']}"),
+    "GET /projects/{project_id}/rates": lambda o: on(f"/projects/{o.project['id']}/rates"),
+    "GET /projects/{project_id}/budget": lambda o: on(f"/projects/{o.project['id']}/budget"),
+    "PUT /projects/{project_id}/budget": lambda o: on(
+        f"/projects/{o.project['id']}/budget",
+        json={"kind": "fixed_price", "currency": "EUR"},
+        headers={"If-Match": '"0"'},
+    ),
+    "GET /expenses": lambda o: on("/expenses", params={"project_id": o.project["id"]}),
+    "POST /expenses": lambda o: on(
+        "/expenses",
+        json={
+            "project_id": o.project["id"],
+            "spent_on": "2026-03-05",
+            "description": "Intruder",
+            "amount_minor": 1,
+            "currency": "EUR",
+        },
+    ),
+    "PATCH /expenses/{expense_id}": lambda o: on(
+        f"/expenses/{o.expense['id']}", json={"amount_minor": 2}, headers=VERSION
+    ),
+    "DELETE /expenses/{expense_id}": lambda o: on(f"/expenses/{o.expense['id']}"),
+    "POST /expenses/{expense_id}/approve": lambda o: on(
+        f"/expenses/{o.expense['id']}/approve", headers=VERSION
+    ),
+    "POST /expenses/{expense_id}/reopen": lambda o: on(
+        f"/expenses/{o.expense['id']}/reopen", headers=VERSION
+    ),
+    "GET /billing": None,
+    "GET /exports/billing": None,
+    "POST /exports/billing": lambda o: on(
+        "/exports/billing", json={"project_ids": [o.project["id"]], "through_on": "2026-03-31"}
+    ),
+    "GET /exports/billing/{export_id}/csv": lambda o: on(f"/exports/billing/{o.export['id']}/csv"),
+    "POST /exports/billing/{export_id}/cancel": lambda o: on(
+        f"/exports/billing/{o.export['id']}/cancel"
+    ),
 }
 PLAIN: dict[str, Call] = {
+    "POST /job-roles": {"json": {"name": "Intruder"}},
+    "GET /billing": {"params": {"through_on": "2026-03-31"}},
     "PATCH /timer": {"json": {"billable": False}, "headers": VERSION},
     "POST /timer/stop": {"json": {}},
     "GET /weeks/{week_on}": {"path": "/weeks/2026-03-09"},
@@ -346,6 +403,8 @@ PLAIN: dict[str, Call] = {
 }
 # Refused for the owner too, but for a reason that shows they reached the record
 REACHED = {
+    "POST /exports/billing": "nothing_to_bill",
+    "POST /expenses": "no_currency",
     "POST /time-entries/{entry_id}/correct": "not_approved",
     "POST /members/{user_id}/unlock": "not_locked",
     "POST /projects/{project_id}/take-access": "already_there",
@@ -354,6 +413,11 @@ REACHED = {
     "POST /projects/{project_id}/schedule": "changed_since_preview",
 }
 ORG = "/v1/orgs/{org_id}"
+# These are about something that only `throw_away` makes
+THROWN = (
+    "restore", "undo", "dependencies", "repeat", "{role_id}", "{card_id}", "{expense_id}",
+    "{export_id}",
+)  # fmt: skip
 
 
 @pytest.fixture(autouse=True)
@@ -410,7 +474,7 @@ async def test_own_organization_with_anothers_record(world: World, case: str) ->
 async def test_the_same_calls_work_for_the_owner(world: World, case: str) -> None:
     """Without this, a broken endpoint that always answers 404 would look safe."""
     fresh = await world.org("Gamma")
-    if any(w in case for w in ("restore", "undo", "dependencies", "repeat")):
+    if any(w in case for w in THROWN):
         await world.throw_away(fresh)
     method, template = case.split(" ")
     build = CASES[case]

@@ -66,6 +66,14 @@ Action = Literal[
     "template.removed",
     "timesheet.approved",
     "timesheet.returned",
+    "job_role.changed",
+    "rate_card.changed",
+    "rate_card.removed",
+    "budget.changed",
+    "expense.approved",
+    "expense.reopened",
+    "billing.exported",
+    "billing.cancelled",
     "audit.exported",
 ]
 Target = Literal[
@@ -81,6 +89,10 @@ Target = Literal[
     "calendar",
     "template",
     "timesheet",
+    "job_role",
+    "rate_card",
+    "expense",
+    "billing",
 ]
 
 

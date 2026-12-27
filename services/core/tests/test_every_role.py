@@ -19,12 +19,13 @@ FROM = {
         f"GET {P}", f"GET {P}/members", f"GET {P}/updates", f"GET {P}/views", f"POST {P}/views",
         f"GET {P}/bulk-changes", "GET /tasks", f"GET {T}", f"GET {T}/history",
         f"GET {P}/plan", f"GET {P}/outline",
-        "GET /matching-tasks", "POST /imports", "POST /imports/check",
+        "GET /matching-tasks", "POST /imports", "POST /imports/check", "GET /expenses",
     ),
     "contributor": (
         "POST /tasks", f"GET {P}/trash", f"POST {P}/bulk-copy", f"POST {P}/bulk-fit",
         # Of tasks that are not theirs, nothing changes: test_bulk.py
         f"POST {P}/bulk-edit", f"POST {P}/bulk-trash", "POST /time-entries", "POST /timer",
+        "POST /expenses",
     ),
     "manager": (
         f"PATCH {T}", f"DELETE {T}", f"POST {P}/bulk-move", f"POST {P}/labels",
@@ -33,6 +34,7 @@ FROM = {
         f"PUT {T}/dependencies/{{before_id}}", f"DELETE {T}/dependencies/{{before_id}}",
         f"PUT {T}/repeat", f"DELETE {T}/repeat",
         f"POST {P}/schedule:preview", f"POST {P}/schedule", f"POST {P}/baselines",
+        f"GET {P}/rates", f"GET {P}/budget", "POST /exports/billing",
     ),
     "lead": (
         f"PATCH {P}", f"DELETE {P}", f"POST {P}/archive", f"POST {P}/unarchive", f"POST {P}/export",
@@ -40,11 +42,12 @@ FROM = {
         f"DELETE {P}/fields/{{field_id}}", f"POST {P}/members",
         f"PATCH {P}/members/{{principal_id}}", f"DELETE {P}/members/{{principal_id}}",
         f"POST {P}/statuses", f"PUT {P}/statuses/order", f"PUT {P}/statuses/{{status_id}}",
-        f"DELETE {P}/statuses/{{status_id}}", "POST /templates",
+        f"DELETE {P}/statuses/{{status_id}}", "POST /templates", f"PUT {P}/budget",
+        "POST /rate-cards",
     ),
 }  # fmt: skip
 ROLE = {case: role for role, cases in FROM.items() for case in cases}
-# About the owner's hours, which only leads and managers know of. In turn, on one organization
+# About hours and money, which only leads and managers know of. In turn, on one organization
 HOURS: dict[str, tuple[int, int, int, int]] = {
     "PATCH /time-entries/{entry_id}": (404, 404, 403, 403),
     "DELETE /time-entries/{entry_id}": (404, 404, 403, 403),
@@ -53,11 +56,28 @@ HOURS: dict[str, tuple[int, int, int, int]] = {
     # The second one is told that the first was faster
     "POST /timesheets/{sheet_id}/approve": (404, 404, 200, 412),
     "POST /timesheets/{sheet_id}/return": (404, 404, 200, 412),
+    "PUT /rate-cards/{card_id}": (404, 404, 403, 200),
+    "DELETE /rate-cards/{card_id}": (404, 404, 403, 204),
+    "PATCH /expenses/{expense_id}": (404, 404, 200, 412),
+    "DELETE /expenses/{expense_id}": (404, 404, 204, 404),
+    "POST /expenses/{expense_id}/approve": (404, 404, 200, 412),
+    "POST /expenses/{expense_id}/reopen": (404, 404, 200, 200),
+    "GET /exports/billing/{export_id}/csv": (404, 404, 200, 200),
+    "POST /exports/billing/{export_id}/cancel": (404, 404, 204, 204),
 }
 
 # Others, by what they answer to: guest, member, administrator. On the project, all are members
 ELSE: dict[str, tuple[int, int, int]] = {
     "GET /projects": (200, 200, 200),
+    "GET /job-roles": (404, 200, 200),
+    "POST /job-roles": (404, 403, 201),
+    "PUT /job-roles/{role_id}": (404, 403, 200),
+    "DELETE /job-roles/{role_id}": (404, 403, 204),
+    "PUT /members/{user_id}/job-roles": (404, 403, 200),
+    "GET /rate-cards": (404, 403, 200),
+    # Only of projects whose money they look after
+    "GET /billing": (200, 200, 200),
+    "GET /exports/billing": (200, 200, 200),
     # Their own time, of which there is none
     "GET /time-entries": (200, 200, 200),
     "GET /timesheets": (200, 200, 200),
@@ -129,15 +149,15 @@ async def call(world: World, org: Org, case: str, role: str) -> Any:
 def secrets(org: Org) -> set[str]:
     ids = {x["id"] for x in (org.project, org.task, org.label, org.extra, org.view, org.deleted,
                              org.before, org.series)}  # fmt: skip
-    return ids | {"Website", '"First"', "Binned", "Gone", "Hidden", '"WEB"'}
+    return ids | {"Website", '"First"', "Binned", "Gone", "Hidden", '"WEB"', "987654"}
 
 
 def test_no_endpoint_is_forgotten() -> None:
-    about = {
-        c
-        for c in CASES
-        if any(w in c for w in ("project", "task", "import", "bulk", "work", "time", "week"))
-    }
+    words = (
+        "project", "task", "import", "bulk", "work", "time", "week", "rate-", "job", "budget",
+        "expense", "billing",
+    )  # fmt: skip
+    about = {c for c in CASES if any(w in c for w in words)}
     assert about - {"POST /invitations/import"} <= set(ROLE) | set(ELSE) | set(HOURS)
 
 
@@ -157,11 +177,12 @@ async def test_outside_a_private_project(world: World, case: str) -> None:
 @pytest.mark.parametrize("case", HOURS)
 async def test_the_hours_of_others(world: World, case: str) -> None:
     org = await world.org("Hours")
+    await world.throw_away(org)
     for role, wanted in zip(INSIDE, HOURS[case], strict=True):
         r = await call(world, org, case, role)
         assert r.status_code == wanted, (role, r.text)
         if wanted == 404:
-            assert not {s for s in ("Hidden", org.time["id"], org.sheet["id"]) if s in r.text}
+            assert not {s for s in ("Hidden", "987654", org.time["id"]) if s in r.text}
 
 
 @pytest.mark.parametrize("case", ROLE)

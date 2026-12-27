@@ -65,11 +65,16 @@ async def require(run: Runtime, org: OrgContext, action: str, project_id: UUID) 
     )
 
 
-async def open_project(run: Runtime, org_id: UUID, project_id: UUID) -> ProjectFacts:
-    """Refuses a project that is deleted or archived."""
+async def a_project(run: Runtime, org_id: UUID, project_id: UUID) -> ProjectFacts:
     found = (await project_facts(run, org_id, [project_id])).get(project_id)
     if found is None:
         raise not_found()
+    return found
+
+
+async def open_project(run: Runtime, org_id: UUID, project_id: UUID) -> ProjectFacts:
+    """Refuses a project that is deleted or archived."""
+    found = await a_project(run, org_id, project_id)
     if found.archived:
         raise Problem(409, "project_archived", "This project is archived, so it cannot be changed")
     return found

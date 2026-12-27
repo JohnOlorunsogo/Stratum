@@ -26,6 +26,7 @@ from core.notification.service import MailSender
 from core.platform import audit_log
 from core.platform.audit_log import AuditWriter
 from core.realtime import RealtimeFeed
+from core.time_budget.budgets import BudgetWatch
 from core.time_budget.leaving import LeaversTime
 from core.work.bulk import forget_old
 from core.work.grants import ProjectGrants
@@ -46,6 +47,7 @@ READERS = {
         TeamGrants,
         Leavers,
         LeaversTime,
+        BudgetWatch,
         ProjectGrants,
         RealtimeFeed,
         MailSender,
@@ -101,11 +103,14 @@ async def main(argv: list[str]) -> None:
     mail.runtime = run
     leavers = Leavers(relay_engine, run.db)
     leavers.runtime = run
+    watch = BudgetWatch(relay_engine, run.db)
+    watch.runtime = run
     readers: list[Reader] = [
         membership,
         teams,
         leavers,
         LeaversTime(relay_engine, run.db),
+        watch,
         projects,
         feed,
         mail,

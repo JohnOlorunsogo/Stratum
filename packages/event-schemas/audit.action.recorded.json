@@ -74,6 +74,14 @@
             "template.removed",
             "timesheet.approved",
             "timesheet.returned",
+            "job_role.changed",
+            "rate_card.changed",
+            "rate_card.removed",
+            "budget.changed",
+            "expense.approved",
+            "expense.reopened",
+            "billing.exported",
+            "billing.cancelled",
             "audit.exported"
           ],
           "title": "Action",
@@ -129,7 +137,11 @@
             "task",
             "calendar",
             "template",
-            "timesheet"
+            "timesheet",
+            "job_role",
+            "rate_card",
+            "expense",
+            "billing"
           ],
           "title": "Target Kind",
           "type": "string"

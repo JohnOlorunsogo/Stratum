@@ -671,6 +671,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List To Bill
+         * @description What could be billed now, by project, where the caller looks after the money.
+         */
+        get: operations["listToBill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/bulk-changes/{change_id}/undo": {
         parameters: {
             query?: never;
@@ -869,6 +889,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Expenses
+         * @description Everyone's, for leads and managers. Others see their own.
+         */
+        get: operations["listExpenses"];
+        put?: never;
+        /** Add Expense */
+        post: operations["addExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/expenses/{expense_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Expense */
+        delete: operations["removeExpense"];
+        options?: never;
+        head?: never;
+        /** Change Expense */
+        patch: operations["changeExpense"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/expenses/{expense_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Expense */
+        post: operations["approveExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/expenses/{expense_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen Expense */
+        post: operations["reopenExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/exports/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Billing Exports
+         * @description Newest first. A page can hold fewer than asked, because some are not for the caller.
+         */
+        get: operations["listBillingExports"];
+        put?: never;
+        /**
+         * Export Billing
+         * @description Marks all of it as billed, so no later export has it again.
+         */
+        post: operations["exportBilling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/exports/billing/{export_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Billing Export
+         * @description Everything on it can be exported again.
+         */
+        post: operations["cancelBilling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/exports/billing/{export_id}/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Billing Export
+         * @description Grouped by client, project and rate, or every entry and expense with `detail`.
+         */
+        get: operations["downloadBillingExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/holiday-countries": {
         parameters: {
             query?: never;
@@ -998,6 +1155,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/job-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Job Roles */
+        get: operations["listJobRoles"];
+        put?: never;
+        /** Create Job Role */
+        post: operations["createJobRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/job-roles/{role_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename Job Role */
+        put: operations["renameJobRole"];
+        post?: never;
+        /** Remove Job Role */
+        delete: operations["removeJobRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/join-requests": {
         parameters: {
             query?: never;
@@ -1089,6 +1282,23 @@ export interface paths {
         head?: never;
         /** Change Member */
         patch: operations["changeMember"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/members/{user_id}/job-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Job Roles */
+        put: operations["setJobRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orgs/{org_id}/members/{user_id}/open-tasks": {
@@ -1305,6 +1515,27 @@ export interface paths {
          * @description Starting a project does this by itself. Before that, a lead or manager can.
          */
         post: operations["saveBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Budget */
+        get: operations["getBudget"];
+        /**
+         * Set Budget
+         * @description If-Match holds 0 the first time.
+         */
+        put: operations["setBudget"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1604,6 +1835,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/projects/{project_id}/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project Rates */
+        get: operations["getProjectRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/projects/{project_id}/restore": {
         parameters: {
             query?: never;
@@ -1857,6 +2105,45 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/rate-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rate Cards
+         * @description Those of the organization and its clients.
+         */
+        get: operations["listRateCards"];
+        put?: never;
+        /** Create Rate Card */
+        post: operations["createRateCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/rate-cards/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Rate Card */
+        put: operations["changeRateCard"];
+        post?: never;
+        /** Remove Rate Card */
+        delete: operations["removeRateCard"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2476,6 +2763,27 @@ export interface components {
              */
             task_id: string;
         };
+        /** BudgetView */
+        BudgetView: {
+            /** Amount Minor */
+            amount_minor: number | null;
+            /** Currency */
+            currency: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fixed_price" | "time_and_materials" | "non_billable";
+            /** May Change */
+            may_change: boolean;
+            /** Seconds */
+            seconds: number | null;
+            /** Thresholds */
+            thresholds: components["schemas"]["Threshold"][];
+            used: components["schemas"]["Use"];
+            /** Version */
+            version: number;
+        };
         /** BulkChange */
         BulkChange: {
             /**
@@ -2998,6 +3306,153 @@ export interface components {
              */
             worked_on: string;
         };
+        /** Expense */
+        Expense: {
+            /** Amount Minor */
+            amount_minor: number;
+            /** Approved At */
+            approved_at: string | null;
+            /** Approved By */
+            approved_by: string | null;
+            /** Billable */
+            billable: boolean;
+            /** Billed */
+            billed: boolean;
+            /** Currency */
+            currency: string;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Spent On
+             * Format: date
+             */
+            spent_on: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Version */
+            version: number;
+        };
+        /** ExpenseChange */
+        ExpenseChange: {
+            /** Amount Minor */
+            amount_minor?: number | null;
+            /** Billable */
+            billable?: boolean | null;
+            /** Description */
+            description?: string | null;
+            /** Spent On */
+            spent_on?: string | null;
+        };
+        /** ExpenseView */
+        ExpenseView: {
+            /** Amount Minor */
+            amount_minor: number;
+            /** Approved At */
+            approved_at: string | null;
+            /** Approved By */
+            approved_by: string | null;
+            /** Billable */
+            billable: boolean;
+            /** Billed */
+            billed: boolean;
+            /** Currency */
+            currency: string;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Person */
+            person: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Spent On
+             * Format: date
+             */
+            spent_on: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Version */
+            version: number;
+        };
+        /** Export */
+        Export: {
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Through On
+             * Format: date
+             */
+            through_on: string;
+        };
+        /** ExportView */
+        ExportView: {
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Person */
+            person: string;
+            /** Projects */
+            projects: components["schemas"]["ProjectName"][];
+            /**
+             * Through On
+             * Format: date
+             */
+            through_on: string;
+            /** Totals */
+            totals: components["schemas"]["Total"][];
+        };
         /** FieldChange */
         FieldChange: {
             /**
@@ -3271,6 +3726,30 @@ export interface components {
             /** Organization */
             organization: string;
         };
+        /** JobRole */
+        JobRole: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
+        /** JobRoleName */
+        JobRoleName: {
+            /** Name */
+            name: string;
+        };
+        /** JobRoles */
+        JobRoles: {
+            /** People */
+            people: components["schemas"]["PersonRole"][];
+            /** Roles */
+            roles: components["schemas"]["JobRole"][];
+        };
         /** JoinRequest */
         JoinRequest: {
             /**
@@ -3495,6 +3974,35 @@ export interface components {
              */
             moves: components["schemas"]["Move"][];
         };
+        /**
+         * NewBudget
+         * @description In money or in hours, or in neither while nothing is agreed.
+         */
+        NewBudget: {
+            /** Amount Minor */
+            amount_minor?: number | null;
+            /**
+             * Currency
+             * @description ISO 4217, such as EUR
+             */
+            currency: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fixed_price" | "time_and_materials" | "non_billable";
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Thresholds
+             * @description Percent used at which to tell
+             * @default [
+             *       80,
+             *       100
+             *     ]
+             */
+            thresholds?: number[];
+        };
         /** NewClient */
         NewClient: {
             /**
@@ -3514,6 +4022,44 @@ export interface components {
         NewDomain: {
             /** Name */
             name: string;
+        };
+        /** NewExpense */
+        NewExpense: {
+            /** Amount Minor */
+            amount_minor: number;
+            /**
+             * Billable
+             * @default true
+             */
+            billable?: boolean;
+            /**
+             * Currency
+             * @description ISO 4217, such as EUR
+             */
+            currency: string;
+            /** Description */
+            description: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Spent On
+             * Format: date
+             */
+            spent_on: string;
+        };
+        /** NewExport */
+        NewExport: {
+            /** Project Ids */
+            project_ids: string[];
+            /**
+             * Through On
+             * Format: date
+             * @description The last day to include
+             */
+            through_on: string;
         };
         /** NewField */
         NewField: {
@@ -3635,6 +4181,43 @@ export interface components {
              * @enum {string}
              */
             visibility?: "private" | "organization";
+        };
+        /**
+         * NewRate
+         * @description For a person, for a job role, or without either for everyone else.
+         */
+        NewRate: {
+            /**
+             * Amount Minor
+             * @description For one hour
+             */
+            amount_minor: number;
+            /** Role Id */
+            role_id?: string | null;
+            /** User Id */
+            user_id?: string | null;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+        };
+        /**
+         * NewRateCard
+         * @description For a client, for a project, or without either for everything else in its currency.
+         */
+        NewRateCard: {
+            /** Client Id */
+            client_id?: string | null;
+            /**
+             * Currency
+             * @description ISO 4217, such as EUR
+             */
+            currency: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Rates */
+            rates: components["schemas"]["NewRate"][];
         };
         /**
          * NewRule
@@ -3973,6 +4556,13 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** Page[ExportView] */
+        Page_ExportView_: {
+            /** Items */
+            items: components["schemas"]["ExportView"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Page[MemberDetail] */
         Page_MemberDetail_: {
             /** Items */
@@ -4033,6 +4623,29 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** PersonRole */
+        PersonRole: {
+            /**
+             * Role Id
+             * Format: uuid
+             */
+            role_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+        };
+        /** PersonRoles */
+        PersonRoles: {
+            /** Roles */
+            roles: components["schemas"]["PersonRole"][];
         };
         /** Picked */
         Picked: {
@@ -4235,6 +4848,15 @@ export interface components {
              */
             visibility: "private" | "organization";
         };
+        /** ProjectExpenses */
+        ProjectExpenses: {
+            /** Currency */
+            currency: string | null;
+            /** Items */
+            items: components["schemas"]["ExpenseView"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** ProjectMember */
         ProjectMember: {
             /** Name */
@@ -4309,6 +4931,18 @@ export interface components {
             working: components["schemas"]["WorkingDays"];
         };
         /**
+         * ProjectRates
+         * @description The cards a project uses. The first that says anything about a person is the one.
+         */
+        ProjectRates: {
+            /** Cards */
+            cards: components["schemas"]["RateCardView"][];
+            /** Currency */
+            currency: string | null;
+            /** May Change */
+            may_change: boolean;
+        };
+        /**
          * ProjectView
          * @description `actions` lists what the caller may do, so screens offer only what will work.
          */
@@ -4365,6 +4999,78 @@ export interface components {
             code: string;
             /** Token */
             token: string;
+        };
+        /**
+         * Rate
+         * @description For one person, for a job role, or for everyone else.
+         */
+        Rate: {
+            /** Amount Minor */
+            amount_minor: number;
+            /** Role Id */
+            role_id: string | null;
+            /** User Id */
+            user_id: string | null;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+        };
+        /** RateCard */
+        RateCard: {
+            /** Client Id */
+            client_id: string | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Project Id */
+            project_id: string | null;
+            /** Rates */
+            rates: components["schemas"]["Rate"][];
+            /** Version */
+            version: number;
+        };
+        /**
+         * RateCardChange
+         * @description The whole list as it should be. Approved time keeps the rate it had.
+         */
+        RateCardChange: {
+            /** Rates */
+            rates: components["schemas"]["NewRate"][];
+        };
+        /** RateCardView */
+        RateCardView: {
+            /** Client Id */
+            client_id: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Names */
+            names: {
+                [key: string]: string;
+            };
+            /** Project Id */
+            project_id: string | null;
+            /** Rates */
+            rates: components["schemas"]["Rate"][];
+            /** Version */
+            version: number;
+        };
+        /** RateCards */
+        RateCards: {
+            /** Items */
+            items: components["schemas"]["RateCardView"][];
         };
         /** Repeat */
         Repeat: {
@@ -4429,6 +5135,27 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** RoleSince */
+        RoleSince: {
+            /**
+             * Role Id
+             * Format: uuid
+             */
+            role_id: string;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+        };
+        /**
+         * RolesHeld
+         * @description Every job role the person had and has, each from the day it began.
+         */
+        RolesHeld: {
+            /** Roles */
+            roles: components["schemas"]["RoleSince"][];
         };
         /** SavedMoves */
         SavedMoves: {
@@ -5088,6 +5815,13 @@ export interface components {
             outline: components["schemas"]["Outline"];
         };
         Text: string;
+        /** Threshold */
+        Threshold: {
+            /** Percent */
+            percent: number;
+            /** Reached At */
+            reached_at: string | null;
+        };
         /**
          * TimeChange
          * @description Send only the fields to change. A new project takes the task away unless one is sent.
@@ -5173,6 +5907,43 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ToBill */
+        ToBill: {
+            /** Client */
+            client: string | null;
+            /** Currency */
+            currency: string | null;
+            /** Expense Minor */
+            expense_minor: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fixed_price" | "time_and_materials" | "non_billable";
+            project: components["schemas"]["ProjectName"];
+            /** Seconds */
+            seconds: number;
+            /** Time Minor */
+            time_minor: number;
+            /** Unapproved Seconds */
+            unapproved_seconds: number;
+            /** Unpriced Seconds */
+            unpriced_seconds: number;
+        };
+        /** ToBillList */
+        ToBillList: {
+            /** Items */
+            items: components["schemas"]["ToBill"][];
+        };
+        /** Total */
+        Total: {
+            /** Amount Minor */
+            amount_minor: number;
+            /** Currency */
+            currency: string;
+            /** Seconds */
+            seconds: number;
+        };
         /** Trashed */
         Trashed: {
             /**
@@ -5235,6 +6006,21 @@ export interface components {
             id: string;
             /** Reason */
             reason: string;
+        };
+        /** Use */
+        Use: {
+            /** Approved Seconds */
+            approved_seconds: number;
+            /** Billable Seconds */
+            billable_seconds: number;
+            /** Expense Minor */
+            expense_minor: number;
+            /** Seconds */
+            seconds: number;
+            /** Time Minor */
+            time_minor: number;
+            /** Unpriced Seconds */
+            unpriced_seconds: number;
         };
         /** UsePasskey */
         UsePasskey: {
@@ -5448,6 +6234,7 @@ export type AuditRecord = components['schemas']['AuditRecord'];
 export type Baseline = components['schemas']['Baseline'];
 export type BaselineItem = components['schemas']['BaselineItem'];
 export type Beside = components['schemas']['Beside'];
+export type BudgetView = components['schemas']['BudgetView'];
 export type BulkChange = components['schemas']['BulkChange'];
 export type BulkEdit = components['schemas']['BulkEdit'];
 export type BulkMove = components['schemas']['BulkMove'];
@@ -5478,6 +6265,11 @@ export type EnrolToken = components['schemas']['EnrolToken'];
 export type Enrolment = components['schemas']['Enrolment'];
 export type Entry = components['schemas']['Entry'];
 export type EntryView = components['schemas']['EntryView'];
+export type Expense = components['schemas']['Expense'];
+export type ExpenseChange = components['schemas']['ExpenseChange'];
+export type ExpenseView = components['schemas']['ExpenseView'];
+export type Export = components['schemas']['Export'];
+export type ExportView = components['schemas']['ExportView'];
 export type FieldChange = components['schemas']['FieldChange'];
 export type FieldChoice = components['schemas']['FieldChoice'];
 export type Fit = components['schemas']['Fit'];
@@ -5497,6 +6289,9 @@ export type ImportedTasks = components['schemas']['ImportedTasks'];
 export type Invitation = components['schemas']['Invitation'];
 export type InvitationFile = components['schemas']['InvitationFile'];
 export type InvitationState = components['schemas']['InvitationState'];
+export type JobRole = components['schemas']['JobRole'];
+export type JobRoleName = components['schemas']['JobRoleName'];
+export type JobRoles = components['schemas']['JobRoles'];
 export type JoinRequest = components['schemas']['JoinRequest'];
 export type JsonValue = components['schemas']['JsonValue'];
 export type KeptChoice = components['schemas']['KeptChoice'];
@@ -5516,8 +6311,11 @@ export type MethodInfo = components['schemas']['MethodInfo'];
 export type Methods = components['schemas']['Methods'];
 export type Move = components['schemas']['Move'];
 export type Moves = components['schemas']['Moves'];
+export type NewBudget = components['schemas']['NewBudget'];
 export type NewClient = components['schemas']['NewClient'];
 export type NewDomain = components['schemas']['NewDomain'];
+export type NewExpense = components['schemas']['NewExpense'];
+export type NewExport = components['schemas']['NewExport'];
 export type NewField = components['schemas']['NewField'];
 export type NewHoliday = components['schemas']['NewHoliday'];
 export type NewInvitation = components['schemas']['NewInvitation'];
@@ -5527,6 +6325,8 @@ export type NewOrganization = components['schemas']['NewOrganization'];
 export type NewOwner = components['schemas']['NewOwner'];
 export type NewPassword = components['schemas']['NewPassword'];
 export type NewProject = components['schemas']['NewProject'];
+export type NewRate = components['schemas']['NewRate'];
+export type NewRateCard = components['schemas']['NewRateCard'];
 export type NewRule = components['schemas']['NewRule'];
 export type NewStatus = components['schemas']['NewStatus'];
 export type NewTask = components['schemas']['NewTask'];
@@ -5549,6 +6349,7 @@ export type PageAuditRecord = components['schemas']['Page_AuditRecord_'];
 export type PageChange = components['schemas']['Page_Change_'];
 export type PageClient = components['schemas']['Page_Client_'];
 export type PageEntryView = components['schemas']['Page_EntryView_'];
+export type PageExportView = components['schemas']['Page_ExportView_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageProject = components['schemas']['Page_Project_'];
 export type PageSheetView = components['schemas']['Page_SheetView_'];
@@ -5557,6 +6358,8 @@ export type PageUpdate = components['schemas']['Page_Update_'];
 export type PageWorkItem = components['schemas']['Page_WorkItem_'];
 export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
+export type PersonRole = components['schemas']['PersonRole'];
+export type PersonRoles = components['schemas']['PersonRoles'];
 export type Picked = components['schemas']['Picked'];
 export type Place = components['schemas']['Place'];
 export type PlanPreview = components['schemas']['PlanPreview'];
@@ -5565,19 +6368,28 @@ export type Preview = components['schemas']['Preview'];
 export type Project = components['schemas']['Project'];
 export type ProjectChange = components['schemas']['ProjectChange'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
+export type ProjectExpenses = components['schemas']['ProjectExpenses'];
 export type ProjectMember = components['schemas']['ProjectMember'];
 export type ProjectMembers = components['schemas']['ProjectMembers'];
 export type ProjectName = components['schemas']['ProjectName'];
 export type ProjectOutline = components['schemas']['ProjectOutline'];
 export type ProjectPlan = components['schemas']['ProjectPlan'];
+export type ProjectRates = components['schemas']['ProjectRates'];
 export type ProjectView = components['schemas']['ProjectView'];
 export type Prove = components['schemas']['Prove'];
+export type Rate = components['schemas']['Rate'];
+export type RateCard = components['schemas']['RateCard'];
+export type RateCardChange = components['schemas']['RateCardChange'];
+export type RateCardView = components['schemas']['RateCardView'];
+export type RateCards = components['schemas']['RateCards'];
 export type Repeat = components['schemas']['Repeat'];
 export type Returning = components['schemas']['Returning'];
 export type Role = components['schemas']['Role'];
 export type RoleChange = components['schemas']['RoleChange'];
 export type RoleName = components['schemas']['RoleName'];
 export type RolePerson = components['schemas']['RolePerson'];
+export type RoleSince = components['schemas']['RoleSince'];
+export type RolesHeld = components['schemas']['RolesHeld'];
 export type SavedMoves = components['schemas']['SavedMoves'];
 export type SavedView = components['schemas']['SavedView'];
 export type SecondFactor = components['schemas']['SecondFactor'];
@@ -5610,15 +6422,20 @@ export type TemplateDetail = components['schemas']['TemplateDetail'];
 export type TemplateValues = components['schemas']['TemplateValues'];
 export type TemplateVersion = components['schemas']['TemplateVersion'];
 export type Text = components['schemas']['Text'];
+export type Threshold = components['schemas']['Threshold'];
 export type TimeChange = components['schemas']['TimeChange'];
 export type TimeOff = components['schemas']['TimeOff'];
 export type TimerChange = components['schemas']['TimerChange'];
 export type TimerState = components['schemas']['TimerState'];
 export type TimerView = components['schemas']['TimerView'];
+export type ToBill = components['schemas']['ToBill'];
+export type ToBillList = components['schemas']['ToBillList'];
+export type Total = components['schemas']['Total'];
 export type Trashed = components['schemas']['Trashed'];
 export type Trouble = components['schemas']['Trouble'];
 export type Unit = components['schemas']['Unit'];
 export type Update = components['schemas']['Update'];
+export type Use = components['schemas']['Use'];
 export type UsePasskey = components['schemas']['UsePasskey'];
 export type User = components['schemas']['User'];
 export type ValidationError = components['schemas']['ValidationError'];
@@ -6768,6 +7585,39 @@ export interface operations {
             };
         };
     };
+    listToBill: {
+        parameters: {
+            query: {
+                through_on: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToBillList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     undoBulkChange: {
         parameters: {
             query?: never;
@@ -7339,6 +8189,349 @@ export interface operations {
             };
         };
     };
+    listExpenses: {
+        parameters: {
+            query: {
+                project_id: string;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectExpenses"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addExpense: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewExpense"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Expense"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeExpense: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                expense_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Expense"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approveExpense: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                expense_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Expense"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopenExpense: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                expense_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Expense"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listBillingExports: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ExportView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportBilling: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewExport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    downloadBillingExport: {
+        parameters: {
+            query?: {
+                detail?: boolean;
+            };
+            header?: never;
+            path: {
+                export_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listHolidayCountries: {
         parameters: {
             query?: never;
@@ -7609,6 +8802,142 @@ export interface operations {
             };
         };
     };
+    listJobRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRoles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createJobRole: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRoleName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRole"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    renameJobRole: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                role_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRoleName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRole"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeJobRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listJoinRequests: {
         parameters: {
             query?: never;
@@ -7809,6 +9138,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setJobRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RolesHeld"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonRoles"];
                 };
             };
             /** @description Validation Error */
@@ -8317,6 +9682,76 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setBudget: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBudget"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetView"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -8999,6 +10434,38 @@ export interface operations {
             };
         };
     };
+    getProjectRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     restoreProject: {
         parameters: {
             query?: never;
@@ -9581,6 +11048,142 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Holiday"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listRateCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateCards"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createRateCard: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRateCard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateCard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeRateCard: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                card_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateCardChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateCard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeRateCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
