@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f infra/compose/compose.yaml
 
-.PHONY: setup up down dev migrate seed code operator generate lint types unit unit-core unit-js test-databases journeys faults size load check
+.PHONY: setup up down dev migrate seed code operator generate lint types unit unit-core unit-js test-databases journeys faults size load weaknesses check
 
 setup: ## Everything a clean clone needs
 	corepack enable pnpm
@@ -63,6 +63,15 @@ faults: ## Kills real processes. Uses the test database, so do not run it beside
 
 size: ## Speed with 50,000 tasks. Alone, because anything beside it counts too
 	cd services/core && CORE_REQUESTS_A_MINUTE=100000 uv run pytest -q -s tests/speed_of_reads_and_writes.py
+
+# Looked at and left, until a fixed version is out:
+#   CVE-2026-137940  Pillow's ImageMath, which we never call
+SEEN := CVE-2026-137940
+weaknesses: ## Known ones in the packages we use. Those of pnpm that we left are in pnpm-workspace.yaml
+	cd services/core && uv export --frozen --no-dev --no-emit-project -q -o .packages.txt && \
+	  uvx pip-audit -r .packages.txt --disable-pip $(addprefix --ignore-vuln ,$(SEEN)); \
+	  found=$$?; rm -f .packages.txt; exit $$found
+	pnpm audit --prod
 
 load: ## Twice the expected peak. Alone, like `make size`
 	cd services/core && uv run python ../../tests/load/load.py

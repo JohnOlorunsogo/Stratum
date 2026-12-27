@@ -1,0 +1,23 @@
+# Known weaknesses in what we build on. By itself each morning: news about a package should reach us
+# on the day, and not stop the change someone happens to be making
+name: packages
+on:
+  schedule: [{ cron: "17 5 * * *" }]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [pnpm-lock.yaml, services/core/uv.lock, .github/workflows/packages.yaml]
+permissions:
+  contents: read
+
+jobs:
+  weaknesses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: make weaknesses

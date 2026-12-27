@@ -12,3 +12,20 @@ overrides:
   react-native-gesture-handler: ~3.3.0
   react-native-reanimated: 4.7.1
   react-native-worklets: 0.13.3
+# Looked at on 2026-12-27 and left, until Expo and react-native-svg take the fixed versions. None can
+# be reached from outside:
+#   minimatch            runs while the phone app is built, on our own file names
+#   css-what, domutils   read style sheets inside SVG files. We draw with components, never from a file
+audit:
+  ignore:
+    - GHSA-g3hv-75wg-m249
+    - GHSA-c859-jr93-m5j4
+    - GHSA-4x64-245j-54h4
+    - GHSA-2xp8-p559-r942
+    - GHSA-9j36-46c5-8qff
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-qx47-vpjg-465w
+    - GHSA-f3vc-4w2g-4762
+    - GHSA-5pwf-qwq7-cwxj
+    - GHSA-pvqx-4ghw-x6gp
+    - GHSA-67qx-9g9r-35qr
