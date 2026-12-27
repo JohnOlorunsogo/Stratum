@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM"],
+    "jsx": "react-native",
+    "customConditions": ["react-native"],
+    "types": ["jest", "node"]
+  },
+  "include": ["src", "test", "app.config.ts"]
+}

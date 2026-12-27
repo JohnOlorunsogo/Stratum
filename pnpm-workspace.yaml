@@ -6,3 +6,9 @@ packages:
 # Only for Metro's file watching, which works without it
 allowBuilds:
   "@parcel/watcher": false
+# Brought in by Expo's packages, which work with these and not yet with later ones
+overrides:
+  "@react-native/metro-config": 0.88.2
+  react-native-gesture-handler: ~3.3.0
+  react-native-reanimated: 4.7.1
+  react-native-worklets: 0.13.3

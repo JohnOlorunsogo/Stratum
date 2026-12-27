@@ -16,6 +16,18 @@ Then open <http://localhost:55173>. You can create an account of your own: every
 
 Sign-in with Google and Microsoft appears once their client ids and secrets are in `services/core/.env`; see `.env.example` there.
 
+## The phone app
+
+Needs Xcode for iOS, or Android Studio with its own JDK as `JAVA_HOME`. With `make dev` running:
+
+```bash
+cd apps/mobile
+npx expo prebuild   # make the ios and android projects from app.config.ts
+pnpm ios            # or: pnpm android, after adb reverse tcp:55173 tcp:55173
+```
+
+It signs in through the web app. `STRATUM_URL` names another server when the app is built. Pushes need the keys described in `services/core/.env.example`, and a real phone.
+
 ## Run it for others
 
 - Core refuses to start outside local use without its own `CORE_SECRET_KEYS`

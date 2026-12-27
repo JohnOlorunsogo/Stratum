@@ -1,0 +1,94 @@
+/** One organization. Whoever may not enter it now is told what is missing. */
+import type { Organization } from "@stratum/api-client";
+import { useQuery } from "@tanstack/react-query";
+import { Redirect, Stack, useLocalSearchParams } from "expo-router";
+import { openBrowserAsync } from "expo-web-browser";
+import { useEffect } from "react";
+import { useAction } from "../../../action.ts";
+import { queries, signOut } from "../../../api.ts";
+import { Here } from "../../../here.ts";
+import { write } from "../../../keep.ts";
+import { STRONG, useColors } from "../../../look.ts";
+import { meQuery } from "../../../queries.ts";
+import { SERVER } from "../../../server.ts";
+import { signIn } from "../../../session.ts";
+import { Button, Heading, Problem, Screen, Waiting, Words } from "../../../ui.tsx";
+
+/** What lies underneath when a link or a push leads straight to another page. */
+export const unstable_settings = { anchor: "(tabs)" };
+
+export default function OrgLayout() {
+  const colors = useColors();
+  const { org } = useLocalSearchParams<{ org: string }>();
+  const me = useQuery(meQuery);
+  const here = me.data?.organizations.find((o) => o.id === org);
+  useEffect(() => {
+    if (here) void write("org", here.id);
+  }, [here]);
+  if (!me.data)
+    return (
+      <Screen>
+        <Waiting what="your organization" error={me.error} onAgain={() => void me.refetch()} />
+      </Screen>
+    );
+  // They left it, or a link led to one of someone else's
+  if (!here) return <Redirect href="/" />;
+  if (here.need) return <Missing org={here} />;
+  return (
+    <Here value={here.id}>
+      <Stack
+        screenOptions={{
+          headerTintColor: colors.blueprint,
+          headerTitleStyle: { fontFamily: STRONG, color: colors.graphite },
+          headerStyle: { backgroundColor: colors.sheet },
+          headerBackButtonDisplayMode: "minimal",
+          contentStyle: { backgroundColor: colors.vellum },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="task/[task]" options={{ title: "Task" }} />
+        <Stack.Screen name="approvals" options={{ title: "Approvals" }} />
+        <Stack.Screen name="sheet/[sheet]" options={{ title: "Week" }} />
+        <Stack.Screen name="settings" options={{ title: "Notification settings" }} />
+        <Stack.Screen name="portal/[project]" options={{ title: "Project" }} />
+      </Stack>
+    </Here>
+  );
+}
+
+const NEEDS: Record<NonNullable<Organization["need"]>, string> = {
+  sign_in_again: "It has been a while. This organization asks you to sign in again.",
+  second_factor:
+    "This organization asks for a second factor. Add one on the web, then sign in again.",
+  held: "Your access is on hold. Ask an administrator of the organization.",
+  locked: "This organization is closed at the moment. Ask one of its owners.",
+};
+
+function Missing({ org }: { org: Organization }) {
+  const { busy, problem, run } = useAction();
+  const { need } = org;
+  return (
+    <Screen onRefresh={() => queries.invalidateQueries()}>
+      <Heading size="title">{org.name}</Heading>
+      <Words>{need && NEEDS[need]}</Words>
+      <Problem>{problem}</Problem>
+      {need === "second_factor" && (
+        <Button onPress={() => void openBrowserAsync(`${SERVER}/account`)}>Open my account</Button>
+      )}
+      {(need === "second_factor" || need === "sign_in_again") && (
+        <Button
+          kind="primary"
+          disabled={busy}
+          onPress={() =>
+            void run(async () => (await signIn()) && (await queries.invalidateQueries()))
+          }
+        >
+          Sign in again
+        </Button>
+      )}
+      <Button kind="quiet" onPress={() => void signOut()}>
+        Sign out
+      </Button>
+    </Screen>
+  );
+}
