@@ -65,11 +65,21 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.keyboard.press("Space");
     await expect(box).toBeChecked({ checked: !was });
     await expect(box).toBeEnabled();
+    // A phone is a way of its own
+    const phone = all.getByRole("checkbox", { name: "Phone: Someone comments on your work" });
+    const buzzed = await phone.isChecked();
+    await phone.press("Space");
+    await expect(phone).toBeChecked({ checked: !buzzed });
+    await expect(phone).toBeEnabled();
+    await expect(box).toBeChecked({ checked: !was });
     const daily = page.getByRole("checkbox", { name: "One email a day" });
     if (!(await daily.isChecked())) await daily.press("Space");
     await page.getByLabel("Send it at").fill(was ? "07:30" : "16:45");
     await noProblems(page, "notification settings");
+    // The button is off while it saves too, and a reload then would stop it
+    const saved = page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok());
     await page.getByRole("button", { name: "Save times" }).click();
+    await saved;
     await expect(page.getByRole("button", { name: "Save times" })).toBeDisabled();
     await page.reload();
     await expect(page.getByLabel("Send it at")).toHaveValue(was ? "07:30" : "16:45");
