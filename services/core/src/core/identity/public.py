@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import Depends, Request, Response
 
 from core.identity import accounts, mails, sessions, teams
-from core.identity.mails import MAIL_REQUESTED, Mail
+from core.identity.mails import MAIL_REQUESTED, Mail, letter
 from core.identity.organizations import MEMBER_CHANGED, MEMBER_ENDED, ORG_CHANGED
 from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
 from core.identity.teams import TEAM_CHANGED, TEAM_ENDED
@@ -25,8 +25,9 @@ from core.kit.runtime import Run, Runtime
 __all__ = [
     "MAIL_REQUESTED", "MEMBER_ENDED", "TEAM_ENDED", "CurrentUser", "InOrg", "Mail", "OrgContext",
     "Recently", "Session",
-    "ends_access", "ensure_recent", "ensure_strong", "find_mail", "members_by_email", "names",
-    "org_for_access", "roles_of", "team_names", "team_people", "teams_of",
+    "ends_access", "ensure_recent", "ensure_strong", "find_mail", "letter",
+    "mail_address", "members_by_email", "names",
+    "org_for_access", "org_name", "roles_of", "team_names", "team_people", "teams_of",
 ]  # fmt: skip
 
 
@@ -166,6 +167,26 @@ def ends_access(event: Envelope) -> str | None:
 
 async def find_mail(run: Runtime, mail_id: UUID) -> Mail | None:
     return await mails.find(run.db, mail_id)
+
+
+async def mail_address(run: Runtime, org_id: UUID, user_id: UUID) -> str | None:
+    """Where to write to someone about their work here. None once they left."""
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        found: str | None = await tx.value(
+            "SELECT u.email FROM identity.membership m"
+            " JOIN identity.user_account u ON u.id = m.user_id"
+            " WHERE m.org_id = :org AND m.user_id = :who AND m.ended_at IS NULL",
+            org=org_id, who=user_id,
+        )  # fmt: skip
+    return found
+
+
+async def org_name(run: Runtime, org_id: UUID) -> str:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        name: str = await tx.value(
+            "SELECT name FROM identity.organization WHERE id = :org", org=org_id
+        )
+    return name
 
 
 async def names(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, str]:

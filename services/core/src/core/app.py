@@ -20,6 +20,7 @@ from core.kit.caller import Caller, current_caller
 from core.kit.config import settings
 from core.kit.errors import problem_response
 from core.kit.runtime import Runtime
+from core.notification import api as notification_api
 from core.platform import api as platform_api
 from core.time_budget import api as time_api
 from core.work import api as work_api
@@ -82,7 +83,8 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Stratum API", version="1", lifespan=_lifespan)
     errors.install(app)
     for module in (
-        identity_api, work_api, time_api, collaboration_api, file_api, platform_api,
+        identity_api, work_api, time_api, collaboration_api, file_api, notification_api,
+        platform_api,
         realtime,
     ):  # fmt: skip
         app.include_router(module.router)

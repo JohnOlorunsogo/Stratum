@@ -1,0 +1,125 @@
+"""Turns what happened into notices for whom it concerns.
+
+Whether someone may still see a thing is asked when it is shown or sent, not here: access given
+together with a task can arrive a moment after it."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from core.collaboration.public import COMMENT_ADDED, COMMENT_CHANGED, thread_people
+from core.file.public import file_facts
+from core.kit.db import Module, Tx
+from core.kit.events import Envelope, Reader
+from core.kit.runtime import Runtime
+from core.notification import choices, notices
+from core.notification.notices import News
+from core.time_budget.public import (
+    SHEET_APPROVED,
+    SHEET_RETURNED,
+    SHEET_SUBMITTED,
+    THRESHOLD_REACHED,
+)
+from core.work.public import leaders, task_people
+
+_SHEETS = {
+    SHEET_SUBMITTED.name: "submitted", SHEET_APPROVED.name: "approved",
+    SHEET_RETURNED.name: "returned",
+}  # fmt: skip
+
+# A new installation of this reader begins at the first event ever. Nobody wants to hear of those
+NEWS = timedelta(days=3)
+
+
+class NoticeWriter(Reader):
+    name = "notification.notices"
+    topics = ("work.events", "collab.events", "time.events")
+    module = Module.NOTIFICATION
+    runtime: Runtime
+
+    async def handle(self, tx: Tx, event: Envelope) -> None:
+        if event.type.startswith("work.task."):
+            await choices.know(tx, {UUID(p) for p in event.data.get("people", ())})
+        if datetime.fromisoformat(event.time) < datetime.now(UTC) - NEWS:
+            return
+        if event.type in ("work.task.created", "work.task.changed"):
+            await self._task(tx, event)
+        elif event.type in (COMMENT_ADDED.name, COMMENT_CHANGED.name):
+            await self._comment(tx, event)
+        elif event.type in _SHEETS:
+            what = _SHEETS[event.type]
+            people = (
+                await leaders(self.runtime, event.orgid, UUID(event.partitionkey))
+                if what == "submitted"
+                else {UUID(p) for p in event.data["people"]}
+            )
+            await self._tell(
+                tx, event, people,
+                News(
+                    kind="approval", what=what, project_id=UUID(event.partitionkey),
+                    about="timesheet", about_id=UUID(event.subject),
+                ),
+            )  # fmt: skip
+        elif event.type == THRESHOLD_REACHED.name:
+            project_id = UUID(event.partitionkey)
+            await notices.tell(
+                tx, await leaders(self.runtime, event.orgid, project_id),
+                News(
+                    kind="budget", what=str(event.data["percent"]), project_id=project_id,
+                    about="project", about_id=project_id,
+                ),
+                # Whoever logged the last hour did not do this on purpose
+                actor=None, at=datetime.fromisoformat(event.time),
+            )  # fmt: skip
+
+    async def _tell(self, tx: Tx, event: Envelope, people: set[UUID], news: News) -> None:
+        await notices.tell(
+            tx, people, news, actor=event.actorid, at=datetime.fromisoformat(event.time)
+        )
+
+    async def _task(self, tx: Tx, event: Envelope) -> None:
+        task_id, project_id = UUID(event.subject), UUID(event.partitionkey)
+        changed = set(event.data["changed"])
+        # Those of the version before this one carry none
+        given = {UUID(p) for p in event.data.get("given_to", ())}
+        await self._tell(
+            tx, event, given,
+            News(kind="assigned", project_id=project_id, about="task", about_id=task_id),
+        )  # fmt: skip
+        if changed.isdisjoint({"status_id", "due_on"}):
+            return
+        # Who just got it reads all of it anyway
+        others = await task_people(self.runtime, event.orgid, task_id) - given
+        if "status_id" in changed:
+            await self._tell(
+                tx, event, others,
+                News(kind="status", project_id=project_id, about="task", about_id=task_id),
+            )  # fmt: skip
+        if "due_on" in changed:
+            await self._tell(
+                tx, event, others,
+                News(
+                    kind="due", what="moved", project_id=project_id, about="task",
+                    about_id=task_id,
+                ),
+            )  # fmt: skip
+
+    async def _comment(self, tx: Tx, event: Envelope) -> None:
+        d, project_id = event.data, UUID(event.partitionkey)
+        about_id = UUID(d["about_id"])
+        news = News(
+            kind="mentioned", project_id=project_id, about=d["about"], about_id=about_id,
+            comment_id=UUID(event.subject),
+        )  # fmt: skip
+        named = {UUID(p) for p in d["mentioned"]}
+        await self._tell(tx, event, named, news)
+        if event.type == COMMENT_CHANGED.name:
+            return
+        others = await thread_people(self.runtime, event.orgid, UUID(d["thread"]))
+        if d["about"] == "task":
+            others |= await task_people(self.runtime, event.orgid, about_id)
+        elif d["about"] == "file":
+            file = (await file_facts(self.runtime, event.orgid, [about_id])).get(about_id)
+            others |= {file.uploaded_by} if file else set()
+        else:
+            others |= await leaders(self.runtime, event.orgid, project_id)
+        await self._tell(tx, event, others - named, news.model_copy(update={"kind": "commented"}))

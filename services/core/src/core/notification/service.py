@@ -18,7 +18,7 @@ class Unsendable(Exception):
     """No mail server we use could take this message."""
 
 
-def _send(mail: Mail, message_id: str) -> None:
+def send(mail: Mail, message_id: str) -> None:
     s = settings()
     server = urlsplit(s.smtp_url)
     message = EmailMessage()
@@ -44,6 +44,12 @@ def _send(mail: Mail, message_id: str) -> None:
             raise Unsendable from e
 
 
+# About one message or address. Anything else means that no mail can be sent now
+REFUSED = (
+    smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError, Unsendable,
+)  # fmt: skip
+
+
 class TryLater(Exception):
     """The server takes mail, but not to this address now."""
 
@@ -66,10 +72,9 @@ class MailSender(Reader):
             return
         result = "sent"
         try:
-            await asyncio.to_thread(_send, mail, str(mail_id))
-        except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused,
-                smtplib.SMTPDataError, Unsendable) as e:  # fmt: skip
-            if _will_pass(e):
+            await asyncio.to_thread(send, mail, str(mail_id))
+        except REFUSED as e:
+            if will_pass(e):
                 raise TryLater(str(mail_id)) from None
             result = "refused"
             log.warning("email refused", extra={"mail": str(mail_id), "kind": mail.kind})
@@ -80,7 +85,7 @@ class MailSender(Reader):
         )  # fmt: skip
 
 
-def _will_pass(e: Exception) -> bool:
+def will_pass(e: Exception) -> bool:
     """Codes from 400 to 499 mean "later"."""
     if isinstance(e, smtplib.SMTPRecipientsRefused):
         return all(400 <= code < 500 for code, _ in e.recipients.values())

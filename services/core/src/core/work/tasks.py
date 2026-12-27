@@ -490,10 +490,14 @@ async def change(
         raise Stale(current, current.version)
     for field, ids in links.items():
         await _link(tx, project_id, task.id, field, ids)
+    newly = set(helpers) - {*task.contributor_ids, task.owner_id}
+    if "owner_id" in fields and owner_id:
+        newly.add(owner_id)
     await tell.tasks(
         tx, TASK_CHANGED, project_id, [(task.id, version + 1)],
         changed=[*fields, *links, *(["custom"] if custom else [])],
         before=[task.owner_id, *task.contributor_ids],
+        given_to=newly,
     )  # fmt: skip
     await history.note(
         tx,

@@ -28,7 +28,7 @@ async def queued(world: World, relay_engine: AsyncEngine, to: str, **params: str
 @pytest.fixture
 def sent(monkeypatch: pytest.MonkeyPatch) -> list[mails.Mail]:
     box: list[mails.Mail] = []
-    monkeypatch.setattr(service, "_send", lambda mail, _: box.append(mail))
+    monkeypatch.setattr(service, "send", lambda mail, _: box.append(mail))
     return box
 
 
@@ -87,9 +87,9 @@ async def test_mail_goes_only_to_the_address_we_meant(monkeypatch: pytest.Monkey
     monkeypatch.setattr(Server, "reached", [])
     for to in ("=?utf-8?q?evil=40evil.test=2c?=x@firm.test", "a@firm.test, b@evil.test"):
         with pytest.raises(service.Unsendable):
-            service._send(mails.render("organization_approved", to, {"org": "Acme"}), "1")
+            service.send(mails.render("organization_approved", to, {"org": "Acme"}), "1")
     assert Server.reached == []
-    service._send(mails.render("organization_approved", "a@firm.test", {"org": "Acme"}), "1")
+    service.send(mails.render("organization_approved", "a@firm.test", {"org": "Acme"}), "1")
     assert Server.reached == ["a@firm.test"]
 
 
@@ -118,7 +118,7 @@ async def test_a_bad_address_does_not_hold_up_the_rest(
         if code := answers.get(mail.to):
             raise smtplib.SMTPRecipientsRefused({mail.to: (code, b"")})
 
-    monkeypatch.setattr(service, "_send", send)
+    monkeypatch.setattr(service, "send", send)
     for to in (never, busy, fine):
         sender = await queued(world, relay_engine, to)
     await drain(sender)
@@ -139,10 +139,10 @@ async def test_mail_waits_while_the_server_is_down(
     def down(*_: object) -> None:
         raise ConnectionRefusedError
 
-    monkeypatch.setattr(service, "_send", down)
+    monkeypatch.setattr(service, "send", down)
     with pytest.raises(ConnectionRefusedError):
         await drain(sender)
     box: list[str] = []
-    monkeypatch.setattr(service, "_send", lambda mail, _: box.append(mail.to))
+    monkeypatch.setattr(service, "send", lambda mail, _: box.append(mail.to))
     await drain(sender)
     assert box.count(to) == 1

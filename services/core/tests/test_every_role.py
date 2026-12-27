@@ -24,6 +24,8 @@ FROM = {
         "GET /files/{file_id}/versions/{number}/link",
         "GET /files/{file_id}/versions/{number}/pictures",
         "GET /matching-tasks", "POST /imports", "POST /imports/check", "GET /expenses",
+        "PUT /notification-preferences/projects/{project_id}",
+        "DELETE /notification-preferences/projects/{project_id}",
     ),
     "contributor": (
         "POST /tasks", f"GET {P}/trash", f"POST {P}/bulk-copy", f"POST {P}/bulk-fit",
@@ -103,6 +105,12 @@ ELSE: dict[str, tuple[int, int, int]] = {
     "POST /weeks/{week_on}/withdraw": (409, 409, 409),
     "POST /projects": (404, 201, 201),
     "GET /my-work": (200, 200, 200),
+    # Everyone's own
+    "GET /notifications": (200, 200, 200),
+    "GET /notifications/unread-count": (200, 200, 200),
+    "POST /notifications/read": (204, 204, 204),
+    "GET /notification-preferences": (200, 200, 200),
+    "PATCH /notification-preferences": (200, 200, 200),
     "GET /deleted-projects": (200, 200, 200),
     "GET /closed-projects": (404, 404, 200),
     f"POST {P}/take-access": (404, 404, 204),

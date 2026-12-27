@@ -193,6 +193,15 @@ async def earlier(tx: Tx, comment_id: UUID) -> list[Earlier]:
     return [Earlier.model_validate(r, from_attributes=True) for r in rows]
 
 
+async def speakers(tx: Tx, thread: UUID) -> set[UUID]:
+    rows = await tx.all(
+        "SELECT DISTINCT author_id FROM collaboration.comment WHERE org_id = :org"
+        " AND (id = :thread OR reply_to = :thread) AND deleted_at IS NULL",
+        org=org_of(tx), thread=thread,
+    )  # fmt: skip
+    return {r.author_id for r in rows}
+
+
 async def move(tx: Tx, about: About, ids: Sequence[UUID], project_id: UUID) -> None:
     """Comments go along with a task to its new project."""
     await tx.run(

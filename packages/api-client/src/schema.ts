@@ -1574,6 +1574,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Notification Preferences */
+        get: operations["getNotificationPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Notification Preferences
+         * @description What waits to be emailed follows the new times too.
+         */
+        patch: operations["changeNotificationPreferences"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/notification-preferences/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose For Project
+         * @description What is not sent stays as it is for all projects now.
+         */
+        put: operations["chooseForProject"];
+        post?: never;
+        /** Choose As Usual */
+        delete: operations["chooseAsUsual"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Notifications
+         * @description What happened that concerns them, the newest first. Kept for 90 days.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Notifications */
+        post: operations["readNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count Unread Notifications */
+        get: operations["countUnreadNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/ownership": {
         parameters: {
             query?: never;
@@ -4240,6 +4336,19 @@ export interface components {
         };
         /** @enum {string} */
         "Kind-Input": "text" | "number" | "money" | "date" | "person" | "choice" | "link";
+        Kinds: {
+            [key: string]: components["schemas"]["Ways"];
+        };
+        /** KindsChange */
+        KindsChange: {
+            approval?: components["schemas"]["WaysChange"] | null;
+            assigned?: components["schemas"]["WaysChange"] | null;
+            budget?: components["schemas"]["WaysChange"] | null;
+            commented?: components["schemas"]["WaysChange"] | null;
+            due?: components["schemas"]["WaysChange"] | null;
+            mentioned?: components["schemas"]["WaysChange"] | null;
+            status?: components["schemas"]["WaysChange"] | null;
+        };
         /** Label */
         Label: {
             /**
@@ -4928,6 +5037,54 @@ export interface components {
             /** Flow */
             flow: string;
         };
+        /** NoticeView */
+        NoticeView: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "project" | "task" | "file" | "timesheet";
+            /** About Ids */
+            about_ids: string[];
+            /** Actor Ids */
+            actor_ids: string[];
+            /** Actors */
+            actors: string[];
+            /** Comment Id */
+            comment_id: string | null;
+            /** Count */
+            count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "assigned" | "mentioned" | "commented" | "approval" | "due" | "status" | "budget";
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Project */
+            project: string;
+            /** Project Code */
+            project_code: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Read At */
+            read_at: string | null;
+            /** Subjects */
+            subjects: components["schemas"]["Subject"][];
+            /** What */
+            what: string;
+        };
         /**
          * Offer
          * @description An organization someone may join.
@@ -5116,6 +5273,13 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** Page[NoticeView] */
+        Page_NoticeView_: {
+            /** Items */
+            items: components["schemas"]["NoticeView"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Page[Project] */
         Page_Project_: {
             /** Items */
@@ -5276,6 +5440,34 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** PreferencesChange */
+        PreferencesChange: {
+            /** Digest At */
+            digest_at?: string | null;
+            kinds?: components["schemas"]["KindsChange"] | null;
+            /** Quiet From */
+            quiet_from?: string | null;
+            /** Quiet To */
+            quiet_to?: string | null;
+            /** Zone */
+            zone?: string | null;
+        };
+        /** PreferencesView */
+        PreferencesView: {
+            /** Digest At */
+            digest_at: string | null;
+            kinds: components["schemas"]["Kinds"];
+            /** Projects */
+            projects: components["schemas"]["ProjectChoice"][];
+            /** Quiet From */
+            quiet_from: string | null;
+            /** Quiet To */
+            quiet_to: string | null;
+            /** Version */
+            version: number;
+            /** Zone */
+            zone: string;
+        };
         /** Preview */
         Preview: {
             /** Columns */
@@ -5377,6 +5569,19 @@ export interface components {
              * @enum {string}
              */
             visibility?: "private" | "organization";
+        };
+        /** ProjectChoice */
+        ProjectChoice: {
+            /** Code */
+            code: string;
+            kinds: components["schemas"]["Kinds"];
+            /** Name */
+            name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
         };
         /** ProjectDetail */
         ProjectDetail: {
@@ -5647,6 +5852,18 @@ export interface components {
         RateCards: {
             /** Items */
             items: components["schemas"]["RateCardView"][];
+        };
+        /**
+         * ReadNotices
+         * @description Some of them, those about one thing, or all up to a moment.
+         */
+        ReadNotices: {
+            /** About Id */
+            about_id?: string | null;
+            /** Ids */
+            ids?: string[] | null;
+            /** Until */
+            until?: string | null;
         };
         /** Receipt */
         Receipt: {
@@ -6087,6 +6304,29 @@ export interface components {
              * @description How long it really was. Needed after more than 10 hours
              */
             seconds?: number | null;
+        };
+        /**
+         * Subject
+         * @description One of the things a notice is about. Without a title when it is gone from its project.
+         */
+        Subject: {
+            /** Due On */
+            due_on?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number?: number | null;
+            /** Person */
+            person?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title: string | null;
+            /** Week On */
+            week_on?: string | null;
         };
         /** @enum {string} */
         Target: "title" | "project" | "description" | "status" | "priority" | "owner" | "contributors" | "labels" | "start" | "due" | "estimate" | "key" | "parent" | "field";
@@ -6636,6 +6876,11 @@ export interface components {
         };
         /** @enum {string} */
         Unit: "day" | "week" | "month";
+        /** UnreadCount */
+        UnreadCount: {
+            /** Count */
+            count: number;
+        };
         /** Update */
         Update: {
             /**
@@ -6818,6 +7063,23 @@ export interface components {
             number: number;
             /** Title */
             title: string;
+        };
+        /**
+         * Ways
+         * @description Where a kind of notice goes.
+         */
+        Ways: {
+            /** App */
+            app: boolean;
+            /** Email */
+            email: boolean;
+        };
+        /** WaysChange */
+        WaysChange: {
+            /** App */
+            app: boolean;
+            /** Email */
+            email: boolean;
         };
         /** Week */
         Week: {
@@ -7033,6 +7295,8 @@ export type JoinRequest = components['schemas']['JoinRequest'];
 export type JsonValue = components['schemas']['JsonValue'];
 export type KeptChoice = components['schemas']['KeptChoice'];
 export type KindInput = components['schemas']['Kind-Input'];
+export type Kinds = components['schemas']['Kinds'];
+export type KindsChange = components['schemas']['KindsChange'];
 export type Label = components['schemas']['Label'];
 export type LabelName = components['schemas']['LabelName'];
 export type Lost = components['schemas']['Lost'];
@@ -7076,6 +7340,7 @@ export type NewTimer = components['schemas']['NewTimer'];
 export type NewUpdate = components['schemas']['NewUpdate'];
 export type NewUpload = components['schemas']['NewUpload'];
 export type NextStep = components['schemas']['NextStep'];
+export type NoticeView = components['schemas']['NoticeView'];
 export type Offer = components['schemas']['Offer'];
 export type OneCode = components['schemas']['OneCode'];
 export type OpenTasks = components['schemas']['OpenTasks'];
@@ -7095,6 +7360,7 @@ export type PageExportView = components['schemas']['Page_ExportView_'];
 export type PageFileView = components['schemas']['Page_FileView_'];
 export type PageHappeningView = components['schemas']['Page_HappeningView_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
+export type PageNoticeView = components['schemas']['Page_NoticeView_'];
 export type PageProject = components['schemas']['Page_Project_'];
 export type PageSheetView = components['schemas']['Page_SheetView_'];
 export type PageThread = components['schemas']['Page_Thread_'];
@@ -7112,9 +7378,12 @@ export type Pictures = components['schemas']['Pictures'];
 export type Place = components['schemas']['Place'];
 export type PlanPreview = components['schemas']['PlanPreview'];
 export type PlannedTask = components['schemas']['PlannedTask'];
+export type PreferencesChange = components['schemas']['PreferencesChange'];
+export type PreferencesView = components['schemas']['PreferencesView'];
 export type Preview = components['schemas']['Preview'];
 export type Project = components['schemas']['Project'];
 export type ProjectChange = components['schemas']['ProjectChange'];
+export type ProjectChoice = components['schemas']['ProjectChoice'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
 export type ProjectExpenses = components['schemas']['ProjectExpenses'];
 export type ProjectMember = components['schemas']['ProjectMember'];
@@ -7130,6 +7399,7 @@ export type RateCard = components['schemas']['RateCard'];
 export type RateCardChange = components['schemas']['RateCardChange'];
 export type RateCardView = components['schemas']['RateCardView'];
 export type RateCards = components['schemas']['RateCards'];
+export type ReadNotices = components['schemas']['ReadNotices'];
 export type Receipt = components['schemas']['Receipt'];
 export type Repeat = components['schemas']['Repeat'];
 export type Returning = components['schemas']['Returning'];
@@ -7158,6 +7428,7 @@ export type StatusName = components['schemas']['StatusName'];
 export type StatusOrder = components['schemas']['StatusOrder'];
 export type Stopped = components['schemas']['Stopped'];
 export type Stopping = components['schemas']['Stopping'];
+export type Subject = components['schemas']['Subject'];
 export type Target = components['schemas']['Target'];
 export type Task = components['schemas']['Task'];
 export type TaskChange = components['schemas']['TaskChange'];
@@ -7185,6 +7456,7 @@ export type Total = components['schemas']['Total'];
 export type Trashed = components['schemas']['Trashed'];
 export type Trouble = components['schemas']['Trouble'];
 export type Unit = components['schemas']['Unit'];
+export type UnreadCount = components['schemas']['UnreadCount'];
 export type Update = components['schemas']['Update'];
 export type UploadView = components['schemas']['UploadView'];
 export type Use = components['schemas']['Use'];
@@ -7195,6 +7467,8 @@ export type Value = components['schemas']['Value'];
 export type VersionView = components['schemas']['VersionView'];
 export type View = components['schemas']['View'];
 export type Waited = components['schemas']['Waited'];
+export type Ways = components['schemas']['Ways'];
+export type WaysChange = components['schemas']['WaysChange'];
 export type Week = components['schemas']['Week'];
 export type Welcome = components['schemas']['Welcome'];
 export type Word = components['schemas']['Word'];
@@ -10537,6 +10811,239 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_WorkItem_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferencesChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chooseForProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KindsChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chooseAsUsual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                unread?: boolean;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_NoticeView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadNotices"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    countUnreadNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
                 };
             };
             /** @description Validation Error */

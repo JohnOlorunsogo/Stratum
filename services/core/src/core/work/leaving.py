@@ -152,7 +152,10 @@ async def _hand_over(
     for r in saved:
         alike[r.project_id, fields[r.id]].append((r.id, r.version))
     for (project_id, names), those in alike.items():
-        await tell.tasks(tx, TASK_CHANGED, project_id, those, changed=names, before=[who])
+        await tell.tasks(
+            tx, TASK_CHANGED, project_id, those, changed=names, before=[who],
+            given_to=[heir] if heir and "owner_id" in names and project_id in taken else (),
+        )  # fmt: skip
     await history.note_all(tx, notes)
 
 

@@ -32,6 +32,7 @@ Topic = Literal[
     "time.events",
     "collab.events",
     "file.events",
+    "notification.events",
     "audit.events",
 ]
 # On events about a person that belong to no organization

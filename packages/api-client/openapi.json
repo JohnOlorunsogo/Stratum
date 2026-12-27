@@ -3415,6 +3415,100 @@
         ],
         "type": "string"
       },
+      "Kinds": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/Ways"
+        },
+        "propertyNames": {
+          "enum": [
+            "assigned",
+            "mentioned",
+            "commented",
+            "approval",
+            "due",
+            "status",
+            "budget"
+          ]
+        },
+        "type": "object"
+      },
+      "KindsChange": {
+        "additionalProperties": false,
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaysChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assigned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaysChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaysChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commented": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaysChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaysChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mentioned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaysChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaysChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "KindsChange",
+        "type": "object"
+      },
       "Label": {
         "properties": {
           "id": {
@@ -5089,6 +5183,137 @@
         "title": "NextStep",
         "type": "object"
       },
+      "NoticeView": {
+        "properties": {
+          "about": {
+            "enum": [
+              "project",
+              "task",
+              "file",
+              "timesheet"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "about_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "About Ids",
+            "type": "array"
+          },
+          "actor_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Actor Ids",
+            "type": "array"
+          },
+          "actors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Actors",
+            "type": "array"
+          },
+          "comment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Id"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "assigned",
+              "mentioned",
+              "commented",
+              "approval",
+              "due",
+              "status",
+              "budget"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "project_code": {
+            "title": "Project Code",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/Subject"
+            },
+            "title": "Subjects",
+            "type": "array"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "what",
+          "project_id",
+          "about",
+          "about_ids",
+          "count",
+          "actor_ids",
+          "comment_id",
+          "last_at",
+          "read_at",
+          "project",
+          "project_code",
+          "actors",
+          "subjects"
+        ],
+        "title": "NoticeView",
+        "type": "object"
+      },
       "Offer": {
         "description": "An organization someone may join.",
         "properties": {
@@ -5645,6 +5870,34 @@
         "title": "Page[MemberDetail]",
         "type": "object"
       },
+      "Page_NoticeView_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[NoticeView]",
+        "type": "object"
+      },
       "Page_Project_": {
         "properties": {
           "items": {
@@ -6138,6 +6391,140 @@
         "title": "PlannedTask",
         "type": "object"
       },
+      "PreferencesChange": {
+        "additionalProperties": false,
+        "properties": {
+          "digest_at": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest At"
+          },
+          "kinds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KindsChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quiet_from": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet From"
+          },
+          "quiet_to": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet To"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          }
+        },
+        "title": "PreferencesChange",
+        "type": "object"
+      },
+      "PreferencesView": {
+        "properties": {
+          "digest_at": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest At"
+          },
+          "kinds": {
+            "$ref": "#/components/schemas/Kinds"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectChoice"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "quiet_from": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet From"
+          },
+          "quiet_to": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet To"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone",
+          "quiet_from",
+          "quiet_to",
+          "digest_at",
+          "kinds",
+          "version",
+          "projects"
+        ],
+        "title": "PreferencesView",
+        "type": "object"
+      },
       "Preview": {
         "properties": {
           "columns": {
@@ -6471,6 +6858,34 @@
           }
         },
         "title": "ProjectChange",
+        "type": "object"
+      },
+      "ProjectChoice": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "kinds": {
+            "$ref": "#/components/schemas/Kinds"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "code",
+          "kinds"
+        ],
+        "title": "ProjectChoice",
         "type": "object"
       },
       "ProjectDetail": {
@@ -7372,6 +7787,54 @@
           "items"
         ],
         "title": "RateCards",
+        "type": "object"
+      },
+      "ReadNotices": {
+        "additionalProperties": false,
+        "description": "Some of them, those about one thing, or all up to a moment.",
+        "properties": {
+          "about_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About Id"
+          },
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "title": "ReadNotices",
         "type": "object"
       },
       "Receipt": {
@@ -8474,6 +8937,90 @@
           }
         },
         "title": "Stopping",
+        "type": "object"
+      },
+      "Subject": {
+        "description": "One of the things a notice is about. Without a title when it is gone from its project.",
+        "properties": {
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "week_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week On"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "Subject",
         "type": "object"
       },
       "Target": {
@@ -10012,6 +10559,19 @@
         ],
         "type": "string"
       },
+      "UnreadCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "UnreadCount",
+        "type": "object"
+      },
       "Update": {
         "properties": {
           "at": {
@@ -10439,6 +10999,44 @@
           "title"
         ],
         "title": "Waited",
+        "type": "object"
+      },
+      "Ways": {
+        "description": "Where a kind of notice goes.",
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "boolean"
+          },
+          "email": {
+            "title": "Email",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "app",
+          "email"
+        ],
+        "title": "Ways",
+        "type": "object"
+      },
+      "WaysChange": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "boolean"
+          },
+          "email": {
+            "title": "Email",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "app",
+          "email"
+        ],
+        "title": "WaysChange",
         "type": "object"
       },
       "Week": {
@@ -16578,6 +17176,396 @@
         "summary": "List My Work",
         "tags": [
           "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/notification-preferences": {
+      "get": {
+        "operationId": "getNotificationPreferences",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Notification Preferences",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "patch": {
+        "description": "What waits to be emailed follows the new times too.",
+        "operationId": "changeNotificationPreferences",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Notification Preferences",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/notification-preferences/projects/{project_id}": {
+      "delete": {
+        "operationId": "chooseAsUsual",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose As Usual",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "description": "What is not sent stays as it is for all projects now.",
+        "operationId": "chooseForProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KindsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose For Project",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/notifications": {
+      "get": {
+        "description": "What happened that concerns them, the newest first. Kept for 90 days.",
+        "operationId": "listNotifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_NoticeView_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/notifications/read": {
+      "post": {
+        "operationId": "readNotifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadNotices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/notifications/unread-count": {
+      "get": {
+        "operationId": "countUnreadNotifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Count Unread Notifications",
+        "tags": [
+          "notifications"
         ]
       }
     },

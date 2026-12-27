@@ -12,6 +12,8 @@ class TaskData(EventData):
     # The owner and helpers, before and after, and those of tasks that wait for this one: whose own
     # list of work this may change
     people: list[UUID] = Field(default=[])
+    # Those of them who got it with this very change, as its owner or as a helper
+    given_to: list[UUID] = Field(default=[])
 
 
 PROJECT_CREATED = events.define("work.project.created", "work.events", EventData)

@@ -18,10 +18,10 @@ class FileFacts(BaseModel):
     id: UUID
     project_id: UUID
     name: str
+    uploaded_by: UUID
 
 
 class ReceiptFacts(FileFacts):
-    uploaded_by: UUID
     # Of the newest version, and the number of the one that can be opened
     state: State
     number: int | None
@@ -34,7 +34,7 @@ async def file_facts(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[
     async with run.db.transaction(Module.FILE, org_id=org_id) as tx:
         found = await files.some(tx, ids)
     return {
-        f.id: FileFacts(id=f.id, project_id=f.project_id, name=f.name)
+        f.id: FileFacts(id=f.id, project_id=f.project_id, name=f.name, uploaded_by=f.created_by)
         for f in found
         if f.purpose == "library"
     }

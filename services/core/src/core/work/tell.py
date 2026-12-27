@@ -7,15 +7,17 @@ from core.kit import events
 from core.kit.db import Tx
 from core.kit.events import EventType
 from core.work.base import org_of
-from core.work.happenings import TASK_RESTORED, TASK_TRASHED, TaskData
+from core.work.happenings import TASK_CREATED, TASK_RESTORED, TASK_TRASHED, TaskData
 
 
 async def tasks(
     tx: Tx, kind: EventType[TaskData], project_id: UUID, saved: Sequence[tuple[UUID, int]],
     *, changed: Sequence[str] = (), before: Collection[UUID | None] = (),
+    given_to: Collection[UUID] = (),
 ) -> None:  # fmt: skip
     """`saved` holds each task with its new version. Call it when everything about them is saved.
-    `before` names people who had them until now, and may not any more."""
+    `before` names people who had them until now, and may not any more. `given_to` got them with
+    this change; everyone on a new task did."""
     if not saved:
         return
     ids = [task_id for task_id, _ in saved]
@@ -41,6 +43,9 @@ async def tasks(
                 TaskData(
                     version=version, changed=list(changed),
                     people=sorted(p for p in affected[task_id] if p is not None),
+                    given_to=sorted(
+                        now.get(task_id, ()) if kind is TASK_CREATED else set(given_to)
+                    ),
                 ),
             )
             for task_id, version in saved

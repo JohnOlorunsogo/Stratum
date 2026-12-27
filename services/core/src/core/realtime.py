@@ -17,6 +17,7 @@ from core.kit.db import Module, Tx
 from core.kit.errors import Problem, not_found
 from core.kit.events import Envelope, Reader
 from core.kit.runtime import Run
+from core.notification.public import NOTICES_CHANGED
 from core.work.public import last_event_number, project_ends_access
 
 router = APIRouter(prefix="/internal/realtime", include_in_schema=False)
@@ -65,7 +66,10 @@ class RealtimeFeed(Reader):
     Says what changed, never the content."""
 
     name = "realtime.feed"
-    topics = ("identity.events", "work.events", "time.events", "collab.events", "file.events")
+    topics = (
+        "identity.events", "work.events", "time.events", "collab.events", "file.events",
+        "notification.events",
+    )  # fmt: skip
     module = Module.PLATFORM
     bus: valkey.Valkey
 
@@ -80,6 +84,13 @@ class RealtimeFeed(Reader):
             "traceparent": event.traceparent,
             **about,
         }
+        if event.type == NOTICES_CHANGED.name:
+            for person in people:
+                await self.bus.publish(
+                    f"mine:{event.orgid}:{person}",
+                    json.dumps(raw | {"seq": 0, "type": "notices.changed", "actor": None}),
+                )
+            return
         if event.type.startswith("time.") or about.get("receipt"):
             # Viewers listen here too, and hours and money are only for some: each screen asks again
             raw = {

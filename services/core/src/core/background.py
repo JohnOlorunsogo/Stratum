@@ -27,6 +27,9 @@ from core.kit.db import engine
 from core.kit.events import Reader, Relay, clean_up
 from core.kit.logs import log
 from core.kit.runtime import Runtime
+from core.notification.following import NoticeWriter
+from core.notification.jobs import forget_old as forget_notices
+from core.notification.jobs import remind, send_emails
 from core.notification.service import MailSender
 from core.platform import audit_log
 from core.platform.audit_log import AuditWriter
@@ -56,6 +59,7 @@ READERS = {
         ProjectGrants,
         FilesOfTasks,
         ActivityFeed,
+        NoticeWriter,
         RealtimeFeed,
         MailSender,
         AuditWriter,
@@ -114,6 +118,8 @@ async def main(argv: list[str]) -> None:
     watch.runtime = run
     activity = ActivityFeed(relay_engine, run.db)
     activity.runtime = run
+    notice_writer = NoticeWriter(relay_engine, run.db)
+    notice_writer.runtime = run
     task_files = FilesOfTasks(relay_engine, run.db)
     task_files.runtime = run
     readers: list[Reader] = [
@@ -125,6 +131,7 @@ async def main(argv: list[str]) -> None:
         projects,
         task_files,
         activity,
+        notice_writer,
         feed,
         mail,
         AuditWriter(relay_engine, run.db),
@@ -151,6 +158,15 @@ async def main(argv: list[str]) -> None:
 
     async def forget_bulk_changes() -> int:
         return await forget_old(relay_engine)
+
+    async def forget_old_notices() -> int:
+        return await forget_notices(relay_engine)
+
+    async def send_notices() -> int:
+        return await send_emails(relay_engine, run)
+
+    async def remind_people() -> int:
+        return await remind(relay_engine, run)
 
     async def repeat_tasks() -> int:
         await make_due(relay_engine, run)
@@ -200,6 +216,9 @@ async def main(argv: list[str]) -> None:
             ("clean up", clean, 3600),
             ("trash", empty_trash, 24 * 3600),
             ("bulk changes", forget_bulk_changes, 3600),
+            ("old notices", forget_old_notices, 24 * 3600),
+            ("notice emails", send_notices, 5),
+            ("reminders", remind_people, 60),
             ("repeating tasks", repeat_tasks, 3600),
             ("history months", prepare_history, 24 * 3600),
             # Two, so one large file does not keep everyone else's waiting

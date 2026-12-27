@@ -179,8 +179,12 @@ def render(kind: Kind, to: str, params: dict[str, Any]) -> Mail:
             f'<p><a href="{escape(url)}" style="display:inline-block;padding:10px 16px;'
             f'background:#1f4e8c;color:#fff;text-decoration:none">{escape(label)}</a></p>'
         )
-    page = (
+    return Mail(kind=kind, to=to, subject=subject, text=body + "\n", html=letter(html))
+
+
+def letter(html: str) -> str:
+    """The look of every mail, around what it says."""
+    return (
         '<!doctype html><html lang="en"><body style="font:16px/1.5 sans-serif;color:#22262b;'
         f'max-width:34em;margin:24px auto;padding:0 16px">{html}</body></html>'
     )
-    return Mail(kind=kind, to=to, subject=subject, text=body + "\n", html=page)

@@ -403,6 +403,18 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "POST /expenses/{expense_id}/reopen": lambda o: on(
         f"/expenses/{o.expense['id']}/reopen", headers=VERSION
     ),
+    "GET /notifications": None,
+    "GET /notifications/unread-count": None,
+    # Changes only their own, whatever it names: covered by test_nobody_reads_anothers_notices
+    "POST /notifications/read": None,
+    "GET /notification-preferences": None,
+    "PATCH /notification-preferences": None,
+    "PUT /notification-preferences/projects/{project_id}": lambda o: on(
+        f"/notification-preferences/projects/{o.project['id']}", json={}
+    ),
+    "DELETE /notification-preferences/projects/{project_id}": lambda o: on(
+        f"/notification-preferences/projects/{o.project['id']}"
+    ),
     "GET /billing": None,
     "GET /exports/billing": None,
     "POST /exports/billing": lambda o: on(
@@ -414,6 +426,11 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     ),
 }
 PLAIN: dict[str, Call] = {
+    "POST /notifications/read": {"json": {"ids": []}},
+    "PATCH /notification-preferences": {
+        "json": {"zone": "Europe/Oslo"},
+        "headers": {"If-Match": '"0"'},
+    },
     "POST /job-roles": {"json": {"name": "Intruder"}},
     "GET /billing": {"params": {"through_on": "2026-03-31"}},
     "PATCH /timer": {"json": {"billable": False}, "headers": VERSION},

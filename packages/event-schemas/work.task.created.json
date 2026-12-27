@@ -28,6 +28,15 @@
           "title": "Changed",
           "type": "array"
         },
+        "given_to": {
+          "default": [],
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Given To",
+          "type": "array"
+        },
         "people": {
           "default": [],
           "items": {
