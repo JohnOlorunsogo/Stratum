@@ -64,6 +64,8 @@ Action = Literal[
     "template.changed",
     "template.version_saved",
     "template.removed",
+    "timesheet.approved",
+    "timesheet.returned",
     "audit.exported",
 ]
 Target = Literal[
@@ -78,6 +80,7 @@ Target = Literal[
     "task",
     "calendar",
     "template",
+    "timesheet",
 ]
 
 

@@ -2106,6 +2106,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/time-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Time
+         * @description Everyone's time on a project or task, for its leads and managers. On a task, others see
+         *     their own. Without either, the caller's own.
+         */
+        get: operations["listTime"];
+        put?: never;
+        /** Log Time */
+        post: operations["logTime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/time-entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Time */
+        delete: operations["removeTime"];
+        options?: never;
+        head?: never;
+        /** Change Time */
+        patch: operations["changeTime"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/time-entries/{entry_id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct Time */
+        post: operations["correctTime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/time-off/{time_off_id}": {
         parameters: {
             query?: never;
@@ -2118,6 +2175,171 @@ export interface paths {
         post?: never;
         /** Remove Time Off */
         delete: operations["removeTimeOff"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Timer */
+        get: operations["getTimer"];
+        put?: never;
+        /**
+         * Start Timer
+         * @description Stops and saves the one that runs, in whichever organization it does.
+         */
+        post: operations["startTimer"];
+        /** Discard Timer */
+        delete: operations["discardTimer"];
+        options?: never;
+        head?: never;
+        /** Change Timer */
+        patch: operations["changeTimer"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/timer/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Timer */
+        post: operations["stopTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/timesheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Timesheets
+         * @description Those that wait, on projects the caller approves for.
+         */
+        get: operations["listTimesheets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/timesheets/{sheet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Timesheet */
+        get: operations["getTimesheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/timesheets/{sheet_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Timesheet */
+        post: operations["approveTimesheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/timesheets/{sheet_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return Timesheet */
+        post: operations["returnTimesheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/weeks/{week_on}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Week
+         * @description The caller's own.
+         */
+        get: operations["getWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/weeks/{week_on}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Week */
+        post: operations["submitWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/weeks/{week_on}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw Week */
+        post: operations["withdrawWeek"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2486,6 +2708,23 @@ export interface components {
             /** Phone */
             phone?: string | null;
         };
+        /** Corrected */
+        Corrected: {
+            /** Entries */
+            entries: components["schemas"]["Entry"][];
+        };
+        /**
+         * Correction
+         * @description What approved time should have been. Zero seconds takes it away.
+         */
+        Correction: {
+            /** Billable */
+            billable: boolean;
+            /** Note */
+            note: string;
+            /** Seconds */
+            seconds: number;
+        };
         /** CustomField */
         CustomField: {
             /** Choices */
@@ -2650,6 +2889,114 @@ export interface components {
              * @enum {string}
              */
             purpose: "sign_up" | "reset" | "recover";
+        };
+        /** Entry */
+        Entry: {
+            /** Billable */
+            billable: boolean;
+            /** Corrects Id */
+            corrects_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Seconds */
+            seconds: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "submitted" | "approved";
+            /** Task Id */
+            task_id: string | null;
+            /** Timesheet Id */
+            timesheet_id: string | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Worked On
+             * Format: date
+             */
+            worked_on: string;
+        };
+        /** EntryView */
+        EntryView: {
+            /** Billable */
+            billable: boolean;
+            /** Corrects Id */
+            corrects_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Person */
+            person: string;
+            project: components["schemas"]["ProjectName"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Seconds */
+            seconds: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "submitted" | "approved";
+            task: components["schemas"]["TaskName"] | null;
+            /** Task Id */
+            task_id: string | null;
+            /** Timesheet Id */
+            timesheet_id: string | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Worked On
+             * Format: date
+             */
+            worked_on: string;
         };
         /** FieldChange */
         FieldChange: {
@@ -3400,6 +3747,30 @@ export interface components {
              */
             roles?: components["schemas"]["RoleName"][];
         };
+        /** NewTime */
+        NewTime: {
+            /**
+             * Billable
+             * @default true
+             */
+            billable?: boolean;
+            /** Note */
+            note?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Seconds */
+            seconds: number;
+            /** Task Id */
+            task_id?: string | null;
+            /**
+             * Worked On
+             * Format: date
+             */
+            worked_on: string;
+        };
         /** NewTimeOff */
         NewTimeOff: {
             /**
@@ -3412,6 +3783,34 @@ export interface components {
              * Format: date
              */
             last_on: string;
+        };
+        /** NewTimer */
+        NewTimer: {
+            /**
+             * Billable
+             * @default true
+             */
+            billable?: boolean;
+            /** Note */
+            note?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Seconds
+             * @description How long the timer that now stops really ran
+             */
+            seconds?: number | null;
+            /** Task Id */
+            task_id?: string | null;
+            /**
+             * Today
+             * Format: date
+             * @description The day it is where the person is
+             */
+            today: string;
         };
         /** NewUpdate */
         NewUpdate: {
@@ -3567,6 +3966,13 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** Page[EntryView] */
+        Page_EntryView_: {
+            /** Items */
+            items: components["schemas"]["EntryView"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Page[MemberDetail] */
         Page_MemberDetail_: {
             /** Items */
@@ -3578,6 +3984,13 @@ export interface components {
         Page_Project_: {
             /** Items */
             items: components["schemas"]["Project"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[SheetView] */
+        Page_SheetView_: {
+            /** Items */
+            items: components["schemas"]["SheetView"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -3850,6 +4263,20 @@ export interface components {
             /** People */
             people: components["schemas"]["Person"][];
         };
+        /** ProjectName */
+        ProjectName: {
+            /** Archived */
+            archived: boolean;
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** ProjectOutline */
         ProjectOutline: {
             /** Days */
@@ -3955,6 +4382,11 @@ export interface components {
             until: string | null;
             /** Weekdays */
             weekdays: number[];
+        };
+        /** Returning */
+        Returning: {
+            /** Reason */
+            reason: string;
         };
         /**
          * Role
@@ -4127,6 +4559,108 @@ export interface components {
              */
             status?: string[];
         };
+        /** SheetDetail */
+        SheetDetail: {
+            /** Billable Seconds */
+            billable_seconds: number;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Entries */
+            entries: components["schemas"]["EntryView"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** May Decide */
+            may_decide: boolean;
+            /** Person */
+            person: string;
+            project: components["schemas"]["ProjectName"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Reason */
+            reason: string | null;
+            /** Seconds */
+            seconds: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "submitted" | "approved" | "returned";
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Week On
+             * Format: date
+             */
+            week_on: string;
+        };
+        /** SheetView */
+        SheetView: {
+            /** Billable Seconds */
+            billable_seconds: number;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** May Decide */
+            may_decide: boolean;
+            /** Person */
+            person: string;
+            project: components["schemas"]["ProjectName"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Reason */
+            reason: string | null;
+            /** Seconds */
+            seconds: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "submitted" | "approved" | "returned";
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Week On
+             * Format: date
+             */
+            week_on: string;
+        };
         /**
          * Shift
          * @description Another place for a task.
@@ -4219,6 +4753,14 @@ export interface components {
         StatusOrder: {
             /** Ids */
             ids: string[];
+        };
+        /** Stopping */
+        Stopping: {
+            /**
+             * Seconds
+             * @description How long it really was. Needed after more than 10 hours
+             */
+            seconds?: number | null;
         };
         /** @enum {string} */
         Target: "title" | "project" | "description" | "status" | "priority" | "owner" | "contributors" | "labels" | "start" | "due" | "estimate" | "key" | "parent" | "field";
@@ -4404,6 +4946,18 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** TaskName */
+        TaskName: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Title */
+            title: string;
+        };
         /**
          * TaskPage
          * @description `seq` numbers the last change that is certainly in here. Realtime counts the same way, so a
@@ -4534,6 +5088,24 @@ export interface components {
             outline: components["schemas"]["Outline"];
         };
         Text: string;
+        /**
+         * TimeChange
+         * @description Send only the fields to change. A new project takes the task away unless one is sent.
+         */
+        TimeChange: {
+            /** Billable */
+            billable?: boolean | null;
+            /** Note */
+            note?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Seconds */
+            seconds?: number | null;
+            /** Task Id */
+            task_id?: string | null;
+            /** Worked On */
+            worked_on?: string | null;
+        };
         /** TimeOff */
         TimeOff: {
             /**
@@ -4556,6 +5128,50 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** TimerChange */
+        TimerChange: {
+            /** Billable */
+            billable?: boolean | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** TimerState */
+        TimerState: {
+            timer: components["schemas"]["TimerView"] | null;
+        };
+        /** TimerView */
+        TimerView: {
+            /** Billable */
+            billable: boolean;
+            /** Note */
+            note: string | null;
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+            project: components["schemas"]["ProjectName"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Started On
+             * Format: date
+             */
+            started_on: string;
+            task: components["schemas"]["TaskName"] | null;
+            /** Task Id */
+            task_id: string | null;
+            /** Version */
+            version: number;
         };
         /** Trashed */
         Trashed: {
@@ -4688,6 +5304,18 @@ export interface components {
             number: number;
             /** Title */
             title: string;
+        };
+        /** Week */
+        Week: {
+            /** Entries */
+            entries: components["schemas"]["EntryView"][];
+            /** Timesheets */
+            timesheets: components["schemas"]["SheetView"][];
+            /**
+             * Week On
+             * Format: date
+             */
+            week_on: string;
         };
         /** Welcome */
         Welcome: {
@@ -4832,6 +5460,8 @@ export type ClientView = components['schemas']['ClientView'];
 export type ClosedProject = components['schemas']['ClosedProject'];
 export type Column = components['schemas']['Column'];
 export type Contact = components['schemas']['Contact'];
+export type Corrected = components['schemas']['Corrected'];
+export type Correction = components['schemas']['Correction'];
 export type CustomField = components['schemas']['CustomField'];
 export type Dates = components['schemas']['Dates'];
 export type Decision = components['schemas']['Decision'];
@@ -4846,6 +5476,8 @@ export type EnrolPasskey = components['schemas']['EnrolPasskey'];
 export type EnrolPassword = components['schemas']['EnrolPassword'];
 export type EnrolToken = components['schemas']['EnrolToken'];
 export type Enrolment = components['schemas']['Enrolment'];
+export type Entry = components['schemas']['Entry'];
+export type EntryView = components['schemas']['EntryView'];
 export type FieldChange = components['schemas']['FieldChange'];
 export type FieldChoice = components['schemas']['FieldChoice'];
 export type Fit = components['schemas']['Fit'];
@@ -4899,7 +5531,9 @@ export type NewRule = components['schemas']['NewRule'];
 export type NewStatus = components['schemas']['NewStatus'];
 export type NewTask = components['schemas']['NewTask'];
 export type NewTemplate = components['schemas']['NewTemplate'];
+export type NewTime = components['schemas']['NewTime'];
 export type NewTimeOff = components['schemas']['NewTimeOff'];
+export type NewTimer = components['schemas']['NewTimer'];
 export type NewUpdate = components['schemas']['NewUpdate'];
 export type NextStep = components['schemas']['NextStep'];
 export type Offer = components['schemas']['Offer'];
@@ -4914,8 +5548,10 @@ export type Outline = components['schemas']['Outline'];
 export type PageAuditRecord = components['schemas']['Page_AuditRecord_'];
 export type PageChange = components['schemas']['Page_Change_'];
 export type PageClient = components['schemas']['Page_Client_'];
+export type PageEntryView = components['schemas']['Page_EntryView_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageProject = components['schemas']['Page_Project_'];
+export type PageSheetView = components['schemas']['Page_SheetView_'];
 export type PageTrashed = components['schemas']['Page_Trashed_'];
 export type PageUpdate = components['schemas']['Page_Update_'];
 export type PageWorkItem = components['schemas']['Page_WorkItem_'];
@@ -4931,11 +5567,13 @@ export type ProjectChange = components['schemas']['ProjectChange'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
 export type ProjectMember = components['schemas']['ProjectMember'];
 export type ProjectMembers = components['schemas']['ProjectMembers'];
+export type ProjectName = components['schemas']['ProjectName'];
 export type ProjectOutline = components['schemas']['ProjectOutline'];
 export type ProjectPlan = components['schemas']['ProjectPlan'];
 export type ProjectView = components['schemas']['ProjectView'];
 export type Prove = components['schemas']['Prove'];
 export type Repeat = components['schemas']['Repeat'];
+export type Returning = components['schemas']['Returning'];
 export type Role = components['schemas']['Role'];
 export type RoleChange = components['schemas']['RoleChange'];
 export type RoleName = components['schemas']['RoleName'];
@@ -4946,6 +5584,8 @@ export type SecondFactor = components['schemas']['SecondFactor'];
 export type SeenColumn = components['schemas']['SeenColumn'];
 export type SessionInfo = components['schemas']['SessionInfo'];
 export type Settings = components['schemas']['Settings'];
+export type SheetDetail = components['schemas']['SheetDetail'];
+export type SheetView = components['schemas']['SheetView'];
 export type Shift = components['schemas']['Shift'];
 export type SignIn = components['schemas']['SignIn'];
 export type Skipped = components['schemas']['Skipped'];
@@ -4955,10 +5595,12 @@ export type Status = components['schemas']['Status'];
 export type StatusMatch = components['schemas']['StatusMatch'];
 export type StatusName = components['schemas']['StatusName'];
 export type StatusOrder = components['schemas']['StatusOrder'];
+export type Stopping = components['schemas']['Stopping'];
 export type Target = components['schemas']['Target'];
 export type Task = components['schemas']['Task'];
 export type TaskChange = components['schemas']['TaskChange'];
 export type TaskDetail = components['schemas']['TaskDetail'];
+export type TaskName = components['schemas']['TaskName'];
 export type TaskPage = components['schemas']['TaskPage'];
 export type Team = components['schemas']['Team'];
 export type TeamBody = components['schemas']['TeamBody'];
@@ -4968,7 +5610,11 @@ export type TemplateDetail = components['schemas']['TemplateDetail'];
 export type TemplateValues = components['schemas']['TemplateValues'];
 export type TemplateVersion = components['schemas']['TemplateVersion'];
 export type Text = components['schemas']['Text'];
+export type TimeChange = components['schemas']['TimeChange'];
 export type TimeOff = components['schemas']['TimeOff'];
+export type TimerChange = components['schemas']['TimerChange'];
+export type TimerState = components['schemas']['TimerState'];
+export type TimerView = components['schemas']['TimerView'];
 export type Trashed = components['schemas']['Trashed'];
 export type Trouble = components['schemas']['Trouble'];
 export type Unit = components['schemas']['Unit'];
@@ -4979,6 +5625,7 @@ export type ValidationError = components['schemas']['ValidationError'];
 export type Value = components['schemas']['Value'];
 export type View = components['schemas']['View'];
 export type Waited = components['schemas']['Waited'];
+export type Week = components['schemas']['Week'];
 export type Welcome = components['schemas']['Welcome'];
 export type Word = components['schemas']['Word'];
 export type WorkItem = components['schemas']['WorkItem'];
@@ -9692,6 +10339,187 @@ export interface operations {
             };
         };
     };
+    listTime: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+                task_id?: string | null;
+                first?: string | null;
+                last?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_EntryView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logTime: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTime"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeTime: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                entry_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correctTime: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                entry_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Corrected"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     removeTimeOff: {
         parameters: {
             query?: never;
@@ -9710,6 +10538,411 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    startTimer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTimer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discardTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeTimer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimerChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stopTimer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Stopping"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listTimesheets: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SheetView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTimesheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approveTimesheet: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    returnTimesheet: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                sheet_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Returning"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week_on: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Week"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submitWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week_on: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Week"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdrawWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week_on: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Week"];
+                };
             };
             /** @description Validation Error */
             422: {

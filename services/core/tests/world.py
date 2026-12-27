@@ -1,6 +1,7 @@
 """Two organizations that must never see each other, built through the real API."""
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -54,6 +55,9 @@ class Org:
     calendar: dict[str, Any] = field(init=False)
     template: dict[str, Any] = field(init=False)
     away: dict[str, Any] = field(init=False)
+    # Time the owner logged, open and submitted
+    time: dict[str, Any] = field(init=False)
+    sheet: dict[str, Any] = field(init=False)
     # Only after `World.throw_away`
     trashed: dict[str, Any] = field(init=False)
     deleted: dict[str, Any] = field(init=False)
@@ -175,6 +179,7 @@ class World:
         )
         assert r.status_code == 201, r.text
         org.template = r.json()
+        await self._work_some_hours(org)
         org.member = await self.join(org)
         r = await owner.http.post(
             f"{org.path}/members/{org.member.id}/time-off",
@@ -211,6 +216,22 @@ class World:
                 id=org.request, org=org.id, who=asking.id,
             )  # fmt: skip
         return org
+
+    async def _work_some_hours(self, org: Org) -> None:
+        """An open entry, a submitted one in the week before it, and a running timer."""
+        about = {"project_id": org.project["id"], "note": "Hidden note"}
+        for day in ("2026-03-03", "2026-03-10"):
+            r = await org.owner.http.post(
+                f"{org.path}/time-entries", json=about | {"worked_on": day, "seconds": 3600}
+            )
+            assert r.status_code == 201, r.text
+            org.time = r.json()
+        r = await org.owner.http.post(f"{org.path}/weeks/2026-03-02/submit")
+        assert r.status_code == 200, r.text
+        org.sheet = r.json()["timesheets"][0]
+        today = datetime.now(UTC).date().isoformat()
+        r = await org.owner.http.post(f"{org.path}/timer", json=about | {"today": today})
+        assert r.status_code == 201, r.text
 
     async def throw_away(self, org: Org) -> None:
         """Gives it a task in the trash, a deleted project, a bulk change, a dependency

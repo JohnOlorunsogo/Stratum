@@ -70,6 +70,7 @@ NOT_TENANT = {
 
 Call = dict[str, Any]
 VERSION = {"If-Match": '"1"'}
+TIME = {"worked_on": "2026-03-10", "seconds": 3600}
 
 
 def picked(o: Org) -> dict[str, Any]:
@@ -294,8 +295,44 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "PATCH /tasks/{task_id}": lambda o: on(
         f"/tasks/{o.task['id']}", json={"title": "Changed by an intruder"}, headers=VERSION
     ),
+    # Task and project of others are refused in the body too: test_time.py
+    "GET /time-entries": None,
+    "POST /time-entries": lambda o: on(
+        "/time-entries", json=TIME | {"project_id": o.project["id"]}
+    ),
+    "PATCH /time-entries/{entry_id}": lambda o: on(
+        f"/time-entries/{o.time['id']}", json={"seconds": 60}, headers=VERSION
+    ),
+    "DELETE /time-entries/{entry_id}": lambda o: on(f"/time-entries/{o.time['id']}"),
+    "POST /time-entries/{entry_id}/correct": lambda o: on(
+        f"/time-entries/{o.time['id']}/correct",
+        json={"seconds": 0, "billable": True, "note": "Intruder"},
+    ),
+    "GET /timer": None,
+    "POST /timer": lambda o: on(
+        "/timer", json={"project_id": o.project["id"], "today": "2026-03-10"}
+    ),
+    "PATCH /timer": None,
+    "POST /timer/stop": None,
+    "DELETE /timer": None,
+    "GET /weeks/{week_on}": None,
+    "POST /weeks/{week_on}/submit": None,
+    "POST /weeks/{week_on}/withdraw": None,
+    "GET /timesheets": None,
+    "GET /timesheets/{sheet_id}": lambda o: on(f"/timesheets/{o.sheet['id']}"),
+    "POST /timesheets/{sheet_id}/approve": lambda o: on(
+        f"/timesheets/{o.sheet['id']}/approve", headers=VERSION
+    ),
+    "POST /timesheets/{sheet_id}/return": lambda o: on(
+        f"/timesheets/{o.sheet['id']}/return", json={"reason": "Intruder"}, headers=VERSION
+    ),
 }
 PLAIN: dict[str, Call] = {
+    "PATCH /timer": {"json": {"billable": False}, "headers": VERSION},
+    "POST /timer/stop": {"json": {}},
+    "GET /weeks/{week_on}": {"path": "/weeks/2026-03-09"},
+    "POST /weeks/{week_on}/submit": {"path": "/weeks/2026-03-09/submit"},
+    "POST /weeks/{week_on}/withdraw": {"path": "/weeks/2026-03-02/withdraw"},
     "PATCH ": {"json": {"name": "Intruder"}, "headers": VERSION},
     "POST /clients": {"json": {"name": "Intruders", "currency": "EUR"}},
     "POST /teams": {"json": {"name": "Intruders"}},
@@ -309,6 +346,7 @@ PLAIN: dict[str, Call] = {
 }
 # Refused for the owner too, but for a reason that shows they reached the record
 REACHED = {
+    "POST /time-entries/{entry_id}/correct": "not_approved",
     "POST /members/{user_id}/unlock": "not_locked",
     "POST /projects/{project_id}/take-access": "already_there",
     "POST /projects/{project_id}/bulk-move": "same_project",

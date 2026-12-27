@@ -19,6 +19,7 @@ from core.kit.config import settings
 from core.kit.errors import problem_response
 from core.kit.runtime import Runtime
 from core.platform import api as platform_api
+from core.time_budget import api as time_api
 from core.work import api as work_api
 
 
@@ -78,7 +79,7 @@ def create_app() -> FastAPI:
     tracing.configure("core", s.otlp_endpoint if s.env != "test" else None)
     app = FastAPI(title="Stratum API", version="1", lifespan=_lifespan)
     errors.install(app)
-    for module in (identity_api, work_api, platform_api, realtime):
+    for module in (identity_api, work_api, time_api, platform_api, realtime):
         app.include_router(module.router)
 
     app.add_middleware(Guard, origins=frozenset(s.web_origins))

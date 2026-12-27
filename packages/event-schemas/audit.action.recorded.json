@@ -72,6 +72,8 @@
             "template.changed",
             "template.version_saved",
             "template.removed",
+            "timesheet.approved",
+            "timesheet.returned",
             "audit.exported"
           ],
           "title": "Action",
@@ -126,7 +128,8 @@
             "client",
             "task",
             "calendar",
-            "template"
+            "template",
+            "timesheet"
           ],
           "title": "Target Kind",
           "type": "string"

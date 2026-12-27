@@ -24,7 +24,7 @@ FROM = {
     "contributor": (
         "POST /tasks", f"GET {P}/trash", f"POST {P}/bulk-copy", f"POST {P}/bulk-fit",
         # Of tasks that are not theirs, nothing changes: test_bulk.py
-        f"POST {P}/bulk-edit", f"POST {P}/bulk-trash",
+        f"POST {P}/bulk-edit", f"POST {P}/bulk-trash", "POST /time-entries", "POST /timer",
     ),
     "manager": (
         f"PATCH {T}", f"DELETE {T}", f"POST {P}/bulk-move", f"POST {P}/labels",
@@ -44,10 +44,30 @@ FROM = {
     ),
 }  # fmt: skip
 ROLE = {case: role for role, cases in FROM.items() for case in cases}
+# About the owner's hours, which only leads and managers know of. In turn, on one organization
+HOURS: dict[str, tuple[int, int, int, int]] = {
+    "PATCH /time-entries/{entry_id}": (404, 404, 403, 403),
+    "DELETE /time-entries/{entry_id}": (404, 404, 403, 403),
+    "POST /time-entries/{entry_id}/correct": (404, 404, 409, 409),
+    "GET /timesheets/{sheet_id}": (404, 404, 200, 200),
+    # The second one is told that the first was faster
+    "POST /timesheets/{sheet_id}/approve": (404, 404, 200, 412),
+    "POST /timesheets/{sheet_id}/return": (404, 404, 200, 412),
+}
 
 # Others, by what they answer to: guest, member, administrator. On the project, all are members
 ELSE: dict[str, tuple[int, int, int]] = {
     "GET /projects": (200, 200, 200),
+    # Their own time, of which there is none
+    "GET /time-entries": (200, 200, 200),
+    "GET /timesheets": (200, 200, 200),
+    "GET /timer": (200, 200, 200),
+    "PATCH /timer": (404, 404, 404),
+    "POST /timer/stop": (409, 409, 409),
+    "DELETE /timer": (204, 204, 204),
+    "GET /weeks/{week_on}": (200, 200, 200),
+    "POST /weeks/{week_on}/submit": (409, 409, 409),
+    "POST /weeks/{week_on}/withdraw": (409, 409, 409),
     "POST /projects": (404, 201, 201),
     "GET /my-work": (200, 200, 200),
     "GET /deleted-projects": (200, 200, 200),
@@ -113,21 +133,35 @@ def secrets(org: Org) -> set[str]:
 
 
 def test_no_endpoint_is_forgotten() -> None:
-    about = {c for c in CASES if any(w in c for w in ("project", "task", "import", "bulk", "work"))}
-    assert about - {"POST /invitations/import"} <= set(ROLE) | set(ELSE)
+    about = {
+        c
+        for c in CASES
+        if any(w in c for w in ("project", "task", "import", "bulk", "work", "time", "week"))
+    }
+    assert about - {"POST /invitations/import"} <= set(ROLE) | set(ELSE) | set(HOURS)
 
 
-@pytest.mark.parametrize("case", [*ROLE, *ELSE])
+@pytest.mark.parametrize("case", [*ROLE, *ELSE, *HOURS])
 async def test_outside_a_private_project(world: World, case: str) -> None:
     org = await world.org("Outside")
     await world.throw_away(org)
     for i, role in enumerate(OUTSIDE):
         r = await call(world, org, case, role)
-        assert r.status_code == (404 if case in ROLE else ELSE[case][i]), (role, r.text)
+        assert r.status_code == (ELSE[case][i] if case in ELSE else 404), (role, r.text)
         seen = {s for s in secrets(org) if s in r.text}
         if role == "administrator" and case in NAMES:
             seen -= {"Website", '"WEB"', "Gone", org.project["id"], org.deleted["id"]}
         assert not seen, role
+
+
+@pytest.mark.parametrize("case", HOURS)
+async def test_the_hours_of_others(world: World, case: str) -> None:
+    org = await world.org("Hours")
+    for role, wanted in zip(INSIDE, HOURS[case], strict=True):
+        r = await call(world, org, case, role)
+        assert r.status_code == wanted, (role, r.text)
+        if wanted == 404:
+            assert not {s for s in ("Hidden", org.time["id"], org.sheet["id"]) if s in r.text}
 
 
 @pytest.mark.parametrize("case", ROLE)
