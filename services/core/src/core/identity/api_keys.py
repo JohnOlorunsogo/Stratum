@@ -134,7 +134,7 @@ async def enter(db: Database, token: str, org_id: UUID) -> tuple[Entry, str, boo
     async with db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         r = await tx.one(
             "SELECT k.id, k.user_id, k.name, k.may_write, m.role, m.extras, m.locked_at, o.status,"
-            "       o.members_create_projects, o.plan, o.ends_at, o.agreed, now() AS now,"
+            "       o.members_create_projects, o.plan, o.ends_at, o.agreed,"
             "       k.last_used_at IS NULL OR k.last_used_at < now() - interval '1 minute' AS stale"
             " FROM identity.api_key k"
             " JOIN identity.membership m ON m.org_id = k.org_id AND m.user_id = k.user_id"
@@ -153,10 +153,7 @@ async def enter(db: Database, token: str, org_id: UUID) -> tuple[Entry, str, boo
                 org=org_id, id=r.id, ip=current_caller.get().ip,
             )  # fmt: skip
     # How its person signed in was checked when they made it
-    need = need_of(
-        status=r.status, locked=r.locked_at is not None, strong=True, confirmed_at=r.now,
-        require_second_factor=False, max_session_secs=None,
-    )  # fmt: skip
+    need = need_of(org_id, r, None)
     entry = Entry(
         r.user_id, r.id, r.role, need, tuple(r.extras), r.members_create_projects, Standing.of(r)
     )

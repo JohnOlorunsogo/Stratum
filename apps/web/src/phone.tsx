@@ -7,17 +7,17 @@ import { Button } from "@stratum/ui";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
-import { useAction } from "./action.ts";
+import { problemIn, useAction } from "./action.ts";
 import { api, forget, meQuery } from "./data.ts";
 import { isOnlyForApp, onlyForApp } from "./for-app.ts";
 import { Plate, Problem } from "./parts.tsx";
-import { ConfirmDialog, surely } from "./prove.tsx";
+import { ConfirmDialog, SsoButton, surely } from "./prove.tsx";
 
 /** Only ever this app, so a changed link cannot send the code somewhere else. */
 const APP = "stratum://signed-in";
 
 export function Phone() {
-  const { challenge, state } = useSearch({ from: "/phone" });
+  const { challenge, state, problem: came } = useSearch({ from: "/phone" });
   const { data: me } = useSuspenseQuery(meQuery);
   const { busy, problem, run } = useAction();
   const [link, setLink] = useState<string | null>(null);
@@ -55,7 +55,16 @@ export function Phone() {
         The Stratum app on this phone will be signed in as <strong>{me.user.email}</strong>. Go on
         only if you just asked for this in the app.
       </p>
-      <Problem>{problem}</Problem>
+      <Problem>{problem ?? problemIn(came)}</Problem>
+      {!link &&
+        me.organizations
+          .filter((o) => o.need === "single_sign_on")
+          .map((o) => (
+            <div key={o.id}>
+              <p>{o.name} opens on the phone only after its own sign-in.</p>
+              <SsoButton org={o.id} name={o.name} />
+            </div>
+          ))}
       {link ? (
         <p>
           Back to the app. If nothing happens, <a href={link}>open it here</a>.

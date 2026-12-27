@@ -436,7 +436,14 @@ async def change_domain(tx: Tx, domain_id: UUID, version: int, joining: Joining)
 
 
 async def remove_domain(tx: Tx, domain_id: UUID) -> None:
-    await domain(tx, domain_id)
+    going = await domain(tx, domain_id)
+    others = [d for d in await domains(tx) if d.verified and d.id != domain_id]
+    if (
+        going.verified
+        and not others
+        and await tx.value("SELECT true FROM identity.sso WHERE org_id = :org", org=org_of(tx))
+    ):
+        raise Problem(409, "sso_needs_domain", "Single sign-on needs it. Remove that first")
     await tx.run("DELETE FROM identity.domain WHERE id = :id", id=domain_id)
     await audit.record(tx, "domain.removed", target=domain_id, kind="domain")
 

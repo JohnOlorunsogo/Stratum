@@ -85,11 +85,18 @@ const ACTIONS: Record<string, string> = {
   "comment.removed": "Comment of someone else deleted",
   "audit.exported": "Audit log exported",
   "api_key.created": "API key made",
+  "sso.saved": "Single sign-on set up",
+  "sso.tested": "Single sign-on tried",
+  "sso.changed": "Single sign-on changed",
+  "sso.removed": "Single sign-on removed",
+  "sso.passed": "Came in through single sign-on",
   "api_key.ended": "API key ended",
 };
 
 const WORDS: Record<string, string> = {
   allows: "it can",
+  sso: "single sign-on",
+  adds_people: "adds new people",
   write: "read and change",
   totp: "authenticator app",
   recovery_code: "recovery code",

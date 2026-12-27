@@ -1,9 +1,7 @@
 """Signing up, signing in and getting back in. None of these needs a session."""
 
 import asyncio
-import re
 import time
-import unicodedata
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Annotated, Any, Literal
@@ -26,7 +24,7 @@ from core.identity import (
     totp,
 )
 from core.identity.accounts import New
-from core.identity.addresses import Email, an_email, slow_mail_to
+from core.identity.addresses import Email, a_name, an_email, slow_mail_to
 from core.identity.browser import Browser, Here
 from core.identity.flows import Flow
 from core.identity.providers import NAMES, Profile, ProviderName
@@ -54,21 +52,7 @@ CODES_DAY = Rule("codes-day", 60, 24 * 3600)
 WRONG_CODES = Rule("codes-wrong", 5, 24 * 3600)
 MAIL_FROM = Rule("mail-from-network", 60, 3600)
 
-_WEB = re.compile(r"://|\bwww\.|\w\.\w+/")
-
-
-def _name(value: str) -> str:
-    """Names go into emails that we send, so they may not look like part of the message."""
-    value = " ".join(value.split())
-    hidden = any(unicodedata.category(c)[0] == "C" and c not in "\u200c\u200d" for c in value)
-    if not value or hidden or _WEB.search(value.lower()):
-        raise Problem(
-            422, "name_not_allowed", "A name cannot hold a web address or hidden characters"
-        )
-    return value
-
-
-Name = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_name)]
+Name = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(a_name)]
 Token = Annotated[str, Field(max_length=200)]
 Password = Annotated[str, Field(max_length=256)]
 Code = Annotated[str, Field(min_length=6, max_length=40)]
@@ -93,7 +77,7 @@ async def _same_time() -> AsyncIterator[None]:
         await asyncio.sleep(max(0.0, LEAST - (time.monotonic() - start)))
 
 
-async def _slow_down(run: Runtime, email: str | None = None, device: str | None = None) -> None:
+async def slow_down(run: Runtime, email: str | None = None, device: str | None = None) -> None:
     network = current_caller.get().network
     await run.limits.hit(NETWORK, network)
     if not email:
@@ -390,7 +374,7 @@ class UsePasskey(Body):
 async def sign_in_with_password(body: SignIn, run: Run, here: Here) -> NextStep:
     """The first of two steps. Every account with a password also has a second factor."""
     async with _same_time():
-        await _slow_down(run, body.email, here.device)
+        await slow_down(run, body.email, here.device)
         return await _check_password(run, body)
 
 
@@ -437,7 +421,7 @@ async def finish_with_code(body: SecondFactor, run: Run, here: Here) -> None:
 
 @router.post("/passkey/options", operation_id="offerPasskeySignIn")
 async def offer_passkey_sign_in(run: Run) -> PasskeyOffer:
-    await _slow_down(run)
+    await slow_down(run)
     async with nobody(run) as tx:
         flow, options = await passkeys.offer_use(tx)
         return PasskeyOffer(flow=flows.handle(flow), options=options)
@@ -445,7 +429,7 @@ async def offer_passkey_sign_in(run: Run) -> PasskeyOffer:
 
 @router.post("/passkey", status_code=204, operation_id="signInWithPasskey")
 async def sign_in_with_passkey(body: UsePasskey, run: Run, here: Here) -> None:
-    await _slow_down(run)
+    await slow_down(run)
     before = await here.current()
     async with nobody(run) as tx:
         flow = await flows.resume(tx, "passkey_use", body.flow)
@@ -491,6 +475,13 @@ async def recover(body: EmailOnly, run: Run) -> None:
     await _slow_mail(run, body.email, "recover")
     async with _same_time(), nobody(run) as tx:
         user_id = await accounts.id_for_email(tx, body.email)
+        if user_id and not (await accounts.methods_of(tx, user_id)).items:
+            # They only ever came through their organization, so there is no code to ask for
+            flow = await flows.begin(
+                tx, "enrol", user_id=user_id, lasts=flows.HOUR, purpose="recover", email=body.email
+            )
+            await mails.queue(tx, "first_way_in", body.email, flow=str(flow.id))
+            return
         if user_id:
             await flows.cancel(tx, "recover", user_id)
         flow = await flows.begin(tx, "recover", user_id=user_id, lasts=flows.HOUR, email=body.email)
@@ -575,11 +566,13 @@ async def list_providers() -> list[ProviderName]:
 @router.post("/provider/{name}", operation_id="startProvider")
 async def start_provider(name: ProviderName, body: StartProvider, run: Run, here: Here) -> GoTo:
     provider = providers.get(name)
-    await _slow_down(run)
+    await slow_down(run)
     me = await here.current()
     if body.purpose != "sign_in" and me is None:
         raise Problem(401, "sign_in_required", "Sign in to continue")
     if body.purpose == "link" and me:
+        if not me.own:
+            raise Problem(403, "confirm_sign_in", "Confirm it is you to continue")
         ensure_recent(me)
         await ensure_strong(run, me)
     if body.purpose == "confirm" and me:
@@ -620,14 +613,14 @@ async def finish_provider(
             # Used up before the provider is asked, so a code is never sent twice
             await flows.finish(tx, flow)
         if error or not code:
-            return _page(flow, "provider_cancelled")
+            return page_of(flow, "provider_cancelled")
         profile = await provider.profile(code, flow.data["nonce"], flow.data["verifier"])
         return await _known_or_new(run, here, flow, name, profile, before)
     except Problem as e:
         return RedirectResponse(f"{settings().web_url}/sign-in?problem={e.code}", 303)
 
 
-def _page(flow: Flow, problem: str | None = None) -> RedirectResponse:
+def page_of(flow: Flow, problem: str | None = None) -> RedirectResponse:
     back = flow.data["back"] if flow.data["purpose"] != "sign_in" or not problem else "/sign-in"
     mark = "&" if "?" in back else "?"
     return RedirectResponse(
@@ -649,17 +642,17 @@ async def _known_or_new(
         if flow.data["purpose"] == "link":
             # Still the same person, still signed in, as when they pressed the button
             if before is None or before.user.id != flow.user_id:
-                return _page(flow, "other_person")
+                return page_of(flow, "other_person")
             if user_id and user_id != flow.user_id:
-                return _page(flow, "method_in_use")
+                return page_of(flow, "method_in_use")
             await sessions.act_as(tx, before.user.id)
             await accounts.add_method(
                 tx, before.user.id, New(name, external_id=profile.external_id)
             )
             await accounts.announce_change(tx, before.user.id, "method.added", name)
-            return _page(flow)
+            return page_of(flow)
         if user_id:
-            page = _page(flow)
+            page = page_of(flow)
             await accounts.touch(tx, user_id, name)
             await here.sign_in(
                 tx, user_id, [name], strong=False, before=before, to=page,
@@ -667,16 +660,16 @@ async def _known_or_new(
             )  # fmt: skip
             return page
         if flow.data["purpose"] == "confirm":
-            return _page(flow, "other_person")
+            return page_of(flow, "other_person")
         try:
             email = an_email(profile.email or "")
         except ValueError:
-            return _page(flow, "provider_no_email")
+            return page_of(flow, "provider_no_email")
         waiting = {"kind": name, "id": profile.external_id}
         if profile.email_proven:
             if await accounts.id_for_email(tx, email):
                 # Never joined by email alone: they add it from inside the account
-                return _page(flow, "sign_in_first")
+                return page_of(flow, "sign_in_first")
             enrol = await flows.begin(
                 tx, "enrol", lasts=flows.HOUR, purpose="sign_up", email=email, name=profile.name,
                 account=str(uuid7()), provider=waiting, tie=flow.data["tie"],

@@ -61,6 +61,13 @@ const PROBLEMS: Record<string, string> = {
   provider_no_email: "Your account there has no email address, so it cannot be used here",
   other_person: "That belongs to a different account",
   method_in_use: "That is already used by another account",
+  sso_not_member: "You are not a member there yet. Ask an administrator to invite you",
+  sso_address:
+    "The account you used there has no address at a domain of the organization. Use your work" +
+    " account",
+  sso_owner: "Owners sign in with their own passkey or password",
+  sso_guest: "You are there as a client. Sign in your own way",
+  too_many_people: "The organization is full. Ask an administrator",
 };
 export const problemIn = (code: string | undefined): string | null =>
   code ? (PROBLEMS[code] ?? "That did not work. Try again") : null;

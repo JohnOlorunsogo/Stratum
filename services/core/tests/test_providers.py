@@ -34,6 +34,7 @@ class StandIn:
     )
     kid: str = "one"
     issuer: str = ""
+    ways: list[str] = field(default_factory=lambda: ["client_secret_post"])
     # code -> (the request the browser was sent with, the person who signed in)
     waiting: dict[str, tuple[dict[str, str], dict[str, Any]]] = field(default_factory=dict)
 
@@ -41,12 +42,13 @@ class StandIn:
         app = FastAPI()
 
         @app.get("/.well-known/openid-configuration")
-        async def about() -> dict[str, str]:
+        async def about() -> dict[str, Any]:
             return {
                 "issuer": self.issuer,
                 "authorization_endpoint": f"{self.base}/authorize",
                 "token_endpoint": f"{self.base}/token",
                 "jwks_uri": f"{self.base}/keys",
+                "token_endpoint_auth_methods_supported": self.ways,
             }
 
         @app.get("/keys")
@@ -59,9 +61,12 @@ class StandIn:
             form = parse_qs((await request.body()).decode())
             asked, person = self.waiting.pop(form["code"][0], ({}, {}))
             proof = hashlib.sha256(form["code_verifier"][0].encode()).digest()
+            secret = form.get("client_secret", [""])[0]
+            if basic := request.headers.get("authorization"):
+                secret = base64.b64decode(basic.split()[1]).decode().partition(":")[2]
             ok = (
                 asked
-                and form["client_secret"] == ["stand-in-secret"]
+                and secret == "stand-in-secret"
                 and form["redirect_uri"] == [asked["redirect_uri"]]
                 and base64.urlsafe_b64encode(proof).decode().rstrip("=") == asked["code_challenge"]
             )

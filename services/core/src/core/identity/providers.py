@@ -9,7 +9,7 @@ import hashlib
 import secrets
 import time
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 from urllib.parse import urlencode
 
 import httpx
@@ -32,6 +32,9 @@ class Profile:
     name: str
 
 
+PROBLEMS = (httpx.HTTPError, ValueError, KeyError, TimeoutError, jwt.PyJWTError)
+
+
 def failed() -> Problem:
     return Problem(502, "provider_failed", "The sign-in provider did not answer as expected")
 
@@ -45,7 +48,9 @@ def new_secrets() -> dict[str, str]:
 
 
 class Provider:
-    def __init__(self, name: ProviderName, client_id: str, secret: str, issuer: str) -> None:
+    algorithms: ClassVar = ["RS256"]
+
+    def __init__(self, name: str, client_id: str, secret: str, issuer: str) -> None:
         self.name, self._id, self._secret, self._issuer = name, client_id, secret, issuer
         self._about: dict[str, Any] = {}
         self._keys: jwt.PyJWKSet | None = None
@@ -59,21 +64,33 @@ class Provider:
         age = time.monotonic() - self._loaded
         if self._keys and age < 3600 and not (again and age > 60):
             return
-        async with httpx.AsyncClient(timeout=5) as http:
-            about = (
-                (await http.get(f"{self._issuer}/.well-known/openid-configuration"))
-                .raise_for_status()
-                .json()
-            )
-            found = (await http.get(about["jwks_uri"])).raise_for_status().json()
+        about = await self._get(f"{self._issuer.rstrip('/')}/.well-known/openid-configuration")
+        found = await self._get(about["jwks_uri"])
         self._about, self._keys = about, jwt.PyJWKSet.from_dict(found)
         self._loaded = time.monotonic()
+
+    async def _get(self, url: str) -> dict[str, Any]:
+        async with httpx.AsyncClient(timeout=5) as http:
+            found: dict[str, Any] = (await http.get(url)).raise_for_status().json()
+        return found
+
+    async def _trade(self, form: dict[str, str]) -> dict[str, Any]:
+        """The code for a token."""
+        form |= {"client_id": self._id, "client_secret": self._secret}
+        async with httpx.AsyncClient(timeout=10) as http:
+            reply = await http.post(self._about["token_endpoint"], data=form)
+        found: dict[str, Any] = reply.raise_for_status().json()
+        return found
+
+    def _prompt(self, *, fresh: bool) -> dict[str, str]:
+        # Google has no way to ask for the password again; Microsoft does
+        return {"prompt": "login" if fresh and self.name == "microsoft" else "select_account"}
 
     async def address(self, state: str, nonce: str, verifier: str, *, fresh: bool) -> str:
         """Where to send the browser."""
         try:
             await self._load()
-        except (httpx.HTTPError, ValueError, KeyError, jwt.PyJWTError) as e:
+        except PROBLEMS as e:
             raise failed() from e
         query = {
             "client_id": self._id,
@@ -84,32 +101,26 @@ class Provider:
             "nonce": nonce,
             "code_challenge": _b64(hashlib.sha256(verifier.encode()).digest()),
             "code_challenge_method": "S256",
-            # Google has no way to ask for the password again; Microsoft does
-            "prompt": "login" if fresh and self.name == "microsoft" else "select_account",
+            **self._prompt(fresh=fresh),
         }
         return f"{self._about['authorization_endpoint']}?{urlencode(query)}"
 
     async def profile(self, code: str, nonce: str, verifier: str) -> Profile:
         try:
             await self._load()
-            async with httpx.AsyncClient(timeout=10) as http:
-                reply = await http.post(
-                    self._about["token_endpoint"],
-                    data={
-                        "grant_type": "authorization_code",
-                        "code": code,
-                        "redirect_uri": self.redirect,
-                        "client_id": self._id,
-                        "client_secret": self._secret,
-                        "code_verifier": verifier,
-                    },
-                )
-            token = reply.raise_for_status().json()["id_token"]
-            claims = await self._claims(token)
+            answer = await self._trade(
+                {
+                    "grant_type": "authorization_code",
+                    "code": code,
+                    "redirect_uri": self.redirect,
+                    "code_verifier": verifier,
+                }
+            )
+            claims = await self._claims(answer["id_token"])
             if not secrets.compare_digest(str(claims.get("nonce", "")), nonce):
                 raise ValueError("the nonce is not ours")
             return self._read(claims)
-        except (httpx.HTTPError, ValueError, KeyError, jwt.PyJWTError) as e:
+        except PROBLEMS as e:
             # The kind of error only: messages may hold parts of the token
             log.warning("provider sign-in failed", extra={"provider": self.name,
                                                           "error": type(e).__name__})  # fmt: skip
@@ -127,7 +138,7 @@ class Provider:
         claims: dict[str, Any] = jwt.decode(
             token,
             key.key,
-            algorithms=["RS256"],
+            algorithms=self.algorithms,
             audience=self._id,
             leeway=60,
             options={"require": ["exp", "iat", "aud", "iss", "sub"]},
@@ -164,7 +175,7 @@ def enabled() -> dict[ProviderName, Provider]:
     ):
         if values[0] and values[1]:
             key = (name, *values)
-            _made.setdefault(key, Provider(name, *values))  # type: ignore[arg-type]
+            _made.setdefault(key, Provider(name, *values))
             found[name] = _made[key]  # type: ignore[index]
     return found
 

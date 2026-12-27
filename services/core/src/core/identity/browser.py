@@ -91,9 +91,11 @@ class Browser:
     async def sign_in(
         self, tx: Tx, user_id: UUID, methods: list[Method], *, strong: bool,
         before: SignedIn | None, confirm: bool, to: Response | None = None,
+        only_in: UUID | None = None,
     ) -> None:  # fmt: skip
         """`tx` may be outside any person; from here it acts as this one. `before` is whoever
-        was signed in, read before the transaction began."""
+        was signed in, read before the transaction began. `only_in`: this organization's own
+        system said who it is, which opens nothing else."""
         await sessions.act_as(tx, user_id)
         if confirm:
             if before is None or before.user.id != user_id:
@@ -105,7 +107,15 @@ class Browser:
             await sessions.end_in(tx, before.user.id, before.session_id, "sign_out")
             await sessions.act_as(tx, user_id)
         self.keep(
-            await sessions.start(tx, user_id, methods, strong=strong, device=self.device),
+            await sessions.start(
+                tx,
+                user_id,
+                methods,
+                strong=strong,
+                device=self.device,
+                own=only_in is None,
+                through=sessions.now_through(only_in) if only_in else None,
+            ),
             to,
         )
 

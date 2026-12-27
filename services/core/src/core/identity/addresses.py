@@ -1,11 +1,13 @@
 """Email addresses we write to, and how often."""
 
 import re
+import unicodedata
 from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import AfterValidator
 
+from core.kit.errors import Problem
 from core.kit.limits import Rule
 from core.kit.runtime import Runtime
 
@@ -41,3 +43,17 @@ async def slow_mail_to(
 async def count_invitation(run: Runtime, org_id: UUID, user_id: UUID) -> None:
     await run.limits.hit(INVITES, str(org_id))
     await run.limits.hit(INVITES_BY, str(user_id))
+
+
+_WEB = re.compile(r"://|\bwww\.|\w\.\w+/")
+
+
+def a_name(value: str) -> str:
+    """Names go into emails that we send, so they may not look like part of the message."""
+    value = " ".join(value.split())
+    hidden = any(unicodedata.category(c)[0] == "C" and c not in "\u200c\u200d" for c in value)
+    if not value or hidden or _WEB.search(value.lower()):
+        raise Problem(
+            422, "name_not_allowed", "A name cannot hold a web address or hidden characters"
+        )
+    return value

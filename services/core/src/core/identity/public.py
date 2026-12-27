@@ -113,6 +113,19 @@ def _sign_in_required() -> Problem:
     return Problem(401, "sign_in_required", "Sign in to continue")
 
 
+_IN_ORG = "/v1/orgs/{org_id}"
+# All that a session can change outside its organization when only the organization's own system
+# said who it is. Whoever runs that must not get at the rest of the person's account
+_BY_COMPANY = frozenset({
+    "signOut", "endSession", "allowPhone", "setPushAddress", "removePushAddress",
+    "continueSingleSignOn",
+})  # fmt: skip
+
+
+def _confirm() -> Problem:
+    return Problem(403, "confirm_sign_in", "Confirm it is you to continue")
+
+
 async def _session(request: Request, response: Response, run: Run) -> SignedIn:
     token = access_of(request)
     if token and api_keys.is_key(token):
@@ -120,6 +133,14 @@ async def _session(request: Request, response: Response, run: Run) -> SignedIn:
     found = await sessions.who(run.db, token) if token else None
     if found is None:
         raise _sign_in_required()
+    route = request.scope["route"]
+    if (
+        not found.own
+        and request.method not in ("GET", "HEAD")
+        and route.operation_id not in _BY_COMPANY
+        and not route.path.startswith(f"{_IN_ORG}/")
+    ):
+        raise _confirm()
     left = await run.limits.hit(PERSON, str(found.user.id))
     response.headers.update(left.headers)
     return found
@@ -144,9 +165,10 @@ async def _user(session: Session) -> User:
 CurrentUser = Annotated[User, Depends(_user)]
 
 
-def ensure_recent(session: SignedIn) -> None:
-    if not session.recent:
-        raise Problem(403, "confirm_sign_in", "Confirm it is you to continue")
+def ensure_recent(session: SignedIn, org_id: UUID | None = None) -> None:
+    """Inside an organization, coming through its own system just now is enough."""
+    if not (session.recent_in(org_id) if org_id else session.recent):
+        raise _confirm()
 
 
 async def ensure_strong(run: Runtime, session: SignedIn) -> None:
@@ -159,8 +181,9 @@ async def ensure_strong(run: Runtime, session: SignedIn) -> None:
             raise Problem(403, "second_factor_first", "Use your second factor to continue")
 
 
-async def _recently(session: Session) -> SignedIn:
-    ensure_recent(session)
+async def _recently(request: Request, session: Session) -> SignedIn:
+    inside = request.scope["route"].path.startswith(_IN_ORG)
+    ensure_recent(session, UUID(request.path_params["org_id"]) if inside else None)
     return session
 
 
@@ -191,13 +214,13 @@ _NEEDS: dict[Need, str] = {
     "locked": "An administrator must let you back in after your account was reset",
     "second_factor": "This organization asks for a second factor",
     "sign_in_again": "This organization asks you to sign in again",
+    "single_sign_on": "This organization asks you to come through its own sign-in",
 }
 
 
 # All that guests can call in an organization, whatever role a project may have given them. What is
 # added elsewhere stays closed to them until it is named here
 _FOR_GUESTS = ("/portal/", "/notifications", "/notification-preferences")
-_IN_ORG = "/v1/orgs/{org_id}"
 
 
 def _for_guests(request: Request) -> bool:

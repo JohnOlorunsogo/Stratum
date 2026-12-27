@@ -44,6 +44,7 @@ TERMS: dict[Plan, Terms] = {
 # By the name each change has in the API. A test fails when one of them does not exist
 NEEDS: dict[str, Feature] = {
     **dict.fromkeys(("setBudget", "createRateCard", "changeRateCard"), "budgets"),
+    **dict.fromkeys(("saveSingleSignOn", "changeSingleSignOn"), "single_sign_on"),
     **dict.fromkeys(("submitWeek", "approveTimesheet", "returnTimesheet"), "time_approval"),
 }
 # What still works once the time is over, besides all reading
@@ -53,7 +54,7 @@ ALWAYS = frozenset({
     "startPayment", "changePlan", "cancelPlan", "keepPlan", "openInvoices", "checkPayment",
     # Closing doors
     "withdrawInvitation", "withdrawClientInvitation", "removeProjectMember", "removeDomain",
-    "resetSignIn", "unlockMember", "changeMember", "endApiKey",
+    "resetSignIn", "unlockMember", "changeMember", "endApiKey", "removeSingleSignOn",
     # A person's own
     "readNotifications", "changeNotificationPreferences", "chooseAsUsual", "chooseForProject",
     "stopTimer", "discardTimer",

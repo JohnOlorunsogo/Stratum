@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/v1/auth/callback/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Arrive
+         * @description The browser arrives here from the organization's system, so every outcome is a page.
+         */
+        get: operations["finishSingleSignOn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/callback/{name}": {
         parameters: {
             query?: never;
@@ -396,6 +416,46 @@ export interface paths {
          * @description Always the same answer. The email says whether there is already an account.
          */
         post: operations["signUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description Leads to the system that answers for this address, when an organization connected one.
+         */
+        post: operations["startSingleSignOn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sso/{org_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go On
+         * @description For someone signed in, whose organization asks for this or offers it.
+         */
+        post: operations["continueSingleSignOn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3066,6 +3126,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/single-sign-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["getSingleSignOn"];
+        /**
+         * Save
+         * @description For owners. If-Match holds 0 the first time. Another system starts untested.
+         */
+        put: operations["saveSingleSignOn"];
+        post?: never;
+        /**
+         * Remove
+         * @description For owners. Whoever only came in this way sets up a way of their own by email.
+         */
+        delete: operations["removeSingleSignOn"];
+        options?: never;
+        head?: never;
+        /**
+         * Change
+         * @description For owners.
+         */
+        patch: operations["changeSingleSignOn"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/single-sign-on/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try It
+         * @description For owners. Goes there and back, and signs nobody in. Once it worked, it can be used.
+         */
+        post: operations["trySingleSignOn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/starters": {
         parameters: {
             query?: never;
@@ -4229,6 +4338,28 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Connection */
+        Connection: {
+            /** Adds People */
+            adds_people: boolean;
+            /** Client Id */
+            client_id: string;
+            /** Issuer */
+            issuer: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "oidc" | "saml";
+            /** Required */
+            required: boolean;
+            /** Tested As */
+            tested_as: string | null;
+            /** Tested At */
+            tested_at: string | null;
+            /** Version */
+            version: number;
+        };
         /** Contact */
         Contact: {
             /** Email */
@@ -4782,6 +4913,16 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** FindSso */
+        FindSso: {
+            /**
+             * Back
+             * @default /
+             */
+            back?: string;
+            /** Email */
+            email: string;
+        };
         /**
          * Fit
          * @description What becomes of tasks in another project.
@@ -4907,6 +5048,20 @@ export interface components {
              * @default []
              */
             roles?: components["schemas"]["RoleName"][];
+        };
+        /** GoOn */
+        GoOn: {
+            /**
+             * Again
+             * @description Ask over there to sign in once more
+             * @default false
+             */
+            again?: boolean;
+            /**
+             * Back
+             * @default /
+             */
+            back?: string;
         };
         /** GoTo */
         GoTo: {
@@ -6097,7 +6252,7 @@ export interface components {
             /** Name */
             name: string;
             /** Need */
-            need?: ("held" | "locked" | "second_factor" | "sign_in_again") | null;
+            need?: ("held" | "locked" | "second_factor" | "sign_in_again" | "single_sign_on") | null;
             /**
              * Read Only
              * @default false
@@ -6108,6 +6263,11 @@ export interface components {
              * @enum {string}
              */
             role: "owner" | "administrator" | "member" | "guest";
+            /**
+             * Single Sign On
+             * @default false
+             */
+            single_sign_on?: boolean;
         };
         /** OrganizationChange */
         OrganizationChange: {
@@ -7466,6 +7626,21 @@ export interface components {
             /** Wanted By */
             wanted_by: string | null;
         };
+        /** SaveSso */
+        SaveSso: {
+            /** Client Id */
+            client_id: string;
+            /**
+             * Client Secret
+             * @description Left out: the one it has
+             */
+            client_secret?: string | null;
+            /**
+             * Issuer
+             * @description The address its settings are found under
+             */
+            issuer: string;
+        };
         /** SavedMoves */
         SavedMoves: {
             /**
@@ -7741,6 +7916,14 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** SingleSignOn */
+        SingleSignOn: {
+            connection: components["schemas"]["Connection"] | null;
+            /** Domains */
+            domains: string[];
+            /** Redirect Url */
+            redirect_url: string;
+        };
         /**
          * Skipped
          * @description A task that stayed as it was. Without a number when it is not there any more.
@@ -7759,6 +7942,21 @@ export interface components {
             task_id: string;
             /** Title */
             title?: string | null;
+        };
+        /** SsoChange */
+        SsoChange: {
+            /**
+             * Adds People
+             * @description New people become members by it
+             * @default true
+             */
+            adds_people?: boolean;
+            /**
+             * Required
+             * @description Members get in no other way
+             * @default false
+             */
+            required?: boolean;
         };
         /** StartProvider */
         StartProvider: {
@@ -8900,6 +9098,7 @@ export type CommentChange = components['schemas']['CommentChange'];
 export type CommentHistory = components['schemas']['CommentHistory'];
 export type CommentMade = components['schemas']['CommentMade'];
 export type CommentView = components['schemas']['CommentView'];
+export type Connection = components['schemas']['Connection'];
 export type Contact = components['schemas']['Contact'];
 export type Corrected = components['schemas']['Corrected'];
 export type Correction = components['schemas']['Correction'];
@@ -8930,12 +9129,14 @@ export type FieldChoice = components['schemas']['FieldChoice'];
 export type FileChange = components['schemas']['FileChange'];
 export type FileVersions = components['schemas']['FileVersions'];
 export type FileView = components['schemas']['FileView'];
+export type FindSso = components['schemas']['FindSso'];
 export type Fit = components['schemas']['Fit'];
 export type FitQuestion = components['schemas']['FitQuestion'];
 export type FoundComment = components['schemas']['FoundComment'];
 export type FoundProject = components['schemas']['FoundProject'];
 export type FoundTask = components['schemas']['FoundTask'];
 export type FromProject = components['schemas']['FromProject'];
+export type GoOn = components['schemas']['GoOn'];
 export type GoTo = components['schemas']['GoTo'];
 export type Going = components['schemas']['Going'];
 export type GuestInvitation = components['schemas']['GuestInvitation'];
@@ -9108,6 +9309,7 @@ export type RolePerson = components['schemas']['RolePerson'];
 export type RoleSince = components['schemas']['RoleSince'];
 export type RolesHeld = components['schemas']['RolesHeld'];
 export type RoundView = components['schemas']['RoundView'];
+export type SaveSso = components['schemas']['SaveSso'];
 export type SavedMoves = components['schemas']['SavedMoves'];
 export type SavedView = components['schemas']['SavedView'];
 export type SecondFactor = components['schemas']['SecondFactor'];
@@ -9119,7 +9321,9 @@ export type SheetDetail = components['schemas']['SheetDetail'];
 export type SheetView = components['schemas']['SheetView'];
 export type Shift = components['schemas']['Shift'];
 export type SignIn = components['schemas']['SignIn'];
+export type SingleSignOn = components['schemas']['SingleSignOn'];
 export type Skipped = components['schemas']['Skipped'];
+export type SsoChange = components['schemas']['SsoChange'];
 export type StartProvider = components['schemas']['StartProvider'];
 export type Starter = components['schemas']['Starter'];
 export type Status = components['schemas']['Status'];
@@ -9186,6 +9390,37 @@ export type CoreWorkFieldsKind = components['schemas']['core__work__fields__Kind
 export type CoreWorkGuestsApiNewClient = components['schemas']['core__work__guests_api__NewClient'];
 export type $defs = Record<string, never>;
 export interface operations {
+    finishSingleSignOn: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     finishProvider: {
         parameters: {
             query?: {
@@ -9841,6 +10076,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    startSingleSignOn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindSso"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoTo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    continueSingleSignOn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoOn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoTo"];
                 };
             };
             /** @description Validation Error */
@@ -15842,6 +16145,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_FoundTask_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSingleSignOn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleSignOn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveSingleSignOn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSso"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleSignOn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeSingleSignOn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeSingleSignOn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleSignOn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trySingleSignOn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoTo"];
                 };
             };
             /** @description Validation Error */

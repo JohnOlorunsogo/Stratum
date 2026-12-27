@@ -60,6 +60,8 @@ const NEEDS: Record<NonNullable<Organization["need"]>, string> = {
   sign_in_again: "It has been a while. This organization asks you to sign in again.",
   second_factor:
     "This organization asks for a second factor. Add one on the web, then sign in again.",
+  single_sign_on:
+    "This organization asks you to come in through its own sign-in. The next page leads there.",
   held: "Your access is on hold. Ask an administrator of the organization.",
   locked: "This organization is closed at the moment. Ask one of its owners.",
 };
@@ -75,7 +77,7 @@ function Missing({ org }: { org: Organization }) {
       {need === "second_factor" && (
         <Button onPress={() => void openBrowserAsync(`${SERVER}/account`)}>Open my account</Button>
       )}
-      {(need === "second_factor" || need === "sign_in_again") && (
+      {need && ["second_factor", "sign_in_again", "single_sign_on"].includes(need) && (
         <Button
           kind="primary"
           disabled={busy}

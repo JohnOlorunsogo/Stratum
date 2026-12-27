@@ -5,11 +5,13 @@ session row knows the latest number, so an older one shows that a token was used
 """
 
 import hashlib
+import json
 import secrets
 import struct
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel
@@ -29,12 +31,15 @@ LONGEST = timedelta(days=30)
 SAME_MOMENT = timedelta(seconds=10)
 # Sensitive changes need a sign-in this recent
 RECENT = timedelta(minutes=10)
+# How long coming through an organization's own system lasts, unless it says otherwise. Whoever
+# was shut out over there is shut out here by then
+PASS_LASTS = timedelta(days=7)
 
 OrgRole = Literal["owner", "administrator", "member", "guest"]
-Method = Literal["password", "totp", "recovery_code", "passkey", "google", "microsoft"]
+Method = Literal["password", "totp", "recovery_code", "passkey", "google", "microsoft", "sso"]
 EndReason = Literal["sign_out", "ended_by_user", "reused", "reset", "changed"]
 # What stands between a member and their organization. None: nothing
-Need = Literal["held", "locked", "second_factor", "sign_in_again"]
+Need = Literal["held", "locked", "second_factor", "sign_in_again", "single_sign_on"]
 
 
 class User(BaseModel):
@@ -51,10 +56,18 @@ class SignedIn:
     session_id: UUID
     confirmed_at: datetime
     strong: bool
+    # False: only an organization's system said who this is. Its word counts there and nowhere else
+    own: bool
+    through: Mapping[str, str]
 
     @property
     def recent(self) -> bool:
         return datetime.now(UTC) - self.confirmed_at < RECENT
+
+    def recent_in(self, org_id: UUID) -> bool:
+        at = self.through.get(str(org_id))
+        passed = at is not None and datetime.now(UTC) - datetime.fromisoformat(at) < RECENT
+        return passed or (self.own and self.recent)
 
 
 @dataclass(frozen=True)
@@ -120,7 +133,8 @@ async def audit_everywhere(
 
 async def start(
     tx: Tx, user_id: UUID, methods: list[Method], *, strong: bool, device: str | None,
-    phone: bool = False, confirmed_at: datetime | None = None,
+    phone: bool = False, confirmed_at: datetime | None = None, own: bool = True,
+    through: Mapping[str, str] | None = None,
 ) -> Tokens:  # fmt: skip
     """`tx` acts as this user. `device` is the browser's lasting cookie, if it has one."""
     assert tx.user_id == user_id  # noqa: S101
@@ -129,16 +143,27 @@ async def start(
     name = device_name(caller.agent)
     await tx.run(
         "INSERT INTO identity.session"
-        " (id, user_id, methods, strong, device, ip, expires_at, phone, confirmed_at)"
+        " (id, user_id, methods, strong, device, ip, expires_at, phone, confirmed_at,"
+        "  own, through)"
         " VALUES (:id, :user, :methods, :strong, :device, :ip, now() + :longest, :phone,"
-        "   coalesce(CAST(:confirmed AS timestamptz), now()))",
+        "   coalesce(CAST(:confirmed AS timestamptz), now()), :own, CAST(:through AS jsonb))",
         id=session_id, user=user_id, methods=methods, strong=strong, device=name,
         ip=caller.ip, longest=LONGEST, phone=phone, confirmed=confirmed_at,
+        own=own, through=json.dumps(dict(through or {})),
     )  # fmt: skip
     new_device = await _remember_device(tx, user_id, device, name)
-    await audit_everywhere(
-        tx, user_id, "session.started", target=session_id, kind="session", method="+".join(methods)
-    )
+    if own:
+        await audit_everywhere(
+            tx, user_id, "session.started", target=session_id, kind="session",
+            method="+".join(methods),
+        )  # fmt: skip
+    else:
+        for org in through or {}:
+            async with tx.within(UUID(org)):
+                await audit.record(
+                    tx, "session.started", target=session_id, kind="session",
+                    method="+".join(methods),
+                )  # fmt: skip
     return Tokens(
         keys().access_token(user_id, session_id), _refresh_token(session_id, 0), new_device
     )
@@ -182,10 +207,24 @@ async def confirm(tx: Tx, session_id: UUID, methods: list[Method], *, strong: bo
     """The person proved again who they are, without starting a new session. The session is then
     as strong as this proof: an earlier second factor does not make up for a weaker one now."""
     await tx.run(
-        "UPDATE identity.session SET confirmed_at = now(), strong = :strong,"
+        "UPDATE identity.session SET confirmed_at = now(), strong = :strong, own = true,"
         " methods = ARRAY(SELECT DISTINCT unnest(methods || CAST(:methods AS text[])))"
         " WHERE id = :id AND ended_at IS NULL",
         id=session_id, strong=strong, methods=methods,
+    )  # fmt: skip
+
+
+def now_through(org_id: UUID) -> dict[str, str]:
+    return {str(org_id): datetime.now(UTC).isoformat()}
+
+
+async def come_through(tx: Tx, session_id: UUID, org_id: UUID) -> None:
+    """The person of this session came through the organization's own system."""
+    await tx.run(
+        "UPDATE identity.session SET through = through || CAST(:new AS jsonb),"
+        "   confirmed_at = CASE WHEN own THEN confirmed_at ELSE now() END"
+        " WHERE id = :id AND ended_at IS NULL",
+        id=session_id, new=json.dumps(now_through(org_id)),
     )  # fmt: skip
 
 
@@ -253,7 +292,8 @@ async def who(db: Database, access: str) -> SignedIn | None:
         return None
     async with db.transaction(Module.IDENTITY, org_id=None) as tx:
         row = await tx.one(
-            "SELECT u.id, u.email, u.name, u.locale, u.time_zone, s.confirmed_at, s.strong"
+            "SELECT u.id, u.email, u.name, u.locale, u.time_zone, s.confirmed_at, s.strong,"
+            "       s.own, s.through"
             " FROM identity.live_session s JOIN identity.user_account u ON u.id = s.user_id"
             " WHERE s.id = :id AND s.user_id = :user",
             id=read[1], user=read[0],
@@ -262,22 +302,39 @@ async def who(db: Database, access: str) -> SignedIn | None:
         return None
     user = User(id=row.id, email=row.email, name=row.name, locale=row.locale,
                 time_zone=row.time_zone)  # fmt: skip
-    return SignedIn(user, read[1], row.confirmed_at, row.strong)
+    return SignedIn(user, read[1], row.confirmed_at, row.strong, row.own, row.through)
 
 
-def need_of(
-    *, status: str, locked: bool, strong: bool, confirmed_at: datetime,
-    require_second_factor: bool, max_session_secs: int | None,
-) -> Need | None:  # fmt: skip
-    """The organization's own rules, checked against how this session signed in."""
-    if status == "held":
+def _came_through(org_id: UUID, org: Any, session: Any) -> bool:
+    """Owners prove themselves to us: whoever runs the other system must not become one of them.
+    Clients have nothing to do with it."""
+    at = session.through.get(str(org_id))
+    if at is None or org.sso_since is None or org.role in ("owner", "guest"):
+        return False
+    lasts = timedelta(seconds=org.max_session_secs) if org.max_session_secs else PASS_LASTS
+    then = datetime.fromisoformat(at)
+    return bool(then >= org.sso_since) and datetime.now(UTC) - then <= lasts
+
+
+def need_of(org_id: UUID, org: Any, session: Any | None) -> Need | None:
+    """The organization's own rules, checked against how this session signed in. `org` is a row
+    with its settings and the membership, `session` a row or a `SignedIn`. None: an API key."""
+    if org.status == "held":
         return "held"
-    if locked:
+    if org.locked_at is not None:
         return "locked"
-    if require_second_factor and not strong:
+    # Its own system sees to second factors
+    if session is None or _came_through(org_id, org, session):
+        return None
+    may_come_through = org.sso_since is not None and org.role not in ("owner", "guest")
+    if may_come_through and (org.require_sso or not session.own):
+        return "single_sign_on"
+    if not session.own:
+        return "sign_in_again"
+    if org.require_second_factor and not session.strong:
         return "second_factor"
-    age = datetime.now(UTC) - confirmed_at
-    if max_session_secs is not None and age > timedelta(seconds=max_session_secs):
+    age = datetime.now(UTC) - session.confirmed_at
+    if org.max_session_secs is not None and age > timedelta(seconds=org.max_session_secs):
         return "sign_in_again"
     return None
 
@@ -286,8 +343,9 @@ async def enter(db: Database, session_id: UUID, org_id: UUID) -> Entry | None:
     """The session's owner and their role in the organization. Runs on every request."""
     async with db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         row = await tx.one(
-            "SELECT s.user_id, s.strong, s.confirmed_at, m.role, m.extras, m.locked_at, o.status,"
-            "       o.require_second_factor, o.max_session_secs, o.members_create_projects,"
+            "SELECT s.user_id, s.strong, s.confirmed_at, s.own, s.through, m.role, m.extras,"
+            "       m.locked_at, o.status, o.require_second_factor, o.max_session_secs,"
+            "       o.sso_since, o.require_sso, o.members_create_projects,"
             "       o.plan, o.ends_at, o.agreed"
             " FROM identity.live_session s"
             " LEFT JOIN identity.membership m"
@@ -301,11 +359,7 @@ async def enter(db: Database, session_id: UUID, org_id: UUID) -> Entry | None:
         return None
     if row.role is None or row.status is None:
         return Entry(row.user_id, session_id, None, None, (), False, None)
-    need = need_of(
-        status=row.status, locked=row.locked_at is not None, strong=row.strong,
-        confirmed_at=row.confirmed_at, require_second_factor=row.require_second_factor,
-        max_session_secs=row.max_session_secs,
-    )  # fmt: skip
+    need = need_of(org_id, row, row)
     return Entry(
         row.user_id, session_id, row.role, need, tuple(row.extras), row.members_create_projects,
         Standing.of(row),

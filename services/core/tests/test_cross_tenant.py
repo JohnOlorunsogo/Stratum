@@ -42,6 +42,8 @@ NOT_TENANT = {
             "GET /v1/auth/providers",
             "POST /v1/auth/provider/{name}",
             "GET /v1/auth/callback/{name}",
+            "POST /v1/auth/sso",
+            "GET /v1/auth/callback/sso",
         ),
         STRANGER,
     ),
@@ -69,6 +71,7 @@ NOT_TENANT = {
     ),
     "POST /v1/auth/invitation": "needs a signed link; covered in test_joining",
     "POST /v1/me/join/{org_id}": "covered by test_joining_uninvited",
+    "POST /v1/auth/sso/{org_id}": "covered by test_who_is_not_there_learns_nothing",
     "POST /v1/orgs": "makes a new one",
     "GET /v1/me": "covered by test_me_lists_only_own_organizations",
     "POST /internal/realtime/authorize": "covered by test_listening_to_another_organization",
@@ -114,6 +117,11 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
         f"/domains/{o.domain}", json={"joining": "off"}, headers=VERSION
     ),
     "DELETE /domains/{domain_id}": lambda o: on(f"/domains/{o.domain}"),
+    "GET /single-sign-on": None,
+    "PUT /single-sign-on": None,
+    "PATCH /single-sign-on": None,
+    "DELETE /single-sign-on": None,
+    "POST /single-sign-on/test": None,
     "GET /join-requests": None,
     "POST /join-requests/{request_id}/decide": lambda o: on(
         f"/join-requests/{o.request}/decide", json={"approve": True}
@@ -521,6 +529,11 @@ PLAIN: dict[str, Call] = {
     "POST /invitations": {"json": {"email": "intruder@example.test"}},
     "POST /invitations/import": {"json": {"csv": "intruder2@example.test"}},
     "POST /domains": {"json": {"name": "intruder.test"}},
+    "PUT /single-sign-on": {
+        "json": {"issuer": "https://intruder.test", "client_id": "x", "client_secret": "x"},
+        "headers": VERSION,
+    },
+    "PATCH /single-sign-on": {"json": {"adds_people": False}, "headers": VERSION},
     "POST /audit-events/export": {"json": {}},
     "POST /calendars": {"json": {"name": "Intruders", "weekdays": [0]}},
     "GET /public-holidays": {"params": {"country": "GB", "year": 2027}},
@@ -536,6 +549,9 @@ REACHED = {
     "POST /uploads/{upload_id}/complete": "parts_missing",
     "POST /exports/billing": "nothing_to_bill",
     # The tests that buy have a payment service: test_plans.py
+    # Nobody answers at those addresses: test_sso.py
+    "PUT /single-sign-on": "sso_not_found",
+    "POST /single-sign-on/test": "provider_failed",
     "PUT /plan": "nothing_sold",
     "GET /plan/offers": "nothing_sold",
     "POST /plan/payment": "nothing_sold",
@@ -556,6 +572,7 @@ ORG = "/v1/orgs/{org_id}"
 THROWN = (
     "restore", "undo", "dependencies", "repeat", "{role_id}", "{card_id}", "{expense_id}",
     "{export_id}", "{approval_id}", "/approvals", "{invitation_id}", "/portal/", "{key_id}",
+    "/single-sign-on",
 )  # fmt: skip
 
 

@@ -8,8 +8,8 @@ session for whoever shows the secret (RFC 8252 and 7636).
 import base64
 import hashlib
 import secrets
-from datetime import datetime, timedelta
-from typing import Annotated, Any
+from datetime import timedelta
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -114,7 +114,8 @@ async def open_phone_session(body: OpenPhone, run: Run) -> PhoneTokens:
             await flows.finish(tx, flow)
             # The session that allowed it must still stand, and this one is just as strong
             by = await tx.one(
-                "SELECT methods, strong, confirmed_at FROM identity.live_session WHERE id = :id",
+                "SELECT methods, strong, confirmed_at, own, through"
+                " FROM identity.live_session WHERE id = :id",
                 id=UUID(flow.data["session"]),
             )
             if by is None:
@@ -123,7 +124,7 @@ async def open_phone_session(body: OpenPhone, run: Run) -> PhoneTokens:
             await _end_oldest(tx, flow.user_id)
             tokens = await sessions.start(
                 tx, flow.user_id, by.methods, strong=by.strong, device=body.device,
-                phone=True, confirmed_at=by.confirmed_at,
+                phone=True, confirmed_at=by.confirmed_at, own=by.own, through=by.through,
             )  # fmt: skip
             if flow.data.get("only"):
                 await sessions.end_in(tx, flow.user_id, UUID(flow.data["session"]), "sign_out")
@@ -171,27 +172,18 @@ async def remove_push_address(me: Session, run: Run) -> None:
 async def addresses(tx: Tx, user_id: UUID) -> list[PushAddress]:
     """The phones of someone whose sessions there may enter the organization now. A phone that
     could not open it must not show what goes on in it either."""
+    org = tx.org_id
+    assert org is not None  # noqa: S101
     rows = await tx.all(
-        "SELECT p.platform, p.token, p.sandbox, s.strong, s.confirmed_at, m.locked_at, o.status,"
-        "   o.require_second_factor, o.max_session_secs"
+        "SELECT p.platform, p.token, p.sandbox, s.strong, s.confirmed_at, s.own, s.through,"
+        "   m.role, m.locked_at, o.status, o.require_second_factor, o.max_session_secs,"
+        "   o.sso_since, o.require_sso"
         " FROM identity.push_address p JOIN identity.live_session s ON s.id = p.session_id"
         " JOIN identity.membership m ON m.org_id = :org AND m.user_id = p.user_id"
         "   AND m.ended_at IS NULL"
         " JOIN identity.organization o ON o.id = m.org_id AND o.status IN ('active', 'held')"
         " WHERE p.user_id = :who",
-        org=tx.org_id, who=user_id,
+        org=org, who=user_id,
     )  # fmt: skip
     return [PushAddress(platform=r.platform, token=r.token, sandbox=r.sandbox)
-            for r in rows if _enters(r)]  # fmt: skip
-
-
-def _enters(r: Any) -> bool:
-    confirmed: datetime = r.confirmed_at
-    return (
-        sessions.need_of(
-            status=r.status, locked=r.locked_at is not None, strong=r.strong,
-            confirmed_at=confirmed, require_second_factor=r.require_second_factor,
-            max_session_secs=r.max_session_secs,
-        )
-        is None
-    )  # fmt: skip
+            for r in rows if sessions.need_of(org, r, r) is None]  # fmt: skip

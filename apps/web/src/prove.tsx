@@ -149,6 +149,53 @@ export function ProviderButtons({ only, purpose, back }: ProviderProps) {
   );
 }
 
+/** Off to the organization's own sign-in, and back to this page. */
+export function SsoButton(props: { org: string; name: string; again?: boolean; kind?: "primary" }) {
+  const { org: org_id, name, again = false, kind = "plain" } = props;
+  const { busy, problem, run } = useAction();
+  const go = async () => {
+    const search = new URLSearchParams(location.search);
+    search.delete("problem");
+    const back = location.pathname + (search.size ? `?${search}` : "");
+    const { url } = await data(
+      api.POST("/v1/auth/sso/{org_id}", { params: { path: { org_id } }, body: { back, again } }),
+    );
+    location.assign(url);
+    await new Promise(() => {}); // Stay busy until the page has gone
+  };
+  return (
+    <>
+      <Button kind={kind} isDisabled={busy} onPress={() => void run(go)}>
+        Continue through {name}
+      </Button>
+      <Problem>{problem}</Problem>
+    </>
+  );
+}
+
+/** For someone who only ever came in through an organization. */
+function FirstOwnWay({ email }: { email: string }) {
+  const [sent, setSent] = useState(false);
+  const { busy, problem, run } = useAction();
+  const send = async () => {
+    await api.POST("/v1/auth/recover", { body: { email } });
+    setSent(true);
+  };
+  return (
+    <>
+      <p>
+        You have no way of your own to sign in yet. We can email you a link to set up a passkey or a
+        password. It opens everything that your organization’s sign-in does not.
+      </p>
+      <Problem>{problem}</Problem>
+      <Button isDisabled={busy || sent} onPress={() => void run(send)}>
+        Email me a link
+      </Button>
+      <p role="status">{sent && `On its way to ${email}`}</p>
+    </>
+  );
+}
+
 /** The second factor, for someone who came in with Google or Microsoft. */
 export function CodeForm({ onDone }: { onDone: () => unknown }) {
   const [code, setCode] = useState("");
@@ -195,8 +242,15 @@ export function Prove({ onDone, strong = false }: { onDone: () => unknown; stron
     await onDone();
   };
   const own = has.has("passkey") || has.has("password");
+  // Counts inside that organization, and to open the app on a phone
+  const at = location.pathname;
+  const through = me.organizations.filter(
+    (o) => o.single_sign_on && (at.startsWith(`/o/${o.id}`) || (at === "/phone" && !has.size)),
+  );
   return (
     <div className="stack">
+      {!strong && through.map((o) => <SsoButton key={o.id} org={o.id} name={o.name} again />)}
+      {has.size === 0 && <FirstOwnWay email={me.user.email} />}
       {has.has("passkey") && passkeysWork() && <PasskeyButton confirm onDone={done} />}
       {has.has("password") && <PasswordForm confirm onDone={done} email={me.user.email} />}
       {strong && !has.has("password") && <CodeForm onDone={done} />}
@@ -257,7 +311,7 @@ export function ConfirmDialog() {
       <p>
         {open?.why === "second_factor_first"
           ? "This change needs your second factor too."
-          : "You signed in more than 10 minutes ago. This change needs a fresh check."}
+          : "This change needs a sign-in of your own from the last 10 minutes."}
       </p>
       {open && (
         <Prove

@@ -24,6 +24,9 @@ export function SignIn() {
       <PasswordForm confirm={false} onDone={done} />
       <p className="links">
         <Link to="/sign-up">Create an account</Link>
+        <Link to="/single-sign-on" search={back ? { back } : {}}>
+          Sign in through your company
+        </Link>
         <Link to="/recover">Can’t sign in?</Link>
       </p>
     </Plate>

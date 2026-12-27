@@ -33,6 +33,7 @@ import { Search } from "./search.tsx";
 import { whenSessionEnds } from "./session.ts";
 import { Gate, Inside } from "./shell.tsx";
 import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
+import { FindSso } from "./sso.tsx";
 
 // Screens that are opened now and then come when they are, so the first one opens sooner
 const Files = lazy(() => import("./files.tsx").then((m) => ({ default: m.Files })));
@@ -110,6 +111,12 @@ const apiPage = createRoute({
     );
   },
 });
+const singleSignOn = createRoute({
+  getParentRoute: () => root,
+  path: "/single-sign-on",
+  validateSearch: (s: Record<string, unknown>): { back?: string } => text(s, "back"),
+  component: FindSso,
+});
 const signUp = createRoute({ getParentRoute: () => root, path: "/sign-up", component: SignUp });
 const checkEmail = createRoute({
   getParentRoute: () => root,
@@ -149,7 +156,10 @@ const home = createRoute({
 const phone = createRoute({
   getParentRoute: () => root,
   path: "/phone",
-  validateSearch: (s: Record<string, unknown>): { challenge?: string; state?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { challenge?: string; state?: string; problem?: string } => ({
+    ...text(s, "problem"),
     ...text(s, "challenge"),
     ...text(s, "state"),
   }),
@@ -550,6 +560,7 @@ function Failed({ error, reset }: ErrorComponentProps) {
 const router = createRouter({
   routeTree: root.addChildren([
     signIn,
+    singleSignOn,
     signUp,
     apiPage,
     checkEmail,

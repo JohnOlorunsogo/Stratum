@@ -9,6 +9,7 @@ import { useAction } from "./action.ts";
 import { api, forget, meQuery, queries } from "./data.ts";
 import { Page, Plate, Problem, Section, Sure } from "./parts.tsx";
 import { CodeForm, methodsQuery, PasskeyButton, Prove } from "./prove.tsx";
+import { NeedsSso } from "./sso.tsx";
 
 export const ROLES = {
   owner: "Owner",
@@ -173,10 +174,18 @@ export function Needs({ org }: { org: Organization }) {
       </Plate>
     );
   }
+  if (org.need === "single_sign_on") {
+    return (
+      <Plate title={`Sign in through ${org.name}`}>
+        <NeedsSso org={org.id} name={org.name} />
+        {elsewhere}
+      </Plate>
+    );
+  }
   if (org.need === "sign_in_again") {
     return (
       <Plate title="Confirm it is you">
-        <p>{org.name} asks for a fresh sign-in from time to time.</p>
+        <p>{org.name} asks for a fresh sign-in of your own.</p>
         <Prove onDone={again} />
         {elsewhere}
       </Plate>

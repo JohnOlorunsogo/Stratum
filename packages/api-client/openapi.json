@@ -1524,6 +1524,73 @@
         "title": "CommentView",
         "type": "object"
       },
+      "Connection": {
+        "properties": {
+          "adds_people": {
+            "title": "Adds People",
+            "type": "boolean"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "issuer": {
+            "title": "Issuer",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "oidc",
+              "saml"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "tested_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tested As"
+          },
+          "tested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tested At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "issuer",
+          "client_id",
+          "adds_people",
+          "required",
+          "tested_at",
+          "tested_as",
+          "version"
+        ],
+        "title": "Connection",
+        "type": "object"
+      },
       "Contact": {
         "properties": {
           "email": {
@@ -2974,6 +3041,27 @@
         "title": "FileView",
         "type": "object"
       },
+      "FindSso": {
+        "additionalProperties": false,
+        "properties": {
+          "back": {
+            "default": "/",
+            "maxLength": 500,
+            "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$",
+            "title": "Back",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "FindSso",
+        "type": "object"
+      },
       "Fit": {
         "description": "What becomes of tasks in another project.",
         "properties": {
@@ -3270,6 +3358,26 @@
           "project_id"
         ],
         "title": "FromProject",
+        "type": "object"
+      },
+      "GoOn": {
+        "additionalProperties": false,
+        "properties": {
+          "again": {
+            "default": false,
+            "description": "Ask over there to sign in once more",
+            "title": "Again",
+            "type": "boolean"
+          },
+          "back": {
+            "default": "/",
+            "maxLength": 500,
+            "pattern": "^/([^/\\\\\\s][^\\\\\\s]*)?$",
+            "title": "Back",
+            "type": "string"
+          }
+        },
+        "title": "GoOn",
         "type": "object"
       },
       "GoTo": {
@@ -6253,7 +6361,8 @@
                   "held",
                   "locked",
                   "second_factor",
-                  "sign_in_again"
+                  "sign_in_again",
+                  "single_sign_on"
                 ],
                 "type": "string"
               },
@@ -6277,6 +6386,11 @@
             ],
             "title": "Role",
             "type": "string"
+          },
+          "single_sign_on": {
+            "default": false,
+            "title": "Single Sign On",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10530,6 +10644,44 @@
         "title": "RoundView",
         "type": "object"
       },
+      "SaveSso": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out: the one it has",
+            "title": "Client Secret"
+          },
+          "issuer": {
+            "description": "The address its settings are found under",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Issuer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer",
+          "client_id"
+        ],
+        "title": "SaveSso",
+        "type": "object"
+      },
       "SavedMoves": {
         "additionalProperties": false,
         "properties": {
@@ -11186,6 +11338,38 @@
         "title": "SignIn",
         "type": "object"
       },
+      "SingleSignOn": {
+        "properties": {
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Connection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "redirect_url": {
+            "title": "Redirect Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "redirect_url",
+          "domains"
+        ],
+        "title": "SingleSignOn",
+        "type": "object"
+      },
       "Skipped": {
         "description": "A task that stayed as it was. Without a number when it is not there any more.",
         "properties": {
@@ -11231,6 +11415,25 @@
           "detail"
         ],
         "title": "Skipped",
+        "type": "object"
+      },
+      "SsoChange": {
+        "additionalProperties": false,
+        "properties": {
+          "adds_people": {
+            "default": true,
+            "description": "New people become members by it",
+            "title": "Adds People",
+            "type": "boolean"
+          },
+          "required": {
+            "default": false,
+            "description": "Members get in no other way",
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "title": "SsoChange",
         "type": "object"
       },
       "StartProvider": {
@@ -14269,6 +14472,64 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/auth/callback/sso": {
+      "get": {
+        "description": "The browser arrives here from the organization's system, so every outcome is a page.",
+        "operationId": "finishSingleSignOn",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Error",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Arrive",
+        "tags": [
+          "sign-in"
+        ],
+        "x-person-only": true
+      }
+    },
     "/v1/auth/callback/{name}": {
       "get": {
         "description": "The browser arrives here from the provider, so every outcome is a page.",
@@ -15134,6 +15395,104 @@
           }
         },
         "summary": "Sign Up",
+        "tags": [
+          "sign-in"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/auth/sso": {
+      "post": {
+        "description": "Leads to the system that answers for this address, when an organization connected one.",
+        "operationId": "startSingleSignOn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindSso"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoTo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "sign-in"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/auth/sso/{org_id}": {
+      "post": {
+        "description": "For someone signed in, whose organization asks for this or offers it.",
+        "operationId": "continueSingleSignOn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoOn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoTo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Go On",
         "tags": [
           "sign-in"
         ],
@@ -27010,6 +27369,273 @@
         "tags": [
           "work"
         ]
+      }
+    },
+    "/v1/orgs/{org_id}/single-sign-on": {
+      "delete": {
+        "description": "For owners. Whoever only came in this way sets up a way of their own by email.",
+        "operationId": "removeSingleSignOn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "organization"
+        ],
+        "x-person-only": true
+      },
+      "get": {
+        "operationId": "getSingleSignOn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleSignOn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "organization"
+        ]
+      },
+      "patch": {
+        "description": "For owners.",
+        "operationId": "changeSingleSignOn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SsoChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleSignOn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change",
+        "tags": [
+          "organization"
+        ],
+        "x-person-only": true
+      },
+      "put": {
+        "description": "For owners. If-Match holds 0 the first time. Another system starts untested.",
+        "operationId": "saveSingleSignOn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSso"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleSignOn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save",
+        "tags": [
+          "organization"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/single-sign-on/test": {
+      "post": {
+        "description": "For owners. Goes there and back, and signs nobody in. Once it worked, it can be used.",
+        "operationId": "trySingleSignOn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoTo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Try It",
+        "tags": [
+          "organization"
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/starters": {

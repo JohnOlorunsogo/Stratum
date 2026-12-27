@@ -1,5 +1,5 @@
 import { type ChildProcess, execSync, spawn } from "node:child_process";
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { sql } from "./database.ts";
 import { address, createOrganization, createProject, signUp, visitor } from "./people.ts";
 
@@ -19,18 +19,52 @@ test.afterAll(() => {
 const TASKS = 1_000;
 const RUNS = 20;
 
-/** A quarter of a developer's machine. The pipeline's machines are about half as fast already. */
-const SLOWER = process.env.CI ? 2 : 4;
+/** How long `work` takes on a processor a quarter as fast as a developer's machine. */
+const SLOW = 136;
+let slower = 1;
+
+/** What a page does most: make elements, lay them out, look things up. */
+function work(): number {
+  const once = () => {
+    const from = performance.now();
+    const box = document.createElement("div");
+    for (let i = 0; i < 4_000; i++) {
+      const el = document.createElement("div");
+      el.className = `c${i % 50}`;
+      el.textContent = `Task ${i}`;
+      box.append(el);
+    }
+    document.body.append(box);
+    box.getBoundingClientRect();
+    const seen = new Map<string, number>();
+    for (let i = 0; i < 400_000; i++) seen.set(`k${i % 9_000}`, i);
+    box.remove();
+    return performance.now() - from;
+  };
+  return Array.from({ length: 9 }, once).sort((a, b) => a - b)[4] as number;
+}
+
+/** Machines differ, also from one run of the pipeline to the next, so each is measured first. */
+async function measure(browser: Browser) {
+  const page = await browser.newPage();
+  const took = await page.evaluate(work);
+  slower = Math.max(1, SLOW / took);
+  console.log(
+    `This machine takes ${took.toFixed(0)} ms, so it is slowed ${slower.toFixed(1)} times`,
+  );
+  await page.close();
+}
 
 async function slowed(page: Page) {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: SLOWER });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: slower });
 }
 const at95 = (times: number[]) =>
   times.toSorted((a, b) => a - b)[Math.ceil(times.length * 0.95) - 1] as number;
 
 test("a project with 1,000 tasks is usable within 1.5 seconds", async ({ browser }) => {
   test.setTimeout(180_000);
+  await measure(browser);
   const owner = await visitor(browser);
   await signUp(owner, address("size"), "Size Person");
   const org = await createOrganization(owner, "Size");
@@ -100,14 +134,12 @@ test("a project with 1,000 tasks is usable within 1.5 seconds", async ({ browser
     await context.close();
   }
   console.log(
-    `1,000 tasks, processor slowed ${SLOWER} times: list, slowest step ${Math.max(...steps).toFixed(0)} ms`,
+    `1,000 tasks, a slow processor: list, slowest step ${Math.max(...steps).toFixed(0)} ms`,
   );
   const say = (t: number[]) =>
     `95% within ${at95(t).toFixed(0)} ms, slowest ${Math.max(...t).toFixed(0)} ms`;
-  console.log(`1,000 tasks, processor slowed ${SLOWER} times: cards ${say(seen ?? [])}`);
-  console.log(
-    `1,000 tasks, processor slowed ${SLOWER} times: first card moved ${say(moved ?? [])}`,
-  );
+  console.log(`1,000 tasks, a slow processor: cards ${say(seen ?? [])}`);
+  console.log(`1,000 tasks, a slow processor: first card moved ${say(moved ?? [])}`);
   expect(at95(moved ?? [])).toBeLessThan(1_500);
   expect(Math.max(...steps)).toBeLessThan(1_500);
 });
@@ -185,7 +217,7 @@ test("a plan of 2,000 tasks recalculates within half a second and scrolls smooth
   const gaps = await frames;
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(3_000);
   console.log(
-    `2,000 tasks in a plan: recalculated within ${at95(times).toFixed(0)} ms; scrolling, processor slowed ${SLOWER} times: 95% of frames within ${at95(gaps).toFixed(0)} ms, longest ${Math.max(...gaps).toFixed(0)} ms`,
+    `2,000 tasks in a plan: recalculated within ${at95(times).toFixed(0)} ms; scrolling, a slow processor: 95% of frames within ${at95(gaps).toFixed(0)} ms, longest ${Math.max(...gaps).toFixed(0)} ms`,
   );
   expect(at95(times)).toBeLessThan(500);
   expect(at95(gaps)).toBeLessThan(50);

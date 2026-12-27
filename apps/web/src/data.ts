@@ -32,7 +32,13 @@ import { refresh } from "./session.ts";
 export type ProjectStatus = Project["status"];
 
 /** What an organization may still ask for before it opens. */
-export const NEEDS = new Set(["held", "locked", "second_factor", "sign_in_again"]);
+export const NEEDS = new Set([
+  "held",
+  "locked",
+  "second_factor",
+  "sign_in_again",
+  "single_sign_on",
+]);
 
 export const api = createApi(refresh);
 export const queries = new QueryClient({

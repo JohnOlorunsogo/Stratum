@@ -15,6 +15,7 @@ import { Calendars } from "./calendars.tsx";
 import { api, organizationQuery, queries } from "./data.ts";
 import { Page, Problem, Section, Sure } from "./parts.tsx";
 import { surely } from "./prove.tsx";
+import { SsoSettings } from "./sso.tsx";
 
 const domainsQuery = (org_id: string) =>
   queryOptions({
@@ -32,6 +33,7 @@ export function Settings({ org }: { org: string }) {
       <NewProjects org={detail} />
       <Calendars org={org} />
       <Domains org={org} />
+      <SsoSettings org={org} />
     </Page>
   );
 }
@@ -206,7 +208,7 @@ function DomainBlock({ org, domain }: { org: string; domain: Domain }) {
     await surely(() =>
       api.POST("/v1/orgs/{org_id}/domains/{domain_id}/verify", { params: { path } }),
     );
-    await reload();
+    await Promise.all([reload(), queries.invalidateQueries({ queryKey: ["single-sign-on", org] })]);
   };
   const change = async (joining: Domain["joining"]) => {
     try {

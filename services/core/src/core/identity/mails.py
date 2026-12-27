@@ -26,6 +26,8 @@ Kind = Literal[
     "already_registered",
     "recover",
     "account_reset",
+    "first_way_in",
+    "sso_changed",
     "invitation",
     "guest_invitation",
     "guest_added",
@@ -123,6 +125,20 @@ _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
          " authenticator app, or one of your recovery codes.",
          "The link works once, for 1 hour. If you did not ask for it, ignore this email."],
         ("Continue", link("/recover", "flow/recover", UUID(p["flow"]))),
+    ),
+    "first_way_in": lambda p: (
+        "Set up your own way into Stratum",
+        ["You reach Stratum through your organization so far. Use this link to add a way of your"
+         " own to sign in.",
+         "The link works once, for 1 hour. If you did not ask for it, ignore this email."],
+        ("Set up sign-in", link("/start", "flow/enrol", UUID(p["flow"]))),
+    ),
+    "sso_changed": lambda p: (
+        f"Single sign-on of {p['org']} was changed",
+        [f"{p['by']} did this for {p['org']} on Stratum: {p['what']}.",
+         "Whoever runs the connected system decides who gets in. If you did not expect this,"
+         " open the settings now."],
+        ("Open settings", f"{settings().web_url}/o/{p['org_id']}/settings"),
     ),
     "account_reset": lambda p: (
         "Set up your Stratum sign-in again",

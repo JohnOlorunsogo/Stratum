@@ -330,6 +330,11 @@ class World:
                 "   now() + interval '1 day')",
                 org=org.id, id=org.key_id, user=org.owner.id, hash=org.key_id.bytes,
             )  # fmt: skip
+            await tx.run(
+                "INSERT INTO identity.sso (org_id, kind, issuer, client_id, sealed_secret)"
+                " VALUES (:org, 'oidc', 'https://sso.nowhere.test', 'hidden-client', :sealed)",
+                org=org.id, sealed=keys().seal("sso", b"hidden", org.id),
+            )  # fmt: skip
         r = await http.post(
             f"{org.path}/tasks",
             json={"project_id": org.project["id"], "title": "Hidden launch", "milestone": True},

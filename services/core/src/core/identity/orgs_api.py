@@ -43,7 +43,7 @@ Repeatable = Annotated[Idempotency, Depends()]
 MOST_ROWS = 200
 
 
-def _in(run: Runtime, org: OrgContext) -> AbstractAsyncContextManager[Tx]:
+def inside(run: Runtime, org: OrgContext) -> AbstractAsyncContextManager[Tx]:
     return run.db.transaction(Module.IDENTITY, org_id=org.org_id, user_id=org.user_id)
 
 
@@ -97,7 +97,7 @@ async def create_organization(body: NewOrganization, me: Session, run: Run) -> O
 @router.get(ORG, operation_id="getOrganization")
 async def get_organization(org: InOrg, run: Run, response: Response) -> OrganizationDetail:
     await run.authz.require_read(org.user_id, "can_list_people", f"organization:{org.org_id}")
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         found = await organizations.detail(tx)
     response.headers["ETag"] = etag(found.version)
     return found
@@ -109,10 +109,10 @@ async def change_organization(
     response: Response,
 ) -> OrganizationDetail:  # fmt: skip
     values = body.model_dump(include=body.model_fields_set)
-    if values.get("require_second_factor") and not me.strong:
+    if values.get("require_second_factor") and not (me.strong or str(org.org_id) in me.through):
         # Otherwise the administrator would lock themself out with this very change
         raise Problem(409, "strengthen_first", "Set up a second factor for yourself first")
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         after = await organizations.change(tx, version, values)
         if after is None:
             now = await organizations.detail(tx)
@@ -136,7 +136,7 @@ class NewOwner(Body):
 @router.get(f"{ORG}/members", operation_id="listMembers")
 async def list_members(org: InOrg, run: Run) -> list[Member]:
     await run.authz.require_read(org.user_id, "can_list_people", f"organization:{org.org_id}")
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         return await organizations.members(tx)
 
 
@@ -146,7 +146,7 @@ async def list_people(
 ) -> Page[MemberDetail]:
     """Members with their email and how well their account is protected."""
     after = decode_cursor(cursor, (str, UUID)) if cursor else None
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         found = await organizations.people(tx, (after[0], after[1]) if after else None, limit + 1)
     items = found[:limit]
     more = len(found) > limit
@@ -160,7 +160,7 @@ async def list_people(
 async def change_member(
     user_id: UUID, body: MemberChange, org: Admin, _: Recently, version: Version, run: Run
 ) -> MemberDetail:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         after = await organizations.change_member(
             tx, run.authz, user_id, version, body.role, body.extras
         )
@@ -181,8 +181,8 @@ async def remove_member(
     other tasks are left without an owner."""
     if user_id != org.user_id or hand_over_to is not None:
         await _admin(org, run)
-        ensure_recent(me)
-    async with _in(run, org) as tx:
+        ensure_recent(me, org.org_id)
+    async with inside(run, org) as tx:
         await organizations.remove_member(tx, run.authz, user_id, hand_over_to)
         await guests.leaving(tx, user_id)
         await teams.leave_all(tx, run.authz, user_id)
@@ -190,14 +190,14 @@ async def remove_member(
 
 @router.post(f"{ORG}/ownership", status_code=204, operation_id="transferOwnership")
 async def transfer_ownership(body: NewOwner, org: Admin, _: Recently, run: Run) -> None:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         await organizations.transfer(tx, run.authz, body.user_id)
 
 
 @router.post(f"{ORG}/members/{{user_id}}/reset", status_code=202, operation_id="resetSignIn")
 async def reset_sign_in(user_id: UUID, org: Admin, _: Recently, run: Run) -> None:
     """For someone who lost every way to sign in. They confirm by email."""
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         them = await organizations.start_reset(tx, user_id)
         await slow_mail_to(run, them.email, "reset")
 
@@ -205,7 +205,7 @@ async def reset_sign_in(user_id: UUID, org: Admin, _: Recently, run: Run) -> Non
 @router.post(f"{ORG}/members/{{user_id}}/unlock", operation_id="unlockMember")
 async def unlock_member(user_id: UUID, org: Admin, _: Recently, run: Run) -> MemberDetail:
     """Let someone back in whose account was reset by another organization."""
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         return await organizations.unlock(tx, user_id)
 
 
@@ -242,7 +242,7 @@ async def _me(run: Runtime, tx: Tx) -> User:
 
 @router.get(f"{ORG}/invitations", operation_id="listInvitations")
 async def list_invitations(org: AdminReads, run: Run) -> list[Invitation]:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         return await joining.invitations(tx)
 
 
@@ -251,9 +251,11 @@ async def invite(
     body: NewInvitation, org: Admin, me: Session, run: Run, once: Repeatable
 ) -> Invitation:
     if body.role != "member":
-        ensure_recent(me)  # Otherwise a forgotten session could make its own administrator
+        ensure_recent(
+            me, org.org_id
+        )  # Otherwise a forgotten session could make its own administrator
     await count_invitation(run, org.org_id, org.user_id)
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         return await once.run(
             tx, body, Invitation,
             lambda: _invite(run, tx, body.email, body.role),
@@ -312,14 +314,14 @@ async def import_invitations(
             done.append(ImportedRow(row=number, email=email[:320], result=result))
         return Imported(rows=done)
 
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         return await once.run(tx, body, Imported, all_rows)
 
 
 @router.post(f"{ORG}/invitations/{{invitation_id}}/resend", operation_id="resendInvitation")
 async def resend_invitation(invitation_id: UUID, org: Admin, _: Recently, run: Run) -> Invitation:
     await count_invitation(run, org.org_id, org.user_id)
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         sent = await joining.resend(tx, await _me(run, tx), invitation_id)
         await slow_mail_to(run, sent.email, "invite")
         return sent
@@ -329,7 +331,7 @@ async def resend_invitation(invitation_id: UUID, org: Admin, _: Recently, run: R
     f"{ORG}/invitations/{{invitation_id}}", status_code=204, operation_id="withdrawInvitation"
 )
 async def withdraw_invitation(invitation_id: UUID, org: Admin, run: Run) -> None:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         await joining.withdraw(tx, invitation_id)
 
 
@@ -350,7 +352,7 @@ class Decision(Body):
 
 @router.get(f"{ORG}/domains", operation_id="listDomains")
 async def list_domains(org: AdminReads, run: Run) -> list[Domain]:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         return await joining.domains(tx)
 
 
@@ -358,16 +360,16 @@ async def list_domains(org: AdminReads, run: Run) -> list[Domain]:
 async def add_domain(
     body: NewDomain, org: Admin, _: Recently, run: Run, once: Repeatable
 ) -> Domain:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         return await once.run(tx, body, Domain, lambda: joining.add_domain(tx, body.name))
 
 
 @router.post(f"{ORG}/domains/{{domain_id}}/verify", operation_id="verifyDomain")
 async def verify_domain(domain_id: UUID, org: Admin, _: Recently, run: Run) -> Domain:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         name = (await joining.domain(tx, domain_id)).name
     found = await joining.has_record(name, domain_id)
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         return await joining.verify_domain(tx, domain_id, found)
 
 
@@ -375,7 +377,7 @@ async def verify_domain(domain_id: UUID, org: Admin, _: Recently, run: Run) -> D
 async def change_domain(
     domain_id: UUID, body: DomainChange, org: Admin, _: Recently, version: Version, run: Run
 ) -> Domain:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         after = await joining.change_domain(tx, domain_id, version, body.joining)
         if after is None:
             now = await joining.domain(tx, domain_id)
@@ -385,13 +387,13 @@ async def change_domain(
 
 @router.delete(f"{ORG}/domains/{{domain_id}}", status_code=204, operation_id="removeDomain")
 async def remove_domain(domain_id: UUID, org: Admin, _: Recently, run: Run) -> None:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         await joining.remove_domain(tx, domain_id)
 
 
 @router.get(f"{ORG}/join-requests", operation_id="listJoinRequests")
 async def list_join_requests(org: AdminReads, run: Run) -> list[JoinRequest]:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         return await joining.requests(tx)
 
 
@@ -401,5 +403,5 @@ async def list_join_requests(org: AdminReads, run: Run) -> list[JoinRequest]:
 async def decide_join_request(
     request_id: UUID, body: Decision, org: Admin, _: Recently, run: Run
 ) -> None:
-    async with _in(run, org) as tx:
+    async with inside(run, org) as tx:
         await joining.decide(tx, run.authz, request_id, approve=body.approve)

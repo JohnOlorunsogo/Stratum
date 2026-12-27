@@ -45,6 +45,8 @@ class Organization(BaseModel):
     name: str
     role: OrgRole
     extras: list[Extra]
+    # Its own system can be used to get in
+    single_sign_on: bool = False
     need: Need | None = None
     members_create_projects: bool = True
     # Nothing can be changed any more, because the trial or the subscription is over
@@ -94,7 +96,8 @@ async def of_person(db: Database, signed_in: SignedIn) -> list[Organization]:
     async with db.transaction(Module.IDENTITY, org_id=None, user_id=signed_in.user.id) as tx:
         rows = await tx.all(
             "SELECT o.id, o.name, o.status, m.role, m.extras, m.locked_at, o.require_second_factor,"
-            "       o.max_session_secs, o.members_create_projects, o.plan, o.ends_at, o.agreed"
+            "       o.sso_since, o.require_sso, o.max_session_secs, o.members_create_projects,"
+            "       o.plan, o.ends_at, o.agreed"
             " FROM identity.membership m JOIN identity.organization o ON o.id = m.org_id"
             " WHERE m.user_id = :user AND m.ended_at IS NULL AND o.status IN ('active', 'held')"
             " ORDER BY o.name, o.id",
@@ -105,11 +108,8 @@ async def of_person(db: Database, signed_in: SignedIn) -> list[Organization]:
             id=r.id, name=r.name, role=r.role, extras=r.extras,
             members_create_projects=r.members_create_projects,
             read_only=Standing.of(r).over, ends_at=None if r.role == "guest" else _near(r),
-            need=need_of(
-                status=r.status, locked=r.locked_at is not None, strong=signed_in.strong,
-                confirmed_at=signed_in.confirmed_at, max_session_secs=r.max_session_secs,
-                require_second_factor=r.require_second_factor,
-            ),
+            single_sign_on=r.sso_since is not None and r.role in ("administrator", "member"),
+            need=need_of(r.id, r, signed_in),
         )
         for r in rows
     ]  # fmt: skip
@@ -295,7 +295,7 @@ async def change_member(
         return now
     if ("owner" in (role, now.role) and role != now.role) or extras != sorted(now.extras):
         # Finance, billing and the audit log are more than an administrator has
-        _only_owners(by)
+        only_owners(by)
     if role == "owner" and now.locked:
         raise Problem(409, "locked", "Unlock this person first")
     if now.role == "owner" and role != "owner":
@@ -320,7 +320,7 @@ async def change_member(
     return await person(tx, user_id)
 
 
-def _only_owners(by: OrgRole) -> None:
+def only_owners(by: OrgRole) -> None:
     if by != "owner":
         raise Problem(403, "owners_only", "Only an owner can do that")
 
@@ -362,7 +362,7 @@ async def remove_member(
     now = await person(tx, user_id)
     if now.role == "owner":
         if by:
-            _only_owners(by)
+            only_owners(by)
         await _not_the_last_owner(tx, user_id)
     if successor_id is not None and not await tx.value(
         "SELECT true FROM identity.membership WHERE org_id = :org AND user_id = :heir"
@@ -424,7 +424,7 @@ async def start_reset(tx: Tx, user_id: UUID, *, operator: bool = False) -> Membe
         if user_id == tx.user_id:
             raise Problem(422, "own_reset", "Someone else has to start a reset for you")
         if them.role == "owner":
-            _only_owners(by)
+            only_owners(by)
     if them.locked:
         raise Problem(409, "locked", "Unlock this person first")
     # Only our own earlier link. Another organization's, or their own recovery, is not ours to end
@@ -463,7 +463,7 @@ async def unlock(tx: Tx, user_id: UUID, *, operator: bool = False) -> MemberDeta
     by = None if operator else await administer(tx)
     them = await person(tx, user_id)
     if by and them.role == "owner":
-        _only_owners(by)
+        only_owners(by)
     if user_id == tx.user_id or not them.locked:
         raise Problem(409, "not_locked", "This person is not locked")
     if not await tx.run(

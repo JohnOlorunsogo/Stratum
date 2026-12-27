@@ -14,7 +14,7 @@ from core.kit.errors import Problem
 from core.kit.keys import keys
 
 Kind = Literal["enrol", "recover", "second_factor", "passkey_new", "passkey_use", "totp",
-               "provider", "phone"]  # fmt: skip
+               "provider", "phone", "sso"]  # fmt: skip
 MOMENT = timedelta(minutes=10)
 HOUR = timedelta(hours=1)
 LONG = timedelta(hours=24)
