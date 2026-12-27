@@ -311,7 +311,8 @@ async def _customer(run: Runtime, org_id: UUID, name: str, email: str) -> str:
         async with run.db.transaction(Module.PLATFORM, org_id=org_id) as tx:
             await tx.run(
                 "INSERT INTO platform.subscription (org_id, customer) VALUES (:org, :customer)"
-                " ON CONFLICT (org_id) DO NOTHING",
+                # Whichever rule says it first: two orders at once have the customer in common too
+                " ON CONFLICT DO NOTHING",
                 org=org_id, customer=made["id"],
             )  # fmt: skip
         row = await _row(run, org_id)
