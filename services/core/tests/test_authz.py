@@ -160,6 +160,39 @@ async def test_when_the_engine_is_down_known_reads_continue_and_changes_stop() -
     await a.close()
 
 
+async def test_an_engine_that_is_down_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked, down, now = 0, True, 1000.0
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        nonlocal asked
+        asked += 1
+        return httpx.Response(503) if down else httpx.Response(200, json={"allowed": True})
+
+    a = Authz("http://engine.test", "none")
+    a._http = httpx.AsyncClient(
+        base_url="http://engine.test", transport=httpx.MockTransport(answer)
+    )
+    monkeypatch.setattr("core.kit.authz.time.monotonic", lambda: now)
+
+    async def ask() -> bool:
+        return await a.allowed(uuid7(), "can_view", "project:1", change=False)
+
+    for _ in range(20):
+        with pytest.raises(AuthzUnavailable):
+            await ask()
+    assert asked == 5
+    # A second later one question finds out for all
+    now += 1.1
+    for _ in range(3):
+        with pytest.raises(AuthzUnavailable):
+            await ask()
+    assert asked == 6
+    down, now = False, now + 1.1
+    assert [await ask() for _ in range(3)] == [True] * 3
+    assert asked == 9
+    await a.close()
+
+
 def test_every_action_names_real_roles() -> None:
     project = next(t for t in MODEL["type_definitions"] if t["type"] == "project")
     assert {r for roles in PROJECT_ACTIONS.values() for r in roles} <= set(project["relations"])

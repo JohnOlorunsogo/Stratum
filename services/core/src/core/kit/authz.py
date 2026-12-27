@@ -19,6 +19,9 @@ from core.kit.errors import Problem, not_found
 from core.kit.logs import log
 
 STALE_SECONDS = 60
+# After so many failures in a row it gets one question in so many seconds. Otherwise every request
+# would wait for an answer that does not come, and those that need none would wait behind them
+_GIVES_UP_AFTER, _LEFT_ALONE = 5, 1.0
 _BATCH = 50  # the most the engine takes in one call
 
 
@@ -52,6 +55,7 @@ class Authz:
         self._store_name = store
         self._path = ""
         self._model = ""
+        self._failures, self._try_at = 0, 0.0
         self._recent: OrderedDict[tuple[str, str, str], tuple[float, bool]] = OrderedDict()
 
     async def start(self) -> None:
@@ -84,8 +88,22 @@ class Authz:
         await self._http.aclose()
 
     async def _call(self, method: str, path: str, **kw: Any) -> Any:
-        response = await self._http.request(method, path, **kw)
-        if response.is_server_error or response.status_code in (409, 429):
+        now = time.monotonic()
+        if self._failures >= _GIVES_UP_AFTER:
+            if now < self._try_at:
+                raise EngineBusy("the permission engine is left alone for a moment")
+            # This one finds out for all others, who are not kept waiting meanwhile
+            self._try_at = now + _LEFT_ALONE
+        try:
+            response = await self._http.request(method, path, **kw)
+            if response.is_server_error:
+                raise EngineBusy(f"permission engine answered {response.status_code}")
+        except httpx.TransportError:
+            self._failures += 1
+            self._try_at = time.monotonic() + _LEFT_ALONE
+            raise
+        self._failures = 0
+        if response.status_code in (409, 429):
             raise EngineBusy(f"permission engine answered {response.status_code}")
         if response.is_client_error:
             log.error("permission engine refused a call", extra={"answer": response.text[:500]})
