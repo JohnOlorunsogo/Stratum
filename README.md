@@ -30,6 +30,8 @@ It signs in through the web app. `STRATUM_URL` names another server when the app
 
 ## Run it for others
 
+[`infra/hosted`](infra/hosted/README.md) puts everything on one Linux server, with HTTPS, alarms, backups elsewhere and new versions without a pause. [Its runbook](infra/hosted/RUNBOOK.md) says what to do when an alarm goes off. `infra/hosted/try/try.sh up` tries it on your own computer, and `infra/hosted/try/drill.py` loses that server on purpose and brings it back.
+
 - Core refuses to start outside local use without its own `CORE_SECRET_KEYS`
 - Core counts sign-in attempts by address. Behind a proxy, `FORWARDED_ALLOW_IPS` must name that proxy, and Core refuses to start without it
 - `make operator do="add you@example.test Your Name"` prints a link that sets up a key for the operator console, at http://localhost:55175. `make operator` lists the other commands
