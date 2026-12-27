@@ -55,6 +55,12 @@ export class Live {
       if (this.#socket?.readyState === 1) this.#send({ op: "listen", org, project });
     }
     item.handlers.add(handlers);
+    if (item.last !== null) {
+      // Others listen already, so nothing will say "listening" again. What was announced before this
+      // moment, this one has missed
+      const upTo = project === MINE ? undefined : item.last;
+      queueMicrotask(() => item.handlers.has(handlers) && handlers.onReload(upTo));
+    }
     if (!this.#socket && !this.#retry) this.#connect();
     return () => {
       item.handlers.delete(handlers);

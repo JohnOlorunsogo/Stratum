@@ -74,6 +74,26 @@ test("changes to someone's own work have no common count", () => {
   expect(h.onReload).toHaveBeenCalledTimes(1);
 });
 
+test("one that joins others has missed what came before it", async () => {
+  const [first, second, gone] = [handlers(), handlers(), handlers()];
+  const l = make();
+  l.listen("o", "p", first);
+  l.listen("o", "mine", first);
+  latest().open();
+  latest().get({ op: "listening", project: "p", seq: 4 });
+  latest().get({ op: "listening", project: "mine", seq: 0 });
+  latest().get(change(5));
+  l.listen("o", "p", second);
+  l.listen("o", "mine", second);
+  l.listen("o", "p", gone)();
+  await Promise.resolve();
+  expect(second.onReload.mock.calls).toEqual([[5], [undefined]]);
+  expect(first.onReload).toHaveBeenCalledTimes(2);
+  expect(gone.onReload).not.toHaveBeenCalled();
+  latest().get(change(6));
+  expect(second.onChange).toHaveBeenCalledTimes(1);
+});
+
 test("a gap in the numbers loads everything again, then carries on", () => {
   const h = handlers();
   make().listen("o", "p", h);
