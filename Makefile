@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f infra/compose/compose.yaml
 
-.PHONY: setup up down dev migrate seed code operator generate lint types unit unit-core unit-js test-databases journeys faults size check
+.PHONY: setup up down dev migrate seed code operator generate lint types unit unit-core unit-js test-databases journeys faults size load check
 
 setup: ## Everything a clean clone needs
 	corepack enable pnpm
@@ -63,6 +63,9 @@ faults: ## Kills real processes. Uses the test database, so do not run it beside
 
 size: ## Speed with 50,000 tasks. Alone, because anything beside it counts too
 	cd services/core && CORE_REQUESTS_A_MINUTE=100000 uv run pytest -q -s tests/speed_of_reads_and_writes.py
+
+load: ## Twice the expected peak. Alone, like `make size`
+	cd services/core && uv run python ../../tests/load/load.py
 
 check: ## What the pipeline runs, apart from journeys
 	$(MAKE) -j4 lint types unit
