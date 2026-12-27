@@ -52,7 +52,7 @@ class PlanView(BaseModel):
     bought: Bought | None
 
 
-class Offer(BaseModel):
+class PlanOffer(BaseModel):
     plan: Paid
     features: list[Feature]
     people: int | None
@@ -88,7 +88,7 @@ async def _payer(org: OrgContext, run: Runtime) -> None:
         raise Problem(409, "nothing_sold", "Nothing is sold here, and nothing runs out")
 
 
-@router.get(PLAN, operation_id="getPlan")
+@router.get(PLAN, operation_id="getOurPlan")
 async def get_plan(org: InOrg, run: Run) -> PlanView:
     await run.authz.require_read(org.user_id, "can_list_people", f"organization:{org.org_id}")
     s = org.standing
@@ -108,12 +108,12 @@ async def get_plan(org: InOrg, run: Run) -> PlanView:
 
 
 @router.get(PLAN + "/offers", operation_id="listOffers")
-async def list_offers(org: InOrg, run: Run) -> list[Offer]:
+async def list_offers(org: InOrg, run: Run) -> list[PlanOffer]:
     """What can be bought, and for how much."""
     await _payer(org, run)
     found = await subscriptions.prices()
     return [
-        Offer(
+        PlanOffer(
             plan=plan, features=sorted(TERMS[plan].features), people=TERMS[plan].people,
             storage_a_person=TERMS[plan].storage_a_person,
             guests_a_person=TERMS[plan].guests_a_person,

@@ -4242,7 +4242,7 @@
         "properties": {
           "offers": {
             "items": {
-              "$ref": "#/components/schemas/core__identity__joining__Offer"
+              "$ref": "#/components/schemas/Offer"
             },
             "title": "Offers",
             "type": "array"
@@ -5947,6 +5947,49 @@
         "title": "NoticeView",
         "type": "object"
       },
+      "Offer": {
+        "description": "An organization someone may join.",
+        "properties": {
+          "how": {
+            "enum": [
+              "invitation",
+              "automatic",
+              "request",
+              "requested"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "invitation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitation Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "org_id": {
+            "format": "uuid",
+            "title": "Org Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "name",
+          "how"
+        ],
+        "title": "Offer",
+        "type": "object"
+      },
       "OneCode": {
         "additionalProperties": false,
         "properties": {
@@ -7197,6 +7240,66 @@
             "type": "null"
           }
         ]
+      },
+      "PlanOffer": {
+        "properties": {
+          "features": {
+            "items": {
+              "enum": [
+                "budgets",
+                "time_approval",
+                "single_sign_on"
+              ],
+              "type": "string"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "guests_a_person": {
+            "title": "Guests A Person",
+            "type": "integer"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People"
+          },
+          "plan": {
+            "enum": [
+              "team",
+              "business"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/Price"
+            },
+            "title": "Prices",
+            "type": "array"
+          },
+          "storage_a_person": {
+            "title": "Storage A Person",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan",
+          "features",
+          "people",
+          "storage_a_person",
+          "guests_a_person",
+          "prices"
+        ],
+        "title": "PlanOffer",
+        "type": "object"
       },
       "PlanPreview": {
         "description": "`token` says what was shown, so nothing else can be saved.",
@@ -13849,109 +13952,6 @@
         "title": "WorkingDays",
         "type": "object"
       },
-      "core__identity__joining__Offer": {
-        "description": "An organization someone may join.",
-        "properties": {
-          "how": {
-            "enum": [
-              "invitation",
-              "automatic",
-              "request",
-              "requested"
-            ],
-            "title": "How",
-            "type": "string"
-          },
-          "invitation_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Invitation Id"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "org_id": {
-            "format": "uuid",
-            "title": "Org Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "org_id",
-          "name",
-          "how"
-        ],
-        "title": "Offer",
-        "type": "object"
-      },
-      "core__platform__plan_api__Offer": {
-        "properties": {
-          "features": {
-            "items": {
-              "enum": [
-                "budgets",
-                "time_approval",
-                "single_sign_on"
-              ],
-              "type": "string"
-            },
-            "title": "Features",
-            "type": "array"
-          },
-          "guests_a_person": {
-            "title": "Guests A Person",
-            "type": "integer"
-          },
-          "people": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "People"
-          },
-          "plan": {
-            "enum": [
-              "team",
-              "business"
-            ],
-            "title": "Plan",
-            "type": "string"
-          },
-          "prices": {
-            "items": {
-              "$ref": "#/components/schemas/Price"
-            },
-            "title": "Prices",
-            "type": "array"
-          },
-          "storage_a_person": {
-            "title": "Storage A Person",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "plan",
-          "features",
-          "people",
-          "storage_a_person",
-          "guests_a_person",
-          "prices"
-        ],
-        "title": "Offer",
-        "type": "object"
-      },
       "core__platform__plan_api__Order": {
         "additionalProperties": false,
         "properties": {
@@ -15128,7 +15128,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/core__identity__joining__Offer"
+                    "$ref": "#/components/schemas/Offer"
                   },
                   "title": "Response Joinorganization",
                   "type": "array"
@@ -20808,7 +20808,7 @@
     },
     "/v1/orgs/{org_id}/plan": {
       "get": {
-        "operationId": "getPlan",
+        "operationId": "getOurPlan",
         "parameters": [
           {
             "in": "path",
@@ -21033,7 +21033,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/core__platform__plan_api__Offer"
+                    "$ref": "#/components/schemas/PlanOffer"
                   },
                   "title": "Response Listoffers",
                   "type": "array"

@@ -66,6 +66,7 @@ const Rates = lazy(() => import("./rates.tsx").then((m) => ({ default: m.Rates }
 const ClientTab = lazy(() => import("./client-tab.tsx").then((m) => ({ default: m.ClientTab })));
 const Portal = lazy(() => import("./portal.tsx").then((m) => ({ default: m.Portal })));
 const PortalHome = lazy(() => import("./portal.tsx").then((m) => ({ default: m.PortalHome })));
+const OurPlan = lazy(() => import("./our-plan.tsx").then((m) => ({ default: m.OurPlan })));
 const Settings = lazy(() => import("./settings.tsx").then((m) => ({ default: m.Settings })));
 const Teams = lazy(() => import("./teams.tsx").then((m) => ({ default: m.Teams })));
 const Templates = lazy(() => import("./templates.tsx").then((m) => ({ default: m.Templates })));
@@ -474,6 +475,19 @@ const settings = createRoute({
     return <Settings org={settings.useParams().org} />;
   },
 });
+const ourPlan = createRoute({
+  getParentRoute: () => org,
+  path: "/plan",
+  validateSearch: (s: Record<string, unknown>): { paid?: 1; closed?: 1 } => ({
+    ...(s.paid ? { paid: 1 } : {}),
+    ...(s.closed ? { closed: 1 } : {}),
+  }),
+  component: function Route() {
+    const { org: id } = ourPlan.useParams();
+    const { paid, closed } = ourPlan.useSearch();
+    return <OurPlan key={id} org={id} back={paid ? "paid" : closed ? "closed" : undefined} />;
+  },
+});
 const audit = createRoute({
   getParentRoute: () => org,
   path: "/audit",
@@ -552,6 +566,7 @@ const router = createRouter({
       billing,
       rates,
       settings,
+      ourPlan,
       audit,
     ]),
   ]),

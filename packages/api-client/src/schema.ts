@@ -1867,7 +1867,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Plan */
-        get: operations["getPlan"];
+        get: operations["getOurPlan"];
         /** Change Plan */
         put: operations["changePlan"];
         post?: never;
@@ -5250,7 +5250,7 @@ export interface components {
         /** Me */
         Me: {
             /** Offers */
-            offers: components["schemas"]["core__identity__joining__Offer"][];
+            offers: components["schemas"]["Offer"][];
             /** Organizations */
             organizations: components["schemas"]["Organization"][];
             /** Recent */
@@ -5924,6 +5924,26 @@ export interface components {
             /** What */
             what: string;
         };
+        /**
+         * Offer
+         * @description An organization someone may join.
+         */
+        Offer: {
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "invitation" | "automatic" | "request" | "requested";
+            /** Invitation Id */
+            invitation_id?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+        };
         /** OneCode */
         OneCode: {
             /** Code */
@@ -6339,6 +6359,24 @@ export interface components {
             items: components["schemas"]["Picture"][];
         };
         Place: components["schemas"]["Beside"] | null;
+        /** PlanOffer */
+        PlanOffer: {
+            /** Features */
+            features: ("budgets" | "time_approval" | "single_sign_on")[];
+            /** Guests A Person */
+            guests_a_person: number;
+            /** People */
+            people: number | null;
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "team" | "business";
+            /** Prices */
+            prices: components["schemas"]["Price"][];
+            /** Storage A Person */
+            storage_a_person: number;
+        };
         /**
          * PlanPreview
          * @description `token` says what was shown, so nothing else can be saved.
@@ -8654,44 +8692,6 @@ export interface components {
             /** Weekdays */
             weekdays: number[];
         };
-        /**
-         * Offer
-         * @description An organization someone may join.
-         */
-        core__identity__joining__Offer: {
-            /**
-             * How
-             * @enum {string}
-             */
-            how: "invitation" | "automatic" | "request" | "requested";
-            /** Invitation Id */
-            invitation_id?: string | null;
-            /** Name */
-            name: string;
-            /**
-             * Org Id
-             * Format: uuid
-             */
-            org_id: string;
-        };
-        /** Offer */
-        core__platform__plan_api__Offer: {
-            /** Features */
-            features: ("budgets" | "time_approval" | "single_sign_on")[];
-            /** Guests A Person */
-            guests_a_person: number;
-            /** People */
-            people: number | null;
-            /**
-             * Plan
-             * @enum {string}
-             */
-            plan: "team" | "business";
-            /** Prices */
-            prices: components["schemas"]["Price"][];
-            /** Storage A Person */
-            storage_a_person: number;
-        };
         /** Order */
         core__platform__plan_api__Order: {
             /**
@@ -8902,6 +8902,7 @@ export type NewUpdate = components['schemas']['NewUpdate'];
 export type NewUpload = components['schemas']['NewUpload'];
 export type NextStep = components['schemas']['NextStep'];
 export type NoticeView = components['schemas']['NoticeView'];
+export type Offer = components['schemas']['Offer'];
 export type OneCode = components['schemas']['OneCode'];
 export type OpenPhone = components['schemas']['OpenPhone'];
 export type OpenTasks = components['schemas']['OpenTasks'];
@@ -8947,6 +8948,7 @@ export type Picked = components['schemas']['Picked'];
 export type Picture = components['schemas']['Picture'];
 export type Pictures = components['schemas']['Pictures'];
 export type Place = components['schemas']['Place'];
+export type PlanOffer = components['schemas']['PlanOffer'];
 export type PlanPreview = components['schemas']['PlanPreview'];
 export type PlanView = components['schemas']['PlanView'];
 export type PlannedTask = components['schemas']['PlannedTask'];
@@ -9068,8 +9070,6 @@ export type Word = components['schemas']['Word'];
 export type WorkItem = components['schemas']['WorkItem'];
 export type WorkingCalendar = components['schemas']['WorkingCalendar'];
 export type WorkingDays = components['schemas']['WorkingDays'];
-export type CoreIdentityJoiningOffer = components['schemas']['core__identity__joining__Offer'];
-export type CorePlatformPlanApiOffer = components['schemas']['core__platform__plan_api__Offer'];
 export type CorePlatformPlanApiOrder = components['schemas']['core__platform__plan_api__Order'];
 export type CorePlatformPlanApiUse = components['schemas']['core__platform__plan_api__Use'];
 export type CoreTimeBudgetBudgetsUse = components['schemas']['core__time_budget__budgets__Use'];
@@ -9871,7 +9871,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["core__identity__joining__Offer"][];
+                    "application/json": components["schemas"]["Offer"][];
                 };
             };
             /** @description Validation Error */
@@ -13008,7 +13008,7 @@ export interface operations {
             };
         };
     };
-    getPlan: {
+    getOurPlan: {
         parameters: {
             query?: never;
             header?: never;
@@ -13178,7 +13178,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["core__platform__plan_api__Offer"][];
+                    "application/json": components["schemas"]["PlanOffer"][];
                 };
             };
             /** @description Validation Error */

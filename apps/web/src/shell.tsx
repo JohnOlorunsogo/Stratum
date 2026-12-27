@@ -1,3 +1,4 @@
+import type { Me } from "@stratum/api-client";
 import { Button, Pick } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
@@ -6,6 +7,7 @@ import { portalsQuery, useLivePortal } from "./client-data.ts";
 import { meQuery, projectQuery, projectsQuery } from "./data.ts";
 import { unreadQuery, useLiveNotices, useZone } from "./notices.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
+import { sayDay } from "./plan-words.ts";
 import { Loading } from "./project.tsx";
 import { ConfirmDialog } from "./prove.tsx";
 import { waitingSheetsQuery } from "./time.ts";
@@ -43,9 +45,11 @@ interface FrameProps {
   nav: ReactNode;
   /** What stays in sight however far the rest scrolls. */
   foot?: ReactNode;
+  /** What everyone here has to know, above every page. */
+  say?: ReactNode;
 }
 
-function Frame({ top, nav, foot }: FrameProps) {
+function Frame({ top, nav, foot, say }: FrameProps) {
   const { data: me } = useSuspenseQuery(meQuery);
   const signOut = useSignOut();
   return (
@@ -70,6 +74,7 @@ function Frame({ top, nav, foot }: FrameProps) {
         </div>
       </header>
       <main id="content" tabIndex={-1}>
+        {say}
         <Suspense fallback={<Loading what="the page" />}>
           <Outlet />
         </Suspense>
@@ -144,8 +149,16 @@ function ClientShell({ org, name }: { org: string; name: string }) {
   useZone(org);
   const { data: me } = useSuspenseQuery(meQuery);
   const { data: projects } = useQuery(portalsQuery(org));
+  const closed = me.organizations.find((o) => o.id === org)?.read_only;
   return (
     <Frame
+      say={
+        closed && (
+          <div className="ending" role="status">
+            <p>Nothing can be changed here for now. You can still read everything.</p>
+          </div>
+        )
+      }
       top={<p className="org-name">{name}</p>}
       nav={
         <>
@@ -191,6 +204,29 @@ function ClientShell({ org, name }: { org: string; name: string }) {
         </>
       }
     />
+  );
+}
+
+type Here = Me["organizations"][number];
+
+/** The plan is over, or will be within days. */
+function Ending({ here, pays }: { here: Here; pays: boolean }) {
+  if (!here.read_only && !here.ends_at) return null;
+  return (
+    <div className="ending" role="status">
+      <p>
+        {here.read_only
+          ? "The plan has ended. Everything can be read and exported, but nothing can be changed. "
+          : `The plan ends on ${sayDay(here.ends_at as string)}. After that nothing can be changed. `}
+        {pays ? (
+          <Link to="/o/$org/plan" params={{ org: here.id }}>
+            Choose a plan
+          </Link>
+        ) : (
+          "An owner can choose a plan."
+        )}
+      </p>
+    </div>
   );
 }
 
@@ -243,9 +279,11 @@ function Shell({ org }: { org: string }) {
   const administers = here?.role === "owner" || here?.role === "administrator";
   const creates = administers || (here?.role === "member" && here.members_create_projects);
   const audits = here?.extras.includes("auditor");
+  const pays = here?.role === "owner" || here?.extras.includes("billing");
 
   return (
     <Frame
+      say={here && <Ending here={here} pays={Boolean(pays)} />}
       foot={
         <>
           <RailTimer key={org} org={org} />
@@ -394,6 +432,13 @@ function Shell({ org }: { org: string }) {
                     </Link>
                   </li>
                 </>
+              )}
+              {(administers || pays) && (
+                <li>
+                  <Link to="/o/$org/plan" params={{ org }} className="rail-link rail-plain">
+                    Plan
+                  </Link>
+                </li>
               )}
               {audits && (
                 <li>

@@ -1,5 +1,6 @@
 """What a plan allows, what happens when it ends, and paying for one."""
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -279,6 +280,17 @@ async def test_two_pages_are_not_paid_twice(world: World, stripe: httpx.AsyncCli
     )
     assert r.json()["code"] == "already_bought"
     assert (await plan_of(org))["plan"] == "business"
+
+
+async def test_two_orders_at_once_start_one_subscription(
+    world: World, stripe: httpx.AsyncClient
+) -> None:
+    org = await world.org("Hasty")
+    order = {"plan": "team", "every": "year", "how": "invoice"}
+    answers = await asyncio.gather(
+        *(org.owner.http.post(f"{org.path}/plan/payment", json=order) for _ in range(4))
+    )
+    assert sorted(a.status_code for a in answers) == [201, 409, 409, 409]
 
 
 async def test_an_invoice_is_for_a_year(world: World, stripe: httpx.AsyncClient) -> None:

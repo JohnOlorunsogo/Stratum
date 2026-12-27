@@ -259,6 +259,8 @@ async def buy(
     named = {"org_id": str(org_id)}
     line = {"price": _price_of(plan, every), "quantity": max(people, 1)}
     async with run.db.transaction(Module.PLATFORM, org_id=org_id) as tx:
+        # Of a first order there is no row yet to wait for
+        await tx.run("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))", k=f"plan:{org_id}")
         row = await _customer(tx, name, email)
         if row.status in LIVE:
             raise Problem(409, "already_bought", "There is a subscription already. Change it")
@@ -274,12 +276,17 @@ async def buy(
             left = None
         trial = {"trial_end": int(left.timestamp())} if left else {}
         if how == "invoice":
-            await stripe.call(
+            started = await stripe.call(
                 "POST", "/subscriptions",
                 {
                     "customer": row.customer, "items": [line], "metadata": named, **trial,
                     "collection_method": "send_invoice", "days_until_due": _DAYS_TO_PAY,
                 },
+            )  # fmt: skip
+            # Within the lock, so a second order sees it and starts no second subscription
+            await tx.run(
+                "UPDATE platform.subscription SET status = :status WHERE org_id = :org",
+                status=stripe.read(started).status, org=org_id,
             )  # fmt: skip
             page, url = None, None
         else:

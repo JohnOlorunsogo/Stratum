@@ -21,6 +21,7 @@ const ACTIONS: Record<string, string> = {
   "organization.approved": "Organization approved",
   "organization.refused": "Organization refused",
   "organization.changed": "Organization settings changed",
+  "plan.changed": "Plan changed",
   "ownership.transferred": "Ownership handed over",
   "member.added": "Member added",
   "member.changed": "Member’s role changed",

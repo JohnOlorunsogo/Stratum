@@ -2280,3 +2280,53 @@ main:focus {
   color: var(--redline);
   font-weight: 550;
 }
+
+/* --- the plan --- */
+.plan-name {
+  color: var(--graphite);
+  font-size: var(--size-title);
+  font-weight: 650;
+}
+.plan-use {
+  display: grid;
+  gap: 4px;
+  min-width: 180px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.offer {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--rule-strong);
+}
+.offer-head,
+.offer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.offer h3 {
+  font-size: var(--size-title);
+  font-weight: 650;
+}
+.offer strong {
+  font-variant-numeric: tabular-nums;
+}
+.offer ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--graphite-2);
+}
+.offer-foot > p:first-child {
+  color: var(--graphite-2);
+}
+.ending {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--rule-strong);
+  background: var(--well);
+}

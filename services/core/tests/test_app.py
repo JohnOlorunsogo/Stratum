@@ -1,5 +1,7 @@
 """What the API as a whole promises, whichever endpoint is called."""
 
+from collections import Counter
+
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
 
@@ -25,6 +27,17 @@ def test_it_does_not_start_hosted_without_knowing_its_proxy(
     monkeypatch.setattr(settings(), "env", "production")
     with pytest.raises(RuntimeError, match="FORWARDED_ALLOW_IPS"):
         create_app()
+
+
+def test_every_endpoint_has_a_name_of_its_own() -> None:
+    """Plans allow changes by these names, so two with the same would be allowed together."""
+    names = Counter(
+        about["operationId"]
+        for path in create_app().openapi()["paths"].values()
+        for about in path.values()
+        if "operationId" in about
+    )
+    assert [n for n, times in names.items() if times > 1] == []
 
 
 async def test_a_slow_request_is_named_without_what_was_asked(
