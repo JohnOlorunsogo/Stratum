@@ -30,7 +30,8 @@ test("a stranger signs up, starts an organization and adds a first task", async 
   await page.getByRole("button", { name: "Use a passkey" }).click();
   // The first screen is their own work. Whoever adds a task has it until they give it to someone
   await expect(page.getByRole("heading", { name: "My Work" })).toBeVisible();
-  await page.getByRole("link", { name: "Measure the site" }).click();
+  // It is also in the list of what happened, beside it
+  await page.getByRole("link", { name: "Measure the site" }).first().click();
   await expect(row(page, "Measure the site")).toBeVisible();
   await page.getByRole("link", { name: "Audit log" }).click();
   for (const action of ["Organization created", "Signed in", "Session ended"]) {

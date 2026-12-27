@@ -273,7 +273,10 @@ test("rates for everyone, by job role, and one for a client", async ({ browser }
   await owner.getByRole("button", { name: /Change rates: Usual rates in EUR/ }).click();
   await dialog.getByLabel(/^An hour/).fill("90");
   await dialog.getByRole("button", { name: "Add rate" }).click();
-  await dialog.getByRole("combobox", { name: "For" }).last().pressSequentially("Desig");
+  const whose = dialog.getByRole("combobox", { name: "For" }).last();
+  // As a person would: get there, then type. A scroll closes the list
+  await whose.click();
+  await whose.pressSequentially("Desig");
   await owner.getByRole("option", { name: "Designer (job role)" }).click();
   await dialog
     .getByLabel(/^An hour/)

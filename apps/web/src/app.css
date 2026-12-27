@@ -1991,8 +1991,15 @@ main:focus {
   justify-content: space-between;
 }
 .rail-keyed > span {
-  color: var(--graphite-3);
+  /* Has to stay readable on the tint of a hovered link too */
+  color: var(--graphite-2);
   font-size: var(--size-note);
+}
+/* Narrow screens are mostly touched, where no such key is */
+@media (max-width: 900px) {
+  .rail-keyed > span {
+    display: none;
+  }
 }
 .find-box {
   display: block;

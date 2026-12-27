@@ -72,7 +72,10 @@ export function Calendars({ org }: { org: string }) {
         </ul>
       )}
       <div className="row">
-        <Button onPress={() => setEditing("new")}>Add calendar</Button>
+        {/* Whether it is the first one, and so the default, is known once the others are here */}
+        <Button isDisabled={!calendars} onPress={() => setEditing("new")}>
+          Add calendar
+        </Button>
       </div>
       <Dialog
         title={editing === "new" ? "Add calendar" : "Edit calendar"}
