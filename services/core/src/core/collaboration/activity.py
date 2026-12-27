@@ -14,7 +14,7 @@ from core.file.public import FILE_MOVED, file_facts
 from core.kit.db import Module, Tx
 from core.kit.events import Envelope, Reader
 from core.kit.runtime import Runtime
-from core.work.public import task_facts
+from core.work.public import PROJECT_PURGED, TASK_PURGED, task_facts
 
 Topic = Literal["tasks", "comments", "files", "plan", "project"]
 # Everything the feed tells of. An event that is not here is not shown to anyone
@@ -37,6 +37,11 @@ SHOWN: dict[str, tuple[Topic, About]] = {
 _SILENT = {"rank"}
 
 
+_GONE: dict[str, About] = {
+    TASK_PURGED.name: "task", PROJECT_PURGED.name: "project", "file.file.deleted": "file",
+}  # fmt: skip
+
+
 class Happening(BaseModel):
     id: UUID
     project_id: UUID
@@ -50,7 +55,8 @@ class Happening(BaseModel):
 
 
 class ActivityFeed(Reader):
-    """Also takes the comments of a task along when it moves to another project."""
+    """Also takes the comments of a task or file along when it moves to another project, and
+    removes them once it is gone for good."""
 
     name = "collaboration.activity"
     topics = ("work.events", "collab.events", "file.events")
@@ -69,6 +75,15 @@ class ActivityFeed(Reader):
             at = (await file_facts(self.runtime, event.orgid, [file_id])).get(file_id)
             if at:
                 await comments.move(tx, "file", [file_id], at.project_id)
+        if event.type in _GONE:
+            await comments.purge(tx, _GONE[event.type], UUID(event.subject))
+        if event.type in (TASK_PURGED.name, PROJECT_PURGED.name):
+            await tx.run(
+                "DELETE FROM collaboration.activity WHERE org_id = :org AND project_id = :p"
+                " AND (:all OR (about = 'task' AND about_id = :id))",
+                org=event.orgid, p=UUID(event.partitionkey), id=UUID(event.subject),
+                all=event.type == PROJECT_PURGED.name,
+            )  # fmt: skip
         # A receipt is only for some
         if event.type not in SHOWN or event.data.get("receipt"):
             return

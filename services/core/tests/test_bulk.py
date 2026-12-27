@@ -478,7 +478,7 @@ async def test_what_is_forgotten(world: World) -> None:
         )
     relay = create_async_engine(settings().relay_database_url)
     await forget_old(relay)
-    while await empty(relay):
+    while await empty(relay, world.run.db):
         pass
     await relay.dispose()
     async with world.run.db.transaction(Module.WORK, org_id=org.id) as tx:

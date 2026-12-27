@@ -61,9 +61,9 @@ async def left(world: World, org: Org, table: str, column: str, value: str) -> i
         )  # fmt: skip
 
 
-async def empty_all() -> None:
+async def empty_all(world: World) -> None:
     relay = create_async_engine(settings().relay_database_url)
-    while await empty(relay):
+    while await empty(relay, world.run.db):
         pass
     await relay.dispose()
 
@@ -348,7 +348,7 @@ async def test_the_trash_is_emptied_after_30_days(world: World) -> None:
     await aged(world, org, "task", recent["id"], 29)
     r = await org.owner.http.post(f"{org.path}/tasks/{old['id']}/restore")
     assert r.status_code == 404
-    await empty_all()
+    await empty_all(world)
     for t, n in ((old, 0), (child, 0), (recent, 1), (kept, 1)):
         assert await left(world, org, "task", "id", t["id"]) == n
         assert (await left(world, org, "change", "task_id", t["id"]) > 0) == bool(n)
@@ -367,7 +367,7 @@ async def test_a_project_is_removed_with_all_it_held(world: World) -> None:
         assert (await http.delete(f"{org.path}/projects/{p['id']}")).status_code == 204
     await aged(world, org, "project", org.project["id"], 31)
     await aged(world, org, "project", other["id"], 29)
-    await empty_all()
+    await empty_all(world)
     for table in ("task", "change", "label", "task_label", "custom_field", "saved_view",
                   "workflow_status", "project_member", "project_update"):  # fmt: skip
         assert await left(world, org, table, "project_id", org.project["id"]) == 0, table

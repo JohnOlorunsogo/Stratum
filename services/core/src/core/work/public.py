@@ -11,10 +11,11 @@ from core.kit.db import Module
 from core.kit.events import Envelope
 from core.kit.runtime import Runtime
 from core.work import grants, projects
-from core.work.happenings import PROJECT_CHANGED
+from core.work.happenings import PROJECT_CHANGED, PROJECT_PURGED, TASK_PURGED
 
 __all__ = [
-    "PROJECT_CHANGED", "DueTask", "ProjectFacts", "TaskFacts", "approvers", "client_names",
+    "PROJECT_CHANGED", "PROJECT_PURGED", "TASK_PURGED", "DueTask", "ProjectFacts", "TaskFacts",
+    "approvers", "client_names",
     "due_tasks", "last_event_number", "leaders", "project_ends_access", "project_facts",
     "project_people", "projects_of", "task_facts", "task_people",
 ]  # fmt: skip

@@ -36,6 +36,7 @@ from core.platform.audit_log import AuditWriter
 from core.realtime import RealtimeFeed
 from core.time_budget.budgets import BudgetWatch
 from core.time_budget.leaving import LeaversTime
+from core.time_budget.purging import PurgedProjects
 from core.work.bulk import forget_old
 from core.work.grants import ProjectGrants
 from core.work.history import prepare_months
@@ -55,6 +56,7 @@ READERS = {
         TeamGrants,
         Leavers,
         LeaversTime,
+        PurgedProjects,
         BudgetWatch,
         ProjectGrants,
         FilesOfTasks,
@@ -122,11 +124,14 @@ async def main(argv: list[str]) -> None:
     notice_writer.runtime = run
     task_files = FilesOfTasks(relay_engine, run.db)
     task_files.runtime = run
+    purged = PurgedProjects(relay_engine, run.db)
+    purged.runtime = run
     readers: list[Reader] = [
         membership,
         teams,
         leavers,
         LeaversTime(relay_engine, run.db),
+        purged,
         watch,
         projects,
         task_files,
@@ -154,7 +159,7 @@ async def main(argv: list[str]) -> None:
         return 0
 
     async def empty_trash() -> int:
-        return await empty(relay_engine)
+        return await empty(relay_engine, run.db)
 
     async def forget_bulk_changes() -> int:
         return await forget_old(relay_engine)

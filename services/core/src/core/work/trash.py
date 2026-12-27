@@ -8,12 +8,13 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from core.kit import audit
-from core.kit.db import Tx
+from core.kit import audit, events
+from core.kit.db import Database, Module, Tx
 from core.kit.errors import Problem, not_found
+from core.kit.events import EventData
 from core.work import dependencies, history, tasks, tell
 from core.work.base import hold, org_of, read
-from core.work.happenings import TASK_RESTORED, TASK_TRASHED
+from core.work.happenings import PROJECT_PURGED, TASK_PURGED, TASK_RESTORED, TASK_TRASHED
 from core.work.history import Changed
 from core.work.lifecycle import KEPT
 from core.work.tasks import Rights, TaskDetail
@@ -153,7 +154,7 @@ async def of_project(
     return [read(Trashed, r) for r in rows]
 
 
-async def empty(engine: AsyncEngine) -> int:
+async def empty(engine: AsyncEngine, db: Database) -> int:
     """A daily job: removes for good what has been deleted for more than 30 days, with its history.
     Returns how much went, so the job runs again until nothing is left.
 
@@ -187,6 +188,11 @@ async def empty(engine: AsyncEngine) -> int:
             await conn.execute(
                 text("DELETE FROM work.project WHERE org_id = :org AND id = :p"), project._asdict()
             )
+            # Of its tasks nothing is said: whoever hears of this drops all of the project
+            tx = Tx(conn, Module.WORK, project.org, None, db)
+            await events.emit(
+                tx, PROJECT_PURGED, subject=project.p, key=project.p, data=EventData(version=1)
+            )
             return 1
         # Whole trees, the oldest first: a subtask can be in the trash longer than its parent
         roots = (
@@ -210,5 +216,9 @@ async def empty(engine: AsyncEngine) -> int:
                 ),
                 r._asdict(),
             )
-            await conn.execute(text(f"DELETE {tree}"), r._asdict())
+            gone = await conn.execute(text(f"DELETE {tree} RETURNING id"), r._asdict())
+            await events.emit_many(
+                Tx(conn, Module.WORK, r.org, None, db), TASK_PURGED, key=r.p,
+                items=[(t.id, EventData(version=1)) for t in gone],
+            )  # fmt: skip
         return len(roots)

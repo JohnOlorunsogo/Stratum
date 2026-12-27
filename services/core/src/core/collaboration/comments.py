@@ -216,6 +216,16 @@ async def speakers(tx: Tx, thread: UUID) -> set[UUID]:
     return {r.author_id for r in rows}
 
 
+async def purge(tx: Tx, about: About, about_id: UUID) -> None:
+    """All that was said about something that is gone for good. For a project, all that was said
+    anywhere in it."""
+    where = "project_id = :id" if about == "project" else "about = :about AND about_id = :id"
+    await tx.run(
+        f"DELETE FROM collaboration.comment WHERE org_id = :org AND {where}",  # noqa: S608
+        org=org_of(tx), id=about_id, **({} if about == "project" else {"about": about}),
+    )  # fmt: skip
+
+
 async def move(tx: Tx, about: About, ids: Sequence[UUID], project_id: UUID) -> None:
     """Comments go along with a task to its new project."""
     await tx.run(

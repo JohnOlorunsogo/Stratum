@@ -25,6 +25,9 @@ TASK_CHANGED = events.define("work.task.changed", "work.events", TaskData)
 TASK_MOVED = events.define("work.task.moved", "work.events", TaskData)
 TASK_TRASHED = events.define("work.task.trashed", "work.events", TaskData)
 TASK_RESTORED = events.define("work.task.restored", "work.events", TaskData)
+# For good, 30 days after it was deleted. All that others keep about it has to go too
+TASK_PURGED = events.define("work.task.purged", "work.events", EventData)
+PROJECT_PURGED = events.define("work.project.purged", "work.events", EventData)
 # Dependencies or the baseline: what belongs to the plan and to no one task
 PLAN_CHANGED = events.define("work.plan.changed", "work.events", TaskData)
 CLIENT_CHANGED = events.define("work.client.changed", "work.events", EventData)

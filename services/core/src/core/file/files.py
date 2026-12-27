@@ -256,6 +256,33 @@ async def move(tx: Tx, task_id: UUID, project_id: UUID) -> None:
         await tell(tx, FILE_MOVED, f)
 
 
+async def of_task(tx: Tx, task_id: UUID) -> list[UUID]:
+    rows = await tx.all(
+        "SELECT id FROM file.file WHERE org_id = :org AND task_id = :task",
+        org=org_of(tx), task=task_id,
+    )  # fmt: skip
+    return [r.id for r in rows]
+
+
+async def purge(tx: Tx, project_id: UUID, purpose: Purpose, *, keep: Collection[UUID] = ()) -> None:
+    """The project is gone for good, so nobody is told of each file."""
+    which = {"org": org_of(tx), "p": project_id, "purpose": purpose, "keep": list(keep)}
+    rows = await tx.all(
+        "SELECT v.id, v.pages FROM file.version v JOIN file.file f"
+        " ON f.org_id = v.org_id AND f.id = v.file_id"
+        " WHERE f.org_id = :org AND f.project_id = :p AND f.purpose = :purpose"
+        " AND f.id <> ALL(CAST(:keep AS uuid[]))",
+        **which,
+    )
+    for r in rows:
+        await doom(tx, [key_of(org_of(tx), r.id, p) for p in (None, *range(len(r.pages)))])
+    await tx.run(
+        "DELETE FROM file.file WHERE org_id = :org AND project_id = :p AND purpose = :purpose"
+        " AND id <> ALL(CAST(:keep AS uuid[]))",
+        **which,
+    )
+
+
 # --- for the jobs --------------------------------------------------------------
 
 

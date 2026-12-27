@@ -19,7 +19,7 @@ from core.time_budget.public import (
     SHEET_SUBMITTED,
     THRESHOLD_REACHED,
 )
-from core.work.public import leaders, task_people
+from core.work.public import PROJECT_PURGED, TASK_PURGED, leaders, task_people
 
 _SHEETS = {
     SHEET_SUBMITTED.name: "submitted", SHEET_APPROVED.name: "approved",
@@ -39,6 +39,18 @@ class NoticeWriter(Reader):
     async def handle(self, tx: Tx, event: Envelope) -> None:
         if event.type.startswith("work.task."):
             await choices.know(tx, {UUID(p) for p in event.data.get("people", ())})
+        if event.type == TASK_PURGED.name:
+            await tx.run(
+                "DELETE FROM notification.notice WHERE org_id = :org AND project_id = :p"
+                " AND about = 'task' AND about_ids = ARRAY[CAST(:id AS uuid)]",
+                org=event.orgid, p=UUID(event.partitionkey), id=UUID(event.subject),
+            )  # fmt: skip
+        if event.type == PROJECT_PURGED.name:
+            for table in ("notice", "choice"):
+                await tx.run(
+                    f"DELETE FROM notification.{table} WHERE org_id = :org AND project_id = :p",  # noqa: S608
+                    org=event.orgid, p=UUID(event.subject),
+                )  # fmt: skip
         if datetime.fromisoformat(event.time) < datetime.now(UTC) - NEWS:
             return
         if event.type in ("work.task.created", "work.task.changed"):

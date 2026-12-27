@@ -11,7 +11,15 @@ from core.file.happenings import FILE_MOVED
 from core.kit.db import Module
 from core.kit.runtime import Runtime
 
-__all__ = ["FILE_MOVED", "FileFacts", "ReceiptFacts", "drop_receipt", "file_facts", "receipts"]
+__all__ = [
+    "FILE_MOVED",
+    "FileFacts",
+    "ReceiptFacts",
+    "drop_receipt",
+    "drop_receipts",
+    "file_facts",
+    "receipts",
+]
 
 
 class FileFacts(BaseModel):
@@ -62,3 +70,11 @@ async def drop_receipt(run: Runtime, org_id: UUID, user_id: UUID, file_id: UUID)
         found = await files.get(tx, file_id)
         if found and found.purpose == "receipt":
             await files.delete(tx, file_id, any_file=True)
+
+
+async def drop_receipts(
+    run: Runtime, org_id: UUID, project_id: UUID, *, keep: Collection[UUID]
+) -> None:
+    """Their project is gone for good."""
+    async with run.db.transaction(Module.FILE, org_id=org_id) as tx:
+        await files.purge(tx, project_id, "receipt", keep=keep)
