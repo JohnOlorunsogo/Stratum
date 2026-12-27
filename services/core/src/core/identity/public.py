@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import Depends, Request, Response
@@ -26,6 +26,7 @@ from core.identity import (
     teams,
 )
 from core.identity.addresses import Email, count_invitation, slow_mail_to
+from core.identity.former import ACCOUNT_DELETED
 from core.identity.guests import GUEST_JOINED, GuestInvitation
 from core.identity.mails import MAIL_REQUESTED, Mail, letter
 from core.identity.organizations import (
@@ -33,6 +34,8 @@ from core.identity.organizations import (
     MEMBER_CHANGED,
     MEMBER_ENDED,
     ORG_CHANGED,
+    Organization,
+    of_person,
 )
 from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
 from core.identity.taking import TAKING
@@ -50,6 +53,7 @@ from core.kit.plans import Plan, Standing
 from core.kit.runtime import Run, Runtime
 
 __all__ = [
+    "ACCOUNT_DELETED",
     "GUEST_JOINED",
     "MAIL_REQUESTED",
     "MEMBER_ADDED",
@@ -66,6 +70,7 @@ __all__ = [
     "PushAddress",
     "Recently",
     "Session",
+    "account_copy",
     "begin_closing",
     "closed_organizations",
     "drop_push_address",
@@ -571,3 +576,37 @@ async def withdraw_guest(
 ) -> None:
     async with run.db.transaction(Module.IDENTITY, org_id=org.org_id, user_id=org.user_id) as tx:
         await guests.withdraw(tx, project_id, invitation_id)
+
+
+async def account_copy(run: Runtime, me: SignedIn) -> tuple[dict[str, Any], list[Organization]]:
+    """What the account holds, without secrets, and the organizations they are in."""
+    async with run.db.transaction(Module.IDENTITY, org_id=None, user_id=me.user.id) as tx:
+        account = {
+            name: [dict(r._mapping) for r in await tx.all(sql, who=me.user.id)]
+            for name, sql in _ACCOUNT.items()
+        }
+    return account, await of_person(run.db, me)
+
+
+_ACCOUNT = {
+    "account": (
+        "SELECT id, email, name, locale, time_zone, created_at FROM identity.user_account"
+        " WHERE id = :who"
+    ),
+    "ways_to_sign_in": (
+        "SELECT kind, name, created_at, last_used_at FROM identity.credential"
+        " WHERE user_id = :who ORDER BY created_at"
+    ),
+    "sign_ins": (
+        "SELECT device, ip, methods, phone, started_at, ended_at FROM identity.session"
+        " WHERE user_id = :who ORDER BY started_at"
+    ),
+    "memberships": (
+        "SELECT org_id, role, created_at AS joined_at, ended_at FROM identity.membership"
+        " WHERE user_id = :who ORDER BY created_at"
+    ),
+    "requests_to_join": (
+        "SELECT org_id, created_at, decided_at, approved FROM identity.join_request"
+        " WHERE user_id = :who ORDER BY created_at"
+    ),
+}

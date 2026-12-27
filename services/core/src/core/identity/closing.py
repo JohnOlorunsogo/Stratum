@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.identity import accounts, mails
-from core.identity.organizations import ORG_CHANGED
+from core.identity.organizations import ORG_CHANGED, count_other_owners
 from core.kit import audit, events
 from core.kit.db import Database, Module, Tx
 from core.kit.errors import Problem, not_found
@@ -71,6 +71,19 @@ async def take_back(tx: Tx, org_id: UUID) -> None:
     await _changed(tx, org_id, version)
     await audit.record(tx, "organization.kept", target=org_id, kind="organization")
     await mails.to_owners(tx, "organization_kept")
+
+
+async def give_up(tx: Tx, org_id: UUID, owner: UUID) -> None:
+    """Its only owner deletes their account before we ever let it open."""
+    if await count_other_owners(tx, owner):
+        return
+    await tx.run(
+        "UPDATE identity.organization SET status = 'closed', closes_at = now() + :wait,"
+        " version = version + 1 WHERE id = :org AND status = 'held' AND EXISTS ("
+        "  SELECT 1 FROM identity.membership WHERE org_id = :org AND user_id = :owner"
+        "  AND role = 'owner' AND ended_at IS NULL)",
+        org=org_id, owner=owner, wait=CAN_BE_TAKEN_BACK,
+    )  # fmt: skip
 
 
 async def remind(engine: AsyncEngine, db: Database) -> int:

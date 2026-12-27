@@ -13,6 +13,8 @@ from core.collaboration.happenings import (
 )
 from core.collaboration.taking import TAKING
 from core.kit.db import Module
+from core.kit.mine import Mine, mine
+from core.kit.rich_text import plain
 from core.kit.runtime import Runtime
 
 __all__ = [
@@ -22,6 +24,7 @@ __all__ = [
     "COMMENT_CHANGED",
     "TAKING",
     "Standing",
+    "about_person",
     "files_on_record",
     "standing_of",
     "still_asked",
@@ -58,3 +61,25 @@ async def thread_people(run: Runtime, org_id: UUID, thread: UUID) -> set[UUID]:
     """Everyone who said something in it that still stands."""
     async with run.db.transaction(Module.COLLABORATION, org_id=org_id) as tx:
         return await comments.speakers(tx, thread)
+
+
+async def about_person(run: Runtime, org_id: UUID, user_id: UUID) -> Mine:
+    """For their own copy."""
+    found = await mine(run, Module.COLLABORATION, org_id, user_id, _MINE)
+    for comment in found["comments"]:
+        comment["body"] = plain(comment["body"])
+    return found
+
+
+_MINE = {
+    "comments": (
+        "SELECT project_id, about, about_id, body, created_at, edited_at"
+        " FROM collaboration.comment"
+        " WHERE org_id = :org AND author_id = :who AND deleted_at IS NULL ORDER BY id"
+    ),
+    "decisions": (
+        "SELECT approval_id, number, state, decided_name, decided_at, reason"
+        " FROM collaboration.approval_round"
+        " WHERE org_id = :org AND decided_by = :who ORDER BY decided_at"
+    ),
+}

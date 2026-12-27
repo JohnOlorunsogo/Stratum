@@ -25,6 +25,7 @@ from core.identity.auth_api import (
     wrong_code,
 )
 from core.identity.browser import Here
+from core.identity.former import delete_account
 from core.identity.joining import Offer
 from core.identity.organizations import Organization
 from core.identity.public import Recently, Session, ensure_recent, ensure_strong
@@ -109,6 +110,11 @@ async def join(org_id: UUID, me: Session, run: Run) -> list[Offer]:
     async with acting(run, me) as tx:
         await joining.join(tx, run.authz, org_id)
         return await joining.offers(tx)
+
+
+class Goodbye(Body):
+    # Typed by hand
+    email: str = Field(max_length=320)
 
 
 # --- ways to sign in --------------------------------------------------------
@@ -256,3 +262,17 @@ async def end_session(session_id: UUID, me: Session, run: Run, here: Here) -> No
 async def end_other_sessions(me: Session, run: Run) -> None:
     async with acting(run, me) as tx:
         await session_service.end_all(tx, me.user.id, "ended_by_user", keep=me.session_id)
+
+
+# --- leaving for good -------------------------------------------------------
+
+
+@router.post("/deletion", status_code=204, operation_id="deleteMyAccount")
+async def delete_me(body: Goodbye, me: Trusted, run: Run, here: Here) -> None:
+    """What they did for an organization stays there, under "Former member". The rest is gone."""
+    if body.email.strip().lower() != me.user.email:
+        raise Problem(422, "wrong_email", "That is not the email address of this account",
+                      field="email")  # fmt: skip
+    async with acting(run, me) as tx:
+        await delete_account(tx, run.authz)
+    here.clear()

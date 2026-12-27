@@ -95,6 +95,9 @@ export default function Settings() {
       >
         Set quiet hours on the web
       </Button>
+      <Button kind="quiet" onPress={() => void openBrowserAsync(`${SERVER}/account`)}>
+        Your account on the web, to copy your data or delete it
+      </Button>
     </Screen>
   );
 }

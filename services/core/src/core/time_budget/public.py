@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from core.kit.db import Module
+from core.kit.mine import Mine, mine
 from core.kit.runtime import Runtime
 from core.time_budget.happenings import (
     SHEET_APPROVED,
@@ -17,8 +18,13 @@ from core.time_budget.happenings import (
 from core.time_budget.taking import TAKING
 
 __all__ = [
-    "SHEET_APPROVED", "SHEET_RETURNED", "SHEET_SUBMITTED", "TAKING", "THRESHOLD_REACHED",
+    "SHEET_APPROVED",
+    "SHEET_RETURNED",
+    "SHEET_SUBMITTED",
+    "TAKING",
+    "THRESHOLD_REACHED",
     "SheetFacts",
+    "about_person",
     "sheet_facts",
 ]  # fmt: skip
 
@@ -41,3 +47,25 @@ async def sheet_facts(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.id: SheetFacts.model_validate(r, from_attributes=True) for r in rows}
+
+
+async def about_person(run: Runtime, org_id: UUID, user_id: UUID) -> Mine:
+    """For their own copy."""
+    return await mine(run, Module.TIME_BUDGET, org_id, user_id, _MINE)
+
+
+_MINE = {
+    "hours": (
+        "SELECT worked_on, seconds, billable, note, state, project_id, task_id, created_at"
+        " FROM time_budget.time_entry WHERE org_id = :org AND user_id = :who ORDER BY worked_on, id"
+    ),
+    "expenses": (
+        "SELECT spent_on, description, amount_minor, currency, billable, approved_at, project_id"
+        " FROM time_budget.expense WHERE org_id = :org AND user_id = :who ORDER BY spent_on, id"
+    ),
+    "weeks": (
+        "SELECT week_on, project_id, state, submitted_at, decided_at, reason"
+        " FROM time_budget.timesheet WHERE org_id = :org AND user_id = :who"
+        " ORDER BY week_on, project_id"
+    ),
+}

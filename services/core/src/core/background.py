@@ -31,7 +31,7 @@ from core.kit.events import Reader, Relay, clean_up
 from core.kit.logs import log
 from core.kit.pulse import Pulse
 from core.kit.runtime import Runtime
-from core.notification.following import NoticeWriter
+from core.notification.following import ForgetPeople, NoticeWriter
 from core.notification.jobs import forget_old as forget_notices
 from core.notification.jobs import remind, send_emails, send_pushes
 from core.notification.push import Pusher
@@ -73,6 +73,7 @@ READERS = {
         ApprovalsFollow,
         ApprovedMilestones,
         NoticeWriter,
+        ForgetPeople,
         RealtimeFeed,
         MailSender,
         AuditWriter,
@@ -161,6 +162,7 @@ async def main(argv: list[str]) -> None:
         approvals,
         milestones,
         notice_writer,
+        ForgetPeople(relay_engine, run.db),
         feed,
         mail,
         AuditWriter(relay_engine, run.db),

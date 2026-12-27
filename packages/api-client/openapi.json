@@ -3517,6 +3517,21 @@
         "title": "Going",
         "type": "object"
       },
+      "Goodbye": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "Goodbye",
+        "type": "object"
+      },
       "GuestInvitation": {
         "properties": {
           "email": {
@@ -15947,6 +15962,61 @@
           }
         },
         "summary": "Add App",
+        "tags": [
+          "account"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/me/copy": {
+      "get": {
+        "description": "Organizations that ask for more before they open, such as their own sign-in, are only\nnamed.",
+        "operationId": "copyMyData",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Copy",
+        "tags": [
+          "account"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/me/deletion": {
+      "post": {
+        "description": "What they did for an organization stays there, under \"Former member\". The rest is gone.",
+        "operationId": "deleteMyAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Goodbye"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Me",
         "tags": [
           "account"
         ],

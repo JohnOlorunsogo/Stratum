@@ -53,6 +53,7 @@ Kind = Literal[
     "organization_closing_soon",
     "organization_kept",
     "organization_deleted",
+    "account_deleted",
     "export_ready",
     "export_failed",
 ]
@@ -295,6 +296,13 @@ _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
         [f"An owner took back the closing of {p['org']} on Stratum. Everything is as it was.",
          "If it had a subscription, that is still cancelled. You can keep it under Plan."],
         ("Open the plan", _plan(p)),
+    ),
+    "account_deleted": lambda _: (
+        "Your Stratum account was deleted",
+        ["Your account on Stratum is gone, with your name, your ways to sign in and your settings."
+         " What you did for an organization stays there, under \"Former member\".",
+         "Backups forget you within 35 days. If you did not do this, write to us at once."],
+        None,
     ),
     "organization_deleted": lambda p: (
         f"{p['org']} was deleted",

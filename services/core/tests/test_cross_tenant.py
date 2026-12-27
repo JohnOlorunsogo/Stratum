@@ -54,6 +54,8 @@ NOT_TENANT = {
             "PUT /v1/me/push-address",
             "DELETE /v1/me/push-address",
             "PATCH /v1/me",
+            "GET /v1/me/copy",
+            "POST /v1/me/deletion",
             "GET /v1/me/methods",
             "DELETE /v1/me/methods/{method_id}",
             "POST /v1/me/passkeys/options",

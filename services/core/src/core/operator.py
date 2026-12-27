@@ -4,6 +4,8 @@ python -m core.operator operators                who can use the console
 python -m core.operator add EMAIL NAME           a link to set up a key, for 24 hours. Also for
                                                  an operator who lost theirs
 python -m core.operator end EMAIL                they are no operator any more, at once
+python -m core.operator forget EMAIL             delete the account of someone who asked for it and
+                                                 cannot sign in. First make sure that it is them
 python -m core.operator check-audit              check the audit log now
 """
 
@@ -12,10 +14,27 @@ import sys
 
 from core.console import staff
 from core.console.store import Store
+from core.identity.accounts import id_for_email
+from core.identity.former import delete_account
 from core.kit.config import settings
-from core.kit.db import engine
+from core.kit.db import Module, engine
 from core.kit.errors import Problem
+from core.kit.runtime import Runtime
 from core.platform import audit_log
+
+
+async def _forget(email: str) -> str:
+    run = await Runtime.start()
+    try:
+        async with run.db.transaction(Module.IDENTITY, org_id=None) as tx:
+            who = await id_for_email(tx, email.strip().lower())
+        if who is None:
+            return "Nobody has that email address"
+        async with run.db.transaction(Module.IDENTITY, org_id=None, user_id=who) as tx:
+            await delete_account(tx, run.authz)
+        return "Their account is deleted"
+    finally:
+        await run.close()
 
 
 async def main(argv: list[str]) -> str:
@@ -35,6 +54,8 @@ async def main(argv: list[str]) -> str:
             case ["end", email]:
                 await staff.end(store, email)
                 return f"{email} is no operator any more"
+            case ["forget", email]:
+                return await _forget(email)
             case ["check-audit"]:
                 broken = await audit_log.check(relay)
                 return f"ALTERED: {broken}" if broken else "The audit log is intact"

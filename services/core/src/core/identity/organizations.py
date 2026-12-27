@@ -332,14 +332,24 @@ def only_owners(by: OrgRole) -> None:
         raise Problem(403, "owners_only", "Only an owner can do that")
 
 
-async def _not_the_last_owner(tx: Tx, user_id: UUID) -> None:
-    """Call with the organization locked, so two owners cannot leave at the same moment."""
-    others = await tx.value(
-        "SELECT count(*) FROM identity.membership WHERE org_id = :org AND role = 'owner'"
-        " AND ended_at IS NULL AND locked_at IS NULL AND user_id <> :user",
-        org=org_of(tx), user=user_id,
+async def count_other_owners(tx: Tx, user_id: UUID) -> int:
+    return int(
+        await tx.value(
+            "SELECT count(*) FROM identity.membership WHERE org_id = :org AND role = 'owner'"
+            " AND ended_at IS NULL AND locked_at IS NULL AND user_id <> :user",
+            org=org_of(tx), user=user_id,
+        )
     )  # fmt: skip
-    if not others:
+
+
+async def _not_the_last_owner(tx: Tx, user_id: UUID) -> None:
+    """Call with the organization locked, so two owners cannot leave at the same moment. One that
+    is closed needs nobody any more."""
+    open_ = await tx.value(
+        "SELECT status NOT IN ('closing', 'closed') FROM identity.organization WHERE id = :org",
+        org=org_of(tx),
+    )
+    if open_ and not await count_other_owners(tx, user_id):
         raise Problem(409, "last_owner", "An organization needs an owner. Make someone else one"
                       " first")  # fmt: skip
 
@@ -362,7 +372,7 @@ async def _withdraw_from(tx: Tx, user_id: UUID, role: OrgRole | None) -> None:
 
 
 async def remove_member(
-    tx: Tx, authz: Authz, user_id: UUID, successor_id: UUID | None = None
+    tx: Tx, authz: Authz, user_id: UUID, successor_id: UUID | None = None, *, how: str | None = None
 ) -> None:
     await one_change_at_a_time(tx)
     by = await administer(tx) if user_id != tx.user_id else None
@@ -388,7 +398,7 @@ async def remove_member(
     )  # fmt: skip
     await audit.record(
         tx, "member.removed", target=user_id, role=now.role,
-        how="left" if user_id == tx.user_id else "removed",
+        how=how or ("left" if user_id == tx.user_id else "removed"),
         handed_to=str(successor_id) if successor_id else None,
     )  # fmt: skip
     await _withdraw_from(tx, user_id, None)

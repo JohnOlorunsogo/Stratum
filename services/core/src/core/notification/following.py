@@ -14,6 +14,7 @@ from core.collaboration.public import (
     thread_people,
 )
 from core.file.public import file_facts
+from core.identity.public import ACCOUNT_DELETED
 from core.kit.db import Module, Tx
 from core.kit.events import Envelope, Reader
 from core.kit.runtime import Runtime
@@ -193,3 +194,20 @@ class NoticeWriter(Reader):
         await self._tell(tx, event, others - clients - named, news)
         # All of them, because everyone there reads the same portal
         await self._tell(tx, event, told - named, news, clients=True)
+
+
+class ForgetPeople(Reader):
+    """Whoever deletes their account leaves none of their notifications behind."""
+
+    name = "notification.forget_people"
+    topics = ("identity.events",)
+    module = Module.NOTIFICATION
+
+    async def handle(self, tx: Tx, event: Envelope) -> None:
+        if event.type != ACCOUNT_DELETED.name:
+            return
+        for table in ("notice", "choice", "person"):
+            await tx.run(
+                f"DELETE FROM notification.{table} WHERE org_id = :org AND user_id = :who",  # noqa: S608
+                org=event.orgid, who=UUID(event.subject),
+            )  # fmt: skip

@@ -11,6 +11,7 @@ from core.kit.api import conflict
 from core.kit.db import Module
 from core.kit.errors import Problem, not_found
 from core.kit.events import Envelope
+from core.kit.mine import Mine, mine
 from core.kit.runtime import Runtime
 from core.work import grants, members, portal, projects, tasks
 from core.work.base import Stale, work
@@ -28,6 +29,7 @@ __all__ = [
     "DueTask",
     "ProjectFacts",
     "TaskFacts",
+    "about_person",
     "approvers",
     "client_items",
     "client_names",
@@ -301,3 +303,28 @@ async def _of_roles(
     for people in (await team_people(run, org_id, teams)).values():
         found |= people
     return found
+
+
+async def about_person(run: Runtime, org_id: UUID, user_id: UUID) -> Mine:
+    """For their own copy."""
+    return await mine(run, Module.WORK, org_id, user_id, _MINE)
+
+
+_MINE = {
+    "tasks": (
+        "SELECT id, project_id, number, created_at, completed_at FROM work.task"
+        " WHERE org_id = :org AND owner_id = :who AND deleted_at IS NULL ORDER BY id"
+    ),
+    "time_off": (
+        "SELECT first_on, last_on, created_at FROM work.time_off"
+        " WHERE org_id = :org AND user_id = :who ORDER BY first_on"
+    ),
+    "saved_views": (
+        "SELECT name, project_id, shared, created_at FROM work.saved_view"
+        " WHERE org_id = :org AND created_by = :who ORDER BY id"
+    ),
+    "project_updates": (
+        "SELECT project_id, at, health, reason FROM work.project_update"
+        " WHERE org_id = :org AND author_id = :who ORDER BY at"
+    ),
+}

@@ -134,9 +134,11 @@ class World:
             base_url="http://core.test",
         )
 
-    async def account(self, name: str = "Pat", domain: str = "example.test") -> tuple[UUID, str]:
+    async def account(
+        self, name: str = "Pat", domain: str = "example.test", email: str = ""
+    ) -> tuple[UUID, str]:
         """Someone with a password and an authenticator app."""
-        email = f"{name.lower()}-{uuid7()}@{domain}"
+        email = email or f"{name.lower()}-{uuid7()}@{domain}"
         async with self.run.db.transaction(Module.IDENTITY, org_id=None) as tx:
             user_id = await accounts.create(tx, email=email, name=name)
             for new in (

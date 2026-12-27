@@ -517,6 +517,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Copy
+         * @description Organizations that ask for more before they open, such as their own sign-in, are only
+         *     named.
+         */
+        get: operations["copyMyData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Me
+         * @description What they did for an organization stays there, under "Former member". The rest is gone.
+         */
+        post: operations["deleteMyAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/join/{org_id}": {
         parameters: {
             query?: never;
@@ -5234,6 +5275,11 @@ export interface components {
             /** Tasks */
             tasks: number;
         };
+        /** Goodbye */
+        Goodbye: {
+            /** Email */
+            email: string;
+        };
         /** GuestInvitation */
         GuestInvitation: {
             /** Email */
@@ -9380,6 +9426,7 @@ export type FromProject = components['schemas']['FromProject'];
 export type GoOn = components['schemas']['GoOn'];
 export type GoTo = components['schemas']['GoTo'];
 export type Going = components['schemas']['Going'];
+export type Goodbye = components['schemas']['Goodbye'];
 export type GuestInvitation = components['schemas']['GuestInvitation'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
 export type HappeningView = components['schemas']['HappeningView'];
@@ -10500,6 +10547,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Welcome"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copyMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    deleteMyAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Goodbye"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

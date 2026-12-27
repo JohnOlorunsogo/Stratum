@@ -15,6 +15,7 @@ from core.file.taking import TAKING
 from core.identity.public import OrgContext
 from core.kit.db import Module
 from core.kit.errors import not_found
+from core.kit.mine import Mine, mine
 from core.kit.runtime import Runtime
 
 __all__ = [
@@ -25,6 +26,7 @@ __all__ = [
     "SharedFile",
     "SharedVersion",
     "SharedVersions",
+    "about_person",
     "drop_receipt",
     "drop_receipts",
     "file_facts",
@@ -207,3 +209,17 @@ async def drop_receipts(
 def version_bytes(run: Runtime, org_id: UUID, version_id: UUID) -> AsyncIterator[bytes]:
     """Of a version that passed the virus check. Whether anyone may have it is for the caller."""
     return run.storage.read_on(files.key_of(org_id, version_id))
+
+
+async def about_person(run: Runtime, org_id: UUID, user_id: UUID) -> Mine:
+    """For their own copy."""
+    return await mine(run, Module.FILE, org_id, user_id, _MINE)
+
+
+_MINE = {
+    "files": (
+        "SELECT v.name, v.size, v.uploaded_at, f.project_id, f.task_id FROM file.version v"
+        " JOIN file.file f ON f.org_id = v.org_id AND f.id = v.file_id"
+        " WHERE v.org_id = :org AND v.uploaded_by = :who ORDER BY v.uploaded_at"
+    ),
+}

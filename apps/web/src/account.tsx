@@ -3,11 +3,12 @@ import { type AppSetup, data, type MethodInfo } from "@stratum/api-client";
 import { Button, Dialog, Field, Notice, Pick } from "@stratum/ui";
 import { createPasskey, passkeysWork } from "@stratum/ui/passkey";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { problemIn, useAction } from "./action.ts";
 import { TimeOff } from "./calendars.tsx";
-import { api, meQuery, queries } from "./data.ts";
+import { api, forget, meQuery, queries } from "./data.ts";
+import { download } from "./download.ts";
 import { AppCode, NewPassword, RecoveryCodes } from "./enrol.tsx";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
 import { methodsQuery, PROVIDERS, Prove, ProviderButtons, surely } from "./prove.tsx";
@@ -35,6 +36,7 @@ export function Account() {
       <Away />
       <RecoverySection />
       <Sessions />
+      <YourData />
     </Page>
   );
 }
@@ -344,6 +346,70 @@ function Sessions() {
           End all others
         </Button>
       )}
+    </Section>
+  );
+}
+
+function YourData() {
+  const { data: me } = useSuspenseQuery(meQuery);
+  const navigate = useNavigate();
+  const { busy, problem, run } = useAction();
+  const [leaving, setLeaving] = useState(false);
+  const [email, setEmail] = useState("");
+  return (
+    <Section
+      title="Your data"
+      about="What you wrote and entered, as a file. Or delete the account for good."
+    >
+      <Problem>{problem}</Problem>
+      <div className="row">
+        <Button
+          isDisabled={busy}
+          onPress={() =>
+            void run(async () => {
+              const copy = await surely(() => data(api.GET("/v1/me/copy", { parseAs: "blob" })));
+              download(copy, "stratum-my-data.json");
+            })
+          }
+        >
+          Download a copy
+        </Button>
+        <Button
+          onPress={() => {
+            setEmail("");
+            setLeaving(true);
+          }}
+        >
+          Delete your account
+        </Button>
+      </div>
+      <Sure
+        title="Delete your account?"
+        button="Delete it for good"
+        isOpen={leaving}
+        onClose={() => setLeaving(false)}
+        onSure={async () => {
+          await surely(() => api.POST("/v1/me/deletion", { body: { email } }));
+          await navigate({ to: "/sign-in" });
+          forget();
+        }}
+      >
+        <p>
+          Your name, your ways to sign in and your settings are deleted now, and nobody can bring
+          them back. Your open tasks lose their owner.
+        </p>
+        <p>
+          What you did for an organization stays there, under “Former member”: tasks, comments,
+          files, approvals and hours. It is theirs to keep.
+        </p>
+        <Field
+          label={`Type ${me.user.email} to go on`}
+          value={email}
+          onChange={setEmail}
+          autoComplete="off"
+          isRequired
+        />
+      </Sure>
     </Section>
   );
 }

@@ -4,7 +4,7 @@ from collections import defaultdict
 from typing import Any
 from uuid import UUID
 
-from core.identity.public import MEMBER_ENDED, TEAM_ENDED, roles_of, teams_of
+from core.identity.public import ACCOUNT_DELETED, MEMBER_ENDED, TEAM_ENDED, roles_of, teams_of
 from core.kit.db import Module, Tx
 from core.kit.events import Envelope, Reader
 from core.kit.runtime import Runtime
@@ -45,6 +45,12 @@ class Leavers(Reader):
     async def handle(self, tx: Tx, event: Envelope) -> None:
         if event.type == TEAM_ENDED.name:
             await _end_roles(tx, "team", event)
+        elif event.type == ACCOUNT_DELETED.name:
+            await tx.run(
+                "DELETE FROM work.saved_view WHERE org_id = :org AND created_by = :who"
+                " AND NOT shared",
+                org=org_of(tx), who=UUID(event.subject),
+            )  # fmt: skip
         elif event.type == MEMBER_ENDED.name:
             open_to_all = await _hold_projects(tx, UUID(event.subject))
             await _end_roles(tx, "user", event)
