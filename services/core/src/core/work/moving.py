@@ -12,9 +12,10 @@ from pydantic import BaseModel
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.kit.rank import after_last
+from core.work import dependencies, history, projects, tasks, tell
 from core.work import fields as custom_fields
-from core.work import history, projects, tasks, tell
 from core.work.base import org_of, read
+from core.work.dependencies import Dependency
 from core.work.happenings import TASK_CHANGED, TASK_MOVED
 from core.work.history import Changed
 from core.work.projects import ProjectDetail, Status
@@ -50,6 +51,8 @@ class Fit(BaseModel):
     labels: list[Lost]
     owners: list[LostPerson]
     contributors: list[LostPerson]
+    # Dependencies on tasks that do not come along
+    dependencies: int
 
 
 async def trees(tx: Tx, project_id: UUID, wanted: Collection[UUID]) -> list[TaskDetail]:
@@ -179,7 +182,7 @@ def _people(found: Iterable[UUID]) -> list[LostPerson]:
     return [LostPerson(user_id=p, tasks=n) for p, n in Counter(found).most_common()]
 
 
-def fit(going: Sequence[TaskDetail], to: Translation) -> Fit:
+def fit(going: Sequence[TaskDetail], to: Translation, crossing: int) -> Fit:
     before = {s.id: s for s in to.source.statuses}
     after = {s.id: s for s in to.target.statuses}
     used = {t.status_id for t in going}
@@ -205,6 +208,7 @@ def fit(going: Sequence[TaskDetail], to: Translation) -> Fit:
         labels=[Lost(name=n, tasks=c) for n, c in lost_labels.items()],
         owners=_people(t.owner_id for t in going if t.owner_id and t.owner_id not in to.staff),
         contributors=_people(c for t in going for c in t.contributor_ids if c not in to.staff),
+        dependencies=crossing,
     )
 
 
@@ -221,10 +225,10 @@ class Placed(NamedTuple):
 async def relocate(
     tx: Tx, going: Sequence[TaskDetail], source: ProjectDetail, to: ProjectDetail,
     places: Sequence[Placed],
-) -> dict[UUID, UUID]:  # fmt: skip
+) -> tuple[dict[UUID, UUID], list[Dependency]]:  # fmt: skip
     """Hold both projects first. All in one statement each, because a task and its subtasks can only
-    go together. Returns the subtasks that stayed behind in the trash, with what they were part
-    of."""
+    go together. Returns the subtasks that stayed behind in the trash, with what they were part of,
+    and the dependencies that had to end."""
     changes = [
         (to.id, t.id, c)
         for t, p in zip(going, places, strict=True)
@@ -232,6 +236,7 @@ async def relocate(
     ]
     ids = [t.id for t in going]
     org = org_of(tx)
+    along, cut = await dependencies.take(tx, source.id, ids)
     for table in ("task_label", "task_contributor"):
         await tx.run(
             f"DELETE FROM work.{table} WHERE org_id = :org AND task_id = ANY(:ids)",  # noqa: S608
@@ -299,10 +304,13 @@ async def relocate(
     await tell.tasks(tx, TASK_MOVED, source.id, out, before=people)
     await tell.tasks(tx, TASK_CHANGED, to.id, out, changed=["project_id"], before=people)
     await history.note_all(tx, changes)
-    return behind
+    await dependencies.give(tx, to.id, along)
+    return behind, cut
 
 
-async def move(tx: Tx, going: Sequence[TaskDetail], to: Translation) -> dict[UUID, UUID]:
+async def move(
+    tx: Tx, going: Sequence[TaskDetail], to: Translation
+) -> tuple[dict[UUID, UUID], list[Dependency]]:
     """To the end of the other project, with new numbers. Returns what `relocate` does."""
     ids = {"org": org_of(tx), "p": to.target.id}
     first: int = await tx.value(

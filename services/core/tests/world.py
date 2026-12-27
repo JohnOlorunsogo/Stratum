@@ -51,10 +51,14 @@ class Org:
     label: dict[str, Any] = field(init=False)
     extra: dict[str, Any] = field(init=False)
     view: dict[str, Any] = field(init=False)
+    calendar: dict[str, Any] = field(init=False)
+    away: dict[str, Any] = field(init=False)
     # Only after `World.throw_away`
     trashed: dict[str, Any] = field(init=False)
     deleted: dict[str, Any] = field(init=False)
     bulk: dict[str, Any] = field(init=False)
+    # The first task waits for this one
+    before: dict[str, Any] = field(init=False)
     # On the project as a viewer. `member` is only in the organization
     viewer: Person = field(init=False)
 
@@ -152,7 +156,18 @@ class World:
         )
         assert r.status_code == 201, r.text
         org.view = r.json()
+        r = await owner.http.post(
+            f"{org.path}/calendars", json={"name": "Office days", "weekdays": [0, 1, 2, 3, 4]}
+        )
+        assert r.status_code == 201, r.text
+        org.calendar = r.json()
         org.member = await self.join(org)
+        r = await owner.http.post(
+            f"{org.path}/members/{org.member.id}/time-off",
+            json={"first_on": "2026-03-09", "last_on": "2026-03-10"},
+        )
+        assert r.status_code == 201, r.text
+        org.away = r.json()
         r = await owner.http.post(
             f"{org.path}/teams", json={"name": "Design", "member_ids": [str(org.member.id)]}
         )
@@ -184,8 +199,17 @@ class World:
         return org
 
     async def throw_away(self, org: Org) -> None:
-        """Gives the organization a task in the trash, a deleted project and a bulk change."""
+        """Gives it a task in the trash, a deleted project, a bulk change and a dependency."""
         http = org.owner.http
+        r = await http.post(
+            f"{org.path}/tasks", json={"project_id": org.project["id"], "title": "Hidden cause"}
+        )
+        assert r.status_code == 201, r.text
+        org.before = r.json()
+        r = await http.put(
+            f"{org.path}/tasks/{org.task['id']}/dependencies/{org.before['id']}", json={}
+        )
+        assert r.status_code == 200, r.text
         r = await http.post(
             f"{org.path}/tasks", json={"project_id": org.project["id"], "title": "Binned"}
         )

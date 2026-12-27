@@ -231,6 +231,100 @@
         "title": "AuditRecord",
         "type": "object"
       },
+      "Baseline": {
+        "description": "What was planned when the project started.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BaselineItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "created_by",
+          "items"
+        ],
+        "title": "Baseline",
+        "type": "object"
+      },
+      "BaselineItem": {
+        "properties": {
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "estimate_secs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Secs"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "start_on",
+          "due_on",
+          "estimate_secs"
+        ],
+        "title": "BaselineItem",
+        "type": "object"
+      },
       "Beside": {
         "additionalProperties": false,
         "description": "Puts a task right before or right after another one of its project.",
@@ -499,6 +593,49 @@
           }
         },
         "title": "BulkValues",
+        "type": "object"
+      },
+      "CalendarValues": {
+        "additionalProperties": false,
+        "properties": {
+          "holidays": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NewHoliday"
+            },
+            "maxItems": 1000,
+            "title": "Holidays",
+            "type": "array"
+          },
+          "is_default": {
+            "default": false,
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "weekdays": {
+            "description": "Days people work. Monday is 0",
+            "items": {
+              "maximum": 6.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Weekdays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "weekdays"
+        ],
+        "title": "CalendarValues",
         "type": "object"
       },
       "Change": {
@@ -829,6 +966,40 @@
         "title": "CustomField",
         "type": "object"
       },
+      "Dates": {
+        "properties": {
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          }
+        },
+        "required": [
+          "start_on",
+          "due_on"
+        ],
+        "title": "Dates",
+        "type": "object"
+      },
       "Decision": {
         "additionalProperties": false,
         "properties": {
@@ -871,6 +1042,43 @@
           "deleted_at"
         ],
         "title": "DeletedProject",
+        "type": "object"
+      },
+      "Dependency": {
+        "description": "`after_id` waits for `before_id`. FS is from its finish to the start of the other, and so\non. The lag is in working days, and a lead when it is less than zero.",
+        "properties": {
+          "after_id": {
+            "format": "uuid",
+            "title": "After Id",
+            "type": "string"
+          },
+          "before_id": {
+            "format": "uuid",
+            "title": "Before Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "FS",
+              "SS",
+              "FF",
+              "SF"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lag_days": {
+            "title": "Lag Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "before_id",
+          "after_id",
+          "kind",
+          "lag_days"
+        ],
+        "title": "Dependency",
         "type": "object"
       },
       "Domain": {
@@ -1207,6 +1415,10 @@
             "title": "Contributors",
             "type": "array"
           },
+          "dependencies": {
+            "title": "Dependencies",
+            "type": "integer"
+          },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/Lost"
@@ -1246,7 +1458,8 @@
           "fields",
           "labels",
           "owners",
-          "contributors"
+          "contributors",
+          "dependencies"
         ],
         "title": "Fit",
         "type": "object"
@@ -1353,6 +1566,73 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Holiday": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "name"
+        ],
+        "title": "Holiday",
+        "type": "object"
+      },
+      "HolidayCountry": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Regions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "regions"
+        ],
+        "title": "HolidayCountry",
+        "type": "object"
+      },
+      "How": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "default": "FS",
+            "description": "From finish or start of the first to start or finish of this one",
+            "enum": [
+              "FS",
+              "SS",
+              "FF",
+              "SF"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lag_days": {
+            "default": 0,
+            "description": "In working days",
+            "maximum": 1000.0,
+            "minimum": -1000.0,
+            "title": "Lag Days",
+            "type": "integer"
+          }
+        },
+        "title": "How",
         "type": "object"
       },
       "Import": {
@@ -2125,6 +2405,76 @@
         "title": "Methods",
         "type": "object"
       },
+      "Move": {
+        "description": "Where somebody wants a task. With `keep_days` only the start counts, and the task takes as\nmany working days as it did.",
+        "properties": {
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "keep_days": {
+            "default": false,
+            "title": "Keep Days",
+            "type": "boolean"
+          },
+          "start_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start On"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "version",
+          "start_on",
+          "due_on"
+        ],
+        "title": "Move",
+        "type": "object"
+      },
+      "Moves": {
+        "additionalProperties": false,
+        "properties": {
+          "moves": {
+            "description": "None: only what the dependencies ask for",
+            "items": {
+              "$ref": "#/components/schemas/Move"
+            },
+            "maxItems": 200,
+            "title": "Moves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "moves"
+        ],
+        "title": "Moves",
+        "type": "object"
+      },
       "NewClient": {
         "additionalProperties": false,
         "properties": {
@@ -2217,6 +2567,28 @@
           "kind"
         ],
         "title": "NewField",
+        "type": "object"
+      },
+      "NewHoliday": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "name"
+        ],
+        "title": "NewHoliday",
         "type": "object"
       },
       "NewInvitation": {
@@ -2485,6 +2857,12 @@
             "title": "Label Ids",
             "type": "array"
           },
+          "milestone": {
+            "default": false,
+            "description": "Has a due date and no start",
+            "title": "Milestone",
+            "type": "boolean"
+          },
           "owner_id": {
             "anyOf": [
               {
@@ -2558,6 +2936,27 @@
           "title"
         ],
         "title": "NewTask",
+        "type": "object"
+      },
+      "NewTimeOff": {
+        "additionalProperties": false,
+        "properties": {
+          "first_on": {
+            "format": "date",
+            "title": "First On",
+            "type": "string"
+          },
+          "last_on": {
+            "format": "date",
+            "title": "Last On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_on",
+          "last_on"
+        ],
+        "title": "NewTimeOff",
         "type": "object"
       },
       "NewUpdate": {
@@ -3154,6 +3553,54 @@
           }
         ]
       },
+      "PlanPreview": {
+        "description": "`token` says what was shown, so nothing else can be saved.",
+        "properties": {
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "ends_on_before": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On Before"
+          },
+          "shifts": {
+            "items": {
+              "$ref": "#/components/schemas/Shift"
+            },
+            "title": "Shifts",
+            "type": "array"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shifts",
+          "ends_on",
+          "ends_on_before",
+          "token"
+        ],
+        "title": "PlanPreview",
+        "type": "object"
+      },
       "PlannedTask": {
         "properties": {
           "due_on": {
@@ -3362,6 +3809,18 @@
             ],
             "title": "Archived At"
           },
+          "calendar_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Id"
+          },
           "client_id": {
             "anyOf": [
               {
@@ -3473,6 +3932,7 @@
           "health",
           "start_on",
           "due_on",
+          "calendar_id",
           "archived_at",
           "version"
         ],
@@ -3483,6 +3943,18 @@
         "additionalProperties": false,
         "description": "Send only the fields to change. A null clears an optional field.",
         "properties": {
+          "calendar_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Id"
+          },
           "client_id": {
             "anyOf": [
               {
@@ -3582,6 +4054,18 @@
             ],
             "title": "Archived At"
           },
+          "calendar_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Id"
+          },
           "client_id": {
             "anyOf": [
               {
@@ -3718,6 +4202,7 @@
           "health",
           "start_on",
           "due_on",
+          "calendar_id",
           "archived_at",
           "version",
           "description",
@@ -3803,6 +4288,80 @@
         "title": "ProjectMembers",
         "type": "object"
       },
+      "ProjectPlan": {
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Baseline"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "slack": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Slack",
+            "type": "object"
+          },
+          "too_early": {
+            "items": {
+              "$ref": "#/components/schemas/Shift"
+            },
+            "title": "Too Early",
+            "type": "array"
+          },
+          "work_days": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Work Days",
+            "type": "object"
+          },
+          "working": {
+            "$ref": "#/components/schemas/WorkingDays"
+          }
+        },
+        "required": [
+          "dependencies",
+          "slack",
+          "too_early",
+          "ends_on",
+          "work_days",
+          "working",
+          "baseline"
+        ],
+        "title": "ProjectPlan",
+        "type": "object"
+      },
       "ProjectView": {
         "description": "`actions` lists what the caller may do, so screens offer only what will work.",
         "properties": {
@@ -3824,6 +4383,18 @@
               }
             ],
             "title": "Archived At"
+          },
+          "calendar_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Id"
           },
           "client_id": {
             "anyOf": [
@@ -3961,6 +4532,7 @@
           "health",
           "start_on",
           "due_on",
+          "calendar_id",
           "archived_at",
           "version",
           "description",
@@ -4012,6 +4584,32 @@
           "role"
         ],
         "title": "RoleChange",
+        "type": "object"
+      },
+      "SavedMoves": {
+        "additionalProperties": false,
+        "properties": {
+          "moves": {
+            "description": "None: only what the dependencies ask for",
+            "items": {
+              "$ref": "#/components/schemas/Move"
+            },
+            "maxItems": 200,
+            "title": "Moves",
+            "type": "array"
+          },
+          "token": {
+            "description": "Of the preview",
+            "maxLength": 64,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "moves",
+          "token"
+        ],
+        "title": "SavedMoves",
         "type": "object"
       },
       "SavedView": {
@@ -4274,7 +4872,9 @@
             "default": "list",
             "enum": [
               "list",
-              "board"
+              "board",
+              "gantt",
+              "calendar"
             ],
             "title": "Show",
             "type": "string"
@@ -4304,6 +4904,29 @@
           }
         },
         "title": "Settings",
+        "type": "object"
+      },
+      "Shift": {
+        "description": "Another place for a task.",
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/Dates"
+          },
+          "before": {
+            "$ref": "#/components/schemas/Dates"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "before",
+          "after"
+        ],
+        "title": "Shift",
         "type": "object"
       },
       "SignIn": {
@@ -4576,6 +5199,10 @@
             "title": "Label Ids",
             "type": "array"
           },
+          "milestone": {
+            "title": "Milestone",
+            "type": "boolean"
+          },
           "number": {
             "title": "Number",
             "type": "integer"
@@ -4656,6 +5283,7 @@
           "label_ids",
           "start_on",
           "due_on",
+          "milestone",
           "estimate_secs",
           "custom",
           "rank",
@@ -4741,6 +5369,12 @@
             "maxItems": 50,
             "title": "Label Ids",
             "type": "array"
+          },
+          "milestone": {
+            "default": false,
+            "description": "Setting it takes the start date away",
+            "title": "Milestone",
+            "type": "boolean"
           },
           "owner_id": {
             "anyOf": [
@@ -4914,6 +5548,10 @@
             "title": "Label Ids",
             "type": "array"
           },
+          "milestone": {
+            "title": "Milestone",
+            "type": "boolean"
+          },
           "number": {
             "title": "Number",
             "type": "integer"
@@ -4994,6 +5632,7 @@
           "label_ids",
           "start_on",
           "due_on",
+          "milestone",
           "estimate_secs",
           "custom",
           "rank",
@@ -5166,6 +5805,38 @@
       "Text": {
         "maxLength": 200,
         "type": "string"
+      },
+      "TimeOff": {
+        "properties": {
+          "first_on": {
+            "format": "date",
+            "title": "First On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_on": {
+            "format": "date",
+            "title": "Last On",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "first_on",
+          "last_on"
+        ],
+        "title": "TimeOff",
+        "type": "object"
       },
       "Trashed": {
         "properties": {
@@ -5557,6 +6228,10 @@
             "title": "Label Ids",
             "type": "array"
           },
+          "milestone": {
+            "title": "Milestone",
+            "type": "boolean"
+          },
           "number": {
             "title": "Number",
             "type": "integer"
@@ -5648,6 +6323,7 @@
           "label_ids",
           "start_on",
           "due_on",
+          "milestone",
           "estimate_secs",
           "custom",
           "rank",
@@ -5663,12 +6339,82 @@
         "title": "WorkItem",
         "type": "object"
       },
+      "WorkingCalendar": {
+        "properties": {
+          "holidays": {
+            "items": {
+              "$ref": "#/components/schemas/Holiday"
+            },
+            "title": "Holidays",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "weekdays": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Weekdays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "weekdays",
+          "is_default",
+          "holidays",
+          "version"
+        ],
+        "title": "WorkingCalendar",
+        "type": "object"
+      },
+      "WorkingDays": {
+        "properties": {
+          "holidays": {
+            "items": {
+              "$ref": "#/components/schemas/Holiday"
+            },
+            "title": "Holidays",
+            "type": "array"
+          },
+          "weekdays": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Weekdays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekdays",
+          "holidays"
+        ],
+        "title": "WorkingDays",
+        "type": "object"
+      },
       "core__work__bulk__Kind": {
         "enum": [
           "edit",
           "move",
           "copy",
-          "trash"
+          "trash",
+          "plan"
         ],
         "type": "string"
       },
@@ -7276,6 +8022,247 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/calendars": {
+      "get": {
+        "operationId": "listCalendars",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkingCalendar"
+                  },
+                  "title": "Response Listcalendars",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Calendars",
+        "tags": [
+          "work"
+        ]
+      },
+      "post": {
+        "operationId": "addCalendar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarValues"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingCalendar"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Calendar",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/calendars/{calendar_id}": {
+      "delete": {
+        "description": "Projects that use it go by the default.",
+        "operationId": "removeCalendar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "calendar_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Calendar Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Calendar",
+        "tags": [
+          "work"
+        ]
+      },
+      "put": {
+        "description": "No task moves. Plans that no longer fit say so.",
+        "operationId": "changeCalendar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "calendar_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Calendar Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarValues"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingCalendar"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Calendar",
+        "tags": [
+          "work"
+        ]
+      }
+    },
     "/v1/orgs/{org_id}/clients": {
       "get": {
         "operationId": "listClients",
@@ -7996,6 +8983,53 @@
         "summary": "Verify Domain",
         "tags": [
           "organization"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/holiday-countries": {
+      "get": {
+        "operationId": "listHolidayCountries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HolidayCountry"
+                  },
+                  "title": "Response Listholidaycountries",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Holiday Countries",
+        "tags": [
+          "work"
         ]
       }
     },
@@ -9015,6 +10049,143 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/members/{user_id}/time-off": {
+      "get": {
+        "operationId": "listTimeOff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TimeOff"
+                  },
+                  "title": "Response Listtimeoff",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Time Off",
+        "tags": [
+          "work"
+        ]
+      },
+      "post": {
+        "description": "Only the dates. Plans take them into account, and nobody is told why.",
+        "operationId": "addTimeOff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTimeOff"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeOff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Time Off",
+        "tags": [
+          "work"
+        ]
+      }
+    },
     "/v1/orgs/{org_id}/members/{user_id}/unlock": {
       "post": {
         "description": "Let someone back in whose account was reset by another organization.",
@@ -9711,6 +10882,53 @@
           }
         },
         "summary": "Archive Project",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/baselines": {
+      "post": {
+        "description": "Starting a project does this by itself. Before that, a lead or manager can.",
+        "operationId": "saveBaseline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Baseline",
         "tags": [
           "work"
         ]
@@ -10926,6 +12144,59 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/projects/{project_id}/plan": {
+      "get": {
+        "operationId": "getPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Plan",
+        "tags": [
+          "work"
+        ]
+      }
+    },
     "/v1/orgs/{org_id}/projects/{project_id}/restore": {
       "post": {
         "description": "Its members have it back as it was. An administrator who was not one still is not.",
@@ -10968,6 +12239,152 @@
           }
         },
         "summary": "Restore Project",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/schedule": {
+      "post": {
+        "description": "All that the preview showed at once. It can be undone like any change to many tasks.",
+        "operationId": "saveSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedMoves"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Schedule",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/schedule:preview": {
+      "post": {
+        "description": "What else would shift. Saves nothing.",
+        "operationId": "previewSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Moves"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Schedule",
         "tags": [
           "work"
         ]
@@ -11891,6 +13308,104 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/public-holidays": {
+      "get": {
+        "description": "To put into a calendar. Some are set by moon or decree, so check what comes back.",
+        "operationId": "listPublicHolidays",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": true,
+            "schema": {
+              "maxLength": 10,
+              "title": "Country",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "years",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Years",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Holiday"
+                  },
+                  "title": "Response Listpublicholidays",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Public Holidays",
+        "tags": [
+          "work"
+        ]
+      }
+    },
     "/v1/orgs/{org_id}/tasks": {
       "get": {
         "operationId": "listTasks",
@@ -12211,6 +13726,134 @@
           }
         },
         "summary": "Change Task",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/tasks/{task_id}/dependencies/{before_id}": {
+      "delete": {
+        "operationId": "removeDependency",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "before_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Before Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Dependency",
+        "tags": [
+          "work"
+        ]
+      },
+      "put": {
+        "description": "Makes the task wait for another one of its project. Moves neither.",
+        "operationId": "putDependency",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "before_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Before Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/How"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dependency"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Dependency",
         "tags": [
           "work"
         ]
@@ -12590,6 +14233,52 @@
         "summary": "Change Team",
         "tags": [
           "organization"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/time-off/{time_off_id}": {
+      "delete": {
+        "operationId": "removeTimeOff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "time_off_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Time Off Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Time Off",
+        "tags": [
+          "work"
         ]
       }
     }

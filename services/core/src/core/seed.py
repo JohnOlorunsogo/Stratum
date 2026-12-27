@@ -72,6 +72,9 @@ async def main() -> None:
                 project = await projects.create(
                     tx, run.authz, name=project_name, code=code, visibility="private", lead=owner
                 )
+                await projects.change(
+                    tx, run.authz, project.id, project.version, {"status": "active"}
+                )
                 for user, role in people:
                     await members.add(tx, run.authz, project.id, user, role)
                 for title in titles:

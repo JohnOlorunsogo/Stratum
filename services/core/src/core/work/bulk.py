@@ -3,7 +3,7 @@ is changed alone. One that may not or cannot be changed stays as it is, and the 
 
 import json
 from collections.abc import Collection, Mapping, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Literal, NamedTuple
 from uuid import UUID, uuid7
 
@@ -13,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
-from core.work import moving, projects, tasks, trash
+from core.work import dependencies, moving, plan, projects, tasks, trash
 from core.work.base import Stale, columns, hold, org_of, read
+from core.work.dependencies import Dependency
 from core.work.fields import possible
 from core.work.moving import Placed
 from core.work.tasks import EDITABLE, Rights, Task, TaskDetail
@@ -24,7 +25,7 @@ MOST = 200
 MOST_EACH = 50
 UNDO_FOR = timedelta(hours=24)
 
-type Kind = Literal["edit", "move", "copy", "trash"]
+type Kind = Literal["edit", "move", "copy", "trash", "plan"]
 
 
 class Skipped(BaseModel):
@@ -235,7 +236,13 @@ async def move(
     if not going:
         return await _keep(tx, "move", project_id, 0, [], skipped)
     to = await moving.translation(tx, project_id, target_id, staff, statuses)
-    behind = await moving.move(tx, going, to)
+    behind, cut = await moving.move(tx, going, to)
+    ids = {t.id for t in going}
+    ended: dict[UUID, list[dict[str, Any]]] = {}
+    for d in cut:
+        ended.setdefault(d.after_id if d.after_id in ids else d.before_id, []).append(
+            d.model_dump(mode="json")
+        )
     steps = [
         {
             "task": str(t.id),
@@ -246,6 +253,7 @@ async def move(
                          "contributor_ids", "label_ids", "custom"},
             ),
             "done": _done(t),
+            "links": ended.get(t.id, []),
             "behind": [str(child) for child, up in behind.items() if up == t.id],
         }
         for t in going
@@ -253,7 +261,7 @@ async def move(
     return await _keep(tx, "move", project_id, len(going), steps, skipped, target_id)
 
 
-_AS_IT_IS = ("description", "priority", "start_on", "due_on", "estimate_secs")
+_AS_IT_IS = ("description", "priority", "start_on", "due_on", "milestone", "estimate_secs")
 
 
 async def copy(
@@ -287,8 +295,49 @@ async def copy(
         )  # fmt: skip
     if ready:
         await tasks.create_many(tx, target_id, ready)
+        along = [
+            d.model_copy(
+                update={"before_id": copies[d.before_id], "after_id": copies[d.after_id]}
+            )
+            for d in await dependencies.among(tx, list(copies))
+        ]  # fmt: skip
+        await dependencies.give(tx, target_id, along)
     steps = [{"task": str(i), "version": 1} for i in copies.values()]
     return await _keep(tx, "copy", project_id, len(copies), steps, skipped, target_id)
+
+
+# --- plan -------------------------------------------------------------------
+
+
+async def save_plan(tx: Tx, project_id: UUID, moves: Sequence[plan.Move], token: str) -> Outcome:
+    before = await plan.save(tx, project_id, moves, token)
+    after = {t.id: t for t in (await _pick(tx, project_id, [b.id for b in before]))[0].values()}
+    steps = [
+        {
+            "task": str(b.id), "work_days": b.work_days,
+            "before": [b.start_on and b.start_on.isoformat(), b.due_on and b.due_on.isoformat()],
+            "after": [d and d.isoformat() for d in (after[b.id].start_on, after[b.id].due_on)],
+        }
+        for b in before
+    ]  # fmt: skip
+    return await _keep(tx, "plan", project_id, len(steps), steps, [])
+
+
+async def undo_plan(tx: Tx, change: BulkChange) -> Outcome:
+    """Back to the dates before, but not of a task that was given others since."""
+    await hold(tx, change.project_id, "UPDATE")
+    steps = {UUID(s["task"]): s for s in await _claim(tx, change.id)}
+    found, skipped = await _pick(tx, change.project_id, steps)
+    back = []
+    for task in found.values():
+        step = steps[task.id]
+        if [d and d.isoformat() for d in (task.start_on, task.due_on)] != step["after"]:
+            skipped.append(_left(task, _NEWER))
+            continue
+        start, due = (d and date.fromisoformat(d) for d in step["before"])
+        back.append(tasks.Redated(task.id, start, due, step["work_days"]))
+    await tasks.redate(tx, change.project_id, back)
+    return Outcome(id=None, tasks=len(back), skipped=skipped)
 
 
 # --- undo -------------------------------------------------------------------
@@ -510,7 +559,28 @@ async def undo_move(tx: Tx, change: BulkChange, staff: Collection[UUID]) -> Outc
     await trash.under_again(
         tx, back.id, {UUID(c): t for t in going for c in steps[t.id].get("behind", ())}
     )
+    skipped += await _link_again(tx, back.id, going, steps)
     return Outcome(id=None, tasks=len(going), skipped=skipped)
+
+
+async def _link_again(
+    tx: Tx, project_id: UUID, going: Sequence[TaskDetail], steps: Mapping[UUID, Mapping[str, Any]]
+) -> list[Skipped]:
+    """What these waited for before they left. Not when others were made to wait meanwhile in a way
+    that closes a circle."""
+    links = {
+        t.id: [Dependency.model_validate(d) for d in steps[t.id].get("links", ())] for t in going
+    }
+    old = [d for some in links.values() for d in some]
+    if not old:
+        return []
+    now = await dependencies.of_project(tx, project_id, trashed_too=True)
+    try:
+        await dependencies.refuse_circle(tx, project_id, [*now, *old])
+    except Problem:
+        return [_left(t, _PARTLY) for t in going if links[t.id]]
+    await dependencies.give(tx, project_id, old)
+    return []
 
 
 def _back(

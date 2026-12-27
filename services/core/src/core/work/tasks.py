@@ -14,8 +14,8 @@ from sqlalchemy.exc import IntegrityError
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.kit.rank import after_last, between
+from core.work import calendars, dependencies, history, labels, tell
 from core.work import fields as custom_fields
-from core.work import history, labels, tell
 from core.work.base import Stale, archived, columns, hold, org_of, read
 from core.work.happenings import TASK_CHANGED, TASK_CREATED
 from core.work.history import Changed
@@ -38,6 +38,8 @@ class Task(BaseModel):
     label_ids: list[UUID]
     start_on: date | None
     due_on: date | None
+    # A point in time, on its due date. It has no start and no subtasks
+    milestone: bool
     estimate_secs: int | None
     # Values of the project's own fields, by the id of the field. Empty ones are left out
     custom: dict[str, JsonValue]
@@ -103,15 +105,17 @@ async def fits_under(
     circle, or a fourth level. Say the `height` of what is not in the project yet."""
     above = await tx.all(
         "WITH RECURSIVE up AS ("
-        "   SELECT id, parent_id, 1 AS n FROM work.task"
+        "   SELECT id, parent_id, milestone, 1 AS n FROM work.task"
         "   WHERE org_id = :org AND project_id = :p AND id = :id AND deleted_at IS NULL"
-        "   UNION ALL SELECT t.id, t.parent_id, n + 1 FROM work.task t"
+        "   UNION ALL SELECT t.id, t.parent_id, t.milestone, n + 1 FROM work.task t"
         "   JOIN up ON t.org_id = :org AND t.id = up.parent_id WHERE n < 10)"
-        " SELECT id FROM up",
+        " SELECT id, milestone FROM up",
         org=org_of(tx), p=project_id, id=parent_id,
     )  # fmt: skip
     if not above:
         raise Problem(422, "unknown_parent", "The project has no such task")
+    if any(r.milestone for r in above):
+        raise Problem(422, "parent_is_milestone", "A milestone has no subtasks")
     if moving in {r.id for r in above}:
         raise Problem(422, "parent_inside_task", "A task cannot go under itself or its subtasks")
     if moving is not None:
@@ -151,6 +155,8 @@ async def _link(tx: Tx, project_id: UUID, task_id: UUID, field: str, ids: list[U
 def _dates(e: IntegrityError) -> Problem | None:
     if "dates_in_order" in str(e.orig):
         return Problem(422, "dates_out_of_order", "The due date is before the start date")
+    if "milestone_one_date" in str(e.orig):
+        return Problem(422, "milestone_has_start", "A milestone has a single date")
     return None
 
 
@@ -185,6 +191,9 @@ async def create(
         custom_fields.changes(await custom_fields.of_project(tx, project_id), {}, custom, staff)
     if parent_id is not None:
         await fits_under(tx, project_id, parent_id, None)
+    values.setdefault("milestone", False)
+    dates = (values.get("start_on"), values.get("due_on"), owner_id)
+    (days,) = [None] if values["milestone"] else await calendars.work_days(tx, project_id, [dates])
     # Those in the trash count too: they come back to where they were
     last = await tx.value(
         "SELECT rank FROM work.task WHERE project_id = :p ORDER BY rank DESC, id DESC LIMIT 1",
@@ -193,15 +202,16 @@ async def create(
     try:
         task_id: UUID = await tx.value(
             "INSERT INTO work.task (org_id, project_id, parent_id, number, title, description,"
-            " status_id, priority, owner_id, start_on, due_on, estimate_secs, custom, rank,"
-            " created_by, completed_at) VALUES (:org, :project, :parent_id, :number, :title,"
+            " status_id, priority, owner_id, start_on, due_on, milestone, work_days,"
+            " estimate_secs, custom, rank, created_by, completed_at)"
+            " VALUES (:org, :project, :parent_id, :number, :title,"
             " CAST(:description AS jsonb), :status_id, :priority, :owner_id, :start_on, :due_on,"
-            " :estimate_secs, CAST(:custom AS jsonb), :rank, :by,"
+            " :milestone, :days, :estimate_secs, CAST(:custom AS jsonb), :rank, :by,"
             " CASE WHEN :done THEN now() END) RETURNING id",
             **{**values, "parent_id": parent_id, "description": _json(values.get("description")),
                "custom": json.dumps(custom)},
             org=org_of(tx), project=project_id, number=project.number, rank=after_last(last),
-            by=tx.user_id, done=status.category == "done",
+            by=tx.user_id, days=days, done=status.category == "done",
         )  # fmt: skip
     except IntegrityError as e:
         raise _dates(e) or e from e
@@ -226,6 +236,7 @@ class Ready(BaseModel):
     label_ids: list[UUID]
     start_on: date | None
     due_on: date | None
+    milestone: bool = False
     estimate_secs: int | None
     custom: dict[str, JsonValue]
 
@@ -245,6 +256,9 @@ async def create_many(tx: Tx, project_id: UUID, new: Sequence[Ready]) -> None:
         "SELECT rank FROM work.task WHERE project_id = :p ORDER BY rank DESC, id DESC LIMIT 1",
         p=project_id,
     )
+    days = await calendars.work_days(
+        tx, project_id, [(t.start_on, t.due_on, t.owner_id) for t in new]
+    )
     rows = []
     for number, t in enumerate(new, first):
         rank = after_last(rank)
@@ -253,18 +267,21 @@ async def create_many(tx: Tx, project_id: UUID, new: Sequence[Ready]) -> None:
             | {
                 "number": number, "rank": rank, "status_id": str(t.status.id),
                 "done": t.status.category == "done",
+                "work_days": None if t.milestone else days[number - first],
             }
         )  # fmt: skip
     await tx.run(
         "INSERT INTO work.task (org_id, project_id, created_by, id, parent_id, number, title,"
-        " description, status_id, priority, owner_id, start_on, due_on, estimate_secs, custom,"
-        " rank, completed_at)"
+        " description, status_id, priority, owner_id, start_on, due_on, milestone, work_days,"
+        " estimate_secs, custom, rank, completed_at)"
         " SELECT :org, :p, :by, n.id, n.parent_id, n.number, n.title, n.description, n.status_id,"
-        " n.priority, n.owner_id, n.start_on, n.due_on, n.estimate_secs, n.custom, n.rank,"
+        " n.priority, n.owner_id, n.start_on, n.due_on, n.milestone, n.work_days, n.estimate_secs,"
+        " n.custom, n.rank,"
         " CASE WHEN n.done THEN now() END"
         " FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS n(id uuid, parent_id uuid, number int,"
         "   title text, description jsonb, status_id uuid, priority int, owner_id uuid,"
-        "   start_on date, due_on date, estimate_secs int, custom jsonb, rank text, done boolean)",
+        "   start_on date, due_on date, milestone boolean, work_days int,"
+        "   estimate_secs int, custom jsonb, rank text, done boolean)",
         org=org, p=project_id, by=tx.user_id, rows=json.dumps(rows),
     )  # fmt: skip
     for field, (table, column) in _LINKS.items():
@@ -331,7 +348,7 @@ async def in_project(
 # Column names come from this list, never from the request
 EDITABLE = (
     "title", "description", "status_id", "priority", "owner_id", "start_on", "due_on",
-    "estimate_secs", "parent_id",
+    "milestone", "estimate_secs", "parent_id",
 )  # fmt: skip
 
 
@@ -367,6 +384,10 @@ async def change(
     if task.version != version:
         raise Stale(task, task.version)
     project_id = task.project_id
+    if values.get("milestone") and not task.milestone:
+        # The point it ends at is what is left of it
+        due = values.get("due_on", task.due_on) or values.get("start_on", task.start_on)
+        values = values | {"start_on": None, "due_on": due}
     owner_id = values.get("owner_id", task.owner_id)
     # Someone made owner stops being a helper
     helpers = sorted(set(values.get("contributor_ids", task.contributor_ids)) - {owner_id})
@@ -381,7 +402,8 @@ async def change(
     if not fields and not links and not custom and not beside:
         return task
 
-    ordering = beside or "parent_id" in fields
+    # These have to agree with other tasks, so they are made one at a time
+    ordering = beside or not {"parent_id", "milestone"}.isdisjoint(fields)
     await hold(tx, project_id, "NO KEY UPDATE" if ordering else "KEY SHARE")
     if beside:
         values = values | {"rank": await _rank_beside(tx, task, beside)}
@@ -414,9 +436,28 @@ async def change(
     if "parent_id" in fields:
         if values["parent_id"] is not None:
             await fits_under(tx, project_id, values["parent_id"], task.id)
+            await dependencies.refuse_circle_under(
+                tx, project_id, task.id, values["parent_id"]
+            )  # fmt: skip
         seen["parent_id"] = (
             await named(tx, task.parent_id), await named(tx, values["parent_id"])
         )  # fmt: skip
+    if "milestone" in fields and values["milestone"] and await tx.value(
+        "SELECT true FROM work.task WHERE org_id = :org AND project_id = :p AND parent_id = :id"
+        " AND deleted_at IS NULL LIMIT 1",
+        org=org_of(tx), p=project_id, id=task.id,
+    ):  # fmt: skip
+        raise Problem(422, "milestone_with_subtasks", "A task with subtasks is no milestone")
+    if not {"start_on", "due_on", "milestone"}.isdisjoint(fields):
+        now = {f: values.get(f, getattr(task, f)) for f in ("start_on", "due_on", "milestone")}
+        sets.append("work_days = CAST(:work_days AS int)")
+        (sent["work_days"],) = (
+            [None]
+            if now["milestone"]
+            else await calendars.work_days(
+                tx, project_id, [(now["start_on"], now["due_on"], owner_id)]
+            )
+        )
     if "label_ids" in links:
         known = await labels.pick(tx, project_id, set(links["label_ids"]) | set(task.label_ids))
         seen["label_ids"] = (
@@ -442,7 +483,8 @@ async def change(
         await _link(tx, project_id, task.id, field, ids)
     await tell.tasks(
         tx, TASK_CHANGED, project_id, [(task.id, version + 1)],
-        changed=[*fields, *links, *sent], before=[task.owner_id, *task.contributor_ids],
+        changed=[*fields, *links, *(["custom"] if custom else [])],
+        before=[task.owner_id, *task.contributor_ids],
     )  # fmt: skip
     await history.note(
         tx,
@@ -451,6 +493,55 @@ async def change(
         [*(Changed(f, old, new) for f, (old, new) in seen.items()), *more],
     )
     return await _just_saved(tx, task.id)
+
+
+class Redated(NamedTuple):
+    id: UUID
+    start_on: date | None
+    due_on: date | None
+    work_days: int | None
+
+
+async def redate(tx: Tx, project_id: UUID, new: Sequence[Redated]) -> list[Redated]:
+    """Gives many tasks other dates in one go, and returns those they had, in the same order. Hold
+    the project against every other change first, and check that the tasks are there."""
+    if not new:
+        return []
+    ids = [t.id for t in new]
+    old = {
+        r.id: Redated(r.id, r.start_on, r.due_on, r.work_days)
+        for r in await tx.all(
+            "SELECT id, start_on, due_on, work_days FROM work.task"
+            " WHERE org_id = :org AND project_id = :p AND id = ANY(:ids)",
+            org=org_of(tx), p=project_id, ids=ids,
+        )
+    }  # fmt: skip
+    try:
+        saved = await tx.all(
+            "UPDATE work.task t SET start_on = n.start_on, due_on = n.due_on,"
+            " work_days = n.work_days, version = version + 1"
+            " FROM unnest(CAST(:ids AS uuid[]), CAST(:starts AS date[]), CAST(:dues AS date[]),"
+            "   CAST(:days AS int[])) AS n(id, start_on, due_on, work_days)"
+            " WHERE t.org_id = :org AND t.project_id = :p AND t.id = n.id RETURNING t.id, version",
+            org=org_of(tx), p=project_id, ids=ids, starts=[t.start_on for t in new],
+            dues=[t.due_on for t in new], days=[t.work_days for t in new],
+        )  # fmt: skip
+    except IntegrityError as e:
+        raise _dates(e) or e from e
+    await tell.tasks(
+        tx, TASK_CHANGED, project_id, [(r.id, r.version) for r in saved],
+        changed=["start_on", "due_on"],
+    )  # fmt: skip
+    await history.note_all(
+        tx,
+        [
+            (project_id, t.id, Changed(f, getattr(old[t.id], f), getattr(t, f)))
+            for t in new
+            for f in ("start_on", "due_on")
+            if getattr(old[t.id], f) != getattr(t, f)
+        ],
+    )
+    return [old[t.id] for t in new]
 
 
 async def named(tx: Tx, task_id: UUID | None) -> dict[str, Any] | None:
@@ -469,7 +560,7 @@ class Rights(NamedTuple):
 
 
 # Assigning people and changing dates belong to leads and managers
-LEAD_FIELDS = frozenset({"owner_id", "contributor_ids", "start_on", "due_on"})
+LEAD_FIELDS = frozenset({"owner_id", "contributor_ids", "start_on", "due_on", "milestone"})
 
 
 def may_change(rights: Rights, person: UUID, task: Task, values: Mapping[str, Any]) -> bool:

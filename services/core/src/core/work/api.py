@@ -8,6 +8,7 @@ from core.work import (
     imports_api,
     members_api,
     my_work_api,
+    planning_api,
     projects_api,
     tasks_api,
     views_api,
@@ -16,6 +17,6 @@ from core.work import (
 router = APIRouter(prefix="/v1/orgs/{org_id}", tags=["work"])
 for part in (
     clients_api, projects_api, members_api, tasks_api, my_work_api, views_api, bulk_api,
-    imports_api,
+    imports_api, planning_api,
 ):  # fmt: skip
     router.include_router(part.router)

@@ -23,7 +23,7 @@ IN_MEMORY = 10_000_000
 TASK_HEAD = (
     "number", "title", "status", "category", "priority", "owner", "contributors", "labels",
     "start", "due", "estimate_hours", "parent", "description", "created", "created_by",
-    "completed", "id",
+    "completed", "id", "milestone", "waits_for",
 )  # fmt: skip
 HISTORY_HEAD = ("time_utc", "person", "task", "field", "before", "after")
 PRIORITIES = ("critical", "high", "normal", "low")
@@ -125,8 +125,12 @@ async def _tasks(tx: Tx, project_id: UUID) -> AsyncIterator[list[dict[str, Any]]
             " ARRAY(SELECT l.name FROM work.task_label x JOIN work.label l"
             "   ON l.org_id = x.org_id AND l.id = x.label_id WHERE x.org_id = t.org_id"
             "   AND x.task_id = t.id ORDER BY 1) AS labels,"
-            " t.start_on, t.due_on, t.estimate_secs, t.custom, up.number AS parent,"
+            " t.start_on, t.due_on, t.milestone, t.estimate_secs, t.custom, up.number AS parent,"
             " t.description,"
+            " ARRAY(SELECT b.number || ' ' || d.kind || CASE WHEN d.lag_days = 0 THEN ''"
+            "   ELSE to_char(d.lag_days, 'FMSG9999') END FROM work.dependency d JOIN work.task b"
+            "   ON b.org_id = d.org_id AND b.id = d.before_id AND b.deleted_at IS NULL"
+            "   WHERE d.org_id = t.org_id AND d.after_id = t.id ORDER BY b.number) AS waits_for,"
             " t.created_at, t.created_by, t.completed_at, t.id"
             " FROM work.task t JOIN work.workflow_status s"
             "   ON s.org_id = t.org_id AND s.id = t.status_id"
@@ -151,6 +155,8 @@ def _cells(code: str, t: dict[str, Any], names: Mapping[UUID, str]) -> tuple[obj
         t["start_on"], t["due_on"], hours, f"{code}-{t['parent']}" if t["parent"] else None,
         plain(t["description"]), t["created_at"].isoformat(), names.get(t["created_by"]),
         t["completed_at"].isoformat() if t["completed_at"] else None, t["id"],
+        "yes" if t["milestone"] else None,
+        ", ".join(f"{code}-{w}" for w in t["waits_for"]),
     )  # fmt: skip
 
 

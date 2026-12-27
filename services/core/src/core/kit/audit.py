@@ -57,10 +57,22 @@ Action = Literal[
     "team.created",
     "team.changed",
     "team.removed",
+    "calendar.created",
+    "calendar.changed",
+    "calendar.removed",
     "audit.exported",
 ]
 Target = Literal[
-    "user", "organization", "invitation", "domain", "session", "project", "team", "client", "task"
+    "user",
+    "organization",
+    "invitation",
+    "domain",
+    "session",
+    "project",
+    "team",
+    "client",
+    "task",
+    "calendar",
 ]
 
 

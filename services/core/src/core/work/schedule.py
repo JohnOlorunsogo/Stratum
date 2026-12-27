@@ -196,6 +196,22 @@ def working_days(
     return sum(calendar.works(d) and d.toordinal() not in off for d in days)
 
 
+def span(
+    start: date, days: int, calendar: Calendar, away: Iterable[tuple[date, date]] = ()
+) -> tuple[date, date]:
+    """From when to when someone works on what takes so many days, beginning here or later."""
+    off = _days_off({UUID(int=0): away})[UUID(int=0)]
+    first: date | None = None
+    for n in range(start.toordinal(), min(start.toordinal() + _MOST_DAYS, date.max.toordinal())):
+        day = date.fromordinal(n)
+        if calendar.works(day) and n not in off:
+            first = first or day
+            days -= 1
+            if days <= 0:
+                return first, day
+    raise TooFar
+
+
 def plan(
     items: Sequence[Item],
     links: Sequence[Link],

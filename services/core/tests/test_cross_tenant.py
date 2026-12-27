@@ -221,6 +221,35 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "DELETE /projects/{project_id}/statuses/{status_id}": lambda o: on(
         f"/projects/{o.project['id']}/statuses/{o.project['statuses'][1]['id']}"
     ),
+    "PUT /tasks/{task_id}/dependencies/{before_id}": lambda o: on(
+        f"/tasks/{o.task['id']}/dependencies/{o.before['id']}", json={"kind": "SS"}
+    ),
+    "DELETE /tasks/{task_id}/dependencies/{before_id}": lambda o: on(
+        f"/tasks/{o.task['id']}/dependencies/{o.before['id']}"
+    ),
+    "GET /projects/{project_id}/plan": lambda o: on(f"/projects/{o.project['id']}/plan"),
+    "POST /projects/{project_id}/schedule:preview": lambda o: on(
+        f"/projects/{o.project['id']}/schedule:preview", json={"moves": []}
+    ),
+    "POST /projects/{project_id}/schedule": lambda o: on(
+        f"/projects/{o.project['id']}/schedule", json={"moves": [], "token": "none"}
+    ),
+    "POST /projects/{project_id}/baselines": lambda o: on(f"/projects/{o.project['id']}/baselines"),
+    "GET /calendars": None,
+    "POST /calendars": None,
+    "PUT /calendars/{calendar_id}": lambda o: on(
+        f"/calendars/{o.calendar['id']}",
+        json={"name": "Taken over", "weekdays": [6]},
+        headers=VERSION,
+    ),
+    "DELETE /calendars/{calendar_id}": lambda o: on(f"/calendars/{o.calendar['id']}"),
+    "GET /holiday-countries": None,
+    "GET /public-holidays": None,
+    "GET /members/{user_id}/time-off": lambda o: on(f"/members/{o.member.id}/time-off"),
+    "POST /members/{user_id}/time-off": lambda o: on(
+        f"/members/{o.member.id}/time-off", json={"first_on": "2026-05-01", "last_on": "2026-05-02"}
+    ),
+    "DELETE /time-off/{time_off_id}": lambda o: on(f"/time-off/{o.away['id']}"),
     "GET /closed-projects": None,
     "GET /my-work": None,
     "GET /members/{user_id}/open-tasks": lambda o: on(f"/members/{o.member.id}/open-tasks"),
@@ -258,6 +287,8 @@ PLAIN: dict[str, Call] = {
     "POST /invitations/import": {"json": {"csv": "intruder2@example.test"}},
     "POST /domains": {"json": {"name": "intruder.test"}},
     "POST /audit-events/export": {"json": {}},
+    "POST /calendars": {"json": {"name": "Intruders", "weekdays": [0]}},
+    "GET /public-holidays": {"params": {"country": "GB", "year": 2027}},
 }
 # Refused for the owner too, but for a reason that shows they reached the record
 REACHED = {
@@ -265,6 +296,7 @@ REACHED = {
     "POST /projects/{project_id}/take-access": "already_there",
     "POST /projects/{project_id}/bulk-move": "same_project",
     "POST /imports": "changed_since_check",
+    "POST /projects/{project_id}/schedule": "changed_since_preview",
 }
 ORG = "/v1/orgs/{org_id}"
 
@@ -323,7 +355,7 @@ async def test_own_organization_with_anothers_record(world: World, case: str) ->
 async def test_the_same_calls_work_for_the_owner(world: World, case: str) -> None:
     """Without this, a broken endpoint that always answers 404 would look safe."""
     fresh = await world.org("Gamma")
-    if "restore" in case or "undo" in case:
+    if any(w in case for w in ("restore", "undo", "dependencies")):
         await world.throw_away(fresh)
     method, template = case.split(" ")
     build = CASES[case]

@@ -26,7 +26,7 @@ Column = Annotated[
 
 
 class Settings(Filter):
-    show: Literal["list", "board"] = "list"
+    show: Literal["list", "board", "gantt", "calendar"] = "list"
     group: str | None = Field(default=None, pattern=rf"^(status|owner|priority|{_ID})$")
     columns: list[Column] | None = Field(
         default=None, max_length=40, description="Beside the title. Null for the usual ones"

@@ -22,4 +22,6 @@ TASK_CHANGED = events.define("work.task.changed", "work.events", TaskData)
 TASK_MOVED = events.define("work.task.moved", "work.events", TaskData)
 TASK_TRASHED = events.define("work.task.trashed", "work.events", TaskData)
 TASK_RESTORED = events.define("work.task.restored", "work.events", TaskData)
+# Dependencies or the baseline: what belongs to the plan and to no one task
+PLAN_CHANGED = events.define("work.plan.changed", "work.events", EventData)
 CLIENT_CHANGED = events.define("work.client.changed", "work.events", EventData)

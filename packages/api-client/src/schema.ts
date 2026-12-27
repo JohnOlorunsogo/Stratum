@@ -691,6 +691,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Calendars */
+        get: operations["listCalendars"];
+        put?: never;
+        /** Add Calendar */
+        post: operations["addCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/calendars/{calendar_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Calendar
+         * @description No task moves. Plans that no longer fit say so.
+         */
+        put: operations["changeCalendar"];
+        post?: never;
+        /**
+         * Remove Calendar
+         * @description Projects that use it go by the default.
+         */
+        delete: operations["removeCalendar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/clients": {
         parameters: {
             query?: never;
@@ -821,6 +863,23 @@ export interface paths {
         put?: never;
         /** Verify Domain */
         post: operations["verifyDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/holiday-countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Holiday Countries */
+        get: operations["listHolidayCountries"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1073,6 +1132,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/members/{user_id}/time-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Time Off */
+        get: operations["listTimeOff"];
+        put?: never;
+        /**
+         * Add Time Off
+         * @description Only the dates. Plans take them into account, and nobody is told why.
+         */
+        post: operations["addTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/members/{user_id}/unlock": {
         parameters: {
             query?: never;
@@ -1205,6 +1285,26 @@ export interface paths {
          * @description Everyone keeps seeing it, and nobody can change it. Its members can still be managed.
          */
         post: operations["archiveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/baselines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Baseline
+         * @description Starting a project does this by itself. Before that, a lead or manager can.
+         */
+        post: operations["saveBaseline"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1467,6 +1567,23 @@ export interface paths {
         patch: operations["changeProjectMember"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/projects/{project_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Plan */
+        get: operations["getPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/projects/{project_id}/restore": {
         parameters: {
             query?: never;
@@ -1481,6 +1598,46 @@ export interface paths {
          * @description Its members have it back as it was. An administrator who was not one still is not.
          */
         post: operations["restoreProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Schedule
+         * @description All that the preview showed at once. It can be undone like any change to many tasks.
+         */
+        post: operations["saveSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/schedule:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Schedule
+         * @description What else would shift. Saves nothing.
+         */
+        post: operations["previewSchedule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1665,6 +1822,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/public-holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Public Holidays
+         * @description To put into a calendar. Some are set by moon or decree, so check what comes back.
+         */
+        get: operations["listPublicHolidays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/tasks": {
         parameters: {
             query?: never;
@@ -1703,6 +1880,27 @@ export interface paths {
         head?: never;
         /** Change Task */
         patch: operations["changeTask"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/tasks/{task_id}/dependencies/{before_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Dependency
+         * @description Makes the task wait for another one of its project. Moves neither.
+         */
+        put: operations["putDependency"];
+        post?: never;
+        /** Remove Dependency */
+        delete: operations["removeDependency"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orgs/{org_id}/tasks/{task_id}/history": {
@@ -1787,6 +1985,23 @@ export interface paths {
         patch: operations["changeTeam"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/time-off/{time_off_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Time Off */
+        delete: operations["removeTimeOff"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1867,6 +2082,40 @@ export interface components {
             target_kind: string;
             /** Target Name */
             target_name?: string | null;
+        };
+        /**
+         * Baseline
+         * @description What was planned when the project started.
+         */
+        Baseline: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["BaselineItem"][];
+        };
+        /** BaselineItem */
+        BaselineItem: {
+            /** Due On */
+            due_on: string | null;
+            /** Estimate Secs */
+            estimate_secs: number | null;
+            /** Start On */
+            start_on: string | null;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
         /**
          * Beside
@@ -1976,6 +2225,26 @@ export interface components {
             start_on?: string | null;
             /** Status Id */
             status_id?: string | null;
+        };
+        /** CalendarValues */
+        CalendarValues: {
+            /**
+             * Holidays
+             * @default []
+             */
+            holidays?: components["schemas"]["NewHoliday"][];
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default?: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Weekdays
+             * @description Days people work. Monday is 0
+             */
+            weekdays: number[];
         };
         /**
          * Change
@@ -2113,6 +2382,13 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Dates */
+        Dates: {
+            /** Due On */
+            due_on: string | null;
+            /** Start On */
+            start_on: string | null;
+        };
         /** Decision */
         Decision: {
             /** Approve */
@@ -2134,6 +2410,30 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /**
+         * Dependency
+         * @description `after_id` waits for `before_id`. FS is from its finish to the start of the other, and so
+         *     on. The lag is in working days, and a lead when it is less than zero.
+         */
+        Dependency: {
+            /**
+             * After Id
+             * Format: uuid
+             */
+            after_id: string;
+            /**
+             * Before Id
+             * Format: uuid
+             */
+            before_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "FS" | "SS" | "FF" | "SF";
+            /** Lag Days */
+            lag_days: number;
         };
         /** Domain */
         Domain: {
@@ -2257,6 +2557,8 @@ export interface components {
         Fit: {
             /** Contributors */
             contributors: components["schemas"]["LostPerson"][];
+            /** Dependencies */
+            dependencies: number;
             /** Fields */
             fields: components["schemas"]["Lost"][];
             /** Labels */
@@ -2303,6 +2605,39 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Holiday */
+        Holiday: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Name */
+            name: string;
+        };
+        /** HolidayCountry */
+        HolidayCountry: {
+            /** Code */
+            code: string;
+            /** Regions */
+            regions: string[];
+        };
+        /** How */
+        How: {
+            /**
+             * Kind
+             * @description From finish or start of the first to start or finish of this one
+             * @default FS
+             * @enum {string}
+             */
+            kind?: "FS" | "SS" | "FF" | "SF";
+            /**
+             * Lag Days
+             * @description In working days
+             * @default 0
+             */
+            lag_days?: number;
         };
         /** Import */
         Import: {
@@ -2628,6 +2963,37 @@ export interface components {
             /** Recovery Codes Left */
             recovery_codes_left: number;
         };
+        /**
+         * Move
+         * @description Where somebody wants a task. With `keep_days` only the start counts, and the task takes as
+         *     many working days as it did.
+         */
+        Move: {
+            /** Due On */
+            due_on: string | null;
+            /**
+             * Keep Days
+             * @default false
+             */
+            keep_days?: boolean;
+            /** Start On */
+            start_on: string | null;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Version */
+            version: number;
+        };
+        /** Moves */
+        Moves: {
+            /**
+             * Moves
+             * @description None: only what the dependencies ask for
+             */
+            moves: components["schemas"]["Move"][];
+        };
         /** NewClient */
         NewClient: {
             /**
@@ -2662,6 +3028,16 @@ export interface components {
              */
             currency?: string | null;
             kind: components["schemas"]["Kind-Input"];
+            /** Name */
+            name: string;
+        };
+        /** NewHoliday */
+        NewHoliday: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
             /** Name */
             name: string;
         };
@@ -2774,6 +3150,12 @@ export interface components {
              * @default []
              */
             label_ids?: string[];
+            /**
+             * Milestone
+             * @description Has a due date and no start
+             * @default false
+             */
+            milestone?: boolean;
             /** Owner Id */
             owner_id?: string | null;
             /** Parent Id */
@@ -2795,6 +3177,19 @@ export interface components {
             status_id?: string | null;
             /** Title */
             title: string;
+        };
+        /** NewTimeOff */
+        NewTimeOff: {
+            /**
+             * First On
+             * Format: date
+             */
+            first_on: string;
+            /**
+             * Last On
+             * Format: date
+             */
+            last_on: string;
         };
         /** NewUpdate */
         NewUpdate: {
@@ -3006,6 +3401,20 @@ export interface components {
             version: number;
         };
         Place: components["schemas"]["Beside"] | null;
+        /**
+         * PlanPreview
+         * @description `token` says what was shown, so nothing else can be saved.
+         */
+        PlanPreview: {
+            /** Ends On */
+            ends_on: string | null;
+            /** Ends On Before */
+            ends_on_before: string | null;
+            /** Shifts */
+            shifts: components["schemas"]["Shift"][];
+            /** Token */
+            token: string;
+        };
         /** PlannedTask */
         PlannedTask: {
             /** Due On */
@@ -3061,6 +3470,8 @@ export interface components {
         Project: {
             /** Archived At */
             archived_at: string | null;
+            /** Calendar Id */
+            calendar_id: string | null;
             /** Client Id */
             client_id: string | null;
             /** Code */
@@ -3098,6 +3509,8 @@ export interface components {
          * @description Send only the fields to change. A null clears an optional field.
          */
         ProjectChange: {
+            /** Calendar Id */
+            calendar_id?: string | null;
             /** Client Id */
             client_id?: string | null;
             /**
@@ -3133,6 +3546,8 @@ export interface components {
         ProjectDetail: {
             /** Archived At */
             archived_at: string | null;
+            /** Calendar Id */
+            calendar_id: string | null;
             /** Client Id */
             client_id: string | null;
             /** Code */
@@ -3201,6 +3616,25 @@ export interface components {
             /** People */
             people: components["schemas"]["Person"][];
         };
+        /** ProjectPlan */
+        ProjectPlan: {
+            baseline: components["schemas"]["Baseline"] | null;
+            /** Dependencies */
+            dependencies: components["schemas"]["Dependency"][];
+            /** Ends On */
+            ends_on: string | null;
+            /** Slack */
+            slack: {
+                [key: string]: number;
+            };
+            /** Too Early */
+            too_early: components["schemas"]["Shift"][];
+            /** Work Days */
+            work_days: {
+                [key: string]: number;
+            };
+            working: components["schemas"]["WorkingDays"];
+        };
         /**
          * ProjectView
          * @description `actions` lists what the caller may do, so screens offer only what will work.
@@ -3210,6 +3644,8 @@ export interface components {
             actions: string[];
             /** Archived At */
             archived_at: string | null;
+            /** Calendar Id */
+            calendar_id: string | null;
             /** Client Id */
             client_id: string | null;
             /** Code */
@@ -3264,6 +3700,19 @@ export interface components {
              * @enum {string}
              */
             role: "lead" | "manager" | "contributor" | "viewer";
+        };
+        /** SavedMoves */
+        SavedMoves: {
+            /**
+             * Moves
+             * @description None: only what the dependencies ask for
+             */
+            moves: components["schemas"]["Move"][];
+            /**
+             * Token
+             * @description Of the preview
+             */
+            token: string;
         };
         /** SavedView */
         SavedView: {
@@ -3369,7 +3818,7 @@ export interface components {
              * @default list
              * @enum {string}
              */
-            show?: "list" | "board";
+            show?: "list" | "board" | "gantt" | "calendar";
             /**
              * Sort
              * @description What to sort by, or one of the project's own fields. A minus turns it round. Without it, the order of the plan
@@ -3380,6 +3829,19 @@ export interface components {
              * @default []
              */
             status?: string[];
+        };
+        /**
+         * Shift
+         * @description Another place for a task.
+         */
+        Shift: {
+            after: components["schemas"]["Dates"];
+            before: components["schemas"]["Dates"];
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
         /** SignIn */
         SignIn: {
@@ -3483,6 +3945,8 @@ export interface components {
             id: string;
             /** Label Ids */
             label_ids: string[];
+            /** Milestone */
+            milestone: boolean;
             /** Number */
             number: number;
             /** Owner Id */
@@ -3541,6 +4005,12 @@ export interface components {
              * @default []
              */
             label_ids?: string[];
+            /**
+             * Milestone
+             * @description Setting it takes the start date away
+             * @default false
+             */
+            milestone?: boolean;
             /** Owner Id */
             owner_id?: string | null;
             /** Parent Id */
@@ -3590,6 +4060,8 @@ export interface components {
             id: string;
             /** Label Ids */
             label_ids: string[];
+            /** Milestone */
+            milestone: boolean;
             /** Number */
             number: number;
             /** Owner Id */
@@ -3674,6 +4146,29 @@ export interface components {
             name?: string;
         };
         Text: string;
+        /** TimeOff */
+        TimeOff: {
+            /**
+             * First On
+             * Format: date
+             */
+            first_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last On
+             * Format: date
+             */
+            last_on: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** Trashed */
         Trashed: {
             /**
@@ -3839,6 +4334,8 @@ export interface components {
             id: string;
             /** Label Ids */
             label_ids: string[];
+            /** Milestone */
+            milestone: boolean;
             /** Number */
             number: number;
             /** Owner Id */
@@ -3871,8 +4368,33 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** WorkingCalendar */
+        WorkingCalendar: {
+            /** Holidays */
+            holidays: components["schemas"]["Holiday"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+            /** Weekdays */
+            weekdays: number[];
+        };
+        /** WorkingDays */
+        WorkingDays: {
+            /** Holidays */
+            holidays: components["schemas"]["Holiday"][];
+            /** Weekdays */
+            weekdays: number[];
+        };
         /** @enum {string} */
-        core__work__bulk__Kind: "edit" | "move" | "copy" | "trash";
+        core__work__bulk__Kind: "edit" | "move" | "copy" | "trash" | "plan";
         /** @enum {string} */
         core__work__fields__Kind: "text" | "number" | "money" | "date" | "person" | "choice" | "link";
     };
@@ -3887,11 +4409,14 @@ export type AppCode = components['schemas']['AppCode'];
 export type AppSetup = components['schemas']['AppSetup'];
 export type AuditFilter = components['schemas']['AuditFilter'];
 export type AuditRecord = components['schemas']['AuditRecord'];
+export type Baseline = components['schemas']['Baseline'];
+export type BaselineItem = components['schemas']['BaselineItem'];
 export type Beside = components['schemas']['Beside'];
 export type BulkChange = components['schemas']['BulkChange'];
 export type BulkEdit = components['schemas']['BulkEdit'];
 export type BulkMove = components['schemas']['BulkMove'];
 export type BulkValues = components['schemas']['BulkValues'];
+export type CalendarValues = components['schemas']['CalendarValues'];
 export type Change = components['schemas']['Change'];
 export type Client = components['schemas']['Client'];
 export type ClientChange = components['schemas']['ClientChange'];
@@ -3900,8 +4425,10 @@ export type ClosedProject = components['schemas']['ClosedProject'];
 export type Column = components['schemas']['Column'];
 export type Contact = components['schemas']['Contact'];
 export type CustomField = components['schemas']['CustomField'];
+export type Dates = components['schemas']['Dates'];
 export type Decision = components['schemas']['Decision'];
 export type DeletedProject = components['schemas']['DeletedProject'];
+export type Dependency = components['schemas']['Dependency'];
 export type Domain = components['schemas']['Domain'];
 export type DomainChange = components['schemas']['DomainChange'];
 export type EmailOnly = components['schemas']['EmailOnly'];
@@ -3918,6 +4445,9 @@ export type FitQuestion = components['schemas']['FitQuestion'];
 export type GoTo = components['schemas']['GoTo'];
 export type Going = components['schemas']['Going'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
+export type Holiday = components['schemas']['Holiday'];
+export type HolidayCountry = components['schemas']['HolidayCountry'];
+export type How = components['schemas']['How'];
 export type Import = components['schemas']['Import'];
 export type ImportFile = components['schemas']['ImportFile'];
 export type Imported = components['schemas']['Imported'];
@@ -3942,9 +4472,12 @@ export type MemberChange = components['schemas']['MemberChange'];
 export type MemberDetail = components['schemas']['MemberDetail'];
 export type MethodInfo = components['schemas']['MethodInfo'];
 export type Methods = components['schemas']['Methods'];
+export type Move = components['schemas']['Move'];
+export type Moves = components['schemas']['Moves'];
 export type NewClient = components['schemas']['NewClient'];
 export type NewDomain = components['schemas']['NewDomain'];
 export type NewField = components['schemas']['NewField'];
+export type NewHoliday = components['schemas']['NewHoliday'];
 export type NewInvitation = components['schemas']['NewInvitation'];
 export type NewMember = components['schemas']['NewMember'];
 export type NewName = components['schemas']['NewName'];
@@ -3954,6 +4487,7 @@ export type NewPassword = components['schemas']['NewPassword'];
 export type NewProject = components['schemas']['NewProject'];
 export type NewStatus = components['schemas']['NewStatus'];
 export type NewTask = components['schemas']['NewTask'];
+export type NewTimeOff = components['schemas']['NewTimeOff'];
 export type NewUpdate = components['schemas']['NewUpdate'];
 export type NextStep = components['schemas']['NextStep'];
 export type Offer = components['schemas']['Offer'];
@@ -3976,6 +4510,7 @@ export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
 export type Picked = components['schemas']['Picked'];
 export type Place = components['schemas']['Place'];
+export type PlanPreview = components['schemas']['PlanPreview'];
 export type PlannedTask = components['schemas']['PlannedTask'];
 export type Preview = components['schemas']['Preview'];
 export type Project = components['schemas']['Project'];
@@ -3983,14 +4518,17 @@ export type ProjectChange = components['schemas']['ProjectChange'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
 export type ProjectMember = components['schemas']['ProjectMember'];
 export type ProjectMembers = components['schemas']['ProjectMembers'];
+export type ProjectPlan = components['schemas']['ProjectPlan'];
 export type ProjectView = components['schemas']['ProjectView'];
 export type Prove = components['schemas']['Prove'];
 export type RoleChange = components['schemas']['RoleChange'];
+export type SavedMoves = components['schemas']['SavedMoves'];
 export type SavedView = components['schemas']['SavedView'];
 export type SecondFactor = components['schemas']['SecondFactor'];
 export type SeenColumn = components['schemas']['SeenColumn'];
 export type SessionInfo = components['schemas']['SessionInfo'];
 export type Settings = components['schemas']['Settings'];
+export type Shift = components['schemas']['Shift'];
 export type SignIn = components['schemas']['SignIn'];
 export type Skipped = components['schemas']['Skipped'];
 export type StartProvider = components['schemas']['StartProvider'];
@@ -4007,6 +4545,7 @@ export type Team = components['schemas']['Team'];
 export type TeamBody = components['schemas']['TeamBody'];
 export type TeamChange = components['schemas']['TeamChange'];
 export type Text = components['schemas']['Text'];
+export type TimeOff = components['schemas']['TimeOff'];
 export type Trashed = components['schemas']['Trashed'];
 export type Trouble = components['schemas']['Trouble'];
 export type Update = components['schemas']['Update'];
@@ -4018,6 +4557,8 @@ export type View = components['schemas']['View'];
 export type Welcome = components['schemas']['Welcome'];
 export type Word = components['schemas']['Word'];
 export type WorkItem = components['schemas']['WorkItem'];
+export type WorkingCalendar = components['schemas']['WorkingCalendar'];
+export type WorkingDays = components['schemas']['WorkingDays'];
 export type CoreWorkBulkKind = components['schemas']['core__work__bulk__Kind'];
 export type CoreWorkFieldsKind = components['schemas']['core__work__fields__Kind'];
 export type $defs = Record<string, never>;
@@ -5187,6 +5728,142 @@ export interface operations {
             };
         };
     };
+    listCalendars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingCalendar"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarValues"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingCalendar"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                calendar_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarValues"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingCalendar"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                calendar_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listClients: {
         parameters: {
             query?: {
@@ -5577,6 +6254,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Domain"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listHolidayCountries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolidayCountry"][];
                 };
             };
             /** @description Validation Error */
@@ -6106,6 +6814,76 @@ export interface operations {
             };
         };
     };
+    listTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addTimeOff: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                user_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTimeOff"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     unlockMember: {
         parameters: {
             query?: never;
@@ -6437,6 +7215,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectView"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7055,6 +7863,38 @@ export interface operations {
             };
         };
     };
+    getPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     restoreProject: {
         parameters: {
             query?: never;
@@ -7073,6 +7913,80 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedMoves"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outcome"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Moves"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPreview"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -7539,6 +8453,42 @@ export interface operations {
             };
         };
     };
+    listPublicHolidays: {
+        parameters: {
+            query: {
+                country: string;
+                year: number;
+                years?: number;
+                region?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Holiday"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listTasks: {
         parameters: {
             query: {
@@ -7699,6 +8649,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TaskDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    putDependency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                before_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["How"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dependency"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeDependency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                before_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -7902,6 +8920,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Team"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                time_off_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

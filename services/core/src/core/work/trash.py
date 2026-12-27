@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from core.kit import audit
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
-from core.work import history, tasks, tell
+from core.work import dependencies, history, tasks, tell
 from core.work.base import hold, org_of, read
 from core.work.happenings import TASK_RESTORED, TASK_TRASHED
 from core.work.history import Changed
@@ -121,6 +121,11 @@ async def restore(
 async def under_again(tx: Tx, project_id: UUID, whose: Mapping[UUID, TaskDetail]) -> None:
     """The parent of tasks in the trash left the project, and is back. `whose` names it for each."""
     for task_id, up in whose.items():
+        try:
+            await dependencies.refuse_circle_under(tx, project_id, task_id, up.id)
+        except Problem:
+            # Others were made to wait for each other meanwhile. It stays on its own
+            continue
         if await tx.run(
             "UPDATE work.task SET parent_id = :up WHERE org_id = :org AND project_id = :p"
             " AND id = :id AND parent_id IS NULL AND deleted_at IS NOT NULL",
@@ -172,8 +177,8 @@ async def empty(engine: AsyncEngine) -> int:
                 project._asdict(),
             )
             for table in (
-                "project_update", "task", "label", "custom_field", "saved_view",
-                "workflow_status", "project_member",
+                "project_update", "dependency", "baseline_item", "baseline", "task", "label",
+                "custom_field", "saved_view", "workflow_status", "project_member",
             ):  # fmt: skip
                 await conn.execute(
                     text(f"DELETE FROM work.{table} WHERE org_id = :org AND project_id = :p"),  # noqa: S608

@@ -9,7 +9,7 @@ from pydantic import Field, model_validator
 from core.identity.public import InOrg, OrgContext
 from core.kit.api import Body
 from core.kit.runtime import Run, Runtime
-from core.work import bulk, members, moving
+from core.work import bulk, dependencies, members, moving
 from core.work.base import MANY_AT_ONCE, Repeatable, work
 from core.work.bulk import BulkChange, Lists, Outcome
 from core.work.moving import Fit
@@ -134,7 +134,8 @@ async def check_fit(project_id: UUID, body: FitQuestion, org: InOrg, run: Run) -
     staff = await members.staff_of(run, org.org_id, body.to_project_id)
     async with work(run, org) as tx:
         to = await moving.translation(tx, project_id, body.to_project_id, staff)
-        return moving.fit(await moving.trees(tx, project_id, body.task_ids), to)
+        going = await moving.trees(tx, project_id, body.task_ids)
+        return moving.fit(going, to, await dependencies.crossing(tx, [t.id for t in going]))
 
 
 @router.post(
@@ -193,6 +194,10 @@ async def undo_bulk_change(change_id: UUID, org: InOrg, run: Run) -> Outcome:
         staff = await members.staff_of(run, org.org_id, here)
         async with work(run, org) as tx:
             return await bulk.undo_edit(tx, rights, change, staff)
+    if change.kind == "plan":
+        await _may_edit_all(run, org, here)
+        async with work(run, org) as tx:
+            return await bulk.undo_plan(tx, change)
     if change.kind == "trash":
         rights = await rights_in(run, org, here, "trash")
         async with work(run, org) as tx:

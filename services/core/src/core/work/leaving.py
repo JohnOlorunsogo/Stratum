@@ -50,6 +50,11 @@ class Leavers(Reader):
             await _end_roles(tx, "user", event)
             heir, teams = await self._heir(event)
             await _hand_over(tx, event, open_to_all, heir, teams)
+            await tx.run(
+                "DELETE FROM work.time_off WHERE org_id = :org AND user_id = :who"
+                " AND created_at <= CAST(:at AS timestamptz)",
+                org=org_of(tx), who=UUID(event.subject), at=event.time,
+            )  # fmt: skip
 
     async def _heir(self, event: Envelope) -> tuple[UUID | None, list[UUID]]:
         named = event.data.get("successor_id")

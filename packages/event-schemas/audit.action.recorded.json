@@ -65,6 +65,9 @@
             "team.created",
             "team.changed",
             "team.removed",
+            "calendar.created",
+            "calendar.changed",
+            "calendar.removed",
             "audit.exported"
           ],
           "title": "Action",
@@ -117,7 +120,8 @@
             "project",
             "team",
             "client",
-            "task"
+            "task",
+            "calendar"
           ],
           "title": "Target Kind",
           "type": "string"

@@ -38,6 +38,7 @@ class NewTask(Body):
     owner_id: UUID | None = None
     start_on: date | None = None
     due_on: date | None = None
+    milestone: bool = Field(default=False, description="Has a due date and no start")
     estimate_secs: int | None = Field(default=None, ge=0, le=2**31 - 1)
     description: RichText = None
     parent_id: UUID | None = None
@@ -65,6 +66,7 @@ class TaskChange(Body):
     owner_id: UUID | None = None
     start_on: date | None = None
     due_on: date | None = None
+    milestone: bool = Field(default=False, description="Setting it takes the start date away")
     estimate_secs: int | None = Field(default=None, ge=0, le=2**31 - 1)
     description: RichText = None
     parent_id: UUID | None = None

@@ -18,6 +18,7 @@ FROM = {
     "viewer": (
         f"GET {P}", f"GET {P}/members", f"GET {P}/updates", f"GET {P}/views", f"POST {P}/views",
         f"GET {P}/bulk-changes", "GET /tasks", f"GET {T}", f"GET {T}/history",
+        f"GET {P}/plan",
         "GET /matching-tasks", "POST /imports", "POST /imports/check",
     ),
     "contributor": (
@@ -29,6 +30,8 @@ FROM = {
         f"PATCH {T}", f"DELETE {T}", f"POST {P}/bulk-move", f"POST {P}/labels",
         f"PUT {P}/labels/{{label_id}}", f"DELETE {P}/labels/{{label_id}}",
         f"PUT {P}/views/{{view_id}}", f"DELETE {P}/views/{{view_id}}",
+        f"PUT {T}/dependencies/{{before_id}}", f"DELETE {T}/dependencies/{{before_id}}",
+        f"POST {P}/schedule:preview", f"POST {P}/schedule", f"POST {P}/baselines",
     ),
     "lead": (
         f"PATCH {P}", f"DELETE {P}", f"POST {P}/archive", f"POST {P}/unarchive", f"POST {P}/export",
@@ -59,6 +62,16 @@ ELSE: dict[str, tuple[int, int, int]] = {
     "GET /clients/{client_id}": (404, 200, 200),
     "PATCH /clients/{client_id}": (404, 403, 200),
     "DELETE /clients/{client_id}": (404, 403, 204),
+    "GET /calendars": (404, 200, 200),
+    "POST /calendars": (404, 403, 201),
+    "PUT /calendars/{calendar_id}": (404, 403, 200),
+    "DELETE /calendars/{calendar_id}": (404, 403, 204),
+    "GET /holiday-countries": (404, 403, 200),
+    "GET /public-holidays": (404, 403, 200),
+    # Someone else's
+    "GET /members/{user_id}/time-off": (404, 404, 200),
+    "POST /members/{user_id}/time-off": (404, 404, 201),
+    "DELETE /time-off/{time_off_id}": (404, 404, 204),
     "GET /teams": (404, 200, 200),
     "POST /teams": (404, 403, 201),
     "PATCH /teams/{team_id}": (404, 403, 200),
@@ -86,7 +99,8 @@ async def call(world: World, org: Org, case: str, role: str) -> Any:
 
 
 def secrets(org: Org) -> set[str]:
-    ids = {x["id"] for x in (org.project, org.task, org.label, org.extra, org.view, org.deleted)}
+    ids = {x["id"] for x in (org.project, org.task, org.label, org.extra, org.view, org.deleted,
+                             org.before)}  # fmt: skip
     return ids | {"Website", '"First"', "Binned", "Gone", "Hidden", '"WEB"'}
 
 

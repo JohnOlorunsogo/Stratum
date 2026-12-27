@@ -53,6 +53,7 @@ class ProjectChange(Body):
     status: ProjectStatus = "active"
     visibility: Visibility = "private"
     description: str = Field(default="", max_length=5000)
+    calendar_id: UUID | None = None
 
     @model_validator(mode="after")
     def _someone_leads(self) -> Self:

@@ -14,7 +14,7 @@ from core.kit.authz import Authz
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.kit.events import EventData
-from core.work import fields, grants, history, labels
+from core.work import baselines, fields, grants, history, labels
 from core.work.base import Stale, columns, org_of, read
 from core.work.fields import CustomField
 from core.work.happenings import PROJECT_CHANGED, PROJECT_CREATED
@@ -47,6 +47,8 @@ class Project(BaseModel):
     health: Health | None
     start_on: date | None
     due_on: date | None
+    # Its working days. Without one, those of the organization
+    calendar_id: UUID | None
     archived_at: datetime | None
     version: int
 
@@ -76,6 +78,8 @@ def _refused(e: IntegrityError) -> Problem | None:
         return Problem(422, "dates_out_of_order", "The due date is before the start date")
     if "project_client" in said:
         return Problem(422, "unknown_client", "The organization has no such client")
+    if "project_calendar" in said:
+        return Problem(422, "unknown_calendar", "The organization has no such calendar")
     return None
 
 
@@ -143,6 +147,7 @@ async def get(tx: Tx, project_id: UUID) -> ProjectDetail | None:
 # Column names come from this list, never from the request
 EDITABLE = (
     "name", "client_id", "lead_id", "start_on", "due_on", "status", "visibility", "description",
+    "calendar_id",
 )  # fmt: skip
 
 
@@ -179,6 +184,8 @@ async def change(
     await history.note(
         tx, project_id, None, [Changed(f, getattr(now, f), values[f]) for f in fields]
     )
+    if values.get("status") == "active" and "status" in fields:
+        await baselines.save(tx, project_id)
     if "visibility" in fields:
         await audit.record(
             tx, "project.visibility_changed", target=project_id, kind="project",
