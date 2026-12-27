@@ -6,6 +6,7 @@ import type { PhoneTokens } from "@stratum/api-client";
 import { CryptoDigestAlgorithm, CryptoEncoding, digestStringAsync } from "expo-crypto";
 import { openAuthSessionAsync } from "expo-web-browser";
 import { useSyncExternalStore } from "react";
+import { Platform, Settings } from "react-native";
 import { Told } from "./action.ts";
 import { forget, read, write } from "./keep.ts";
 import { AGENT, SERVER } from "./server.ts";
@@ -15,6 +16,7 @@ interface Kept {
   /** The name of a refresh whose reply never came. It has to be asked for again by that name. */
   attempt: string | null;
 }
+type Ending = Kept & { attempt: string };
 interface Pending {
   verifier: string;
   state: string;
@@ -43,8 +45,20 @@ let opened = 0;
 export const useOpened = () => useSyncExternalStore(watch, () => opened);
 
 export async function start(): Promise<void> {
+  // The keychain of an iPhone outlives the app. What lies there from before was deleted with it
+  if (Platform.OS === "ios" && !Settings.get("installed")) {
+    await Promise.all(["session", "pending", "ending"].map(forget));
+    Settings.set({ installed: true });
+  }
   stand((await read<Kept>("session")) ? "in" : "out");
+  void endRest();
 }
+
+let clear: () => void = () => undefined;
+/** What to do before someone else's session opens, so nothing of the one before is left. */
+export const beforeOpening = (f: () => void) => {
+  clear = f;
+};
 
 /** Everything of this person goes from the phone. */
 export async function end(): Promise<void> {
@@ -67,13 +81,63 @@ const post = (path: string, body: object) =>
     credentials: "omit",
   });
 
-/** Ends a session on the server. Without a connection it can be ended from another device. */
-export const signOutOn = (token: string) =>
-  fetch(`${SERVER}/v1/auth/sign-out`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}`, "user-agent": AGENT },
-    credentials: "omit",
-  }).catch(() => undefined);
+// --- ending on the server ------------------------------------------------------
+
+/** Sessions this phone is done with, that the server may not know of yet. */
+const rest = async () => (await read<Ending[]>("ending")) ?? [];
+
+/** Notes down that the session on this phone is to end. */
+async function toEnd(): Promise<void> {
+  // A refresh on its way would put a new session in the place of the one that ends
+  await refreshing;
+  const kept = await read<Kept>("session");
+  // Named now: when a reply is lost, only this name gets it again
+  const attempt = kept?.attempt ?? crypto.randomUUID();
+  if (kept) await write("ending", [...(await rest()), { ...kept, attempt }].slice(-5));
+}
+
+/** Leaves the session on this phone. The server hears of it now, or as soon as it can. */
+export async function leave(): Promise<void> {
+  await toEnd();
+  await end();
+  await endRest();
+}
+
+let ending: Promise<void> | null = null;
+export function endRest(): Promise<void> {
+  ending ??= endOnce().finally(() => {
+    ending = null;
+  });
+  return ending;
+}
+
+async function endOnce(): Promise<void> {
+  for (const kept of await rest()) {
+    if (!(await ended(kept))) return;
+    await write(
+      "ending",
+      (await rest()).filter((k) => k.refresh !== kept.refresh),
+    );
+  }
+}
+
+/** False when it has to be tried again. */
+async function ended({ refresh, attempt }: Ending): Promise<boolean> {
+  try {
+    const reply = await post("phone-sessions/refresh", { refresh, attempt });
+    if (reply.status === 401) return true;
+    if (!reply.ok) return false;
+    const { access: token } = (await reply.json()) as PhoneTokens;
+    const done = await fetch(`${SERVER}/v1/auth/sign-out`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "user-agent": AGENT },
+      credentials: "omit",
+    });
+    return done.ok || done.status === 401;
+  } catch {
+    return false;
+  }
+}
 
 // --- continuing ---------------------------------------------------------------
 
@@ -163,10 +227,11 @@ async function finishOnce(code: string | null, state: string | null): Promise<bo
     device: await read<string>("device"),
   });
   if (!reply.ok) throw new Told("That took too long, or was already used. Try again");
-  const before = access?.token;
+  // Signed in again, perhaps as someone else: the session it replaces ends
+  await toEnd();
+  clear();
   await take((await reply.json()) as PhoneTokens);
-  // Signed in again: the session it replaces is not left open on the server
-  if (before) void signOutOn(before);
+  void endRest();
   opened += 1;
   stand("in");
   return true;

@@ -4,7 +4,9 @@ import type { ExpoConfig } from "expo/config";
 
 const server = process.env.STRATUM_URL ?? "http://localhost:55173";
 const local = server.startsWith("http://");
-if (local && process.env.STRATUM_RELEASE) throw new Error("A release needs an https STRATUM_URL");
+// Sessions would travel in the open
+if (local && !["localhost", "127.0.0.1"].includes(new URL(server).hostname))
+  throw new Error("STRATUM_URL needs https, except on this computer");
 // From Firebase. Without it the Android app works, but gets no pushes
 const firebase = "./google-services.json";
 

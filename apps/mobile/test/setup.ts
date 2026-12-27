@@ -20,3 +20,10 @@ jest.mock("expo-web-browser", () => ({
   openAuthSessionAsync: jest.fn(),
   openBrowserAsync: jest.fn(),
 }));
+jest.mock("react-native/Libraries/Settings/Settings", () => {
+  const kept: Record<string, unknown> = {};
+  return {
+    __esModule: true,
+    default: { get: (k: string) => kept[k], set: (all: object) => Object.assign(kept, all) },
+  };
+});

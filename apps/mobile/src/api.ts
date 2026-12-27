@@ -2,11 +2,11 @@
 import { ApiError, createApi } from "@stratum/api-client";
 import { focusManager, onlineManager, QueryClient } from "@tanstack/react-query";
 import { addNetworkStateListener } from "expo-network";
-import { dismissAllNotificationsAsync } from "expo-notifications";
+import { dismissAllNotificationsAsync, unregisterForNotificationsAsync } from "expo-notifications";
 import { AppState } from "react-native";
 import { dropDrafts } from "./drafts.ts";
 import { SERVER } from "./server.ts";
-import { accessToken, end, refresh } from "./session.ts";
+import { accessToken, beforeOpening, endRest, leave, refresh } from "./session.ts";
 
 export const api = createApi(refresh, SERVER, accessToken);
 
@@ -23,15 +23,17 @@ export const queries = new QueryClient({
 
 AppState.addEventListener("change", (now) => focusManager.setFocused(now === "active"));
 onlineManager.setEventListener((set) => {
-  const watched = addNetworkStateListener((now) => set(now.isInternetReachable !== false));
+  const watched = addNetworkStateListener((now) => {
+    set(now.isInternetReachable !== false);
+    if (now.isInternetReachable) void endRest();
+  });
   return () => watched.remove();
 });
 
 export async function signOut(): Promise<void> {
-  // The server forgets where to push together with the session. Without a connection the phone
-  // still forgets it all, and the session can be ended from another device
-  await api.POST("/v1/auth/sign-out").catch(() => undefined);
-  await end();
+  // The server stops pushing when it hears of it. The phone stops showing them right away
+  await unregisterForNotificationsAsync().catch(() => undefined);
+  await leave();
 }
 
 /** When a session ends, however it ends, nothing it loaded stays behind. */
@@ -40,3 +42,11 @@ export function forgetAll(): void {
   dropDrafts();
   void dismissAllNotificationsAsync();
 }
+
+beforeOpening(() => {
+  dropDrafts();
+  void dismissAllNotificationsAsync();
+  queries.removeQueries({ type: "inactive" });
+  // What is on screen asks again, as the new session
+  void queries.resetQueries();
+});

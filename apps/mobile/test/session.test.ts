@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { openAuthSessionAsync } from "expo-web-browser";
-import { read, write } from "../src/keep.ts";
+import { forget, read, write } from "../src/keep.ts";
 import * as session from "../src/session.ts";
 
 interface Sent {
@@ -20,6 +20,7 @@ beforeEach(async () => {
   sent = [];
   answers = [];
   await session.end();
+  await forget("ending");
   globalThis.fetch = jest.fn(async (url: string, init: { body?: string }) => {
     sent.push({ path: url.split("/v1/auth/")[1] ?? "", body: JSON.parse(init.body ?? "{}") });
     const answer = answers.shift();
@@ -97,10 +98,43 @@ test("a server in trouble does not sign anyone out, and a refusal does", async (
   expect(await read("session")).toBeNull();
 });
 
-test("signing in again closes the session it replaces", async () => {
-  answers = [tokens(1), tokens(2), reply(204)];
+const ends = ["phone-sessions/refresh", "sign-out"];
+
+test("signing in again closes the session it replaces, and clears what it loaded", async () => {
+  const cleared = jest.fn();
+  session.beforeOpening(cleared);
+  answers = [tokens(1), tokens(2), tokens(9), reply(200)];
   await signIn();
+  cleared.mockClear();
   await signIn();
-  expect(sent.map((s) => s.path)).toEqual(["phone-sessions", "phone-sessions", "sign-out"]);
+  expect(cleared).toHaveBeenCalledTimes(1);
+  await session.endRest();
+  expect(sent.map((s) => s.path)).toEqual(["phone-sessions", "phone-sessions", ...ends]);
+  expect(sent[2]?.body.refresh).toBe("r1");
   expect(await session.accessToken()).toBe("a2");
+});
+
+test("signing out without a connection is made good later", async () => {
+  answers = [tokens(1)];
+  await signIn();
+  await session.leave();
+  expect(await read("session")).toBeNull();
+  expect(await session.accessToken()).toBeNull();
+  // The server took it, and only its answer was lost: the same name again, or it looks like theft
+  answers = [tokens(2), reply(503), tokens(2), reply(200)];
+  await session.endRest();
+  await session.endRest();
+  expect(sent.map((s) => s.path)).toEqual(["phone-sessions", ends[0], ...ends, ...ends]);
+  const names = sent.filter((s) => s.path === ends[0]).map((s) => s.body.attempt);
+  expect(new Set(names).size).toBe(1);
+  expect(await read("ending")).toEqual([]);
+});
+
+test("what an earlier install left in the keychain opens nothing", async () => {
+  await write("session", { refresh: "old", attempt: null });
+  await session.start();
+  expect(await read("session")).toBeNull();
+  await write("session", { refresh: "r1", attempt: null });
+  await session.start();
+  expect(await read("session")).not.toBeNull();
 });
