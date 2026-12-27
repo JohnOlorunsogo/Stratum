@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from core.identity import accounts, flows, mails, standing
 from core.identity.lists import words
-from core.identity.sessions import Need, OrgRole, SignedIn, need_of
+from core.identity.sessions import Need, OrgRole, SignedIn, end_keys, need_of
 from core.kit import audit, events
 from core.kit.authz import Authz, Grant
 from core.kit.caller import current_caller
@@ -385,6 +385,7 @@ async def remove_member(
         handed_to=str(successor_id) if successor_id else None,
     )  # fmt: skip
     await _withdraw_from(tx, user_id, None)
+    await end_keys(tx, user_id)
     _write_after_commit(tx, authz, user_id)
 
 

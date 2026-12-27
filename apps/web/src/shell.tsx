@@ -440,6 +440,11 @@ function Shell({ org }: { org: string }) {
                   </Link>
                 </li>
               )}
+              <li>
+                <Link to="/o/$org/api-keys" params={{ org }} className="rail-link rail-plain">
+                  API keys
+                </Link>
+              </li>
               {audits && (
                 <li>
                   <Link to="/o/$org/audit" params={{ org }} className="rail-link rail-plain">

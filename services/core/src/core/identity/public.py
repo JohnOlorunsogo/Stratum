@@ -2,15 +2,17 @@
 
 import asyncio
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Depends, Request, Response
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute
 from pydantic import Field, model_validator
 
-from core.identity import accounts, buying, guests, mails, sessions, standing, teams
+from core.identity import accounts, api_keys, buying, guests, mails, sessions, standing, teams
 from core.identity.addresses import Email, count_invitation, slow_mail_to
 from core.identity.guests import GUEST_JOINED, GuestInvitation
 from core.identity.mails import MAIL_REQUESTED, Mail, letter
@@ -23,6 +25,7 @@ from core.identity.organizations import (
 from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
 from core.identity.teams import TEAM_CHANGED, TEAM_ENDED
 from core.kit.api import Body
+from core.kit.caller import current_caller
 from core.kit.config import settings
 from core.kit.db import Module
 from core.kit.errors import Problem, not_found
@@ -62,6 +65,7 @@ __all__ = [
     "mail_address",
     "members_by_email",
     "names",
+    "needs_session",
     "org_for_access",
     "org_name",
     "push_addresses",
@@ -111,6 +115,8 @@ def _sign_in_required() -> Problem:
 
 async def _session(request: Request, response: Response, run: Run) -> SignedIn:
     token = access_of(request)
+    if token and api_keys.is_key(token):
+        raise api_keys.refuse()
     found = await sessions.who(run.db, token) if token else None
     if found is None:
         raise _sign_in_required()
@@ -120,6 +126,15 @@ async def _session(request: Request, response: Response, run: Run) -> SignedIn:
 
 
 Session = Annotated[SignedIn, Depends(_session)]
+
+
+def needs_session(route: APIRoute) -> bool:
+    """Whether an API key is refused there."""
+
+    def asks(d: Dependant) -> bool:
+        return d.call is _session or any(map(asks, d.dependencies))
+
+    return asks(route.dependant) or route.operation_id in api_keys.NOT_WITH_A_KEY
 
 
 async def _user(session: Session) -> User:
@@ -191,10 +206,29 @@ def _for_guests(request: Request) -> bool:
     return leaving or path.startswith(_FOR_GUESTS)
 
 
+async def _by_key(org_id: UUID, token: str, request: Request, run: Runtime) -> sessions.Entry:
+    found = await api_keys.enter(run.db, token, org_id)
+    if found is None:
+        # Not whether it ended, or is for another organization
+        await run.limits.hit(PERSON, current_caller.get().network)
+        raise Problem(401, "unknown_key", "This API key does not work here, or no longer")
+    entry, name, may_write = found
+    api_keys.allow(request.scope["route"].operation_id, request.method, may_write=may_write)
+    current_caller.set(replace(current_caller.get(), key=name))
+    return entry
+
+
 async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> OrgContext:
     token = access_of(request)
-    read = keys().read_access_token(token) if token else None
-    entry = await sessions.enter(run.db, read[1], org_id) if read else None
+    counted: UUID | None = None
+    if token and api_keys.is_key(token):
+        entry: sessions.Entry | None = await _by_key(org_id, token, request, run)
+        assert entry is not None  # noqa: S101
+        # Counted by itself, so a busy program does not slow its person down
+        counted = entry.session_id
+    else:
+        read = keys().read_access_token(token) if token else None
+        entry = await sessions.enter(run.db, read[1], org_id) if read else None
     if entry is None:
         raise _sign_in_required()
     if entry.role is None:
@@ -202,7 +236,8 @@ async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> 
         await run.limits.hit(PERSON, str(entry.user_id))
         raise not_found()
     left, _ = await asyncio.gather(
-        run.limits.hit(PERSON, str(entry.user_id)), run.limits.hit(ORGANIZATION, str(org_id))
+        run.limits.hit(PERSON, str(counted or entry.user_id)),
+        run.limits.hit(ORGANIZATION, str(org_id)),
     )
     response.headers.update(left.headers)
     if entry.need:

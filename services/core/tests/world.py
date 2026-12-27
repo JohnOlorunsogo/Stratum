@@ -77,6 +77,8 @@ class Org:
     # Checked and ready, and one of which nothing has arrived yet
     file: dict[str, Any] = field(init=False)
     upload: dict[str, Any] = field(init=False)
+    # Of the owner
+    key_id: UUID = field(init=False)
     # Invited to the project, and not here yet
     guest: dict[str, Any] = field(init=False)
     # Of a milestone, still open
@@ -319,6 +321,15 @@ class World:
         )
         assert r.status_code == 200, r.text
         org.guest = r.json()["invitations"][0]
+        async with self.run.db.transaction(Module.IDENTITY, org_id=org.id) as tx:
+            org.key_id = uuid7()
+            await tx.run(
+                "INSERT INTO identity.api_key (org_id, id, user_id, name, starts_with, hash,"
+                "   may_write, expires_at)"
+                " VALUES (:org, :id, :user, 'Reports', 'stm_abcdef', :hash, false,"
+                "   now() + interval '1 day')",
+                org=org.id, id=org.key_id, user=org.owner.id, hash=org.key_id.bytes,
+            )  # fmt: skip
         r = await http.post(
             f"{org.path}/tasks",
             json={"project_id": org.project["id"], "title": "Hidden launch", "milestone": True},

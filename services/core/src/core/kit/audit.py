@@ -9,7 +9,7 @@ from typing import Literal
 from uuid import UUID
 
 from core.kit import events
-from core.kit.caller import current_caller, device_name
+from core.kit.caller import current_caller
 from core.kit.db import Tx
 from core.kit.events import EventData
 
@@ -89,6 +89,8 @@ Action = Literal[
     "file.deleted",
     "file.blocked",
     "audit.exported",
+    "api_key.created",
+    "api_key.ended",
 ]
 Target = Literal[
     "user",
@@ -111,6 +113,7 @@ Target = Literal[
     "comment",
     "file",
     "approval",
+    "api_key",
 ]
 
 
@@ -146,7 +149,7 @@ async def record(
             action=action,
             target_kind=kind,
             ip=caller.ip,
-            device=device_name(caller.agent) if caller.agent else None,
+            device=caller.device,
             detail={k: v for k, v in detail.items() if v is not None},
         ),
     )

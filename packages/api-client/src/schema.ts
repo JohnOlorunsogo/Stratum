@@ -709,6 +709,51 @@ export interface paths {
         patch: operations["changeOrganization"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Api Keys
+         * @description Your own. Administrators see everyone's, and where each was used last.
+         */
+        get: operations["listApiKeys"];
+        put?: never;
+        /**
+         * Create Api Key
+         * @description The secret is in this answer only. That is also why asking again makes another key,
+         *     instead of repeating the answer: we would have to keep the secret for that.
+         */
+        post: operations["createApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/api-keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Api Key
+         * @description Your own, or as an administrator anyone's. It stops working at once.
+         */
+        delete: operations["endApiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/approvals": {
         parameters: {
             query?: never;
@@ -3612,6 +3657,43 @@ export interface components {
              */
             round: number;
         };
+        /** ApiKey */
+        ApiKey: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Ip */
+            last_ip: string | null;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** May Write */
+            may_write: boolean;
+            /** Mine */
+            mine: boolean;
+            /** Name */
+            name: string;
+            /** Starts With */
+            starts_with: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** User Name */
+            user_name: string;
+        };
         /** AppCode */
         AppCode: {
             /** Code */
@@ -5159,6 +5241,21 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** KeyBody */
+        KeyBody: {
+            /**
+             * Days
+             * @description How long it works
+             */
+            days: number;
+            /**
+             * May Write
+             * @default false
+             */
+            may_write?: boolean;
+            /** Name */
+            name: string;
+        };
         /** @enum {string} */
         "Kind-Input": "text" | "number" | "money" | "date" | "person" | "choice" | "link";
         Kinds: {
@@ -5540,6 +5637,12 @@ export interface components {
              * @enum {string}
              */
             role?: "owner" | "administrator" | "member";
+        };
+        /** NewKey */
+        NewKey: {
+            key: components["schemas"]["ApiKey"];
+            /** Secret */
+            secret: string;
         };
         /** NewMember */
         NewMember: {
@@ -8769,6 +8872,7 @@ export interface components {
 export type AddPasskey = components['schemas']['AddPasskey'];
 export type AllowPhone = components['schemas']['AllowPhone'];
 export type Answer = components['schemas']['Answer'];
+export type ApiKey = components['schemas']['ApiKey'];
 export type AppCode = components['schemas']['AppCode'];
 export type AppSetup = components['schemas']['AppSetup'];
 export type ApprovalView = components['schemas']['ApprovalView'];
@@ -8854,6 +8958,7 @@ export type JobRoles = components['schemas']['JobRoles'];
 export type JoinRequest = components['schemas']['JoinRequest'];
 export type JsonValue = components['schemas']['JsonValue'];
 export type KeptChoice = components['schemas']['KeptChoice'];
+export type KeyBody = components['schemas']['KeyBody'];
 export type KindInput = components['schemas']['Kind-Input'];
 export type Kinds = components['schemas']['Kinds'];
 export type KindsChange = components['schemas']['KindsChange'];
@@ -8883,6 +8988,7 @@ export type NewExport = components['schemas']['NewExport'];
 export type NewField = components['schemas']['NewField'];
 export type NewHoliday = components['schemas']['NewHoliday'];
 export type NewInvitation = components['schemas']['NewInvitation'];
+export type NewKey = components['schemas']['NewKey'];
 export type NewMember = components['schemas']['NewMember'];
 export type NewName = components['schemas']['NewName'];
 export type NewOrganization = components['schemas']['NewOrganization'];
@@ -10276,6 +10382,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrganizationDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listApiKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKey"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewKey"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    endApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

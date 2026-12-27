@@ -2330,3 +2330,110 @@ main:focus {
   border-bottom: 1px solid var(--rule-strong);
   background: var(--well);
 }
+
+/* --- keys, and the page about the API --- */
+.key-secret {
+  padding: 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--well);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.api {
+  display: grid;
+  gap: 32px;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+.api h2 {
+  font-size: var(--size-title);
+  font-weight: 650;
+}
+.api h3 {
+  margin-top: 28px;
+  padding-bottom: 8px;
+  font-weight: 650;
+}
+.api-guide {
+  display: grid;
+  gap: 12px;
+}
+.api pre {
+  margin: 0;
+}
+.api-example {
+  padding: 16px;
+  border: 1px solid var(--rule);
+  background: var(--well);
+  overflow-x: auto;
+}
+.api dl {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 12px 24px;
+  margin: 0;
+}
+.api dt {
+  font-weight: 550;
+}
+.api dd {
+  margin: 0;
+  color: var(--graphite-2);
+}
+.api-find {
+  padding-top: 12px;
+}
+.api-entry {
+  border-top: 1px solid var(--rule);
+}
+.api-entry summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.api-entry summary .code {
+  color: var(--graphite-2);
+  overflow-wrap: anywhere;
+}
+.api-title {
+  font-weight: 550;
+}
+.api-body {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 20px 16px;
+  border-left: 1px solid var(--rule-strong);
+  margin-bottom: 12px;
+}
+.api-body .code {
+  overflow-wrap: anywhere;
+}
+.api-body h4 {
+  margin-top: 8px;
+  font-weight: 650;
+}
+.api-fields {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  color: var(--graphite-2);
+  list-style: none;
+}
+.api-fields > li > .code:first-child {
+  color: var(--graphite);
+}
+@media (max-width: 600px) {
+  .api dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .api dd {
+    margin-bottom: 8px;
+  }
+}

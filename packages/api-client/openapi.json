@@ -89,6 +89,88 @@
         "title": "Answer",
         "type": "object"
       },
+      "ApiKey": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ip"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "may_write": {
+            "title": "May Write",
+            "type": "boolean"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "starts_with": {
+            "title": "Starts With",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "starts_with",
+          "user_id",
+          "user_name",
+          "mine",
+          "may_write",
+          "created_at",
+          "expires_at",
+          "last_used_at",
+          "last_ip"
+        ],
+        "title": "ApiKey",
+        "type": "object"
+      },
       "AppCode": {
         "additionalProperties": false,
         "properties": {
@@ -3963,6 +4045,35 @@
         "title": "KeptChoice",
         "type": "object"
       },
+      "KeyBody": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "How long it works",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "may_write": {
+            "default": false,
+            "title": "May Write",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "days"
+        ],
+        "title": "KeyBody",
+        "type": "object"
+      },
       "Kind-Input": {
         "enum": [
           "text",
@@ -4990,6 +5101,23 @@
           "email"
         ],
         "title": "NewInvitation",
+        "type": "object"
+      },
+      "NewKey": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ApiKey"
+          },
+          "secret": {
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "secret"
+        ],
+        "title": "NewKey",
         "type": "object"
       },
       "NewMember": {
@@ -14126,6 +14254,13 @@
         "title": "NewClient",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "key": {
+        "description": "An API key",
+        "scheme": "bearer",
+        "type": "http"
+      }
     }
   },
   "info": {
@@ -14201,7 +14336,8 @@
         "summary": "Finish Provider",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/enrol": {
@@ -14242,7 +14378,8 @@
         "summary": "Read Enrolment",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/enrol/code": {
@@ -14284,7 +14421,8 @@
         "summary": "Enrol With Code",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/enrol/passkey": {
@@ -14325,7 +14463,8 @@
         "summary": "Enrol With Passkey",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/enrol/passkey/options": {
@@ -14366,7 +14505,8 @@
         "summary": "Offer First Passkey",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/enrol/password": {
@@ -14408,7 +14548,8 @@
         "summary": "Enrol With Password",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/enrol/provider": {
@@ -14449,7 +14590,8 @@
         "summary": "Enrol With Provider",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/invitation": {
@@ -14490,7 +14632,8 @@
         "summary": "Open Invitation",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/passkey": {
@@ -14524,7 +14667,8 @@
         "summary": "Sign In With Passkey",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/passkey/options": {
@@ -14545,7 +14689,8 @@
         "summary": "Offer Passkey Sign In",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/password": {
@@ -14587,7 +14732,8 @@
         "summary": "Sign In With Password",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/phone-codes": {
@@ -14629,7 +14775,8 @@
         "summary": "Allow Phone",
         "tags": [
           "phones"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/phone-sessions": {
@@ -14670,7 +14817,8 @@
         "summary": "Open Phone Session",
         "tags": [
           "phones"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/phone-sessions/refresh": {
@@ -14711,7 +14859,8 @@
         "summary": "Refresh Phone Session",
         "tags": [
           "phones"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/provider/{name}": {
@@ -14767,7 +14916,8 @@
         "summary": "Start Provider",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/providers": {
@@ -14796,7 +14946,8 @@
         "summary": "List Providers",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/recover": {
@@ -14836,7 +14987,8 @@
         "summary": "Recover",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/recover/prove": {
@@ -14878,7 +15030,8 @@
         "summary": "Prove Recovery",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/refresh": {
@@ -14892,7 +15045,8 @@
         "summary": "Refresh",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/second-factor": {
@@ -14926,7 +15080,8 @@
         "summary": "Finish With Code",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/sign-out": {
@@ -14940,7 +15095,8 @@
         "summary": "Sign Out",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/auth/sign-up": {
@@ -14980,7 +15136,8 @@
         "summary": "Sign Up",
         "tags": [
           "sign-in"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me": {
@@ -15001,7 +15158,8 @@
         "summary": "Get Me",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       },
       "patch": {
         "description": "No version needed: only the person themself changes this, and the last one wins.",
@@ -15041,7 +15199,8 @@
         "summary": "Change My Name",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/app": {
@@ -15062,7 +15221,8 @@
         "summary": "Offer App",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/app/confirm": {
@@ -15103,7 +15263,8 @@
         "summary": "Add App",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/join/{org_id}": {
@@ -15151,7 +15312,8 @@
         "summary": "Join",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/methods": {
@@ -15172,7 +15334,8 @@
         "summary": "List Methods",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/methods/{method_id}": {
@@ -15215,7 +15378,8 @@
         "summary": "Remove Method",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/passkeys": {
@@ -15256,7 +15420,8 @@
         "summary": "Add Passkey",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/passkeys/options": {
@@ -15277,7 +15442,8 @@
         "summary": "Offer Passkey",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/password": {
@@ -15311,7 +15477,8 @@
         "summary": "Set Password",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/push-address": {
@@ -15325,7 +15492,8 @@
         "summary": "Remove Push Address",
         "tags": [
           "phones"
-        ]
+        ],
+        "x-person-only": true
       },
       "put": {
         "description": "Notices go to this phone until its session ends.",
@@ -15358,7 +15526,8 @@
         "summary": "Set Push Address",
         "tags": [
           "phones"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/recovery-codes": {
@@ -15380,7 +15549,8 @@
         "summary": "Make Recovery Codes",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/second-factor": {
@@ -15415,7 +15585,8 @@
         "summary": "Add Second Factor",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/sessions": {
@@ -15440,7 +15611,8 @@
         "summary": "List Sessions",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/sessions/end-others": {
@@ -15454,7 +15626,8 @@
         "summary": "End Other Sessions",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/me/sessions/{session_id}": {
@@ -15490,7 +15663,8 @@
         "summary": "End Session",
         "tags": [
           "account"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs": {
@@ -15531,7 +15705,8 @@
         "summary": "Create Organization",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}": {
@@ -15571,6 +15746,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Organization",
         "tags": [
           "organization"
@@ -15641,7 +15821,158 @@
         "summary": "Change Organization",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/api-keys": {
+      "get": {
+        "description": "Your own. Administrators see everyone's, and where each was used last.",
+        "operationId": "listApiKeys",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApiKey"
+                  },
+                  "title": "Response Listapikeys",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Api Keys",
+        "tags": [
+          "API keys"
+        ],
+        "x-person-only": true
+      },
+      "post": {
+        "description": "The secret is in this answer only. That is also why asking again makes another key,\ninstead of repeating the answer: we would have to keep the secret for that.",
+        "operationId": "createApiKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewKey"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Api Key",
+        "tags": [
+          "API keys"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/api-keys/{key_id}": {
+      "delete": {
+        "description": "Your own, or as an administrator anyone's. It stops working at once.",
+        "operationId": "endApiKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Key Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Api Key",
+        "tags": [
+          "API keys"
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/approvals": {
@@ -15710,6 +16041,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Ask For Approval",
         "tags": [
           "collaboration"
@@ -15764,6 +16100,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Withdraw Approval",
         "tags": [
           "collaboration"
@@ -15903,6 +16244,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Audit Events",
         "tags": [
           "audit"
@@ -15955,6 +16301,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Export Audit Events",
         "tags": [
           "audit"
@@ -16009,6 +16360,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List To Bill",
         "tags": [
           "time and budget"
@@ -16063,6 +16419,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Undo Bulk Change",
         "tags": [
           "work"
@@ -16110,6 +16471,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Calendars",
         "tags": [
           "work"
@@ -16179,6 +16545,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Add Calendar",
         "tags": [
           "work"
@@ -16226,6 +16597,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Calendar",
         "tags": [
           "work"
@@ -16304,6 +16680,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Calendar",
         "tags": [
           "work"
@@ -16394,6 +16775,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Clients",
         "tags": [
           "work"
@@ -16463,6 +16849,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Create Client",
         "tags": [
           "work"
@@ -16510,6 +16901,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Client",
         "tags": [
           "work"
@@ -16561,6 +16957,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Client",
         "tags": [
           "work"
@@ -16639,6 +17040,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Client",
         "tags": [
           "work"
@@ -16687,6 +17093,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Closed Projects",
         "tags": [
           "work"
@@ -16810,6 +17221,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Comments",
         "tags": [
           "collaboration"
@@ -16879,6 +17295,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Add Comment",
         "tags": [
           "collaboration"
@@ -16926,6 +17347,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Delete Comment",
         "tags": [
           "collaboration"
@@ -17004,6 +17430,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Comment",
         "tags": [
           "collaboration"
@@ -17058,6 +17489,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Comment Versions",
         "tags": [
           "collaboration"
@@ -17106,6 +17542,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Deleted Projects",
         "tags": [
           "work"
@@ -17153,6 +17594,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Domains",
         "tags": [
           "organization"
@@ -17225,7 +17671,8 @@
         "summary": "Add Domain",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/domains/{domain_id}": {
@@ -17271,7 +17718,8 @@
         "summary": "Remove Domain",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       },
       "patch": {
         "operationId": "changeDomain",
@@ -17348,7 +17796,8 @@
         "summary": "Change Domain",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/domains/{domain_id}/verify": {
@@ -17401,7 +17850,8 @@
         "summary": "Verify Domain",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/expenses": {
@@ -17480,6 +17930,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Expenses",
         "tags": [
           "time and budget"
@@ -17549,6 +18004,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Add Expense",
         "tags": [
           "time and budget"
@@ -17595,6 +18055,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Expense",
         "tags": [
           "time and budget"
@@ -17672,6 +18137,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Expense",
         "tags": [
           "time and budget"
@@ -17741,6 +18211,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Approve Expense",
         "tags": [
           "time and budget"
@@ -17810,6 +18285,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Reopen Expense",
         "tags": [
           "time and budget"
@@ -17882,6 +18362,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Billing Exports",
         "tags": [
           "time and budget"
@@ -17952,6 +18437,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Export Billing",
         "tags": [
           "time and budget"
@@ -17999,6 +18489,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Cancel Billing Export",
         "tags": [
           "time and budget"
@@ -18061,6 +18556,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Download Billing Export",
         "tags": [
           "time and budget"
@@ -18177,6 +18677,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Files",
         "tags": [
           "files"
@@ -18224,6 +18729,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Delete File",
         "tags": [
           "files"
@@ -18275,6 +18785,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get File",
         "tags": [
           "files"
@@ -18353,6 +18868,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change File",
         "tags": [
           "files"
@@ -18407,6 +18927,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List File Versions",
         "tags": [
           "files"
@@ -18470,6 +18995,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Open File",
         "tags": [
           "files"
@@ -18533,6 +19063,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Preview File",
         "tags": [
           "files"
@@ -18596,6 +19131,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Share File",
         "tags": [
           "files"
@@ -18658,6 +19198,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Unshare File",
         "tags": [
           "files"
@@ -18705,6 +19250,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Holiday Countries",
         "tags": [
           "work"
@@ -18777,6 +19327,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Import Tasks",
         "tags": [
           "work"
@@ -18831,6 +19386,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Check Import",
         "tags": [
           "work"
@@ -18878,6 +19438,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Invitations",
         "tags": [
           "organization"
@@ -18950,7 +19515,8 @@
         "summary": "Invite",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/invitations/import": {
@@ -19022,7 +19588,8 @@
         "summary": "Import Invitations",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/invitations/{invitation_id}": {
@@ -19065,6 +19632,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Withdraw Invitation",
         "tags": [
           "organization"
@@ -19121,7 +19693,8 @@
         "summary": "Resend Invitation",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/job-roles": {
@@ -19161,6 +19734,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Job Roles",
         "tags": [
           "time and budget"
@@ -19230,6 +19808,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Create Job Role",
         "tags": [
           "time and budget"
@@ -19276,6 +19859,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Job Role",
         "tags": [
           "time and budget"
@@ -19353,6 +19941,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Rename Job Role",
         "tags": [
           "time and budget"
@@ -19400,6 +19993,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Join Requests",
         "tags": [
           "organization"
@@ -19459,7 +20057,8 @@
         "summary": "Decide Join Request",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/matching-tasks": {
@@ -19662,6 +20261,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Matching Tasks",
         "tags": [
           "work"
@@ -19709,6 +20313,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Members",
         "tags": [
           "organization"
@@ -19776,7 +20385,8 @@
         "summary": "Remove Member",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       },
       "patch": {
         "operationId": "changeMember",
@@ -19853,7 +20463,8 @@
         "summary": "Change Member",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/members/{user_id}/job-roles": {
@@ -19913,6 +20524,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Set Job Roles",
         "tags": [
           "time and budget"
@@ -19967,6 +20583,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Count Open Tasks",
         "tags": [
           "work"
@@ -20022,7 +20643,8 @@
         "summary": "Reset Sign In",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/members/{user_id}/time-off": {
@@ -20076,6 +20698,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Time Off",
         "tags": [
           "work"
@@ -20156,6 +20783,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Add Time Off",
         "tags": [
           "work"
@@ -20213,7 +20845,8 @@
         "summary": "Unlock Member",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/my-work": {
@@ -20292,6 +20925,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List My Work",
         "tags": [
           "work"
@@ -20335,6 +20973,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Notification Preferences",
         "tags": [
           "notifications"
@@ -20403,6 +21046,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Notification Preferences",
         "tags": [
           "notifications"
@@ -20449,6 +21097,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Choose As Usual",
         "tags": [
           "notifications"
@@ -20511,6 +21164,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Choose For Project",
         "tags": [
           "notifications"
@@ -20593,6 +21251,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Notifications",
         "tags": [
           "notifications"
@@ -20639,6 +21302,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Read Notifications",
         "tags": [
           "notifications"
@@ -20682,6 +21350,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Count Unread Notifications",
         "tags": [
           "notifications"
@@ -20731,7 +21404,8 @@
         "summary": "Transfer Ownership",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/people": {
@@ -20800,6 +21474,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List People",
         "tags": [
           "organization"
@@ -20843,6 +21522,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Plan",
         "tags": [
           "plan"
@@ -20890,7 +21574,8 @@
         "summary": "Change Plan",
         "tags": [
           "plan"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/plan/cancel": {
@@ -20927,7 +21612,8 @@
         "summary": "Cancel Plan",
         "tags": [
           "plan"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/plan/invoices": {
@@ -20971,7 +21657,8 @@
         "summary": "Open Invoices",
         "tags": [
           "plan"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/plan/keep": {
@@ -21008,7 +21695,8 @@
         "summary": "Keep Plan",
         "tags": [
           "plan"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/plan/offers": {
@@ -21053,6 +21741,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Offers",
         "tags": [
           "plan"
@@ -21110,7 +21803,8 @@
         "summary": "Start Payment",
         "tags": [
           "plan"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/plan/payment/check": {
@@ -21144,6 +21838,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Check Payment",
         "tags": [
           "plan"
@@ -21201,6 +21900,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Decide Approval",
         "tags": [
           "collaboration"
@@ -21245,6 +21949,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Portal Projects",
         "tags": [
           "collaboration"
@@ -21299,6 +22008,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Portal",
         "tags": [
           "collaboration"
@@ -21415,6 +22129,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Portal Comments",
         "tags": [
           "collaboration"
@@ -21494,6 +22213,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Add Portal Comment",
         "tags": [
           "collaboration"
@@ -21550,6 +22274,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Delete Portal Comment",
         "tags": [
           "collaboration"
@@ -21637,6 +22366,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Portal Comment",
         "tags": [
           "collaboration"
@@ -21710,6 +22444,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Open Portal File",
         "tags": [
           "collaboration"
@@ -21782,6 +22521,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Preview Portal File",
         "tags": [
           "collaboration"
@@ -21931,6 +22675,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Projects",
         "tags": [
           "work"
@@ -22000,6 +22749,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Create Project",
         "tags": [
           "work"
@@ -22047,6 +22801,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Delete Project",
         "tags": [
           "work"
@@ -22098,6 +22857,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Project",
         "tags": [
           "work"
@@ -22175,6 +22939,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Project",
         "tags": [
           "work"
@@ -22298,6 +23067,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Activity",
         "tags": [
           "collaboration"
@@ -22380,6 +23154,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Approvals",
         "tags": [
           "collaboration"
@@ -22434,6 +23213,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Archive Project",
         "tags": [
           "work"
@@ -22481,6 +23265,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Save Baseline",
         "tags": [
           "work"
@@ -22534,6 +23323,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Budget",
         "tags": [
           "time and budget"
@@ -22612,6 +23406,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Set Budget",
         "tags": [
           "time and budget"
@@ -22670,6 +23469,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Bulk Changes",
         "tags": [
           "work"
@@ -22752,6 +23556,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Copy Tasks",
         "tags": [
           "work"
@@ -22833,6 +23642,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Edit Tasks",
         "tags": [
           "work"
@@ -22897,6 +23711,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Check Fit",
         "tags": [
           "work"
@@ -22979,6 +23798,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Move Tasks",
         "tags": [
           "work"
@@ -23061,6 +23885,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Trash Tasks",
         "tags": [
           "work"
@@ -23114,6 +23943,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Project Clients",
         "tags": [
           "work"
@@ -23179,7 +24013,8 @@
         "summary": "Invite Client",
         "tags": [
           "work"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/projects/{project_id}/clients/invitations/{invitation_id}": {
@@ -23232,6 +24067,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Withdraw Client Invitation",
         "tags": [
           "work"
@@ -23282,6 +24122,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Export Project",
         "tags": [
           "work"
@@ -23363,6 +24208,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Add Field",
         "tags": [
           "work"
@@ -23420,6 +24270,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Field",
         "tags": [
           "work"
@@ -23508,6 +24363,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Field",
         "tags": [
           "work"
@@ -23589,6 +24449,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Create Label",
         "tags": [
           "work"
@@ -23646,6 +24511,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Label",
         "tags": [
           "work"
@@ -23717,6 +24587,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Rename Label",
         "tags": [
           "work"
@@ -23770,6 +24645,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Project Members",
         "tags": [
           "work"
@@ -23849,6 +24729,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Add Project Member",
         "tags": [
           "work"
@@ -23906,6 +24791,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Project Member",
         "tags": [
           "work"
@@ -23993,6 +24883,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Project Member",
         "tags": [
           "work"
@@ -24047,6 +24942,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Project Outline",
         "tags": [
           "work"
@@ -24100,6 +25000,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Plan",
         "tags": [
           "work"
@@ -24153,6 +25058,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Project Rates",
         "tags": [
           "time and budget"
@@ -24200,6 +25110,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Restore Project",
         "tags": [
           "work"
@@ -24282,6 +25197,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Save Schedule",
         "tags": [
           "work"
@@ -24346,6 +25266,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Preview Schedule",
         "tags": [
           "work"
@@ -24427,6 +25352,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Create Status",
         "tags": [
           "work"
@@ -24495,6 +25425,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Order Statuses",
         "tags": [
           "work"
@@ -24569,6 +25504,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Status",
         "tags": [
           "work"
@@ -24640,6 +25580,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Rename Status",
         "tags": [
           "work"
@@ -24704,6 +25649,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Project Summary",
         "tags": [
           "work"
@@ -24754,7 +25704,8 @@
         "summary": "Take Project Access",
         "tags": [
           "work"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/projects/{project_id}/trash": {
@@ -24833,6 +25784,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Trash",
         "tags": [
           "work"
@@ -24886,6 +25842,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Unarchive Project",
         "tags": [
           "work"
@@ -24968,6 +25929,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Project Updates",
         "tags": [
           "work"
@@ -25048,6 +26014,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Post Project Update",
         "tags": [
           "work"
@@ -25106,6 +26077,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Views",
         "tags": [
           "work"
@@ -25185,6 +26161,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Save View",
         "tags": [
           "work"
@@ -25241,6 +26222,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove View",
         "tags": [
           "work"
@@ -25328,6 +26314,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change View",
         "tags": [
           "work"
@@ -25426,6 +26417,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Public Holidays",
         "tags": [
           "work"
@@ -25470,6 +26466,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Rate Cards",
         "tags": [
           "time and budget"
@@ -25539,6 +26540,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Create Rate Card",
         "tags": [
           "time and budget"
@@ -25585,6 +26591,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Rate Card",
         "tags": [
           "time and budget"
@@ -25662,6 +26673,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Rate Card",
         "tags": [
           "time and budget"
@@ -25718,6 +26734,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Recent Activity",
         "tags": [
           "collaboration"
@@ -25802,6 +26823,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Search Comments",
         "tags": [
           "collaboration"
@@ -25886,6 +26912,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Search Projects",
         "tags": [
           "work"
@@ -25970,6 +27001,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Search Tasks",
         "tags": [
           "work"
@@ -26018,6 +27054,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Starters",
         "tags": [
           "work"
@@ -26099,6 +27140,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Tasks",
         "tags": [
           "work"
@@ -26168,6 +27214,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Create Task",
         "tags": [
           "work"
@@ -26215,6 +27266,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Trash Task",
         "tags": [
           "work"
@@ -26266,6 +27322,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Task",
         "tags": [
           "work"
@@ -26343,6 +27404,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Task",
         "tags": [
           "work"
@@ -26399,6 +27465,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Dependency",
         "tags": [
           "work"
@@ -26471,6 +27542,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Put Dependency",
         "tags": [
           "work"
@@ -26553,6 +27629,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Task History",
         "tags": [
           "work"
@@ -26600,6 +27681,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Stop Repeating",
         "tags": [
           "work"
@@ -26662,6 +27748,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Repeat Task",
         "tags": [
           "work"
@@ -26716,6 +27807,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Restore Task",
         "tags": [
           "work"
@@ -26763,6 +27859,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Teams",
         "tags": [
           "organization"
@@ -26832,6 +27933,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Create Team",
         "tags": [
           "organization"
@@ -26879,6 +27985,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Team",
         "tags": [
           "organization"
@@ -26957,6 +28068,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Team",
         "tags": [
           "organization"
@@ -27004,6 +28120,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Templates",
         "tags": [
           "work"
@@ -27074,6 +28195,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Create Template",
         "tags": [
           "work"
@@ -27120,6 +28246,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Template",
         "tags": [
           "work"
@@ -27171,6 +28302,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Template",
         "tags": [
           "work"
@@ -27248,6 +28384,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Template",
         "tags": [
           "work"
@@ -27329,6 +28470,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Save Template Version",
         "tags": [
           "work"
@@ -27469,6 +28615,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Time",
         "tags": [
           "time and budget"
@@ -27538,6 +28689,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Log Time",
         "tags": [
           "time and budget"
@@ -27584,6 +28740,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Time",
         "tags": [
           "time and budget"
@@ -27661,6 +28822,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Time",
         "tags": [
           "time and budget"
@@ -27742,6 +28908,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Correct Time",
         "tags": [
           "time and budget"
@@ -27788,6 +28959,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Remove Time Off",
         "tags": [
           "work"
@@ -27824,6 +29000,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Discard Timer",
         "tags": [
           "time and budget"
@@ -27865,6 +29046,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Timer",
         "tags": [
           "time and budget"
@@ -27932,6 +29118,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Change Timer",
         "tags": [
           "time and budget"
@@ -28002,6 +29193,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Start Timer",
         "tags": [
           "time and budget"
@@ -28073,6 +29269,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Stop Timer",
         "tags": [
           "time and budget"
@@ -28145,6 +29346,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "List Timesheets",
         "tags": [
           "time and budget"
@@ -28198,6 +29404,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Timesheet",
         "tags": [
           "time and budget"
@@ -28267,6 +29478,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Approve Timesheet",
         "tags": [
           "time and budget"
@@ -28346,6 +29562,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Return Timesheet",
         "tags": [
           "time and budget"
@@ -28418,6 +29639,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Start Upload",
         "tags": [
           "files"
@@ -28464,6 +29690,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Cancel Upload",
         "tags": [
           "files"
@@ -28516,6 +29747,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Upload",
         "tags": [
           "files"
@@ -28570,6 +29806,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Complete Upload",
         "tags": [
           "files"
@@ -28624,6 +29865,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Get Week",
         "tags": [
           "time and budget"
@@ -28677,6 +29923,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Submit Week",
         "tags": [
           "time and budget"
@@ -28730,6 +29981,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "key": []
+          }
+        ],
         "summary": "Withdraw Week",
         "tags": [
           "time and budget"

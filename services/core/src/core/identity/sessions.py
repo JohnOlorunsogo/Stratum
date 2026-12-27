@@ -343,6 +343,23 @@ async def end_all(tx: Tx, user_id: UUID, reason: EndReason, *, keep: UUID | None
         user=user_id, keep=keep,
     ):  # fmt: skip
         await end_in(tx, user_id, row.id, reason)
+    if reason == "reset":
+        # Whoever had the account may have made keys with it
+        for org in await tx.all(
+            "SELECT org_id FROM identity.membership WHERE user_id = :user AND ended_at IS NULL",
+            user=user_id,
+        ):
+            async with tx.within(org.org_id):
+                await end_keys(tx, user_id)
+
+
+async def end_keys(tx: Tx, user_id: UUID) -> None:
+    """The API keys of this person in the organization `tx` is in."""
+    await tx.run(
+        "UPDATE identity.api_key SET ended_at = now()"
+        " WHERE org_id = :org AND user_id = :user AND ended_at IS NULL",
+        org=tx.org_id, user=user_id,
+    )  # fmt: skip
 
 
 async def of(db: Database, signed_in: SignedIn) -> list[SessionInfo]:

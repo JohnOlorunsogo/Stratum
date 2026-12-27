@@ -53,7 +53,7 @@ ALWAYS = frozenset({
     "startPayment", "changePlan", "cancelPlan", "keepPlan", "openInvoices", "checkPayment",
     # Closing doors
     "withdrawInvitation", "withdrawClientInvitation", "removeProjectMember", "removeDomain",
-    "resetSignIn", "unlockMember", "changeMember",
+    "resetSignIn", "unlockMember", "changeMember", "endApiKey",
     # A person's own
     "readNotifications", "changeNotificationPreferences", "chooseAsUsual", "chooseForProject",
     "stopTimer", "discardTimer",

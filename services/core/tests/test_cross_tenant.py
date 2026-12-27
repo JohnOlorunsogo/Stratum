@@ -123,6 +123,9 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "GET /projects": None,
     "POST /projects": None,
     "GET /projects/{project_id}": lambda o: on(f"/projects/{o.project['id']}"),
+    "GET /api-keys": None,
+    "POST /api-keys": None,
+    "DELETE /api-keys/{key_id}": lambda o: on(f"/api-keys/{o.key_id}"),
     "GET /teams": None,
     # A stranger put into a team is refused: test_teams.py
     "POST /teams": None,
@@ -512,6 +515,7 @@ PLAIN: dict[str, Call] = {
     "POST /weeks/{week_on}/withdraw": {"path": "/weeks/2026-03-02/withdraw"},
     "PATCH ": {"json": {"name": "Intruder"}, "headers": VERSION},
     "POST /clients": {"json": {"name": "Intruders", "currency": "EUR"}},
+    "POST /api-keys": {"json": {"name": "Intruder", "days": 1}},
     "POST /teams": {"json": {"name": "Intruders"}},
     "POST /projects": {"json": {"name": "Intruder", "code": "BAD"}},
     "POST /invitations": {"json": {"email": "intruder@example.test"}},
@@ -551,7 +555,7 @@ ORG = "/v1/orgs/{org_id}"
 # These are about something that only `throw_away` makes
 THROWN = (
     "restore", "undo", "dependencies", "repeat", "{role_id}", "{card_id}", "{expense_id}",
-    "{export_id}", "{approval_id}", "/approvals", "{invitation_id}", "/portal/",
+    "{export_id}", "{approval_id}", "/approvals", "{invitation_id}", "/portal/", "{key_id}",
 )  # fmt: skip
 
 

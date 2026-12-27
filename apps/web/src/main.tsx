@@ -15,7 +15,7 @@ import {
   RouterProvider,
   redirect,
 } from "@tanstack/react-router";
-import { lazy, StrictMode, useState } from "react";
+import { lazy, StrictMode, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Account } from "./account.tsx";
 import { forget, loadProject, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
@@ -26,7 +26,7 @@ import { isShow, type Look, readLook, type Show } from "./look.ts";
 import { MyWork } from "./my-work.tsx";
 import { Organizations } from "./organizations.tsx";
 import { planQuery } from "./plan.ts";
-import { boardQuery, calendarQuery, ganttQuery, ProjectPage } from "./project.tsx";
+import { boardQuery, calendarQuery, ganttQuery, Loading, ProjectPage } from "./project.tsx";
 import { Projects } from "./projects.tsx";
 // Not loaded by itself: the first letters after its key would be lost
 import { Search } from "./search.tsx";
@@ -66,6 +66,8 @@ const Rates = lazy(() => import("./rates.tsx").then((m) => ({ default: m.Rates }
 const ClientTab = lazy(() => import("./client-tab.tsx").then((m) => ({ default: m.ClientTab })));
 const Portal = lazy(() => import("./portal.tsx").then((m) => ({ default: m.Portal })));
 const PortalHome = lazy(() => import("./portal.tsx").then((m) => ({ default: m.PortalHome })));
+const ApiKeys = lazy(() => import("./api-keys.tsx").then((m) => ({ default: m.ApiKeys })));
+const ApiPage = lazy(() => import("./api-page.tsx").then((m) => ({ default: m.ApiPage })));
 const OurPlan = lazy(() => import("./our-plan.tsx").then((m) => ({ default: m.OurPlan })));
 const Settings = lazy(() => import("./settings.tsx").then((m) => ({ default: m.Settings })));
 const Teams = lazy(() => import("./teams.tsx").then((m) => ({ default: m.Teams })));
@@ -96,6 +98,17 @@ const signIn = createRoute({
     ...text(s, "problem"),
   }),
   component: SignIn,
+});
+const apiPage = createRoute({
+  getParentRoute: () => root,
+  path: "/api",
+  component: function Route() {
+    return (
+      <Suspense fallback={<Loading what="the page" />}>
+        <ApiPage />
+      </Suspense>
+    );
+  },
 });
 const signUp = createRoute({ getParentRoute: () => root, path: "/sign-up", component: SignUp });
 const checkEmail = createRoute({
@@ -475,6 +488,14 @@ const settings = createRoute({
     return <Settings org={settings.useParams().org} />;
   },
 });
+const apiKeys = createRoute({
+  getParentRoute: () => org,
+  path: "/api-keys",
+  component: function Route() {
+    const { org: id } = apiKeys.useParams();
+    return <ApiKeys key={id} org={id} />;
+  },
+});
 const ourPlan = createRoute({
   getParentRoute: () => org,
   path: "/plan",
@@ -530,6 +551,7 @@ const router = createRouter({
   routeTree: root.addChildren([
     signIn,
     signUp,
+    apiPage,
     checkEmail,
     recover,
     start,
@@ -567,6 +589,7 @@ const router = createRouter({
       rates,
       settings,
       ourPlan,
+      apiKeys,
       audit,
     ]),
   ]),

@@ -96,7 +96,9 @@
             "approval.decided",
             "file.deleted",
             "file.blocked",
-            "audit.exported"
+            "audit.exported",
+            "api_key.created",
+            "api_key.ended"
           ],
           "title": "Action",
           "type": "string"
@@ -159,7 +161,8 @@
             "billing",
             "comment",
             "file",
-            "approval"
+            "approval",
+            "api_key"
           ],
           "title": "Target Kind",
           "type": "string"

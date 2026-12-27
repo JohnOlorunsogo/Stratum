@@ -32,6 +32,7 @@ Kind = Literal[
     "new_device",
     "wrong_codes",
     "refresh_reused",
+    "api_key_created",
     "methods_changed",
     "organization_approved",
     "join_approved",
@@ -154,6 +155,13 @@ _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
     "new_device": lambda p: (
         "New sign-in to your Stratum account",
         [f"Your account was used to sign in on a new device: {p['device']}, at {p['at']} UTC.",
+         _not_you(p)],
+        ("Check your sessions", settings().web_url + SECURITY),
+    ),
+    "api_key_created": lambda p: (
+        "New API key on your Stratum account",
+        [f"An API key was made with your account on {p['device']}, at {p['at']} UTC. A program that"
+         " has it can work with your projects as you.",
          _not_you(p)],
         ("Check your sessions", settings().web_url + SECURITY),
     ),

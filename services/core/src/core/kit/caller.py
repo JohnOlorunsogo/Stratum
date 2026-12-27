@@ -10,6 +10,14 @@ from ipaddress import IPv6Address, ip_address
 class Caller:
     ip: str | None = None
     agent: str | None = None
+    # The name of the API key, when it is a program
+    key: str | None = None
+
+    @property
+    def device(self) -> str | None:
+        if self.key is not None:
+            return f"API key “{self.key}”"
+        return device_name(self.agent) if self.agent else None
 
     @property
     def network(self) -> str:

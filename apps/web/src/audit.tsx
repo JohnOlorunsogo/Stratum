@@ -84,9 +84,13 @@ const ACTIONS: Record<string, string> = {
   "billing.cancelled": "Billing export cancelled",
   "comment.removed": "Comment of someone else deleted",
   "audit.exported": "Audit log exported",
+  "api_key.created": "API key made",
+  "api_key.ended": "API key ended",
 };
 
 const WORDS: Record<string, string> = {
+  allows: "it can",
+  write: "read and change",
   totp: "authenticator app",
   recovery_code: "recovery code",
   google: "Google",

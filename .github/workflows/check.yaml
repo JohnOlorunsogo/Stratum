@@ -37,8 +37,17 @@ jobs:
         run: make generate && git diff --exit-code packages
 
   journeys:
+    name: journeys (${{ matrix.part.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each part is done well before the saved sign-ins of the sample people run out
+        part:
+          - { name: "1 of 2", run: "--project=journeys --shard=1/2" }
+          - { name: "2 of 2", run: "--project=journeys --shard=2/2" }
+          - { name: "speed", run: "--project=setup --project=speed --no-deps" }
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
@@ -47,14 +56,16 @@ jobs:
       - uses: actions/setup-node@v6
         with: { node-version: 24, cache: pnpm }
       - run: make setup
-      - run: make journeys 2>&1 | tee journeys.log
+      - run: pnpm --filter journeys exec playwright test ${{ matrix.part.run }} 2>&1 | tee journeys.log
         shell: bash
       - name: Name what was slow
         if: failure() && hashFiles('journeys.log') != ''
-        run: grep -E "slow request|background step failed|Traceback" journeys.log | cut -c1-300 | tail -25 | paste -sd '~' - | sed 's/~/%0A/g; s/^/::error::/'
+        run: |
+          echo "::error::$(python3 scripts/what-went-wrong.py journeys.log)"
+          echo "::error::$(docker compose -f infra/compose/compose.yaml logs --no-log-prefix postgres | grep -E 'checkpoint complete|ERROR|FATAL|PANIC' | tail -12 | cut -c1-260 | paste -sd '~' - | sed 's/~/%0A/g')"
       - uses: actions/upload-artifact@v5
         if: failure()
-        with: { name: journeys, path: tests/journeys/playwright-report }
+        with: { name: "journeys ${{ strategy.job-index }}", path: tests/journeys/playwright-report }
 
   secrets:
     runs-on: ubuntu-latest
