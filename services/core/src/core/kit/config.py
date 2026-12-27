@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     web_origins: list[str] = ["http://localhost:55173"]
     realtime_secret: str = "dev-realtime-secret"  # noqa: S105
     otlp_endpoint: str | None = "http://127.0.0.1:54318"
+    # Of one person. The local stack allows more: several journeys at once share one sample person
+    requests_a_minute: int = 600
     # The first key signs and encrypts; the others are still accepted, so keys can be changed
     secret_keys: list[str] = ["dev-secret-key"]
     # Where people open the app. Links in emails and passkeys are tied to it.

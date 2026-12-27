@@ -59,6 +59,16 @@ const ACTIONS: Record<string, string> = {
   "team.created": "Team created",
   "team.changed": "Team changed",
   "team.removed": "Team removed",
+  "timesheet.approved": "Week approved",
+  "timesheet.returned": "Week returned",
+  "job_role.changed": "Job roles changed",
+  "rate_card.changed": "Rates changed",
+  "rate_card.removed": "Rates removed",
+  "budget.changed": "Budget changed",
+  "expense.approved": "Expense approved",
+  "expense.reopened": "Approval of an expense taken back",
+  "billing.exported": "Billing exported",
+  "billing.cancelled": "Billing export cancelled",
   "audit.exported": "Audit log exported",
 };
 

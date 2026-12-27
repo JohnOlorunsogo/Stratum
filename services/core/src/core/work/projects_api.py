@@ -113,8 +113,10 @@ class ProjectView(ProjectDetail):
 
 SCREEN_ACTIONS = (
     "can_create_task", "can_edit_any_task", "can_edit_own_task", "can_trash_any_task",
-    "can_trash_own_task", "can_manage",
+    "can_trash_own_task", "can_manage", "can_log_time", "can_approve_time", "can_view_budget",
 )  # fmt: skip
+# An archived project can only be looked after, not worked on
+ARCHIVED_ACTIONS = ("can_manage", "can_view_budget")
 
 
 async def may_create_projects(org: OrgContext, run: Runtime) -> None:
@@ -209,8 +211,7 @@ async def _view(run: Runtime, org: OrgContext, project_id: UUID) -> ProjectView:
         project = await projects.get(tx, project_id)
     if project is None:
         raise not_found()
-    # An archived project can only be looked after, not worked on
-    asked = ("can_manage",) if project.archived_at else SCREEN_ACTIONS
+    asked = ARCHIVED_ACTIONS if project.archived_at else SCREEN_ACTIONS
     held = await asyncio.gather(
         *(run.authz.allowed(org.user_id, a, f"project:{project_id}", change=False) for a in asked)
     )

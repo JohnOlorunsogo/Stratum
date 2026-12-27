@@ -241,7 +241,7 @@ async def test_nothing_changes_in_an_archived_project(world: World) -> None:
     await http.delete(f"{org.path}/tasks/{binned['id']}")
     r = await http.post(at(org, "/archive"))
     assert r.json()["archived_at"]
-    assert r.json()["actions"] == ["can_manage"]
+    assert r.json()["actions"] == ["can_manage", "can_view_budget"]
     version = r.json()["version"]
     assert (await http.post(at(org, "/archive"))).json()["version"] == version, "twice is once"
 

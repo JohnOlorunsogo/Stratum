@@ -1067,6 +1067,213 @@ main:focus {
   height: 26px;
 }
 
+/* The timer, in sight on every page while it runs */
+.timer {
+  display: grid;
+  gap: 4px;
+  padding: 10px 8px;
+  border-block: 1px solid var(--rule-strong);
+}
+.timer-what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+.timer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blueprint);
+}
+.timer-time {
+  font-size: var(--size-lead);
+  font-weight: 600;
+}
+.timer-long {
+  color: var(--redline);
+  font-size: var(--size-note);
+}
+.timer-on {
+  overflow: hidden;
+  color: var(--graphite-2);
+  font-size: var(--size-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.timer-on a {
+  color: inherit;
+}
+
+.week-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: baseline;
+  margin-bottom: 20px;
+}
+.week-nav h2 {
+  font-size: var(--size-lead);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+/* The hours of a week, measured against a working day */
+.ruler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 40px;
+  align-items: end;
+  margin-bottom: 20px;
+}
+.ruler ol {
+  display: grid;
+  flex: 1 1 280px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  max-width: 560px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ruler li {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+.ruler li[data-today] {
+  color: var(--graphite);
+  font-weight: 650;
+}
+.ruler-bar {
+  position: relative;
+  width: 100%;
+  height: 88px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.ruler-fill {
+  position: absolute;
+  inset: auto 25% 0;
+  background: var(--blueprint);
+}
+.ruler-mark {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px dashed var(--rule-control);
+}
+.ruler-total {
+  display: grid;
+}
+.ruler-sum {
+  font-size: var(--size-title);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.week-standing {
+  margin-bottom: 8px;
+}
+.week-standing .row {
+  align-items: center;
+}
+.week-standing .row > p {
+  margin-right: auto;
+}
+.time-day {
+  padding-top: 20px;
+}
+.time-day h3 {
+  font-size: var(--size-body);
+  font-weight: 650;
+}
+.week-add {
+  padding-top: 20px;
+}
+.time-lines {
+  margin: 4px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-strong);
+  list-style: none;
+}
+.time-lines > li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.time-long {
+  font-weight: 600;
+}
+.time-what {
+  min-width: 0;
+  color: var(--graphite-2);
+  overflow-wrap: anywhere;
+}
+.time-what .title {
+  color: var(--graphite);
+  font-weight: 550;
+}
+.time-lines .button {
+  margin-block: -8px;
+  padding-inline: 4px;
+}
+
+/* A budget as a scale: a tick at each level someone is told about */
+.budget {
+  display: grid;
+  gap: 10px;
+}
+.budget-now strong {
+  font-size: var(--size-title);
+  font-variant-numeric: tabular-nums;
+}
+.budget[data-over] .budget-now strong {
+  color: var(--redline);
+}
+.budget-scale {
+  position: relative;
+  height: 14px;
+  background: var(--well);
+}
+.budget-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--blueprint);
+}
+.budget[data-over] .budget-fill {
+  background: var(--redline);
+}
+.budget-tick {
+  position: absolute;
+  inset-block: -4px;
+  border-left: 2px solid var(--graphite-3);
+}
+.budget-tick[data-reached] {
+  border-color: var(--graphite);
+}
+.rate-card {
+  display: grid;
+  gap: 8px;
+}
+.rate-card header {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.rate-card h3 {
+  font-size: var(--size-body);
+  font-weight: 650;
+}
+.rate-card .list {
+  margin-bottom: 0;
+}
+.rate-card .col-end {
+  width: auto;
+}
+
 /* The title keeps its room. Owner gives way first, because the panel shows it too. */
 @container (max-width: 720px) {
   .list .col-from {

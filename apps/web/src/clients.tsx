@@ -17,6 +17,8 @@ import { api, clientQuery, clientsQuery, queries } from "./data.ts";
 import { CURRENCIES, currencyName } from "./numbers.ts";
 import { Page, Problem, Section, Sure } from "./parts.tsx";
 import { STATUSES } from "./projects.tsx";
+import { RateCardBox } from "./rate-card.tsx";
+import { rateCardsQuery } from "./time.ts";
 
 export function Clients({ org }: { org: string }) {
   const clients = useQuery(clientsQuery(org));
@@ -129,6 +131,7 @@ export function ClientPage({ org, client: id }: { org: Organization; client: str
           </p>
         )}
       </Section>
+      {administers && <ClientRates org={org.id} client={client} />}
       <Section title="Projects" about="Only the ones you can open.">
         {client.projects.length === 0 && <p>None that you can open.</p>}
         <ul className="lines">
@@ -162,6 +165,39 @@ export function ClientPage({ org, client: id }: { org: Organization; client: str
         <p>The client and its contacts are deleted for good.</p>
       </Sure>
     </Page>
+  );
+}
+
+function ClientRates({ org, client }: { org: string; client: ClientView }) {
+  const { data: cards } = useQuery(rateCardsQuery(org));
+  if (!cards) return null;
+  const mine = cards.filter((c) => c.client_id === client.id);
+  // The client may have changed its currency since. Then a new card is needed, and the old one stays
+  const has = mine.some((c) => c.currency === client.currency);
+  const box = { org, subject: { client_id: client.id }, may: true };
+  return (
+    <Section
+      title="Rates"
+      about="They count on every project of this client, before the usual rates."
+    >
+      {mine.map((c) => (
+        <RateCardBox
+          key={c.id}
+          title={`Rates in ${c.currency}`}
+          card={c}
+          currency={c.currency}
+          {...box}
+        />
+      ))}
+      {!has && (
+        <RateCardBox
+          title={`Rates in ${client.currency}`}
+          card={null}
+          currency={client.currency}
+          {...box}
+        />
+      )}
+    </Section>
   );
 }
 

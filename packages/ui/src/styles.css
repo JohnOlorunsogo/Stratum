@@ -547,6 +547,9 @@ textarea.input {
   border-left: 3px solid var(--graphite-3);
   background: var(--well);
 }
+.notice a {
+  color: var(--blueprint);
+}
 .notice[data-tone="problem"] {
   border-color: var(--redline);
   background: var(--redline-wash);

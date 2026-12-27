@@ -514,6 +514,11 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
       rematch(org, project);
       void client.invalidateQueries({ queryKey: ["project", org, project] });
       void client.invalidateQueries({ queryKey: ["task", org] });
+      // Of the money, only what is about a project. The timer and approvals look for themselves
+      void client.invalidateQueries({
+        predicate: ({ queryKey: [what, where, , about] }) =>
+          what === "time" && where === org && about === project,
+      });
     };
     const mark = (change: Change) => {
       const at = Date.now();
@@ -533,6 +538,8 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     let crowd: ReturnType<typeof setTimeout> | undefined;
     const onChange = async (change: Change) => {
       if (change.type === "work.plan.changed") return void replan(org, project);
+      if (change.type.startsWith("time."))
+        return void client.invalidateQueries({ queryKey: ["time", org] });
       if (!change.type.startsWith("work.task.")) return reload();
       // Still loading, so there is no list yet to put the task in
       if (!client.getQueryData(list.queryKey)) return catchUp(change.seq);

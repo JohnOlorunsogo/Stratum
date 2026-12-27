@@ -3,7 +3,8 @@ import { addTask, addToProject, row, titleField, together, unique } from "./peop
 
 const column = (page: Page, name: string) => page.getByRole("grid", { name, exact: true });
 const card = (page: Page, where: string, title: string) =>
-  column(page, where).getByRole("row", { name: title });
+  // While a card is held, the lines around it carry its title too
+  column(page, where).getByRole("row", { name: new RegExp(`^\\S+ ${title}$`) });
 const titles = (page: Page, where: string) => column(page, where).locator(".title").allInnerTexts();
 const toBoard = async (page: Page) => {
   await page.getByRole("link", { name: "Board", exact: true }).click();

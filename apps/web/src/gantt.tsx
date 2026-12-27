@@ -1,6 +1,6 @@
 import type { Dependency, ProjectView, Task } from "@stratum/api-client";
 import { Button, Pick } from "@stratum/ui";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useMemo, useRef, useState } from "react";
 import { useMove } from "react-aria";
 import {
   Button as AriaButton,
@@ -420,8 +420,8 @@ interface BarProps {
   children: ReactNode;
 }
 function Bar({ side, shape, style, label, data, move, onPress, children }: BarProps) {
-  // The button would keep the pointer to itself, so the pull comes first. What is left is a click,
-  // which also follows a pull and then means nothing
+  // The button would keep the pointer to itself, so the pull comes first. The button then takes no
+  // part, and what is left is a click, which also follows a pull and then means nothing
   const pulled = useRef(0);
   const { onPointerDown, ...rest } = usePull({
     ...(move ?? NOTHING),
@@ -436,6 +436,14 @@ function Bar({ side, shape, style, label, data, move, onPress, children }: BarPr
       pulled.current = 0;
       onPointerDown?.(e);
     },
+    onClickCapture: (e: MouseEvent<HTMLDivElement>) => {
+      // Without a pointer, as by a screen reader, the button hears of it itself
+      if (e.detail === 0 || Math.abs(pulled.current) >= 4) return;
+      e.stopPropagation();
+      // So that a dialog knows where to go back to
+      e.currentTarget.querySelector("button")?.focus();
+      onPress();
+    },
   };
   return (
     <div className="bar-place" data-side={side ?? undefined} style={style} {...(move ? pull : {})}>
@@ -446,10 +454,7 @@ function Bar({ side, shape, style, label, data, move, onPress, children }: BarPr
         data-category={data.category}
         data-critical={data.critical || undefined}
         data-tried={data.tried || undefined}
-        onPress={() => {
-          if (Math.abs(pulled.current) < 4) onPress();
-          pulled.current = 0;
-        }}
+        onPress={onPress}
       >
         {side ? children : <span className="bar-face" />}
       </AriaButton>

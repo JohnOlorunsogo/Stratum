@@ -103,8 +103,8 @@ def upgrade() -> None:
       org_id       uuid        NOT NULL,
       project_id   uuid        NOT NULL,
       cell         smallint    NOT NULL DEFAULT 1,
-      kind         text        NOT NULL
-                               CHECK (kind IN ('fixed_price', 'time_and_materials', 'non_billable')),
+      kind         text        NOT NULL CHECK (
+                                 kind IN ('fixed_price', 'time_and_materials', 'non_billable')),
       currency     text        NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
       -- One of the two, or neither while nothing is agreed
       amount_minor bigint      CHECK (amount_minor BETWEEN 1 AND 1000000000000000),

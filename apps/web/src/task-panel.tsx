@@ -38,6 +38,7 @@ import { TaskHistory } from "./task-history.tsx";
 import { type Save, Typed, withFormer } from "./task-inputs.tsx";
 import { inWords, type Names, nameOfField, PRIORITY } from "./task-words.tsx";
 
+const TaskTime = lazy(() => import("./task-time.tsx").then((m) => ({ default: m.TaskTime })));
 const Editor = lazy(() => import("@stratum/ui/editor").then((m) => ({ default: m.Editor })));
 
 const PRIORITIES: Choice<"0" | "1" | "2" | "3">[] = PRIORITY.map((text, i) => ({
@@ -331,6 +332,19 @@ export function TaskPanel(props: Props) {
               </>
             ),
           },
+          ...(view.actions.some((a) => a === "can_log_time" || a === "can_view_budget")
+            ? [
+                {
+                  id: "time",
+                  text: "Time",
+                  content: (
+                    <Suspense fallback={<p role="status">Loading the time</p>}>
+                      <TaskTime {...{ org, view, task, me }} />
+                    </Suspense>
+                  ),
+                },
+              ]
+            : []),
           {
             id: "history",
             text: "History",

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import valkey.asyncio as valkey
 from valkey.exceptions import ValkeyError
 
+from core.kit.config import settings
 from core.kit.errors import Problem
 from core.kit.logs import log
 
@@ -36,7 +37,7 @@ class Left:
         }
 
 
-PERSON = Rule("person", 600, 60)
+PERSON = Rule("person", settings().requests_a_minute, 60)
 ORGANIZATION = Rule("organization", 3000, 60)
 # Requests that change or read thousands of records at once
 HEAVY = Rule("heavy", 60, 60)

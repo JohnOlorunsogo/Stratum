@@ -4,6 +4,7 @@ import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useMemo, useRef, useState } from "react";
 import { words } from "./action.ts";
+import { BudgetAlert } from "./budget-alert.tsx";
 import { BulkBar } from "./bulk-bar.tsx";
 import {
   createTask,
@@ -350,6 +351,11 @@ export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
         <Link to="/o/$org/p/$project/overview" params={params}>
           Overview
         </Link>
+        {view.actions.some((a) => a === "can_view_budget" || a === "can_log_time") && (
+          <Link to="/o/$org/p/$project/budget" params={params}>
+            {view.actions.includes("can_view_budget") ? "Budget" : "Expenses"}
+          </Link>
+        )}
         <Link to="/o/$org/p/$project/members" params={params}>
           Members
         </Link>
@@ -369,6 +375,7 @@ export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
           <p>This project is archived. You can read it but not change it.</p>
         </Notice>
       )}
+      <BudgetAlert org={org} view={view} />
     </>
   );
 }

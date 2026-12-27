@@ -16,6 +16,7 @@ import { lazy, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Account } from "./account.tsx";
 import { forget, loadProject, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
+import { today } from "./day.ts";
 import { tokenFor } from "./emailed.ts";
 import { Invitation, Recover, Start } from "./enrol.tsx";
 import { isShow, type Look, readLook, type Show } from "./look.ts";
@@ -27,12 +28,17 @@ import { Projects } from "./projects.tsx";
 import { whenSessionEnds } from "./session.ts";
 import { Gate, Inside } from "./shell.tsx";
 import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
+import { isMonday, mondayOf } from "./weeks.ts";
 
 // Screens that are opened now and then come when they are, so the first one opens sooner
+const Approvals = lazy(() => import("./approvals.tsx").then((m) => ({ default: m.Approvals })));
 const AuditLog = lazy(() => import("./audit.tsx").then((m) => ({ default: m.AuditLog })));
+const Billing = lazy(() => import("./billing.tsx").then((m) => ({ default: m.Billing })));
+const Budget = lazy(() => import("./budget.tsx").then((m) => ({ default: m.Budget })));
 const Clients = lazy(() => import("./clients.tsx").then((m) => ({ default: m.Clients })));
 const ClientPage = lazy(() => import("./clients.tsx").then((m) => ({ default: m.ClientPage })));
 const Import = lazy(() => import("./import.tsx").then((m) => ({ default: m.Import })));
+const MyTime = lazy(() => import("./my-time.tsx").then((m) => ({ default: m.MyTime })));
 const NewProject = lazy(() => import("./new-project.tsx").then((m) => ({ default: m.NewProject })));
 const Overview = lazy(() => import("./overview.tsx").then((m) => ({ default: m.Overview })));
 const People = lazy(() => import("./people.tsx").then((m) => ({ default: m.People })));
@@ -42,6 +48,7 @@ const ProjectMembers = lazy(() =>
 const ProjectSetup = lazy(() =>
   import("./project-setup.tsx").then((m) => ({ default: m.ProjectSetup })),
 );
+const Rates = lazy(() => import("./rates.tsx").then((m) => ({ default: m.Rates })));
 const Settings = lazy(() => import("./settings.tsx").then((m) => ({ default: m.Settings })));
 const Teams = lazy(() => import("./teams.tsx").then((m) => ({ default: m.Teams })));
 const Templates = lazy(() => import("./templates.tsx").then((m) => ({ default: m.Templates })));
@@ -201,6 +208,14 @@ const projectSetup = createRoute({
     return <ProjectSetup key={project} org={org} project={project} />;
   },
 });
+const projectBudget = createRoute({
+  getParentRoute: () => org,
+  path: "/p/$project/budget",
+  component: function Route() {
+    const { org, project } = projectBudget.useParams();
+    return <Budget key={project} org={org} project={project} />;
+  },
+});
 const projectTrash = createRoute({
   getParentRoute: () => org,
   path: "/p/$project/trash",
@@ -237,6 +252,37 @@ const client = createRoute({
   component: function Route() {
     const { client: id } = client.useParams();
     return <ClientPage key={id} org={client.useRouteContext().here} client={id} />;
+  },
+});
+const time = createRoute({
+  getParentRoute: () => org,
+  path: "/time",
+  validateSearch: (s: Record<string, unknown>): { week?: string } =>
+    isMonday(s.week) ? { week: s.week } : {},
+  component: function Route() {
+    const { week } = time.useSearch();
+    return <MyTime org={time.useParams().org} week={week ?? mondayOf(today())} />;
+  },
+});
+const approvals = createRoute({
+  getParentRoute: () => org,
+  path: "/approvals",
+  component: function Route() {
+    return <Approvals org={approvals.useParams().org} />;
+  },
+});
+const billing = createRoute({
+  getParentRoute: () => org,
+  path: "/billing",
+  component: function Route() {
+    return <Billing org={billing.useParams().org} />;
+  },
+});
+const rates = createRoute({
+  getParentRoute: () => org,
+  path: "/rates",
+  component: function Route() {
+    return <Rates org={rates.useRouteContext().here} />;
   },
 });
 const teams = createRoute({
@@ -358,6 +404,7 @@ const router = createRouter({
       projectRoute,
       overview,
       projectMembers,
+      projectBudget,
       projectTrash,
       projectSetup,
       importing,
@@ -367,6 +414,10 @@ const router = createRouter({
       clients,
       client,
       teams,
+      time,
+      approvals,
+      billing,
+      rates,
       settings,
       audit,
     ]),

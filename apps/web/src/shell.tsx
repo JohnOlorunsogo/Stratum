@@ -6,6 +6,8 @@ import { meQuery, projectQuery, projectsQuery } from "./data.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
 import { Loading } from "./project.tsx";
 import { ConfirmDialog } from "./prove.tsx";
+import { waitingSheetsQuery } from "./time.ts";
+import { RailTimer } from "./timer.tsx";
 
 const THEMES = { system: "System theme", light: "Light theme", dark: "Dark theme" } as const;
 type Theme = keyof typeof THEMES;
@@ -33,7 +35,14 @@ function ThemeButton() {
   );
 }
 
-function Frame({ top, nav }: { top: ReactNode; nav: ReactNode }) {
+interface FrameProps {
+  top: ReactNode;
+  nav: ReactNode;
+  /** What stays in sight however far the rest scrolls. */
+  foot?: ReactNode;
+}
+
+function Frame({ top, nav, foot }: FrameProps) {
   const { data: me } = useSuspenseQuery(meQuery);
   const signOut = useSignOut();
   return (
@@ -44,6 +53,7 @@ function Frame({ top, nav }: { top: ReactNode; nav: ReactNode }) {
       <header className="rail">
         {top}
         <div className="rail-main">{nav}</div>
+        {foot}
         <div className="rail-foot">
           <Link to="/account" className="rail-me">
             {me.user.name}
@@ -124,6 +134,13 @@ export function Gate() {
   return <Shell org={org} />;
 }
 
+/** Without the word "waiting", " (3)" would say nothing to someone who only hears it. */
+function Waiting({ org }: { org: string }) {
+  const { data: sheets } = useQuery(waitingSheetsQuery(org));
+  const mine = sheets?.filter((s) => s.may_decide).length;
+  return mine ? ` (${mine} waiting)` : null;
+}
+
 function Shell({ org }: { org: string }) {
   const { data: me } = useSuspenseQuery(meQuery);
   const { data: projects } = useSuspenseQuery(projectsQuery(org));
@@ -139,6 +156,7 @@ function Shell({ org }: { org: string }) {
 
   return (
     <Frame
+      foot={<RailTimer key={org} org={org} />}
       top={
         me.organizations.length > 1 ? (
           <Pick
@@ -188,6 +206,38 @@ function Shell({ org }: { org: string }) {
                     </Link>
                   </li>
                 </>
+              )}
+            </ul>
+          </nav>
+          <nav aria-label="Time">
+            <h2 className="rail-title">Time</h2>
+            <ul>
+              <li>
+                <Link to="/o/$org/time" params={{ org }} className="rail-link rail-plain">
+                  My time
+                </Link>
+              </li>
+              {here?.role !== "guest" && (
+                <>
+                  <li>
+                    <Link to="/o/$org/approvals" params={{ org }} className="rail-link rail-plain">
+                      Approvals
+                      <Waiting org={org} />
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/o/$org/billing" params={{ org }} className="rail-link rail-plain">
+                      Billing
+                    </Link>
+                  </li>
+                </>
+              )}
+              {administers && (
+                <li>
+                  <Link to="/o/$org/rates" params={{ org }} className="rail-link rail-plain">
+                    Rates
+                  </Link>
+                </li>
               )}
             </ul>
           </nav>
