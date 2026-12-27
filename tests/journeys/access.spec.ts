@@ -8,6 +8,7 @@ import {
   letter,
   open,
   passkeyDevice,
+  reach,
   readable,
   row,
   titleField,
@@ -213,26 +214,30 @@ test("the whole slice works with only a keyboard", async ({ browser }) => {
 
 test("a long list stays where it is while a task is open", async ({ browser }) => {
   const page = await open(browser, ADA, { viewport: { width: 1280, height: 480 } });
+  // Other journeys add tasks to the sample project, and its rows would move meanwhile
+  await createProject(page, unique("Long"));
   const title = unique("Checked");
-  for (let i = 0; i < 6; i++) await addTask(page, unique("Checked"));
+  for (let i = 0; i < 14; i++) await addTask(page, unique("Checked"));
   await addTask(page, title);
-  // Where the task is on the screen, once the pointer is on it and nothing moves any more. Other
-  // journeys add tasks to this project meanwhile, and a click scrolls first when it has to
+  await reach(page, title);
   const at = async () => (await row(page, title).boundingBox())?.y ?? Number.NaN;
-  let before = Number.NaN;
-  await expect(async () => {
-    await row(page, title).hover();
-    before = await at();
-    await page.waitForTimeout(150);
-    expect(await at()).toBe(before);
-  }).toPass({ timeout: 10_000 });
+  // Just after a scroll the list lets the pointer through, and a click would scroll again to try
+  await expect
+    .poll(() =>
+      row(page, title).evaluate((r) => {
+        const { x, y, width, height } = r.getBoundingClientRect();
+        return r.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      }),
+    )
+    .toBe(true);
+  const before = await at();
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);
   await row(page, title).click();
   await expect(titleField(page)).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
   await expect(titleField(page)).toBeHidden();
   await expect(row(page, title)).toBeFocused();
-  expect(Math.abs((await at()) - before)).toBeLessThan(60);
+  expect(Math.abs((await at()) - before)).toBeLessThan(5);
 });
 
 test("nothing is cut off on a phone", async ({ browser }) => {
