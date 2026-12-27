@@ -24,6 +24,10 @@ let answer: {
 };
 const who = { user_id: randomUUID(), session_id: randomUUID() };
 const asked: Record<string, string>[] = [];
+/** How long Core takes, how many it has before it, and the most it ever had. */
+let slow = 0;
+let busy = 0;
+let most = 0;
 const nodes: Running[] = [];
 const screens: WebSocket[] = [];
 
@@ -33,6 +37,10 @@ beforeAll(async () => {
     for await (const part of request) body += part;
     const question = JSON.parse(body) as Record<string, string>;
     asked.push(question);
+    busy += 1;
+    most = Math.max(most, busy);
+    if (slow) await new Promise((r) => setTimeout(r, slow));
+    busy -= 1;
     const { before, project } = answer;
     if (before && question.project_id === project) {
       answer.before = undefined;
@@ -280,4 +288,30 @@ test("a screen hears a beat while nothing happens, and measurements say how many
   const said = await (await fetch(`http://127.0.0.1:${n.port}/metrics`)).text();
   expect(said).toContain("stratum_screens 1\n");
   expect(said).toContain("stratum_feed_connected 1\n");
+});
+
+test("a burst of news does not become a burst of questions", async () => {
+  answer = { status: 200, seq: 0 };
+  const n = await start({ ...config, recheckMs: 60_000 });
+  nodes.push(n);
+  const project = randomUUID();
+  const all = await Promise.all(Array.from({ length: 30 }, () => screen(n)));
+  for (const s of all) s.listen(project);
+  await vi.waitFor(() => expect(all.every((s) => s.got.length === 1)).toBe(true));
+  asked.length = 0;
+  most = 0;
+  slow = 20;
+  try {
+    for (let i = 0; i < 20; i++) await bus.publish("access", JSON.stringify({ subject: project }));
+    await vi.waitFor(() => expect(asked.length).toBeGreaterThanOrEqual(10));
+    // The last of the news counts: whoever lost access while others were asked is told
+    answer = { status: 404, seq: 0 };
+    await bus.publish("access", JSON.stringify({ subject: project }));
+    await vi.waitFor(() => expect(all.every((s) => s.got.at(-1)?.op === "refused")).toBe(true));
+    expect(most).toBeLessThanOrEqual(10);
+    // All 30 are the same session, so one unsent question serves them all: not 630
+    expect(asked.length).toBeLessThan(60);
+  } finally {
+    slow = 0;
+  }
 });

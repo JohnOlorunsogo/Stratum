@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg.errors import DeadlockDetected, LockNotAvailable
 from sqlalchemy.exc import DataError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException
 
 from core.kit.logs import current_trace_id, log
@@ -45,6 +46,12 @@ def problem_response(
         **jsonable_encoder(extra),
     }
     return JSONResponse(body, status, headers, media_type="application/problem+json")
+
+
+def too_busy() -> JSONResponse:
+    return problem_response(
+        503, "busy", "Too much is going on. Try again in a moment", {"Retry-After": "2"}
+    )
 
 
 def install(app: FastAPI) -> None:
@@ -85,6 +92,12 @@ def install(app: FastAPI) -> None:
                 {"Retry-After": "2"},
             )  # fmt: skip
         return await _crash(request, e)
+
+    @app.exception_handler(PoolTimeout)
+    async def _full(request: Request, _: PoolTimeout) -> JSONResponse:
+        # Not a crash: its trace says nothing, and writing out thousands makes a full Core fuller
+        log.warning("no database connection came free", extra={"path": request.url.path})
+        return too_busy()
 
     @app.exception_handler(Exception)
     async def _crash(request: Request, e: Exception) -> JSONResponse:

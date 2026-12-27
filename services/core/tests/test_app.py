@@ -1,7 +1,10 @@
 """What the API as a whole promises, whichever endpoint is called."""
 
+import asyncio
 from collections import Counter
+from typing import Any
 
+import httpx
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
 from prometheus_client import REGISTRY, generate_latest
@@ -90,3 +93,32 @@ async def test_background_says_how_it_is(world: World, relay_engine: AsyncEngine
     assert REGISTRY.get_sample_value(job, {"step": "a job"}) == 0
     assert REGISTRY.get_sample_value(job, {"step": "another"}) == 1
     assert (REGISTRY.get_sample_value("stratum_oldest_event_seconds") or 0) >= 0
+
+
+async def test_a_full_core_asks_to_come_again_and_still_says_it_lives() -> None:
+    go, full, inside = asyncio.Event(), asyncio.Event(), 0
+
+    async def slow(scope: Any, receive: Any, send: Any) -> None:
+        nonlocal inside
+        inside += 1
+        if inside == guard.MOST_AT_ONCE:
+            full.set()
+        if not scope["path"].startswith("/health"):
+            await go.wait()
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    app = guard.Guard(slow, frozenset())
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://core.test"
+    ) as http:
+        waiting = [asyncio.create_task(http.get("/v1/me")) for _ in range(guard.MOST_AT_ONCE)]
+        await full.wait()
+        refused = await http.get("/v1/me")
+        assert (refused.status_code, refused.json()["code"]) == (503, "busy")
+        assert refused.headers["retry-after"] == "2"
+        assert (await http.get("/health")).status_code == 200
+        go.set()
+        assert {r.status_code for r in await asyncio.gather(*waiting)} == {200}
+        # Every place is free again
+        assert (await http.get("/v1/me")).status_code == 200

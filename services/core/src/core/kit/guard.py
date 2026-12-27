@@ -7,7 +7,7 @@ from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from core.kit.caller import Caller, current_caller
-from core.kit.errors import problem_response
+from core.kit.errors import problem_response, too_busy
 from core.kit.logs import log
 from core.kit.measures import REQUESTS, method_of, outcome
 
@@ -15,6 +15,9 @@ from core.kit.measures import REQUESTS, method_of, outcome
 SLOW = 2.0
 # Files go straight to the storage. The largest that comes here is a list of tasks to import
 LARGEST = 20 * 2**20
+# Each request at work needs one of 20 database connections now and then. With many more than that,
+# all of them only wait for each other. Better to answer most in time and ask the rest to come again
+MOST_AT_ONCE = 40
 
 
 def _too_large() -> Response:
@@ -26,6 +29,7 @@ class Guard:
 
     def __init__(self, app: ASGIApp, origins: frozenset[str]) -> None:
         self._app, self._origins = app, origins
+        self._at_work = 0
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -46,6 +50,10 @@ class Guard:
         said = sent.get("content-length", "0")
         if not said.isdigit() or int(said) > LARGEST:
             return await _too_large()(scope, receive, send)
+        # Whether Core is alive must always be answered, or a full one is restarted
+        if self._at_work >= MOST_AT_ONCE and not scope["path"].startswith("/health"):
+            REQUESTS.labels(method_of(scope["method"]), "unknown", outcome(503)).observe(0)
+            return await too_busy()(scope, receive, send)
         came, over, answering, status = 0, False, False, 500
 
         async def counted() -> Message:
@@ -58,6 +66,7 @@ class Guard:
             return message
 
         began = time.perf_counter()
+        self._at_work += 1
 
         async def with_headers(message: Message) -> None:
             nonlocal answering, status
@@ -80,6 +89,7 @@ class Guard:
                 over = False
                 await _too_large()(scope, receive, with_headers)
         finally:
+            self._at_work -= 1
             took = time.perf_counter() - began
             # The kind of address, not the address, which can hold what someone searched for
             route = getattr(scope.get("route"), "path", "unknown")

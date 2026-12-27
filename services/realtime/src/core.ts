@@ -13,13 +13,49 @@ export type Answer =
   | { ok: "signed out" }
   | { ok: "unknown" };
 
+/** One added colleague makes every screen of a project ask again, and a restart all screens at once.
+ * Core has people to serve meanwhile. */
+const MOST_AT_ONCE = 10;
+let open = 0;
+const line: (() => void)[] = [];
+/** Questions nobody has sent yet. One that is on its way may be from before the latest news. */
+const unsent = new Map<string, Promise<Answer>>();
+
+/** Asks in turn, and only once when several want to know the same. */
+export function mayListen(
+  config: Config,
+  session: { access: string } | { session_id: string },
+  org: string,
+  project: string,
+): Promise<Answer> {
+  const key = JSON.stringify([config.coreUrl, session, org, project]);
+  const same = unsent.get(key);
+  if (same) return same;
+  const full = open >= MOST_AT_ONCE;
+  const answer = (async () => {
+    if (full) await new Promise<void>((go) => line.push(go));
+    else open += 1;
+    unsent.delete(key);
+    try {
+      return await ask(config, session, org, project);
+    } finally {
+      // Whoever is next takes over this place
+      const next = line.shift();
+      if (next) next();
+      else open -= 1;
+    }
+  })();
+  if (full) unsent.set(key, answer);
+  return answer;
+}
+
 /**
  * Ask Core whether a session may listen to a project, or to the person's own work. "unknown" means Core could not say.
  *
  * The cookie serves for the first question only. It runs out in 10 minutes while a screen stays
  * open, so after that the session it stood for is named instead.
  */
-export async function mayListen(
+async function ask(
   config: Config,
   session: { access: string } | { session_id: string },
   org: string,

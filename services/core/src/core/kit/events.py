@@ -307,34 +307,40 @@ class Reader:
                     {"r": self.name, "n": self._batch},
                 )
             ).all()
-        for r in rows:
-            error = None
-            if r.topic in self.topics:
-                event = Envelope.model_validate(r.envelope)
-                error = await self._process(event)
-            async with self._engine.begin() as conn:
-                if error is not None:
-                    await conn.execute(
-                        text(
-                            "INSERT INTO events.held (reader, event_id, envelope, error)"
-                            " VALUES (:r, :e, CAST(:v AS jsonb), :error)"
-                            " ON CONFLICT (reader, event_id) DO UPDATE SET error = excluded.error"
-                        ),
-                        {
-                            "r": self.name,
-                            "e": r.envelope["id"],
-                            "v": json.dumps(r.envelope),
-                            "error": error,
-                        },
-                    )
-                await conn.execute(
-                    text(
-                        "UPDATE events.reader_position SET position = :p, updated_at = now()"
-                        " WHERE reader = :r AND position < :p"
-                    ),
-                    {"p": r.position, "r": self.name},
-                )
+        done = None
+        try:
+            for r in rows:
+                if r.topic in self.topics:
+                    error = await self._process(Envelope.model_validate(r.envelope))
+                    if error is not None:
+                        await self._hold(r.envelope, error)
+                done = r.position
+        finally:
+            # Once for all of them. After a crash some come again, and `handled` knows them
+            if done is not None:
+                await self._go_on_from(done)
         return len(rows)
+
+    async def _hold(self, envelope: dict[str, Any], error: str) -> None:
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO events.held (reader, event_id, envelope, error)"
+                    " VALUES (:r, :e, CAST(:v AS jsonb), :error)"
+                    " ON CONFLICT (reader, event_id) DO UPDATE SET error = excluded.error"
+                ),
+                {"r": self.name, "e": envelope["id"], "v": json.dumps(envelope), "error": error},
+            )
+
+    async def _go_on_from(self, position: int) -> None:
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "UPDATE events.reader_position SET position = :p, updated_at = now()"
+                    " WHERE reader = :r AND position < :p"
+                ),
+                {"p": position, "r": self.name},
+            )
 
     async def retry(self) -> int:
         """A scheduled job, so that nothing stays held once its cause has passed."""
