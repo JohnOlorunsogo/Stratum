@@ -36,6 +36,11 @@ Kind = Literal[
     "organization_approved",
     "join_approved",
     "domain_failing",
+    "trial_ending",
+    "trial_over",
+    "plan_ending",
+    "plan_over",
+    "payment_failed",
 ]
 
 
@@ -80,6 +85,22 @@ SECURITY = "/account"
 
 def _not_you(p: dict[str, Any]) -> str:
     return "If this was not you, end that session and change how you sign in."
+
+
+_KEPT = (
+    "After that everything stays there to read and export, and nothing can be changed until there"
+    " is a plan again. Nothing is deleted."
+)
+
+
+_NOW = (
+    "Everything is still there to read and export, and can be changed again as soon as there is a"
+    " plan. Nothing was deleted."
+)
+
+
+def _plan(p: dict[str, Any]) -> str:
+    return f"{settings().web_url}/o/{p['org_id']}/plan"
 
 
 _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
@@ -171,6 +192,33 @@ _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
          "Put it back within 7 days. After that, people with this domain can no longer join by"
          " themselves. Nobody loses access."],
         ("Open domain settings", settings().web_url),
+    ),
+    "trial_ending": lambda p: (
+        f"The trial of {p['org']} ends on {p['day']}",
+        [f"The trial of {p['org']} on Stratum ends on {p['day']}. Choose a plan to go on working"
+         " there.", _KEPT],
+        ("Choose a plan", _plan(p)),
+    ),
+    "trial_over": lambda p: (
+        f"The trial of {p['org']} is over",
+        [f"The trial of {p['org']} on Stratum is over. {_NOW}"],
+        ("Choose a plan", _plan(p)),
+    ),
+    "plan_ending": lambda p: (
+        f"The subscription of {p['org']} ends on {p['day']}",
+        [f"The Stratum subscription of {p['org']} ends on {p['day']}.", _KEPT],
+        ("Open the plan", _plan(p)),
+    ),
+    "plan_over": lambda p: (
+        f"The subscription of {p['org']} has ended",
+        [f"The Stratum subscription of {p['org']} has ended. {_NOW}"],
+        ("Choose a plan", _plan(p)),
+    ),
+    "payment_failed": lambda p: (
+        f"The payment for {p['org']} did not go through",
+        [f"We could not collect the payment for {p['org']} on Stratum. Often a card has expired.",
+         f"Everything goes on working until {p['day']}. Please put it right before then."],
+        ("Open the plan", _plan(p)),
     ),
 }  # fmt: skip
 

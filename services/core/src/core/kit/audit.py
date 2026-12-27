@@ -27,6 +27,7 @@ Action = Literal[
     "organization.approved",
     "organization.refused",
     "ownership.transferred",
+    "plan.changed",
     "member.added",
     "member.changed",
     "member.removed",

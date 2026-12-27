@@ -101,6 +101,19 @@ ELSE: dict[str, tuple[int, int, int]] = {
     "GET /projects": (404, 200, 200),
     # Those they are the client of, which is none
     "GET /portal/projects": (200, 200, 200),
+    "GET /plan": (404, 200, 200),
+    **dict.fromkeys(
+        (
+            "PUT /plan",
+            "GET /plan/offers",
+            "POST /plan/payment",
+            "POST /plan/payment/check",
+            "POST /plan/cancel",
+            "POST /plan/keep",
+            "POST /plan/invoices",
+        ),
+        (404, 403, 403),
+    ),
     "GET /job-roles": (404, 200, 200),
     "POST /job-roles": (404, 403, 201),
     "PUT /job-roles/{role_id}": (404, 403, 200),

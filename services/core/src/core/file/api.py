@@ -24,7 +24,7 @@ from core.file.base import (
 from core.file.files import File, FileVersion, PageSize, Stale, key_of
 from core.file.kinds import clean_name, is_program
 from core.file.uploads import AHEAD, LINK_SECONDS, MOST, MOST_OPEN, Upload
-from core.identity.public import InOrg, OrgContext, names
+from core.identity.public import InOrg, OrgContext, head_count, names
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
 from core.kit.limits import Rule
@@ -256,8 +256,11 @@ async def start_upload(body: NewUpload, org: InOrg, run: Run, repeat: Repeatable
         raise Problem(422, "program", "Programs cannot be uploaded. A document or an archive can")
     await run.limits.hit(UPLOADS, str(org.user_id))
     upload_id = uuid7()
+    people, _ = await head_count(run, org.org_id)
 
     async def begin() -> UploadView:
+        await uploads.one_at_a_time(tx)
+        org.standing.room("storage", people, await uploads.stored(tx) + body.size)
         if await uploads.open_count(tx) >= MOST_OPEN:
             raise Problem(409, "too_many_uploads", "Finish or cancel some of your uploads first")
         # Last, and if saving it fails nothing has been sent there yet

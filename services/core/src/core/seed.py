@@ -10,7 +10,7 @@ import asyncio
 import sys
 from uuid import UUID
 
-from core.identity import accounts, organizations, passwords, totp
+from core.identity import accounts, buying, organizations, passwords, totp
 from core.identity.accounts import New
 from core.kit.config import settings
 from core.kit.db import Module
@@ -62,6 +62,8 @@ async def main() -> None:
             org = (
                 await organizations.create(run.db, run.authz, name=name, owner=owner, check=False)
             ).id
+            async with run.db.transaction(Module.IDENTITY, org_id=org) as tx:
+                await buying.put(tx, "business", None, failing=False)
             people: list[tuple[UUID, str]] = []
             for e, n, role in others:
                 user = await person(run, e, n)

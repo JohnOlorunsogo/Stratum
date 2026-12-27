@@ -1859,6 +1859,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Plan */
+        get: operations["getPlan"];
+        /** Change Plan */
+        put: operations["changePlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/plan/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Plan
+         * @description At the end of the time that is paid. Everything can still be read and exported then.
+         */
+        post: operations["cancelPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/plan/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Invoices
+         * @description Stripe's page with the invoices, the card and the address on them.
+         */
+        post: operations["openInvoices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/plan/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Plan
+         * @description Takes back a cancellation while the subscription still runs.
+         */
+        post: operations["keepPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/plan/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Offers
+         * @description What can be bought, and for how much.
+         */
+        get: operations["listOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/plan/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Payment
+         * @description Opens a payment page at Stripe, or sends an invoice.
+         */
+        post: operations["startPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/plan/payment/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Payment
+         * @description After coming back from the payment page. Stripe tells us too, but perhaps later.
+         */
+        post: operations["checkPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/portal/approvals/{approval_id}/decide": {
         parameters: {
             query?: never;
@@ -3614,6 +3752,32 @@ export interface components {
              */
             task_id: string;
         };
+        /** Bought */
+        Bought: {
+            /** By Invoice */
+            by_invoice: boolean;
+            /** Ends At */
+            ends_at: string | null;
+            /**
+             * Every
+             * @enum {string}
+             */
+            every: "month" | "year";
+            /** Failing */
+            failing: boolean;
+            /** People */
+            people: number;
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "team" | "business";
+            /**
+             * Renews At
+             * Format: date-time
+             */
+            renews_at: string;
+        };
         /** BudgetView */
         BudgetView: {
             /** Amount Minor */
@@ -3631,7 +3795,7 @@ export interface components {
             seconds: number | null;
             /** Thresholds */
             thresholds: components["schemas"]["Threshold"][];
-            used: components["schemas"]["Use"];
+            used: components["schemas"]["core__time_budget__budgets__Use"];
             /** Version */
             version: number;
         };
@@ -4799,7 +4963,7 @@ export interface components {
             columns?: components["schemas"]["Column"][] | null;
             /** Csv */
             csv: string;
-            dates?: components["schemas"]["Order"] | null;
+            dates?: components["schemas"]["core__work__cells__Order"] | null;
             /**
              * Leave People Out
              * @description Import tasks without people who are not on the project
@@ -4828,7 +4992,7 @@ export interface components {
              * @description For dates that could be read both ways
              * @default day_first
              */
-            usual_dates?: components["schemas"]["Order"];
+            usual_dates?: components["schemas"]["core__work__cells__Order"];
         };
         /**
          * ImportFile
@@ -4840,7 +5004,7 @@ export interface components {
             columns?: components["schemas"]["Column"][] | null;
             /** Csv */
             csv: string;
-            dates?: components["schemas"]["Order"] | null;
+            dates?: components["schemas"]["core__work__cells__Order"] | null;
             /**
              * Leave People Out
              * @description Import tasks without people who are not on the project
@@ -4864,7 +5028,7 @@ export interface components {
              * @description For dates that could be read both ways
              * @default day_first
              */
-            usual_dates?: components["schemas"]["Order"];
+            usual_dates?: components["schemas"]["core__work__cells__Order"];
         };
         /** Imported */
         Imported: {
@@ -5086,7 +5250,7 @@ export interface components {
         /** Me */
         Me: {
             /** Offers */
-            offers: components["schemas"]["Offer"][];
+            offers: components["schemas"]["core__identity__joining__Offer"][];
             /** Organizations */
             organizations: components["schemas"]["Organization"][];
             /** Recent */
@@ -5760,26 +5924,6 @@ export interface components {
             /** What */
             what: string;
         };
-        /**
-         * Offer
-         * @description An organization someone may join.
-         */
-        Offer: {
-            /**
-             * How
-             * @enum {string}
-             */
-            how: "invitation" | "automatic" | "request" | "requested";
-            /** Invitation Id */
-            invitation_id?: string | null;
-            /** Name */
-            name: string;
-            /**
-             * Org Id
-             * Format: uuid
-             */
-            org_id: string;
-        };
         /** OneCode */
         OneCode: {
             /** Code */
@@ -5810,9 +5954,11 @@ export interface components {
             url: string;
         };
         /** @enum {string} */
-        Order: "day_first" | "month_first";
+        "Order-Output": "day_first" | "month_first";
         /** Organization */
         Organization: {
+            /** Ends At */
+            ends_at?: string | null;
             /** Extras */
             extras: ("finance" | "billing" | "auditor")[];
             /**
@@ -5829,6 +5975,11 @@ export interface components {
             name: string;
             /** Need */
             need?: ("held" | "locked" | "second_factor" | "sign_in_again") | null;
+            /**
+             * Read Only
+             * @default false
+             */
+            read_only?: boolean;
             /**
              * Role
              * @enum {string}
@@ -5896,6 +6047,14 @@ export interface components {
             roles: components["schemas"]["Role"][];
             /** Tasks */
             tasks: number;
+        };
+        /**
+         * Page
+         * @description Where to send the browser, or nothing when it is done already.
+         */
+        Page: {
+            /** Url */
+            url: string | null;
         };
         /** PageSize */
         PageSize: {
@@ -6194,6 +6353,28 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** PlanView */
+        PlanView: {
+            bought: components["schemas"]["Bought"] | null;
+            /** Can Pay */
+            can_pay: boolean;
+            /** Ends At */
+            ends_at: string | null;
+            /** Features */
+            features: ("budgets" | "time_approval" | "single_sign_on")[];
+            guests: components["schemas"]["core__platform__plan_api__Use"];
+            /** Over */
+            over: boolean;
+            people: components["schemas"]["core__platform__plan_api__Use"];
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "trial" | "team" | "business" | "enterprise";
+            /** Sells */
+            sells: boolean;
+            storage: components["schemas"]["core__platform__plan_api__Use"];
+        };
         /** PlannedTask */
         PlannedTask: {
             /** Due On */
@@ -6486,7 +6667,7 @@ export interface components {
         Preview: {
             /** Columns */
             columns: components["schemas"]["SeenColumn"][];
-            dates: components["schemas"]["Order"];
+            dates: components["schemas"]["Order-Output"];
             /** People Left Out */
             people_left_out: {
                 [key: string]: number;
@@ -6507,6 +6688,23 @@ export interface components {
             troubles: components["schemas"]["Trouble"][];
             /** Words */
             words: components["schemas"]["Word"][];
+        };
+        /** Price */
+        Price: {
+            /** Amount */
+            amount: number;
+            /** Currency */
+            currency: string;
+            /**
+             * Every
+             * @enum {string}
+             */
+            every: "month" | "year";
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "team" | "business";
         };
         /** Project */
         Project: {
@@ -7522,6 +7720,19 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Switch */
+        Switch: {
+            /**
+             * Every
+             * @enum {string}
+             */
+            every: "month" | "year";
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "team" | "business";
+        };
         /** @enum {string} */
         Target: "title" | "project" | "description" | "status" | "priority" | "owner" | "contributors" | "labels" | "start" | "due" | "estimate" | "key" | "parent" | "field";
         /** Task */
@@ -8165,21 +8376,6 @@ export interface components {
             /** Size */
             size: number;
         };
-        /** Use */
-        Use: {
-            /** Approved Seconds */
-            approved_seconds: number;
-            /** Billable Seconds */
-            billable_seconds: number;
-            /** Expense Minor */
-            expense_minor: number;
-            /** Seconds */
-            seconds: number;
-            /** Time Minor */
-            time_minor: number;
-            /** Unpriced Seconds */
-            unpriced_seconds: number;
-        };
         /** UsePasskey */
         UsePasskey: {
             /**
@@ -8458,8 +8654,89 @@ export interface components {
             /** Weekdays */
             weekdays: number[];
         };
+        /**
+         * Offer
+         * @description An organization someone may join.
+         */
+        core__identity__joining__Offer: {
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "invitation" | "automatic" | "request" | "requested";
+            /** Invitation Id */
+            invitation_id?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+        };
+        /** Offer */
+        core__platform__plan_api__Offer: {
+            /** Features */
+            features: ("budgets" | "time_approval" | "single_sign_on")[];
+            /** Guests A Person */
+            guests_a_person: number;
+            /** People */
+            people: number | null;
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "team" | "business";
+            /** Prices */
+            prices: components["schemas"]["Price"][];
+            /** Storage A Person */
+            storage_a_person: number;
+        };
+        /** Order */
+        core__platform__plan_api__Order: {
+            /**
+             * Every
+             * @enum {string}
+             */
+            every: "month" | "year";
+            /**
+             * How
+             * @default card
+             * @enum {string}
+             */
+            how?: "card" | "invoice";
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "team" | "business";
+        };
+        /** Use */
+        core__platform__plan_api__Use: {
+            /** Most */
+            most: number | null;
+            /** Used */
+            used: number;
+        };
+        /** Use */
+        core__time_budget__budgets__Use: {
+            /** Approved Seconds */
+            approved_seconds: number;
+            /** Billable Seconds */
+            billable_seconds: number;
+            /** Expense Minor */
+            expense_minor: number;
+            /** Seconds */
+            seconds: number;
+            /** Time Minor */
+            time_minor: number;
+            /** Unpriced Seconds */
+            unpriced_seconds: number;
+        };
         /** @enum {string} */
         core__work__bulk__Kind: "edit" | "move" | "copy" | "trash" | "plan";
+        /** @enum {string} */
+        core__work__cells__Order: "day_first" | "month_first";
         /** NewClient */
         core__work__clients_api__NewClient: {
             /**
@@ -8500,6 +8777,7 @@ export type AuditRecord = components['schemas']['AuditRecord'];
 export type Baseline = components['schemas']['Baseline'];
 export type BaselineItem = components['schemas']['BaselineItem'];
 export type Beside = components['schemas']['Beside'];
+export type Bought = components['schemas']['Bought'];
 export type BudgetView = components['schemas']['BudgetView'];
 export type BulkChange = components['schemas']['BulkChange'];
 export type BulkEdit = components['schemas']['BulkEdit'];
@@ -8624,17 +8902,17 @@ export type NewUpdate = components['schemas']['NewUpdate'];
 export type NewUpload = components['schemas']['NewUpload'];
 export type NextStep = components['schemas']['NextStep'];
 export type NoticeView = components['schemas']['NoticeView'];
-export type Offer = components['schemas']['Offer'];
 export type OneCode = components['schemas']['OneCode'];
 export type OpenPhone = components['schemas']['OpenPhone'];
 export type OpenTasks = components['schemas']['OpenTasks'];
 export type Opened = components['schemas']['Opened'];
-export type Order = components['schemas']['Order'];
+export type OrderOutput = components['schemas']['Order-Output'];
 export type Organization = components['schemas']['Organization'];
 export type OrganizationChange = components['schemas']['OrganizationChange'];
 export type OrganizationDetail = components['schemas']['OrganizationDetail'];
 export type Outcome = components['schemas']['Outcome'];
 export type Outline = components['schemas']['Outline'];
+export type Page = components['schemas']['Page'];
 export type PageSize = components['schemas']['PageSize'];
 export type PageApprovalView = components['schemas']['Page_ApprovalView_'];
 export type PageAuditRecord = components['schemas']['Page_AuditRecord_'];
@@ -8670,6 +8948,7 @@ export type Picture = components['schemas']['Picture'];
 export type Pictures = components['schemas']['Pictures'];
 export type Place = components['schemas']['Place'];
 export type PlanPreview = components['schemas']['PlanPreview'];
+export type PlanView = components['schemas']['PlanView'];
 export type PlannedTask = components['schemas']['PlannedTask'];
 export type PortalApproval = components['schemas']['PortalApproval'];
 export type PortalChange = components['schemas']['PortalChange'];
@@ -8686,6 +8965,7 @@ export type PortalView = components['schemas']['PortalView'];
 export type PreferencesChange = components['schemas']['PreferencesChange'];
 export type PreferencesView = components['schemas']['PreferencesView'];
 export type Preview = components['schemas']['Preview'];
+export type Price = components['schemas']['Price'];
 export type Project = components['schemas']['Project'];
 export type ProjectChange = components['schemas']['ProjectChange'];
 export type ProjectChoice = components['schemas']['ProjectChoice'];
@@ -8742,6 +9022,7 @@ export type Stopped = components['schemas']['Stopped'];
 export type Stopping = components['schemas']['Stopping'];
 export type Subject = components['schemas']['Subject'];
 export type Suggested = components['schemas']['Suggested'];
+export type Switch = components['schemas']['Switch'];
 export type Target = components['schemas']['Target'];
 export type Task = components['schemas']['Task'];
 export type TaskChange = components['schemas']['TaskChange'];
@@ -8772,7 +9053,6 @@ export type Unit = components['schemas']['Unit'];
 export type UnreadCount = components['schemas']['UnreadCount'];
 export type Update = components['schemas']['Update'];
 export type UploadView = components['schemas']['UploadView'];
-export type Use = components['schemas']['Use'];
 export type UsePasskey = components['schemas']['UsePasskey'];
 export type User = components['schemas']['User'];
 export type ValidationError = components['schemas']['ValidationError'];
@@ -8788,7 +9068,13 @@ export type Word = components['schemas']['Word'];
 export type WorkItem = components['schemas']['WorkItem'];
 export type WorkingCalendar = components['schemas']['WorkingCalendar'];
 export type WorkingDays = components['schemas']['WorkingDays'];
+export type CoreIdentityJoiningOffer = components['schemas']['core__identity__joining__Offer'];
+export type CorePlatformPlanApiOffer = components['schemas']['core__platform__plan_api__Offer'];
+export type CorePlatformPlanApiOrder = components['schemas']['core__platform__plan_api__Order'];
+export type CorePlatformPlanApiUse = components['schemas']['core__platform__plan_api__Use'];
+export type CoreTimeBudgetBudgetsUse = components['schemas']['core__time_budget__budgets__Use'];
 export type CoreWorkBulkKind = components['schemas']['core__work__bulk__Kind'];
+export type CoreWorkCellsOrder = components['schemas']['core__work__cells__Order'];
 export type CoreWorkClientsApiNewClient = components['schemas']['core__work__clients_api__NewClient'];
 export type CoreWorkFieldsKind = components['schemas']['core__work__fields__Kind'];
 export type CoreWorkGuestsApiNewClient = components['schemas']['core__work__guests_api__NewClient'];
@@ -9585,7 +9871,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Offer"][];
+                    "application/json": components["schemas"]["core__identity__joining__Offer"][];
                 };
             };
             /** @description Validation Error */
@@ -12710,6 +12996,254 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Page_MemberDetail_"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Switch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    openInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keepPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["core__platform__plan_api__Offer"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    startPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["core__platform__plan_api__Order"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

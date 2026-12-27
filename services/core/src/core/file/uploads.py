@@ -68,6 +68,23 @@ async def start(
     return Upload.model_validate(row, from_attributes=True)
 
 
+async def stored(tx: Tx) -> int:
+    """In bytes, with every version and what is on its way."""
+    found: int = await tx.value(
+        "SELECT (SELECT coalesce(sum(size), 0) FROM file.version WHERE org_id = :org)"
+        " + (SELECT coalesce(sum(size), 0) FROM file.upload WHERE org_id = :org"
+        "      AND became IS NULL AND expires_at > now())",
+        org=org_of(tx),
+    )  # fmt: skip
+    return int(found)
+
+
+async def one_at_a_time(tx: Tx) -> None:
+    """Two uploads must not both take the last of the room."""
+    await tx.run("SELECT pg_advisory_xact_lock(hashtextextended('storage:' || :o, 0))",
+                 o=str(org_of(tx)))  # fmt: skip
+
+
 async def open_count(tx: Tx) -> int:
     found: int = await tx.value(
         "SELECT count(*) FROM file.upload WHERE org_id = :org AND created_by = :me"

@@ -12,7 +12,7 @@ import dns.resolver
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
-from core.identity import accounts, guests, mails
+from core.identity import accounts, guests, mails, standing
 from core.identity.guests import VALID
 from core.identity.lists import words
 from core.identity.organizations import (
@@ -110,6 +110,7 @@ async def invite(tx: Tx, by: User, email: str, role: InvitedRole) -> Invitation:
         "DELETE FROM identity.guest_place WHERE org_id = :org AND invitation_id = :id",
         org=org_of(tx), id=row.id,
     )  # fmt: skip
+    await standing.fits(tx, guest=False, invited=True)
     await _send(tx, by, row.id, email, role)
     await audit.record(tx, "invitation.sent", target=row.id, kind="invitation", role=role)
     return await _invitation(tx, row.id)
@@ -155,6 +156,7 @@ async def resend(tx: Tx, by: User, invitation_id: UUID) -> Invitation:
         " WHERE org_id = :org AND invitation_id = :id",
         valid=VALID, org=org_of(tx), id=invitation_id,
     )  # fmt: skip
+    await standing.fits(tx, guest=found.role == "guest", invited=True)
     await _send(tx, by, invitation_id, found.email, found.role)
     await audit.record(
         tx, "invitation.sent", target=invitation_id, kind="invitation", role=found.role

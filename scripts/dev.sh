@@ -3,6 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export CORE_REQUESTS_A_MINUTE="${CORE_REQUESTS_A_MINUTE:-2400}"
+# Unless .env names the real one, buying is played on this computer
+if ! grep -qsE '^CORE_STRIPE_KEY=.' services/core/.env; then
+  export CORE_STRIPE_KEY=sk_local CORE_STRIPE_WEBHOOK_SECRET=whsec_local CORE_STRIPE_URL=http://127.0.0.1:58090
+  export CORE_STRIPE_PRICES='{"team_month":"price_team_month","team_year":"price_team_year","business_month":"price_business_month","business_year":"price_business_year"}'
+  node scripts/stand-in-stripe.mjs 58090 &
+fi
 trap 'trap - EXIT; kill 0' EXIT INT TERM
 (cd services/core && exec uv run uvicorn --factory core.app:create_app --port 58000 --no-access-log --reload --reload-dir src) &
 (cd services/core && exec uv run watchfiles --filter python 'python -m core.background' src) &

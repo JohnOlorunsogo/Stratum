@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from core.identity.public import standing_of
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem, not_found
 from core.kit.logs import log
@@ -283,6 +284,8 @@ async def make_due(engine: AsyncEngine, run: Runtime) -> int:
 
 
 async def _make_next(run: Runtime, org_id: UUID, project_id: UUID, repeat_id: UUID) -> bool:
+    if (await standing_of(run, org_id)).over:
+        return False  # The next one is made when there is a plan again
     staff = await members.staff_of(run, org_id, project_id)
     async with run.db.transaction(Module.WORK, org_id=org_id) as tx:
         project = await tx.one(

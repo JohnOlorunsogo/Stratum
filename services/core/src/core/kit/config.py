@@ -6,6 +6,7 @@ from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LOCAL_STORAGE_KEY = "GK0123456789abcdef01234567"
+PRICES = {"team_month", "team_year", "business_month", "business_year"}
 LOCAL_DB = "127.0.0.1:54329/core"
 
 
@@ -64,7 +65,19 @@ class Settings(BaseSettings):
     apns_sandbox_url: str = "https://api.sandbox.push.apple.com"
     fcm_account: str = ""
     fcm_url: str = "https://fcm.googleapis.com"
+    # Selling. Without a key there is nothing to buy, and no trial ends. The prices are those made
+    # in Stripe, by plan and how often it is paid, as in PRICES
+    stripe_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_prices: dict[str, str] = {}
+    stripe_url: str = "https://api.stripe.com"
     mail_from: str = "Stratum <no-reply@stratum.test>"
+
+    @model_validator(mode="after")
+    def _all_it_takes_to_sell(self) -> Self:
+        if self.sells and not (self.stripe_webhook_secret and self.stripe_prices.keys() == PRICES):
+            raise ValueError(f"To sell, set CORE_STRIPE_WEBHOOK_SECRET and _PRICES: {PRICES}")
+        return self
 
     @model_validator(mode="after")
     def _no_dev_shortcuts_when_hosted(self) -> Self:
@@ -80,9 +93,15 @@ class Settings(BaseSettings):
             storage = urlsplit(self.storage_public_url or self.storage_url)
             if storage.scheme != "https" or storage.hostname == urlsplit(self.web_url).hostname:
                 raise ValueError("Files need an https address of their own, apart from the app's")
+            if self.sells and not self.stripe_url.startswith("https://"):
+                raise ValueError("CORE_STRIPE_URL must use https outside local and test")
             if not self.web_url.startswith("https://"):
                 raise ValueError("CORE_WEB_URL must use https outside local and test")
         return self
+
+    @property
+    def sells(self) -> bool:
+        return bool(self.stripe_key)
 
     @property
     def secure_cookies(self) -> bool:

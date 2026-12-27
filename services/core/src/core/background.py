@@ -19,6 +19,7 @@ from core.file.following import FilesOfTasks
 from core.file.previews import draw_next
 from core.file.scan import scan_next
 from core.identity import operator_view
+from core.identity.buying import tell_of_the_end
 from core.identity.joining import recheck_domains
 from core.identity.organizations import MembershipGrants
 from core.identity.teams import TeamGrants
@@ -33,8 +34,9 @@ from core.notification.jobs import forget_old as forget_notices
 from core.notification.jobs import remind, send_emails, send_pushes
 from core.notification.push import Pusher
 from core.notification.service import MailSender
-from core.platform import audit_log
+from core.platform import audit_log, subscriptions
 from core.platform.audit_log import AuditWriter
+from core.platform.subscriptions import PeopleChange
 from core.realtime import RealtimeFeed
 from core.time_budget.budgets import BudgetWatch
 from core.time_budget.leaving import LeaversTime
@@ -72,6 +74,7 @@ READERS = {
         RealtimeFeed,
         MailSender,
         AuditWriter,
+        PeopleChange,
     )
 }
 
@@ -156,6 +159,7 @@ async def main(argv: list[str]) -> None:
         feed,
         mail,
         AuditWriter(relay_engine, run.db),
+        PeopleChange(relay_engine, run.db),
     ]
     assert {r.name for r in readers} == set(READERS)  # noqa: S101
 
@@ -215,6 +219,15 @@ async def main(argv: list[str]) -> None:
             await audit_log.check(relay_engine)
         return 0
 
+    async def bill_people() -> int:
+        return await subscriptions.count_people(relay_engine, run)
+
+    async def follow_payments() -> int:
+        return await subscriptions.follow_again(relay_engine, run)
+
+    async def tell_of_ends() -> int:
+        return await tell_of_the_end(relay_engine, run.db)
+
     async def check_domains() -> int:
         await recheck_domains(run.db, await operator_view.domains_due(relay_engine))
         return 0
@@ -256,6 +269,9 @@ async def main(argv: list[str]) -> None:
             ("unfinished uploads", end_uploads, 3600),
             ("audit check", check_audit_log, 3600),
             ("domain check", check_domains, 3600),
+            ("people paid for", bill_people, 30),
+            ("subscriptions", follow_payments, 600),
+            ("ends of plans", tell_of_ends, 3600),
         )
     ]
     # Not the live feed: screens have long since loaded what an old message would tell them

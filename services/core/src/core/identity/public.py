@@ -3,17 +3,23 @@
 import asyncio
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Depends, Request, Response
 from pydantic import Field, model_validator
 
-from core.identity import accounts, guests, mails, sessions, teams
+from core.identity import accounts, buying, guests, mails, sessions, standing, teams
 from core.identity.addresses import Email, count_invitation, slow_mail_to
 from core.identity.guests import GUEST_JOINED, GuestInvitation
 from core.identity.mails import MAIL_REQUESTED, Mail, letter
-from core.identity.organizations import MEMBER_CHANGED, MEMBER_ENDED, ORG_CHANGED
+from core.identity.organizations import (
+    MEMBER_ADDED,
+    MEMBER_CHANGED,
+    MEMBER_ENDED,
+    ORG_CHANGED,
+)
 from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
 from core.identity.teams import TEAM_CHANGED, TEAM_ENDED
 from core.kit.api import Body
@@ -24,19 +30,47 @@ from core.kit.events import Envelope
 from core.kit.keys import keys
 from core.kit.limits import ORGANIZATION, PERSON
 from core.kit.logs import current_org
+from core.kit.plans import Plan, Standing
 from core.kit.runtime import Run, Runtime
 
 __all__ = [
-    "GUEST_JOINED", "MAIL_REQUESTED", "MEMBER_ENDED", "TEAM_ENDED", "CurrentUser", "Email",
-    "GuestInvitation", "InOrg", "Mail", "OrgContext", "PushAddress",
-    "Recently", "Session",
-    "drop_push_address", "ends_access", "ensure_recent", "ensure_strong", "find_mail",
+    "GUEST_JOINED",
+    "MAIL_REQUESTED",
+    "MEMBER_ADDED",
+    "MEMBER_CHANGED",
+    "MEMBER_ENDED",
+    "TEAM_ENDED",
+    "CurrentUser",
+    "Email",
+    "GuestInvitation",
+    "InOrg",
+    "Mail",
+    "OrgContext",
+    "PushAddress",
+    "Recently",
+    "Session",
+    "drop_push_address",
+    "ends_access",
+    "ensure_recent",
+    "ensure_strong",
+    "find_mail",
     "guest_addresses",
     "guest_invitations",
-    "invite_guest", "letter",
-    "mail_address", "members_by_email", "names",
-    "org_for_access", "org_name", "push_addresses", "roles_of", "team_names",
-    "team_people", "teams_of",
+    "head_count",
+    "invite_guest",
+    "letter",
+    "mail_address",
+    "members_by_email",
+    "names",
+    "org_for_access",
+    "org_name",
+    "push_addresses",
+    "roles_of",
+    "set_plan",
+    "standing_of",
+    "team_names",
+    "team_people",
+    "teams_of",
     "withdraw_guest",
 ]  # fmt: skip
 
@@ -126,13 +160,15 @@ class OrgContext:
     role: OrgRole
     extras: tuple[str, ...]
     members_create_projects: bool
+    standing: Standing
 
 
 def _context(org_id: UUID, entry: sessions.Entry) -> OrgContext:
-    assert entry.role is not None  # noqa: S101
+    assert entry.role is not None and entry.standing is not None  # noqa: S101, PT018
     return OrgContext(
-        org_id, entry.user_id, entry.role, entry.extras, entry.members_create_projects
-    )
+        org_id, entry.user_id, entry.role, entry.extras, entry.members_create_projects,
+        entry.standing,
+    )  # fmt: skip
 
 
 _NEEDS: dict[Need, str] = {
@@ -174,7 +210,10 @@ async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> 
     if entry.role == "guest" and not _for_guests(request):
         raise not_found()
     current_org.set(org_id)
-    return _context(org_id, entry)
+    found = _context(org_id, entry)
+    if request.method not in ("GET", "HEAD"):
+        found.standing.allow(request.scope["route"].operation_id, guest=entry.role == "guest")
+    return found
 
 
 InOrg = Annotated[OrgContext, Depends(_org)]
@@ -211,6 +250,24 @@ def ends_access(event: Envelope) -> str | None:
     ):  # fmt: skip
         return event.subject
     return None
+
+
+async def standing_of(run: Runtime, org_id: UUID) -> Standing:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await standing.of(tx)
+
+
+async def head_count(run: Runtime, org_id: UUID) -> tuple[int, int]:
+    """Those who work here, and guests."""
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await standing.count(tx)
+
+
+async def set_plan(
+    run: Runtime, org_id: UUID, plan: Plan, ends_at: datetime | None, *, failing: bool = False
+) -> None:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        await buying.put(tx, plan, ends_at, failing=failing)
 
 
 async def find_mail(run: Runtime, mail_id: UUID) -> Mail | None:

@@ -19,6 +19,8 @@ from tests.world import Org, World, as_template, said
 STRANGER = "needs no account, and names no organization"
 OWN = "reaches only the caller's own account"
 NOT_TENANT = {
+    # Signed by Stripe, and says only which organization to look at: test_plans.py
+    "POST /v1/stripe": "signed",
     **dict.fromkeys(
         (
             "POST /v1/auth/sign-up",
@@ -470,6 +472,14 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "DELETE /notification-preferences/projects/{project_id}": lambda o: on(
         f"/notification-preferences/projects/{o.project['id']}"
     ),
+    "GET /plan": None,
+    "PUT /plan": None,
+    "GET /plan/offers": None,
+    "POST /plan/payment": None,
+    "POST /plan/payment/check": None,
+    "POST /plan/cancel": None,
+    "POST /plan/keep": None,
+    "POST /plan/invoices": None,
     "GET /billing": None,
     "GET /exports/billing": None,
     "POST /exports/billing": lambda o: on(
@@ -480,7 +490,10 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
         f"/exports/billing/{o.export['id']}/cancel"
     ),
 }
+BUY = {"json": {"plan": "team", "every": "month"}}
 PLAIN: dict[str, Call] = {
+    "PUT /plan": BUY,
+    "POST /plan/payment": BUY,
     # What the other organization has too
     "GET /search/projects": {"params": {"q": "web"}},
     "GET /search/tasks": {"params": {"q": "hidden"}},
@@ -518,6 +531,14 @@ REACHED = {
     "DELETE /portal/projects/{project_id}/comments/{comment_id}": "not_allowed",
     "POST /uploads/{upload_id}/complete": "parts_missing",
     "POST /exports/billing": "nothing_to_bill",
+    # The tests that buy have a payment service: test_plans.py
+    "PUT /plan": "nothing_sold",
+    "GET /plan/offers": "nothing_sold",
+    "POST /plan/payment": "nothing_sold",
+    "POST /plan/payment/check": "nothing_sold",
+    "POST /plan/cancel": "nothing_sold",
+    "POST /plan/keep": "nothing_sold",
+    "POST /plan/invoices": "nothing_sold",
     "POST /expenses": "no_currency",
     "POST /time-entries/{entry_id}/correct": "not_approved",
     "POST /members/{user_id}/unlock": "not_locked",

@@ -9,7 +9,7 @@ from uuid import UUID, uuid7
 
 from pydantic import BaseModel
 
-from core.identity import accounts, mails
+from core.identity import accounts, mails, standing
 from core.identity.organizations import detail, one_change_at_a_time, org_of
 from core.kit import audit, events
 from core.kit.db import Tx
@@ -76,6 +76,7 @@ async def invite(tx: Tx, project_id: UUID, email: str) -> UUID | None:
     )  # fmt: skip
     if row is None:
         raise Problem(409, "invited_to_work_here", "This person is already invited to work here")
+    await standing.fits(tx, guest=True, invited=True)
     await tx.run(
         "INSERT INTO identity.guest_place"
         " (org_id, invitation_id, project_id, invited_by, expires_at)"

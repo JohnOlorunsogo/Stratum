@@ -1,12 +1,12 @@
 """Organizations, who belongs to them, and in which role."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel
 
-from core.identity import accounts, flows, mails
+from core.identity import accounts, flows, mails, standing
 from core.identity.lists import words
 from core.identity.sessions import Need, OrgRole, SignedIn, need_of
 from core.kit import audit, events
@@ -15,6 +15,7 @@ from core.kit.caller import current_caller
 from core.kit.db import Database, Module, Tx
 from core.kit.errors import Problem, not_found
 from core.kit.events import Envelope, EventData, Reader
+from core.kit.plans import Standing
 
 Extra = Literal["finance", "billing", "auditor"]
 HoldReason = Literal["disposable_email", "many_from_person", "many_from_network"]
@@ -46,6 +47,10 @@ class Organization(BaseModel):
     extras: list[Extra]
     need: Need | None = None
     members_create_projects: bool = True
+    # Nothing can be changed any more, because the trial or the subscription is over
+    read_only: bool = False
+    # When that will be, once it is near
+    ends_at: datetime | None = None
 
 
 class OrganizationDetail(BaseModel):
@@ -80,11 +85,16 @@ def org_of(tx: Tx) -> UUID:
 # --- organizations ----------------------------------------------------------
 
 
+def _near(r: Any) -> datetime | None:
+    s = Standing.of(r)
+    return s.ends_at if s.ending else None
+
+
 async def of_person(db: Database, signed_in: SignedIn) -> list[Organization]:
     async with db.transaction(Module.IDENTITY, org_id=None, user_id=signed_in.user.id) as tx:
         rows = await tx.all(
             "SELECT o.id, o.name, o.status, m.role, m.extras, m.locked_at, o.require_second_factor,"
-            "       o.max_session_secs, o.members_create_projects"
+            "       o.max_session_secs, o.members_create_projects, o.plan, o.ends_at, o.agreed"
             " FROM identity.membership m JOIN identity.organization o ON o.id = m.org_id"
             " WHERE m.user_id = :user AND m.ended_at IS NULL AND o.status IN ('active', 'held')"
             " ORDER BY o.name, o.id",
@@ -94,6 +104,7 @@ async def of_person(db: Database, signed_in: SignedIn) -> list[Organization]:
         Organization(
             id=r.id, name=r.name, role=r.role, extras=r.extras,
             members_create_projects=r.members_create_projects,
+            read_only=Standing.of(r).over, ends_at=None if r.role == "guest" else _near(r),
             need=need_of(
                 status=r.status, locked=r.locked_at is not None, strong=signed_in.strong,
                 confirmed_at=signed_in.confirmed_at, max_session_secs=r.max_session_secs,
@@ -264,6 +275,8 @@ async def add_member(
         tx, MEMBER_ADDED, subject=user_id, key=org_id, data=EventData(version=version)
     )
     await audit.record(tx, "member.added", target=user_id, role=role, how=how)
+    if how != "created":
+        await standing.fits(tx, guest=role == "guest")
     _write_after_commit(tx, authz, user_id)
 
 

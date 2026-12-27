@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from core.file import files
+from core.file import files, uploads
 from core.file.base import OPEN_SECONDS, PICTURE_SECONDS, State, shelf
 from core.file.files import FileVersion
 from core.file.happenings import FILE_MOVED
@@ -32,6 +32,7 @@ __all__ = [
     "receipts",
     "share_version",
     "shared_files",
+    "stored",
 ]
 
 
@@ -46,6 +47,12 @@ class ReceiptFacts(FileFacts):
     # Of the newest version, and the number of the one that can be opened
     state: State
     number: int | None
+
+
+async def stored(run: Runtime, org_id: UUID) -> int:
+    """How much room the files of an organization take, in bytes."""
+    async with run.db.transaction(Module.FILE, org_id=org_id) as tx:
+        return await uploads.stored(tx)
 
 
 async def file_facts(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, FileFacts]:

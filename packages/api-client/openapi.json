@@ -470,6 +470,66 @@
         "title": "Beside",
         "type": "object"
       },
+      "Bought": {
+        "properties": {
+          "by_invoice": {
+            "title": "By Invoice",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "every": {
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Every",
+            "type": "string"
+          },
+          "failing": {
+            "title": "Failing",
+            "type": "boolean"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "plan": {
+            "enum": [
+              "team",
+              "business"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "renews_at": {
+            "format": "date-time",
+            "title": "Renews At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "every",
+          "by_invoice",
+          "people",
+          "renews_at",
+          "ends_at",
+          "failing"
+        ],
+        "title": "Bought",
+        "type": "object"
+      },
       "BudgetView": {
         "properties": {
           "amount_minor": {
@@ -526,7 +586,7 @@
             "type": "array"
           },
           "used": {
-            "$ref": "#/components/schemas/Use"
+            "$ref": "#/components/schemas/core__time_budget__budgets__Use"
           },
           "version": {
             "title": "Version",
@@ -3461,7 +3521,7 @@
           "dates": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Order"
+                "$ref": "#/components/schemas/core__work__cells__Order"
               },
               {
                 "type": "null"
@@ -3506,7 +3566,7 @@
             "type": "object"
           },
           "usual_dates": {
-            "$ref": "#/components/schemas/Order",
+            "$ref": "#/components/schemas/core__work__cells__Order",
             "default": "day_first",
             "description": "For dates that could be read both ways"
           }
@@ -3546,7 +3606,7 @@
           "dates": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Order"
+                "$ref": "#/components/schemas/core__work__cells__Order"
               },
               {
                 "type": "null"
@@ -3586,7 +3646,7 @@
             "type": "object"
           },
           "usual_dates": {
-            "$ref": "#/components/schemas/Order",
+            "$ref": "#/components/schemas/core__work__cells__Order",
             "default": "day_first",
             "description": "For dates that could be read both ways"
           }
@@ -4182,7 +4242,7 @@
         "properties": {
           "offers": {
             "items": {
-              "$ref": "#/components/schemas/Offer"
+              "$ref": "#/components/schemas/core__identity__joining__Offer"
             },
             "title": "Offers",
             "type": "array"
@@ -5887,49 +5947,6 @@
         "title": "NoticeView",
         "type": "object"
       },
-      "Offer": {
-        "description": "An organization someone may join.",
-        "properties": {
-          "how": {
-            "enum": [
-              "invitation",
-              "automatic",
-              "request",
-              "requested"
-            ],
-            "title": "How",
-            "type": "string"
-          },
-          "invitation_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Invitation Id"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "org_id": {
-            "format": "uuid",
-            "title": "Org Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "org_id",
-          "name",
-          "how"
-        ],
-        "title": "Offer",
-        "type": "object"
-      },
       "OneCode": {
         "additionalProperties": false,
         "properties": {
@@ -6011,7 +6028,7 @@
         "title": "Opened",
         "type": "object"
       },
-      "Order": {
+      "Order-Output": {
         "enum": [
           "day_first",
           "month_first"
@@ -6020,6 +6037,18 @@
       },
       "Organization": {
         "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
           "extras": {
             "items": {
               "enum": [
@@ -6062,6 +6091,11 @@
               }
             ],
             "title": "Need"
+          },
+          "read_only": {
+            "default": false,
+            "title": "Read Only",
+            "type": "boolean"
           },
           "role": {
             "enum": [
@@ -6233,6 +6267,27 @@
           "roles"
         ],
         "title": "Outline",
+        "type": "object"
+      },
+      "Page": {
+        "description": "Where to send the browser, or nothing when it is done already.",
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "Page",
         "type": "object"
       },
       "PageSize": {
@@ -7191,6 +7246,89 @@
         "title": "PlanPreview",
         "type": "object"
       },
+      "PlanView": {
+        "properties": {
+          "bought": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Bought"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_pay": {
+            "title": "Can Pay",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "features": {
+            "items": {
+              "enum": [
+                "budgets",
+                "time_approval",
+                "single_sign_on"
+              ],
+              "type": "string"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "guests": {
+            "$ref": "#/components/schemas/core__platform__plan_api__Use"
+          },
+          "over": {
+            "title": "Over",
+            "type": "boolean"
+          },
+          "people": {
+            "$ref": "#/components/schemas/core__platform__plan_api__Use"
+          },
+          "plan": {
+            "enum": [
+              "trial",
+              "team",
+              "business",
+              "enterprise"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "sells": {
+            "title": "Sells",
+            "type": "boolean"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/core__platform__plan_api__Use"
+          }
+        },
+        "required": [
+          "plan",
+          "features",
+          "ends_at",
+          "over",
+          "people",
+          "guests",
+          "storage",
+          "sells",
+          "can_pay",
+          "bought"
+        ],
+        "title": "PlanView",
+        "type": "object"
+      },
       "PlannedTask": {
         "properties": {
           "due_on": {
@@ -8142,7 +8280,7 @@
             "type": "array"
           },
           "dates": {
-            "$ref": "#/components/schemas/Order"
+            "$ref": "#/components/schemas/Order-Output"
           },
           "people_left_out": {
             "additionalProperties": {
@@ -8220,6 +8358,42 @@
           "plan"
         ],
         "title": "Preview",
+        "type": "object"
+      },
+      "Price": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "every": {
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Every",
+            "type": "string"
+          },
+          "plan": {
+            "enum": [
+              "team",
+              "business"
+            ],
+            "title": "Plan",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "every",
+          "amount",
+          "currency"
+        ],
+        "title": "Price",
         "type": "object"
       },
       "Project": {
@@ -11109,6 +11283,33 @@
         "title": "Suggested",
         "type": "object"
       },
+      "Switch": {
+        "additionalProperties": false,
+        "properties": {
+          "every": {
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Every",
+            "type": "string"
+          },
+          "plan": {
+            "enum": [
+              "team",
+              "business"
+            ],
+            "title": "Plan",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "every"
+        ],
+        "title": "Switch",
+        "type": "object"
+      },
       "Target": {
         "enum": [
           "title",
@@ -12871,44 +13072,6 @@
         "title": "UploadView",
         "type": "object"
       },
-      "Use": {
-        "properties": {
-          "approved_seconds": {
-            "title": "Approved Seconds",
-            "type": "integer"
-          },
-          "billable_seconds": {
-            "title": "Billable Seconds",
-            "type": "integer"
-          },
-          "expense_minor": {
-            "title": "Expense Minor",
-            "type": "integer"
-          },
-          "seconds": {
-            "title": "Seconds",
-            "type": "integer"
-          },
-          "time_minor": {
-            "title": "Time Minor",
-            "type": "integer"
-          },
-          "unpriced_seconds": {
-            "title": "Unpriced Seconds",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "seconds",
-          "billable_seconds",
-          "approved_seconds",
-          "time_minor",
-          "expense_minor",
-          "unpriced_seconds"
-        ],
-        "title": "Use",
-        "type": "object"
-      },
       "UsePasskey": {
         "additionalProperties": false,
         "properties": {
@@ -13686,6 +13849,208 @@
         "title": "WorkingDays",
         "type": "object"
       },
+      "core__identity__joining__Offer": {
+        "description": "An organization someone may join.",
+        "properties": {
+          "how": {
+            "enum": [
+              "invitation",
+              "automatic",
+              "request",
+              "requested"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "invitation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitation Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "org_id": {
+            "format": "uuid",
+            "title": "Org Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "name",
+          "how"
+        ],
+        "title": "Offer",
+        "type": "object"
+      },
+      "core__platform__plan_api__Offer": {
+        "properties": {
+          "features": {
+            "items": {
+              "enum": [
+                "budgets",
+                "time_approval",
+                "single_sign_on"
+              ],
+              "type": "string"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "guests_a_person": {
+            "title": "Guests A Person",
+            "type": "integer"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People"
+          },
+          "plan": {
+            "enum": [
+              "team",
+              "business"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/Price"
+            },
+            "title": "Prices",
+            "type": "array"
+          },
+          "storage_a_person": {
+            "title": "Storage A Person",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan",
+          "features",
+          "people",
+          "storage_a_person",
+          "guests_a_person",
+          "prices"
+        ],
+        "title": "Offer",
+        "type": "object"
+      },
+      "core__platform__plan_api__Order": {
+        "additionalProperties": false,
+        "properties": {
+          "every": {
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Every",
+            "type": "string"
+          },
+          "how": {
+            "default": "card",
+            "enum": [
+              "card",
+              "invoice"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "plan": {
+            "enum": [
+              "team",
+              "business"
+            ],
+            "title": "Plan",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "every"
+        ],
+        "title": "Order",
+        "type": "object"
+      },
+      "core__platform__plan_api__Use": {
+        "properties": {
+          "most": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "used",
+          "most"
+        ],
+        "title": "Use",
+        "type": "object"
+      },
+      "core__time_budget__budgets__Use": {
+        "properties": {
+          "approved_seconds": {
+            "title": "Approved Seconds",
+            "type": "integer"
+          },
+          "billable_seconds": {
+            "title": "Billable Seconds",
+            "type": "integer"
+          },
+          "expense_minor": {
+            "title": "Expense Minor",
+            "type": "integer"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "time_minor": {
+            "title": "Time Minor",
+            "type": "integer"
+          },
+          "unpriced_seconds": {
+            "title": "Unpriced Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seconds",
+          "billable_seconds",
+          "approved_seconds",
+          "time_minor",
+          "expense_minor",
+          "unpriced_seconds"
+        ],
+        "title": "Use",
+        "type": "object"
+      },
       "core__work__bulk__Kind": {
         "enum": [
           "edit",
@@ -13693,6 +14058,13 @@
           "copy",
           "trash",
           "plan"
+        ],
+        "type": "string"
+      },
+      "core__work__cells__Order": {
+        "enum": [
+          "day_first",
+          "month_first"
         ],
         "type": "string"
       },
@@ -14756,7 +15128,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Offer"
+                    "$ref": "#/components/schemas/core__identity__joining__Offer"
                   },
                   "title": "Response Joinorganization",
                   "type": "array"
@@ -20431,6 +20803,350 @@
         "summary": "List People",
         "tags": [
           "organization"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/plan": {
+      "get": {
+        "operationId": "getPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Plan",
+        "tags": [
+          "plan"
+        ]
+      },
+      "put": {
+        "operationId": "changePlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Switch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Plan",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/plan/cancel": {
+      "post": {
+        "description": "At the end of the time that is paid. Everything can still be read and exported then.",
+        "operationId": "cancelPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Plan",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/plan/invoices": {
+      "post": {
+        "description": "Stripe's page with the invoices, the card and the address on them.",
+        "operationId": "openInvoices",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Invoices",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/plan/keep": {
+      "post": {
+        "description": "Takes back a cancellation while the subscription still runs.",
+        "operationId": "keepPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Plan",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/plan/offers": {
+      "get": {
+        "description": "What can be bought, and for how much.",
+        "operationId": "listOffers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/core__platform__plan_api__Offer"
+                  },
+                  "title": "Response Listoffers",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Offers",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/plan/payment": {
+      "post": {
+        "description": "Opens a payment page at Stripe, or sends an invoice.",
+        "operationId": "startPayment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/core__platform__plan_api__Order"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Payment",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/plan/payment/check": {
+      "post": {
+        "description": "After coming back from the payment page. Stripe tells us too, but perhaps later.",
+        "operationId": "checkPayment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Payment",
+        "tags": [
+          "plan"
         ]
       }
     },
