@@ -57,7 +57,7 @@ async def test_a_purged_task_leaves_nothing_anywhere(world: World) -> None:
         world, org, "UPDATE work.project SET deleted_at = now() - interval '31 days' WHERE id = :p",
         p=UUID(to["id"]),
     )  # fmt: skip
-    await empty_all()
+    await empty_all(world)
     async with world.run.db.transaction(Module.WORK, org_id=org.id) as tx:
         left = await tx.value(
             "SELECT count(*) FROM work.change WHERE task_id = :t", t=UUID(task["id"])
