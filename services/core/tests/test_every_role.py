@@ -19,13 +19,14 @@ FROM = {
         f"GET {P}", f"GET {P}/members", f"GET {P}/updates", f"GET {P}/views", f"POST {P}/views",
         f"GET {P}/bulk-changes", "GET /tasks", f"GET {T}", f"GET {T}/history",
         f"GET {P}/plan", f"GET {P}/outline",
+        "GET /comments", "GET /comments/{comment_id}/versions", f"GET {P}/activity",
         "GET /matching-tasks", "POST /imports", "POST /imports/check", "GET /expenses",
     ),
     "contributor": (
         "POST /tasks", f"GET {P}/trash", f"POST {P}/bulk-copy", f"POST {P}/bulk-fit",
         # Of tasks that are not theirs, nothing changes: test_bulk.py
         f"POST {P}/bulk-edit", f"POST {P}/bulk-trash", "POST /time-entries", "POST /timer",
-        "POST /expenses",
+        "POST /expenses", "POST /comments",
     ),
     "manager": (
         f"PATCH {T}", f"DELETE {T}", f"POST {P}/bulk-move", f"POST {P}/labels",
@@ -62,6 +63,9 @@ HOURS: dict[str, tuple[int, int, int, int]] = {
     "DELETE /expenses/{expense_id}": (404, 404, 204, 404),
     "POST /expenses/{expense_id}/approve": (404, 404, 200, 412),
     "POST /expenses/{expense_id}/reopen": (404, 404, 200, 200),
+    "DELETE /comments/{comment_id}": (403, 403, 204, 404),
+    # Nobody rewrites what someone else said
+    "PATCH /comments/{comment_id}": (403, 403, 403, 403),
     "GET /exports/billing/{export_id}/csv": (404, 404, 200, 200),
     "POST /exports/billing/{export_id}/cancel": (404, 404, 204, 204),
 }
@@ -155,7 +159,7 @@ def secrets(org: Org) -> set[str]:
 def test_no_endpoint_is_forgotten() -> None:
     words = (
         "project", "task", "import", "bulk", "work", "time", "week", "rate-", "job", "budget",
-        "expense", "billing",
+        "expense", "billing", "comment",
     )  # fmt: skip
     about = {c for c in CASES if any(w in c for w in words)}
     assert about - {"POST /invitations/import"} <= set(ROLE) | set(ELSE) | set(HOURS)

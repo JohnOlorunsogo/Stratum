@@ -8,11 +8,11 @@ from pydantic import Field, StrictFloat, StrictInt, StringConstraints, model_val
 from core.identity.public import InOrg, OrgContext
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
+from core.kit.rich_text import RichText
 from core.kit.runtime import Run, Runtime
 from core.work import fields, history, members, projects, tasks, trash
 from core.work.base import Day, Repeatable, Stale, Version, work
 from core.work.history import Change
-from core.work.rich_text import RichText
 from core.work.tasks import Rights, Task, TaskDetail
 from core.work.trash import Trashed
 

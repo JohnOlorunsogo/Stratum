@@ -12,6 +12,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from core import realtime
+from core.collaboration import api as collaboration_api
 from core.identity import api as identity_api
 from core.kit import errors, logs, tracing
 from core.kit.caller import Caller, current_caller
@@ -79,7 +80,9 @@ def create_app() -> FastAPI:
     tracing.configure("core", s.otlp_endpoint if s.env != "test" else None)
     app = FastAPI(title="Stratum API", version="1", lifespan=_lifespan)
     errors.install(app)
-    for module in (identity_api, work_api, time_api, platform_api, realtime):
+    for module in (
+        identity_api, work_api, time_api, collaboration_api, platform_api, realtime,
+    ):  # fmt: skip
         app.include_router(module.router)
 
     app.add_middleware(Guard, origins=frozenset(s.web_origins))

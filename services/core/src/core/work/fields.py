@@ -15,10 +15,10 @@ from sqlalchemy.exc import IntegrityError
 
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
+from core.kit.rich_text import safe_link
 from core.work import touch
 from core.work.base import Stale, columns, hold, org_of, read
 from core.work.history import Changed
-from core.work.rich_text import safe_link
 
 MOST = 30
 MOST_CHOICES = 100

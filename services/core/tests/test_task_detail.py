@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.kit.events import Relay
-from core.work.rich_text import clean
+from core.kit.rich_text import clean
 from tests.test_work import change, new_task
 from tests.world import Org, Person, World
 

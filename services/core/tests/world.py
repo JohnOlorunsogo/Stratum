@@ -71,6 +71,8 @@ class Org:
     card: dict[str, Any] = field(init=False)
     expense: dict[str, Any] = field(init=False)
     export: dict[str, Any] = field(init=False)
+    # What the owner said about the task
+    comment: dict[str, Any] = field(init=False)
     # On the project as a viewer. `member` is only in the organization
     viewer: Person = field(init=False)
 
@@ -83,6 +85,19 @@ def as_template(org: Org) -> dict[str, Any]:
     """The project, with a name for the only role in it."""
     roles = [{"key": f"user:{org.owner.id}", "name": "Lead"}]
     return {"project_id": org.project["id"], "roles": roles}
+
+
+def said(*parts: str | Person | dict[str, Any]) -> dict[str, Any]:
+    """A comment of one line. A person in it is named."""
+    line = [
+        {"type": "text", "text": p}
+        if isinstance(p, str)
+        else {"type": "mention", "attrs": {"kind": "user", "id": str(p.id)}}
+        if isinstance(p, Person)
+        else {"type": "mention", "attrs": {"kind": "team", "id": p["id"]}}
+        for p in parts
+    ]
+    return {"type": "doc", "content": [{"type": "paragraph", "content": line}]}
 
 
 class World:
@@ -185,6 +200,11 @@ class World:
         assert r.status_code == 201, r.text
         org.template = r.json()
         await self._work_some_hours(org)
+        r = await owner.http.post(
+            f"{org.path}/comments", json={"task_id": org.task["id"], "body": said("Hidden words")}
+        )
+        assert r.status_code == 201, r.text
+        org.comment = r.json()["comment"]
         org.member = await self.join(org)
         r = await owner.http.post(
             f"{org.path}/members/{org.member.id}/time-off",

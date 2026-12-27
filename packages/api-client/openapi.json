@@ -953,6 +953,181 @@
         "title": "Column",
         "type": "object"
       },
+      "CommentChange": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": true,
+            "title": "Body",
+            "type": "object"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "CommentChange",
+        "type": "object"
+      },
+      "CommentHistory": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EarlierView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CommentHistory",
+        "type": "object"
+      },
+      "CommentMade": {
+        "properties": {
+          "cannot_see": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "Cannot See",
+            "type": "array"
+          },
+          "comment": {
+            "$ref": "#/components/schemas/CommentView"
+          }
+        },
+        "required": [
+          "comment",
+          "cannot_see"
+        ],
+        "title": "CommentMade",
+        "type": "object"
+      },
+      "CommentView": {
+        "properties": {
+          "about": {
+            "enum": [
+              "project",
+              "task",
+              "file"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "about_id": {
+            "format": "uuid",
+            "title": "About Id",
+            "type": "string"
+          },
+          "audience": {
+            "enum": [
+              "internal",
+              "client"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "may_delete": {
+            "title": "May Delete",
+            "type": "boolean"
+          },
+          "may_edit": {
+            "title": "May Edit",
+            "type": "boolean"
+          },
+          "named": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "Named",
+            "type": "array"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "about",
+          "about_id",
+          "reply_to",
+          "audience",
+          "body",
+          "author_id",
+          "created_at",
+          "edited_at",
+          "version",
+          "author",
+          "named",
+          "may_edit",
+          "may_delete"
+        ],
+        "title": "CommentView",
+        "type": "object"
+      },
       "Contact": {
         "properties": {
           "email": {
@@ -1281,6 +1456,39 @@
           "joining"
         ],
         "title": "DomainChange",
+        "type": "object"
+      },
+      "EarlierView": {
+        "properties": {
+          "body": {
+            "additionalProperties": true,
+            "title": "Body",
+            "type": "object"
+          },
+          "named": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "Named",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "written_at": {
+            "format": "date-time",
+            "title": "Written At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "body",
+          "written_at",
+          "named"
+        ],
+        "title": "EarlierView",
         "type": "object"
       },
       "EmailOnly": {
@@ -2334,6 +2542,122 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HappeningView": {
+        "properties": {
+          "about": {
+            "enum": [
+              "project",
+              "task",
+              "file"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "about_id": {
+            "format": "uuid",
+            "title": "About Id",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "topic": {
+            "enum": [
+              "tasks",
+              "comments",
+              "files",
+              "plan",
+              "project"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "at",
+          "actor_id",
+          "topic",
+          "kind",
+          "about",
+          "about_id",
+          "changed",
+          "actor",
+          "title",
+          "number"
+        ],
+        "title": "HappeningView",
+        "type": "object"
+      },
       "Holiday": {
         "properties": {
           "day": {
@@ -3335,6 +3659,34 @@
         "title": "Moves",
         "type": "object"
       },
+      "Named": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "user",
+              "team"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "Named",
+        "type": "object"
+      },
       "NewBudget": {
         "additionalProperties": false,
         "description": "In money or in hours, or in neither while nothing is agreed.",
@@ -3433,6 +3785,67 @@
           "currency"
         ],
         "title": "NewClient",
+        "type": "object"
+      },
+      "NewComment": {
+        "additionalProperties": false,
+        "description": "About a task, or about a project as a whole. A reply goes where its thread is.",
+        "properties": {
+          "audience": {
+            "default": "internal",
+            "enum": [
+              "internal",
+              "client"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "body": {
+            "additionalProperties": true,
+            "title": "Body",
+            "type": "object"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "NewComment",
         "type": "object"
       },
       "NewDomain": {
@@ -4803,6 +5216,34 @@
         "title": "Page[ExportView]",
         "type": "object"
       },
+      "Page_HappeningView_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HappeningView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[HappeningView]",
+        "type": "object"
+      },
       "Page_MemberDetail_": {
         "properties": {
           "items": {
@@ -4885,6 +5326,34 @@
           "next_cursor"
         ],
         "title": "Page[SheetView]",
+        "type": "object"
+      },
+      "Page_Thread_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Thread"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Thread]",
         "type": "object"
       },
       "Page_Trashed_": {
@@ -8428,6 +8897,138 @@
         "maxLength": 200,
         "type": "string"
       },
+      "Thread": {
+        "properties": {
+          "about": {
+            "enum": [
+              "project",
+              "task",
+              "file"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "about_id": {
+            "format": "uuid",
+            "title": "About Id",
+            "type": "string"
+          },
+          "audience": {
+            "enum": [
+              "internal",
+              "client"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "may_delete": {
+            "title": "May Delete",
+            "type": "boolean"
+          },
+          "may_edit": {
+            "title": "May Edit",
+            "type": "boolean"
+          },
+          "named": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "Named",
+            "type": "array"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "replies": {
+            "items": {
+              "$ref": "#/components/schemas/CommentView"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "about",
+          "about_id",
+          "reply_to",
+          "audience",
+          "body",
+          "author_id",
+          "created_at",
+          "edited_at",
+          "version",
+          "author",
+          "named",
+          "may_edit",
+          "may_delete",
+          "replies"
+        ],
+        "title": "Thread",
+        "type": "object"
+      },
       "Threshold": {
         "properties": {
           "percent": {
@@ -11811,6 +12412,360 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/comments": {
+      "get": {
+        "description": "The newest threads first. Ask for one task, or for a project as a whole.",
+        "operationId": "listComments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "task_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Thread_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Comments",
+        "tags": [
+          "collaboration"
+        ]
+      },
+      "post": {
+        "operationId": "addComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Comment",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/comments/{comment_id}": {
+      "delete": {
+        "description": "By who wrote it, and by those who lead or manage the project.",
+        "operationId": "deleteComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Comment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Comment",
+        "tags": [
+          "collaboration"
+        ]
+      },
+      "patch": {
+        "description": "Only by who wrote it. What it said before stays readable.",
+        "operationId": "changeComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Comment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentMade"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Comment",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/comments/{comment_id}/versions": {
+      "get": {
+        "description": "What it said before each edit, the newest first.",
+        "operationId": "listCommentVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Comment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Comment Versions",
+        "tags": [
+          "collaboration"
+        ]
+      }
+    },
     "/v1/orgs/{org_id}/deleted-projects": {
       "get": {
         "description": "Those the caller led, or all of them for an administrator: their names, nothing else.",
@@ -14956,6 +15911,128 @@
         "summary": "Change Project",
         "tags": [
           "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/projects/{project_id}/activity": {
+      "get": {
+        "description": "What happened here, the newest first, by one person or of one kind.",
+        "operationId": "listActivity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "topic",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "tasks",
+                    "comments",
+                    "files",
+                    "plan",
+                    "project"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Topic"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_HappeningView_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Activity",
+        "tags": [
+          "collaboration"
         ]
       }
     },

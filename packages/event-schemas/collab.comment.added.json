@@ -1,0 +1,154 @@
+{
+  "description": "Published on collab.events",
+  "properties": {
+    "actorid": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Actorid"
+    },
+    "cellid": {
+      "title": "Cellid",
+      "type": "integer"
+    },
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "about": {
+          "enum": [
+            "project",
+            "task",
+            "file"
+          ],
+          "title": "About",
+          "type": "string"
+        },
+        "about_id": {
+          "format": "uuid",
+          "title": "About Id",
+          "type": "string"
+        },
+        "audience": {
+          "enum": [
+            "internal",
+            "client"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "changed": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Changed",
+          "type": "array"
+        },
+        "mentioned": {
+          "default": [],
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Mentioned",
+          "type": "array"
+        },
+        "thread": {
+          "format": "uuid",
+          "title": "Thread",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "about",
+        "about_id",
+        "thread",
+        "audience"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json",
+      "default": "application/json",
+      "title": "Datacontenttype",
+      "type": "string"
+    },
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "orgid": {
+      "format": "uuid",
+      "title": "Orgid",
+      "type": "string"
+    },
+    "partitionkey": {
+      "title": "Partitionkey",
+      "type": "string"
+    },
+    "sequence": {
+      "title": "Sequence",
+      "type": "integer"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Specversion",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "time": {
+      "title": "Time",
+      "type": "string"
+    },
+    "traceparent": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Traceparent"
+    },
+    "type": {
+      "const": "collab.comment.added"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "source",
+    "subject",
+    "time",
+    "partitionkey",
+    "sequence",
+    "orgid",
+    "cellid",
+    "actorid",
+    "data"
+  ],
+  "title": "collab.comment.added",
+  "type": "object"
+}

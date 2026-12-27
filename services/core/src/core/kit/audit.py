@@ -74,6 +74,7 @@ Action = Literal[
     "expense.reopened",
     "billing.exported",
     "billing.cancelled",
+    "comment.removed",
     "audit.exported",
 ]
 Target = Literal[
@@ -93,6 +94,7 @@ Target = Literal[
     "rate_card",
     "expense",
     "billing",
+    "comment",
 ]
 
 

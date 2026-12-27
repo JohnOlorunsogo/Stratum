@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable
 
 import valkey.asyncio as valkey
 
+from core.collaboration.activity import ActivityFeed
 from core.identity import operator_view
 from core.identity.joining import recheck_domains
 from core.identity.organizations import MembershipGrants
@@ -49,6 +50,7 @@ READERS = {
         LeaversTime,
         BudgetWatch,
         ProjectGrants,
+        ActivityFeed,
         RealtimeFeed,
         MailSender,
         AuditWriter,
@@ -105,6 +107,8 @@ async def main(argv: list[str]) -> None:
     leavers.runtime = run
     watch = BudgetWatch(relay_engine, run.db)
     watch.runtime = run
+    activity = ActivityFeed(relay_engine, run.db)
+    activity.runtime = run
     readers: list[Reader] = [
         membership,
         teams,
@@ -112,6 +116,7 @@ async def main(argv: list[str]) -> None:
         LeaversTime(relay_engine, run.db),
         watch,
         projects,
+        activity,
         feed,
         mail,
         AuditWriter(relay_engine, run.db),

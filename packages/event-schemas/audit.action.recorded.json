@@ -82,6 +82,7 @@
             "expense.reopened",
             "billing.exported",
             "billing.cancelled",
+            "comment.removed",
             "audit.exported"
           ],
           "title": "Action",
@@ -141,7 +142,8 @@
             "job_role",
             "rate_card",
             "expense",
-            "billing"
+            "billing",
+            "comment"
           ],
           "title": "Target Kind",
           "type": "string"

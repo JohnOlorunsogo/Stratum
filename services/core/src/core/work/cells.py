@@ -6,8 +6,8 @@ from decimal import Decimal
 from typing import Literal
 
 from core.kit import money
+from core.kit.rich_text import clean
 from core.work.fields import LARGEST
-from core.work.rich_text import clean
 
 type Order = Literal["day_first", "month_first"]
 

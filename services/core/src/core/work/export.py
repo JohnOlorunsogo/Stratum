@@ -12,10 +12,10 @@ from uuid import UUID
 from core.kit import money, sheets
 from core.kit.db import Tx
 from core.kit.errors import not_found
+from core.kit.rich_text import plain
 from core.work import members, projects
 from core.work.base import org_of
 from core.work.fields import CustomField
-from core.work.rich_text import plain
 
 PAGE = 1000
 IN_MEMORY = 10_000_000

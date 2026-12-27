@@ -20,12 +20,12 @@ from core.kit import sheets
 from core.kit.authz import Authz
 from core.kit.db import Tx
 from core.kit.errors import Problem
+from core.kit.rich_text import safe_link
 from core.work import cells, fields, labels, projects, tasks
 from core.work.base import hold, org_of
 from core.work.cells import Order
 from core.work.fields import CustomField, Value
 from core.work.projects import DEFAULT_WORKFLOW, Category, ProjectDetail
-from core.work.rich_text import safe_link
 
 MOST_ROWS = 5000
 MOST_COLUMNS = 100

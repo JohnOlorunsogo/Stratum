@@ -7,6 +7,7 @@ else is refused.
 from collections.abc import Callable
 from typing import Annotated, Any
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import AfterValidator
 
@@ -18,7 +19,7 @@ _BLOCKS = {
     "paragraph", "heading", "bulletList", "orderedList", "blockquote", "codeBlock",
     "horizontalRule",
 }  # fmt: skip
-_INLINE = {"text", "hardBreak"}
+_INLINE = {"text", "hardBreak", "mention"}
 # Part -> the parts it may hold, and whether it needs at least one
 _HOLDS: dict[str, tuple[set[str], bool]] = {
     "doc": (_BLOCKS, True),
@@ -31,6 +32,7 @@ _HOLDS: dict[str, tuple[set[str], bool]] = {
     "codeBlock": ({"text"}, False),
     "horizontalRule": (set(), False),
     "hardBreak": (set(), False),
+    "mention": (set(), False),
 }
 
 
@@ -53,12 +55,22 @@ def safe_link(href: Any) -> bool:
     return parts.scheme == "mailto" and "@" in parts.path
 
 
+def _is_id(v: Any) -> bool:
+    try:
+        # In one spelling only, so an id is found again by comparing texts
+        return isinstance(v, str) and str(UUID(v)) == v
+    except ValueError:
+        return False
+
+
 _ATTRS: dict[str, dict[str, Callable[[Any], bool]]] = {
     "heading": {"level": _whole(1, 3)},
     "orderedList": {"start": _whole(0, 1_000_000)},
     "link": {"href": safe_link},
+    # Never the name: it can change, and nobody checked it
+    "mention": {"kind": lambda v: v in ("user", "team"), "id": _is_id},
 }
-_NEEDED = {"heading": "level", "link": "href"}
+_NEEDED = {"heading": ("level",), "link": ("href",), "mention": ("kind", "id")}
 _MARKS = {"bold", "italic", "strike", "code", "link"}
 
 
@@ -72,14 +84,15 @@ def _attrs(kind: str, given: Any) -> dict[str, Any]:
         if name not in known or not known[name](value):
             raise ValueError(f"{kind} does not allow this {str(name)[:20]}")
         out[name] = value
-    if kind in _NEEDED and _NEEDED[kind] not in out:
-        raise ValueError(f"{kind} needs {_NEEDED[kind]}")
+    if missing := [n for n in _NEEDED.get(kind, ()) if n not in out]:
+        raise ValueError(f"{kind} needs {missing[0]}")
     return {"attrs": out} if out else {}
 
 
 class _Builder:
-    def __init__(self) -> None:
+    def __init__(self, *, mentions: bool) -> None:
         self.parts = self.length = 0
+        self.mentions = mentions
 
     def text(self, node: dict[str, Any], *, plain: bool) -> dict[str, Any]:
         said = node.get("text")
@@ -107,7 +120,11 @@ class _Builder:
 
     def node(self, node: Any, allowed: set[str], depth: int, *, plain: bool = False) -> Any:
         kind = node.get("type") if isinstance(node, dict) else None
-        if not isinstance(kind, str) or kind not in allowed:
+        if (
+            not isinstance(kind, str)
+            or kind not in allowed
+            or (kind == "mention" and not self.mentions)
+        ):
             raise ValueError("unknown part, or a part in the wrong place")
         self.parts += 1
         if self.parts > MAX_PARTS or depth > MAX_DEPTH:
@@ -118,6 +135,9 @@ class _Builder:
             return self.text(node, plain=plain)
         if node.keys() - {"type", "attrs", "content"}:
             raise ValueError(f"unknown part of {kind}")
+        if kind == "mention":
+            # Counts as written, so a comment can be nothing but a name
+            self.length += 1
         inside, needed = _HOLDS[kind]
         content = node.get("content") or []
         if not isinstance(content, list) or (needed and not content):
@@ -127,13 +147,38 @@ class _Builder:
         return out | ({"content": made} if made else {})
 
 
-def clean(doc: dict[str, Any] | None) -> dict[str, Any] | None:
+def clean(doc: dict[str, Any] | None, *, mentions: bool = False) -> dict[str, Any] | None:
     """The same document from known parts only. None when nothing is written in it."""
     if doc is None:
         return None
-    builder = _Builder()
+    builder = _Builder(mentions=mentions)
     made: dict[str, Any] = builder.node(doc, {"doc"}, 0)
     return made if builder.length else None
+
+
+def _said(doc: dict[str, Any]) -> dict[str, Any]:
+    made = clean(doc, mentions=True)
+    if made is None:
+        raise ValueError("write something first")
+    return made
+
+
+# With people and teams in it, and never empty
+Message = Annotated[dict[str, Any], AfterValidator(_said)]
+
+
+def mentioned(doc: dict[str, Any]) -> list[tuple[str, UUID]]:
+    """Kind and id of everyone named in it, once each, in order."""
+    found: dict[tuple[str, UUID], None] = {}
+
+    def walk(node: dict[str, Any]) -> None:
+        if node["type"] == "mention":
+            found[node["attrs"]["kind"], UUID(node["attrs"]["id"])] = None
+        for child in node.get("content", ()):
+            walk(child)
+
+    walk(doc)
+    return list(found)
 
 
 RichText = Annotated[dict[str, Any] | None, AfterValidator(clean)]

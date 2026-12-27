@@ -13,7 +13,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 
 from core.identity import joining
 from core.kit.config import settings
-from tests.world import Org, World, as_template
+from tests.world import Org, World, as_template, said
 
 # Endpoints outside any organization, each with the reason it is safe
 STRANGER = "needs no account, and names no organization"
@@ -362,6 +362,16 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
             "currency": "EUR",
         },
     ),
+    "GET /comments": lambda o: on("/comments", params={"task_id": o.task["id"]}),
+    "POST /comments": lambda o: on(
+        "/comments", json={"task_id": o.task["id"], "body": said("Intruder")}
+    ),
+    "PATCH /comments/{comment_id}": lambda o: on(
+        f"/comments/{o.comment['id']}", json={"body": said("Taken over")}, headers=VERSION
+    ),
+    "DELETE /comments/{comment_id}": lambda o: on(f"/comments/{o.comment['id']}"),
+    "GET /comments/{comment_id}/versions": lambda o: on(f"/comments/{o.comment['id']}/versions"),
+    "GET /projects/{project_id}/activity": lambda o: on(f"/projects/{o.project['id']}/activity"),
     "PATCH /expenses/{expense_id}": lambda o: on(
         f"/expenses/{o.expense['id']}", json={"amount_minor": 2}, headers=VERSION
     ),

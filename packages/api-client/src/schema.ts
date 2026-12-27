@@ -816,6 +816,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Comments
+         * @description The newest threads first. Ask for one task, or for a project as a whole.
+         */
+        get: operations["listComments"];
+        put?: never;
+        /** Add Comment */
+        post: operations["addComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Comment
+         * @description By who wrote it, and by those who lead or manage the project.
+         */
+        delete: operations["deleteComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Comment
+         * @description Only by who wrote it. What it said before stays readable.
+         */
+        patch: operations["changeComment"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/comments/{comment_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Comment Versions
+         * @description What it said before each edit, the newest first.
+         */
+        get: operations["listCommentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/deleted-projects": {
         parameters: {
             query?: never;
@@ -1479,6 +1544,26 @@ export interface paths {
         head?: never;
         /** Change Project */
         patch: operations["changeProject"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/projects/{project_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Activity
+         * @description What happened here, the newest first, by one person or of one kind.
+         */
+        get: operations["listActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orgs/{org_id}/projects/{project_id}/archive": {
@@ -3007,6 +3092,80 @@ export interface components {
             field?: string | null;
             to?: components["schemas"]["Target"] | null;
         };
+        /** CommentChange */
+        CommentChange: {
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            };
+        };
+        /** CommentHistory */
+        CommentHistory: {
+            /** Items */
+            items: components["schemas"]["EarlierView"][];
+        };
+        /** CommentMade */
+        CommentMade: {
+            /** Cannot See */
+            cannot_see: components["schemas"]["Named"][];
+            comment: components["schemas"]["CommentView"];
+        };
+        /** CommentView */
+        CommentView: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "project" | "task" | "file";
+            /**
+             * About Id
+             * Format: uuid
+             */
+            about_id: string;
+            /**
+             * Audience
+             * @enum {string}
+             */
+            audience: "internal" | "client";
+            /** Author */
+            author: string;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** May Delete */
+            may_delete: boolean;
+            /** May Edit */
+            may_edit: boolean;
+            /** Named */
+            named: components["schemas"]["Named"][];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Reply To */
+            reply_to: string | null;
+            /** Version */
+            version: number;
+        };
         /** Contact */
         Contact: {
             /** Email */
@@ -3135,6 +3294,22 @@ export interface components {
              * @enum {string}
              */
             joining: "off" | "request" | "automatic";
+        };
+        /** EarlierView */
+        EarlierView: {
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            };
+            /** Named */
+            named: components["schemas"]["Named"][];
+            /** Version */
+            version: number;
+            /**
+             * Written At
+             * Format: date-time
+             */
+            written_at: string;
         };
         /** EmailOnly */
         EmailOnly: {
@@ -3544,6 +3719,51 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HappeningView */
+        HappeningView: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "project" | "task" | "file";
+            /**
+             * About Id
+             * Format: uuid
+             */
+            about_id: string;
+            /** Actor */
+            actor: string | null;
+            /** Actor Id */
+            actor_id: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Changed */
+            changed: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Number */
+            number: number | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Title */
+            title: string | null;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "tasks" | "comments" | "files" | "plan" | "project";
         };
         /** Holiday */
         Holiday: {
@@ -3974,6 +4194,21 @@ export interface components {
              */
             moves: components["schemas"]["Move"][];
         };
+        /** Named */
+        Named: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "user" | "team";
+            /** Name */
+            name: string;
+        };
         /**
          * NewBudget
          * @description In money or in hours, or in neither while nothing is agreed.
@@ -4017,6 +4252,28 @@ export interface components {
             currency: string;
             /** Name */
             name: string;
+        };
+        /**
+         * NewComment
+         * @description About a task, or about a project as a whole. A reply goes where its thread is.
+         */
+        NewComment: {
+            /**
+             * Audience
+             * @default internal
+             * @enum {string}
+             */
+            audience?: "internal" | "client";
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            };
+            /** Project Id */
+            project_id?: string | null;
+            /** Reply To */
+            reply_to?: string | null;
+            /** Task Id */
+            task_id?: string | null;
         };
         /** NewDomain */
         NewDomain: {
@@ -4563,6 +4820,13 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** Page[HappeningView] */
+        Page_HappeningView_: {
+            /** Items */
+            items: components["schemas"]["HappeningView"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Page[MemberDetail] */
         Page_MemberDetail_: {
             /** Items */
@@ -4581,6 +4845,13 @@ export interface components {
         Page_SheetView_: {
             /** Items */
             items: components["schemas"]["SheetView"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[Thread] */
+        Page_Thread_: {
+            /** Items */
+            items: components["schemas"]["Thread"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -5815,6 +6086,64 @@ export interface components {
             outline: components["schemas"]["Outline"];
         };
         Text: string;
+        /** Thread */
+        Thread: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "project" | "task" | "file";
+            /**
+             * About Id
+             * Format: uuid
+             */
+            about_id: string;
+            /**
+             * Audience
+             * @enum {string}
+             */
+            audience: "internal" | "client";
+            /** Author */
+            author: string;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** May Delete */
+            may_delete: boolean;
+            /** May Edit */
+            may_edit: boolean;
+            /** Named */
+            named: components["schemas"]["Named"][];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Replies */
+            replies: components["schemas"]["CommentView"][];
+            /** Reply To */
+            reply_to: string | null;
+            /** Version */
+            version: number;
+        };
         /** Threshold */
         Threshold: {
             /** Percent */
@@ -6246,6 +6575,10 @@ export type ClientChange = components['schemas']['ClientChange'];
 export type ClientView = components['schemas']['ClientView'];
 export type ClosedProject = components['schemas']['ClosedProject'];
 export type Column = components['schemas']['Column'];
+export type CommentChange = components['schemas']['CommentChange'];
+export type CommentHistory = components['schemas']['CommentHistory'];
+export type CommentMade = components['schemas']['CommentMade'];
+export type CommentView = components['schemas']['CommentView'];
 export type Contact = components['schemas']['Contact'];
 export type Corrected = components['schemas']['Corrected'];
 export type Correction = components['schemas']['Correction'];
@@ -6256,6 +6589,7 @@ export type DeletedProject = components['schemas']['DeletedProject'];
 export type Dependency = components['schemas']['Dependency'];
 export type Domain = components['schemas']['Domain'];
 export type DomainChange = components['schemas']['DomainChange'];
+export type EarlierView = components['schemas']['EarlierView'];
 export type EmailOnly = components['schemas']['EmailOnly'];
 export type EnrolCode = components['schemas']['EnrolCode'];
 export type EnrolName = components['schemas']['EnrolName'];
@@ -6278,6 +6612,7 @@ export type FromProject = components['schemas']['FromProject'];
 export type GoTo = components['schemas']['GoTo'];
 export type Going = components['schemas']['Going'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
+export type HappeningView = components['schemas']['HappeningView'];
 export type Holiday = components['schemas']['Holiday'];
 export type HolidayCountry = components['schemas']['HolidayCountry'];
 export type How = components['schemas']['How'];
@@ -6311,8 +6646,10 @@ export type MethodInfo = components['schemas']['MethodInfo'];
 export type Methods = components['schemas']['Methods'];
 export type Move = components['schemas']['Move'];
 export type Moves = components['schemas']['Moves'];
+export type Named = components['schemas']['Named'];
 export type NewBudget = components['schemas']['NewBudget'];
 export type NewClient = components['schemas']['NewClient'];
+export type NewComment = components['schemas']['NewComment'];
 export type NewDomain = components['schemas']['NewDomain'];
 export type NewExpense = components['schemas']['NewExpense'];
 export type NewExport = components['schemas']['NewExport'];
@@ -6350,9 +6687,11 @@ export type PageChange = components['schemas']['Page_Change_'];
 export type PageClient = components['schemas']['Page_Client_'];
 export type PageEntryView = components['schemas']['Page_EntryView_'];
 export type PageExportView = components['schemas']['Page_ExportView_'];
+export type PageHappeningView = components['schemas']['Page_HappeningView_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageProject = components['schemas']['Page_Project_'];
 export type PageSheetView = components['schemas']['Page_SheetView_'];
+export type PageThread = components['schemas']['Page_Thread_'];
 export type PageTrashed = components['schemas']['Page_Trashed_'];
 export type PageUpdate = components['schemas']['Page_Update_'];
 export type PageWorkItem = components['schemas']['Page_WorkItem_'];
@@ -6422,6 +6761,7 @@ export type TemplateDetail = components['schemas']['TemplateDetail'];
 export type TemplateValues = components['schemas']['TemplateValues'];
 export type TemplateVersion = components['schemas']['TemplateVersion'];
 export type Text = components['schemas']['Text'];
+export type Thread = components['schemas']['Thread'];
 export type Threshold = components['schemas']['Threshold'];
 export type TimeChange = components['schemas']['TimeChange'];
 export type TimeOff = components['schemas']['TimeOff'];
@@ -7977,6 +8317,179 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClosedProject"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listComments: {
+        parameters: {
+            query?: {
+                task_id?: string | null;
+                project_id?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Thread_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewComment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                comment_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listCommentVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentHistory"];
                 };
             };
             /** @description Validation Error */
@@ -9619,6 +10132,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listActivity: {
+        parameters: {
+            query?: {
+                user_id?: string | null;
+                topic?: ("tasks" | "comments" | "files" | "plan" | "project") | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_HappeningView_"];
                 };
             };
             /** @description Validation Error */
