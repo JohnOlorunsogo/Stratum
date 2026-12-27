@@ -28,6 +28,7 @@ jobs:
         if: failure() && hashFiles('unit.log') != ''
         run: grep -E "^(FAILED|E  )|FAIL |AssertionError" unit.log | head -9 | sed 's/^/::error::/'
       - run: make faults
+      - run: make size
       - name: Contracts are up to date
         run: make generate && git diff --exit-code packages
 

@@ -24,18 +24,30 @@ def place(item: WorkItem) -> Place:
     return (item.due_on.isoformat() if item.due_on else "infinity", item.priority, item.id)
 
 
+def priority(raw: int) -> int:
+    if raw not in range(4):
+        raise ValueError
+    return int(raw)
+
+
 def due(raw: str) -> str:
     return raw if raw == "infinity" else date.fromisoformat(raw).isoformat()
 
 
+_PLACE = "t.id, t.project_id, t.status_id, t.due_on, t.priority"
 _MINE = (
-    " AND t.id IN (SELECT id FROM work.task"
-    "     WHERE org_id = :org AND owner_id = :person AND deleted_at IS NULL"
-    "   UNION SELECT task_id FROM work.task_contributor WHERE org_id = :org AND user_id = :person)"
+    f"SELECT {_PLACE} FROM work.task t"  # noqa: S608
+    " WHERE t.org_id = :org AND t.owner_id = :person AND t.deleted_at IS NULL"
+    f" UNION ALL SELECT {_PLACE} FROM work.task_contributor c"
+    "   JOIN work.task t ON t.org_id = c.org_id AND t.id = c.task_id"
+    "     AND t.owner_id IS DISTINCT FROM c.user_id"
+    " WHERE c.org_id = :org AND c.user_id = :person AND t.deleted_at IS NULL"
 )
 _NEEDS_OWNER = (
-    " AND t.owner_id IS NULL AND EXISTS (SELECT FROM work.project_member m"
-    "   WHERE m.org_id = p.org_id AND m.project_id = p.id AND m.role IN ('lead', 'manager')"
+    f"SELECT {_PLACE} FROM work.task t"  # noqa: S608
+    " WHERE t.org_id = :org AND t.owner_id IS NULL AND t.deleted_at IS NULL"
+    " AND t.project_id IN (SELECT m.project_id FROM work.project_member m"
+    "   WHERE m.org_id = :org AND m.role IN ('lead', 'manager')"
     "   AND ((m.principal_kind = 'user' AND m.principal_id = :person)"
     "     OR (m.principal_kind = 'team' AND m.principal_id = ANY(:teams))))"
 )
@@ -47,19 +59,28 @@ async def candidates(
 ) -> list[WorkItem]:  # fmt: skip
     """Open tasks this person owns or helps with. Or those without an owner, in projects they lead
     or manage. Ask the permission engine before showing any."""
+    # In three steps, so there is one way to run it: whose tasks, which of them come next, and only
+    # then all about those. Left to choose, the database read the whole organization for each task
+    # when thousands had just arrived and its statistics were behind
     rows = await tx.all(
-        f"SELECT {tasks.COLUMNS}, p.code AS project_code, p.name AS project_name,"
+        f"WITH mine AS MATERIALIZED ({_NEEDS_OWNER if needs_owner else _MINE}),"  # noqa: S608
+        " next AS MATERIALIZED ("
+        "   SELECT t.id FROM mine t"
+        "   JOIN work.project p ON p.org_id = :org AND p.id = t.project_id"
+        "     AND p.deleted_at IS NULL AND p.archived_at IS NULL"
+        "   JOIN work.workflow_status w ON w.org_id = :org AND w.id = t.status_id"
+        "     AND w.category NOT IN ('done', 'cancelled')"
+        f"  WHERE {MAY_SEE}"
+        "   AND (CAST(:due AS date) IS NULL OR (coalesce(t.due_on, 'infinity'), t.priority, t.id)"
+        "        > (CAST(:due AS date), CAST(:priority AS smallint), CAST(:id AS uuid)))"
+        "   ORDER BY coalesce(t.due_on, 'infinity'), t.priority, t.id LIMIT :limit)"
+        f" SELECT {tasks.COLUMNS}, p.code AS project_code, p.name AS project_name,"
         " jsonb_build_object('id', w.id, 'name', w.name, 'category', w.category) AS status"
-        f"{tasks.FROM}"
+        f"{tasks.FROM} JOIN next ON next.id = t.id"
         " JOIN work.project p ON p.org_id = t.org_id AND p.id = t.project_id"
-        "   AND p.deleted_at IS NULL AND p.archived_at IS NULL"
         " JOIN work.workflow_status w ON w.org_id = t.org_id AND w.id = t.status_id"
-        "   AND w.category NOT IN ('done', 'cancelled')"
-        f" WHERE t.org_id = :org AND t.deleted_at IS NULL AND {MAY_SEE}"
-        f"{_NEEDS_OWNER if needs_owner else _MINE}"
-        " AND (CAST(:due AS date) IS NULL OR (coalesce(t.due_on, 'infinity'), t.priority, t.id)"
-        "      > (CAST(:due AS date), CAST(:priority AS smallint), CAST(:id AS uuid)))"
-        " ORDER BY coalesce(t.due_on, 'infinity'), t.priority, t.id LIMIT :limit",
+        " WHERE t.org_id = :org"
+        " ORDER BY coalesce(t.due_on, 'infinity'), t.priority, t.id",
         org=org_of(tx), person=tx.user_id, teams=list(teams), open=open_too, limit=limit,
         due=after[0] if after else None, priority=after[1] if after else None,
         id=after[2] if after else None,

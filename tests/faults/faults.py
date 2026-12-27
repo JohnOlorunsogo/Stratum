@@ -53,6 +53,11 @@ def background() -> subprocess.Popen[bytes]:
 
 async def main() -> None:
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
+    # What other suites left unread would take the readers longer than this check lasts
+    owner_engine = engine(settings().owner_database_url)
+    async with owner_engine.begin() as conn:
+        await conn.execute(text("TRUNCATE events.outbox, events.event_log, events.handled"))
+    await owner_engine.dispose()
     core = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "--factory", "core.app:create_app", "--port", "58100"],
         stdout=subprocess.DEVNULL,
