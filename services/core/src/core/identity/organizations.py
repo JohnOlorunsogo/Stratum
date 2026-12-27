@@ -261,6 +261,11 @@ async def add_member(
     tx: Tx, authz: Authz, user_id: UUID, role: OrgRole, extras: list[Extra], how: str = "created"
 ) -> None:
     org_id = org_of(tx)
+    if how != "created":
+        # Two at once must not both take the last place
+        await one_change_at_a_time(tx)
+        if (await standing.of(tx)).over:
+            raise Problem(402, "plan_ended", "This organization can take nobody in for now")
     version = await tx.value(
         "INSERT INTO identity.membership (org_id, user_id, role, extras)"
         " VALUES (:org, :user, :role, :extras) ON CONFLICT (org_id, user_id) DO UPDATE"

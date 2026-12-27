@@ -29,6 +29,8 @@ const DID: Record<string, string> = {
   "operator.ended": "Operator ended",
   "operator.signed_in": "Signed in",
   "operator.signed_out": "Signed out",
+  "organizations.searched": "Searched organizations",
+  "organization.opened": "Opened its page",
   "organization.approve": "Approved it",
   "organization.refuse": "Refused it",
   "organization.suspend": "Suspended it",

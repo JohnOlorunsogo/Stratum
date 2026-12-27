@@ -110,6 +110,8 @@ const WORDS: Record<string, string> = {
   recovery_code: "recovery code",
   google: "Google",
   microsoft: "Microsoft",
+  began_to_pay: "opened the payment page",
+  opened_invoices: "opened invoices and card",
   ended_by_user: "ended by the person",
   extras: "also allowed",
   extras_before: "also allowed before",

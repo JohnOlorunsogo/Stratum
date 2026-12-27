@@ -18,7 +18,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from core.identity import buying, organizations
+from core.identity import buying, joining, operator_view, organizations
 from core.identity.public import standing_of
 from core.kit import plans
 from core.kit.config import settings
@@ -264,8 +264,14 @@ async def test_buying_changing_and_cancelling(
     await ask(org, "POST", "/keep")
     assert (await plan_of(org))["ends_at"] is None
     said = [e["data"]["detail"] for a, e in await audited(world, org) if a == "plan.changed"]
-    assert [d["what"] for d in said if "what" in d] == ["changed", "cancelled", "kept"]
-    assert (said[0]["plan_before"], said[0]["plan"]) == ("trial", "team")
+    assert [d["what"] for d in said if "what" in d] == [
+        "began_to_pay",
+        "changed",
+        "cancelled",
+        "kept",
+    ]
+    before = next(d for d in said if "plan_before" in d)
+    assert (before["plan_before"], before["plan"]) == ("trial", "team")
 
 
 async def test_two_pages_are_not_paid_twice(world: World, stripe: httpx.AsyncClient) -> None:
@@ -374,6 +380,188 @@ async def test_who_comes_is_paid_for(
     assert (await plan_of(org))["bought"]["people"] == before + 1
     await subscriptions.follow(world.run, org.id)
     assert (await plan_of(org))["bought"]["people"] == before + 1
+
+
+async def test_nothing_is_held_open_while_the_payment_service_thinks(
+    world: World,
+    stripe: httpx.AsyncClient,
+    relay_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Otherwise a few slow answers would leave no way to the database for anyone."""
+    org, held, real = await world.org("Slow answers"), [], subscriptions.stripe.call
+
+    async def watched(*args: Any, **more: Any) -> Any:
+        held.append(world.run.db.engine.pool.checkedout())  # type: ignore[attr-defined]
+        return await real(*args, **more)
+
+    monkeypatch.setattr(subscriptions.stripe, "call", watched)
+    monkeypatch.setattr(subscriptions, "_known", (0.0, []))
+    await ask(org, "GET", "/offers", 200)
+    await pay(org, stripe)
+    await ask(org, "PUT", "", plan="business", every="year")
+    await ask(org, "POST", "/cancel")
+    await ask(org, "POST", "/invoices", 200)
+    await world.join(org)
+    await subscriptions._set(world.run, org.id, people_due=True)
+    while await subscriptions.count_people(relay_engine, world.run):
+        pass
+    assert len(held) > 12
+    assert set(held) == {0}
+
+
+async def test_an_older_answer_that_comes_last_changes_nothing(
+    world: World, stripe: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    org, real = await world.org("Overtaken"), subscriptions.stripe.call
+    await pay(org, stripe)
+    go, asked = asyncio.Event(), asyncio.Event()
+
+    async def slow(*args: Any, **more: Any) -> Any:
+        answer = await real(*args, **more)
+        if not asked.is_set():
+            asked.set()
+            await go.wait()
+        return answer
+
+    monkeypatch.setattr(subscriptions.stripe, "call", slow)
+    first = asyncio.create_task(subscriptions.follow(world.run, org.id))
+    await asked.wait()
+    await ask(org, "PUT", "", plan="business", every="year")
+    go.set()
+    await first
+    now = await plan_of(org)
+    assert (now["plan"], now["bought"]["plan"]) == ("business", "business")
+
+
+async def test_one_that_fails_does_not_keep_the_others_waiting(
+    world: World,
+    stripe: httpx.AsyncClient,
+    relay_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    broken, good = await world.org("Broken"), await world.org("Good")
+    for org, days in ((broken, 9), (good, 8)):
+        await pay(org, stripe)
+        async with world.run.db.transaction(Module.PLATFORM, org_id=org.id) as tx:
+            await tx.run(
+                "UPDATE platform.subscription SET looked_at = now() - CAST(:d AS interval),"
+                " people_due = true, people = 1 WHERE org_id = :org",
+                d=timedelta(days=days), org=org.id,
+            )  # fmt: skip
+    real, tried = subscriptions.follow, []
+
+    async def follow(run: Any, org_id: UUID) -> bool:
+        tried.append(org_id)
+        if org_id == broken.id:
+            raise KeyError("items")
+        return await real(run, org_id)
+
+    monkeypatch.setattr(subscriptions, "follow", follow)
+    while await subscriptions.follow_again(relay_engine, world.run):
+        pass
+    assert good.id in tried
+    assert tried.count(broken.id) == 1
+
+
+async def test_a_price_that_is_sold_no_longer(
+    world: World, stripe: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    org = await world.org("Old price")
+    await pay(org, stripe)
+    await stripe.post(f"/v1/test/{org.id}", data={"price": "price_old"})
+    # Nobody said what it stands for. What they had stays, and they can still leave
+    await subscriptions.follow(world.run, org.id)
+    now = await plan_of(org)
+    assert (now["plan"], now["bought"]["plan"], now["ends_at"]) == ("team", "team", None)
+    monkeypatch.setattr(settings(), "stripe_old_prices", {"price_old": "business_month"})
+    await subscriptions.follow(world.run, org.id)
+    assert (await plan_of(org))["plan"] == "business"
+    monkeypatch.setattr(settings(), "stripe_old_prices", {})
+    ended = {"status": "canceled", "ended_at": int(time.time()) - 5}
+    await stripe.post(f"/v1/test/{org.id}", data=ended)
+    await subscriptions.follow(world.run, org.id)
+    now = await plan_of(org)
+    assert (now["over"], now["bought"]) == (True, None)
+
+
+async def test_no_second_invoice_before_the_first_is_paid(
+    world: World, stripe: httpx.AsyncClient
+) -> None:
+    org = await world.org("Never pays")
+    order = {"plan": "team", "every": "year", "how": "invoice"}
+    await ask(org, "POST", "/payment", 201, **order)
+    ended = {"status": "canceled", "ended_at": int(time.time()) - 5}
+    await stripe.post(f"/v1/test/{org.id}", data=ended)
+    r = await org.owner.http.post(f"{org.path}/plan/payment", json=order)
+    assert (r.status_code, r.json()["code"]) == (409, "invoice_unpaid")
+    # By card they can, and after paying too
+    await ask(org, "POST", "/payment", 201, plan="team", every="year")
+    await stripe.post(f"/v1/test/{org.id}", data={"paid": "true"})
+    await ask(org, "POST", "/payment", 201, **order)
+
+
+async def test_a_new_trial_outlives_the_old_subscription(
+    world: World, stripe: httpx.AsyncClient, db: Database
+) -> None:
+    org = await world.org("Second chance")
+    await pay(org, stripe)
+    ended = {"status": "canceled", "ended_at": int(time.time()) - 5}
+    await stripe.post(f"/v1/test/{org.id}", data=ended)
+    await subscriptions.follow(world.run, org.id)
+    await put(db, org, "trial", timedelta(days=14))
+    await subscriptions.follow(world.run, org.id)
+    now = await plan_of(org)
+    assert (now["plan"], now["over"]) == ("trial", False)
+    await pay(org, stripe, "business", "year")
+    assert (await plan_of(org))["plan"] == "business"
+
+
+async def test_owners_can_stop_paying_for_a_suspended_organization(
+    world: World, stripe: httpx.AsyncClient, db: Database
+) -> None:
+    org = await world.org("Suspended payer")
+    await pay(org, stripe)
+    payer = await world.join(org, "administrator")
+    await operator_view.suspend(db, org.id, "Too many letters")
+    assert (await plan_of(org))["bought"]
+    await ask(org, "POST", "/invoices", 200)
+    await ask(org, "POST", "/cancel")
+    assert (await plan_of(org))["bought"]["ends_at"]
+    for r in (
+        await org.owner.http.post(f"{org.path}/plan/keep"),
+        await org.owner.http.get(f"{org.path}/projects"),
+        await payer.http.get(f"{org.path}/plan"),
+    ):
+        assert (r.status_code, r.json()["code"]) == (403, "suspended")
+
+
+async def test_a_full_or_ended_organization_does_not_stop_an_account(
+    world: World, db: Database, selling: None
+) -> None:
+    org = await world.org("Full house")
+    domain = f"{uuid7()}.example"
+    async with db.transaction(Module.IDENTITY, org_id=org.id) as tx:
+        await tx.run(
+            "INSERT INTO identity.domain (org_id, id, name, joining, verified_at)"
+            " VALUES (:o, :i, :n, 'automatic', now())",
+            o=org.id, i=uuid7(), n=domain,
+        )  # fmt: skip
+    people = (await plan_of(org))["people"]["used"]
+
+    async def arrives() -> bool:
+        them = await world.person(domain=domain)
+        async with db.transaction(Module.IDENTITY, org_id=None, user_id=them.id) as tx:
+            await joining.join_automatically(tx, world.run.authz)
+        found = (await them.http.get("/v1/me")).json()["organizations"]
+        return [o["id"] for o in found] == [str(org.id)]
+
+    await put(db, org, "team", people=people)
+    assert not await arrives()
+    await put(db, org, "trial", timedelta(seconds=-1))
+    assert not await arrives()
+    await put(db, org, "team", people=people + 1)
+    assert await arrives()
 
 
 # --- messages from the payment service ----------------------------------------

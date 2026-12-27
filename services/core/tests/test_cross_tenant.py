@@ -43,7 +43,7 @@ NOT_TENANT = {
             "POST /v1/auth/provider/{name}",
             "GET /v1/auth/callback/{name}",
             "POST /v1/auth/sso",
-            "GET /v1/auth/callback/sso",
+            "GET /v1/auth/callback/sso/{org_id}",
         ),
         STRANGER,
     ),

@@ -7,14 +7,13 @@ interrupted, it begins again.
 import asyncio
 import json
 import re
-import shutil
 import time
 import zipfile
 from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from tempfile import SpooledTemporaryFile
-from typing import Any, Literal
+from typing import IO, Any, Literal
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel
@@ -45,6 +44,8 @@ TAKINGS: tuple[Taking, ...] = (
 )  # fmt: skip
 KEPT = timedelta(days=7)
 MOST_A_DAY = 5
+# Each can be as large as all files together
+MOST_READY = 2
 TRIES = 3
 # An export whose maker said nothing for this long is taken over
 SILENT = "2 minutes"
@@ -90,6 +91,7 @@ async def get(tx: Tx, export_id: UUID) -> WholeExport:
 async def check_free(tx: Tx) -> None:
     now = await tx.one(
         "SELECT count(*) FILTER (WHERE state IN ('waiting', 'making')) AS busy,"
+        " count(*) FILTER (WHERE state = 'ready' AND expires_at > now()) AS ready,"
         " count(*) FILTER (WHERE asked_at > now() - interval '1 day') AS today"
         " FROM platform.whole_export WHERE org_id = :org",
         org=tx.org_id,
@@ -97,6 +99,8 @@ async def check_free(tx: Tx) -> None:
     assert now is not None  # noqa: S101
     if now.busy:
         raise Problem(409, "export_under_way", "An export is being made already")
+    if now.ready >= MOST_READY:
+        raise Problem(409, "exports_there", "Remove one of the exports that are there first")
     if now.today >= MOST_A_DAY:
         raise Problem(429, "too_many_exports", "That was the last one for today. Try tomorrow")
 
@@ -380,7 +384,9 @@ async def _table(
             f.write(b"]\n")
         sheet.seek(0)
         with z.open(f"csv/{table.name}.csv", "w", force_zip64=True) as f:
-            await asyncio.to_thread(shutil.copyfileobj, sheet, f, 2**20)
+            # Sent on piece by piece, so a long table never lies in memory whole
+            while await asyncio.to_thread(_copy, sheet, f):
+                await out.pour()
         await out.pour()
     return {
         "name": table.name, "about": table.about, "rows": count,
@@ -388,6 +394,13 @@ async def _table(
                     for n, t in zip([*names, *more], [*types, *(["text"] * len(more))],
                                     strict=True)],
     }  # fmt: skip
+
+
+def _copy(sheet: IO[bytes], to: IO[bytes]) -> bool:
+    """A few megabytes. False at the end."""
+    piece = sheet.read(4 * 2**20)
+    to.write(piece)
+    return bool(piece)
 
 
 def _learn(table: Table, rows: Sequence[Mapping[str, Any]], known: _Known) -> None:

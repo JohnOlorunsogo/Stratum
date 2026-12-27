@@ -89,6 +89,22 @@ async def test_nothing_about_people_access_or_money_opens_to_a_key(world: World)
     }  # fmt: skip
 
 
+async def test_what_a_key_reaches_of_the_organization_itself(world: World) -> None:
+    """Named one by one, so that whatever is added later is decided on purpose."""
+    open_ones = {
+        str(route.original_route.operation_id)
+        for route in iter_route_contexts(world.app.routes)
+        if isinstance(route.original_route, APIRoute)
+        and "{org_id}" in (route.path or "")
+        and not needs_session(route.original_route)
+        and {"organization", "plan", "exports"} & set(route.original_route.tags)
+    }
+    assert open_ones == {
+        "getOrganization", "listMembers", "listPeople", "listInvitations", "listDomains",
+        "listJoinRequests", "listTeams", "createTeam", "changeTeam", "removeTeam",
+    }  # fmt: skip
+
+
 async def test_the_description_says_where_a_key_works(world: World) -> None:
     # Without signing in: whoever writes a program reads it first
     paths = (await world.browser().get("/v1/openapi.json")).json()["paths"]

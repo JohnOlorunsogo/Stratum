@@ -277,6 +277,7 @@ async def join(tx: Tx, authz: Authz, org_id: UUID) -> Offer | None:
         await accept(tx, authz, org_id, offer.invitation_id)
         return None
     async with tx.within(org_id):
+        await one_change_at_a_time(tx)
         # Someone an administrator removed does not walk back in through the domain
         removed = await tx.value(
             "SELECT EXISTS (SELECT FROM identity.membership"
@@ -300,8 +301,18 @@ async def join(tx: Tx, authz: Authz, org_id: UUID) -> Offer | None:
 async def join_automatically(tx: Tx, authz: Authz) -> None:
     """For a new account: every organization that lets its domain in without asking."""
     for offer in await offers(tx):
-        if offer.how == "automatic":
+        if offer.how == "automatic" and await _room(tx, offer.org_id):
             await join(tx, authz, offer.org_id)
+
+
+async def _room(tx: Tx, org_id: UUID) -> bool:
+    """A full organization must not stand in the way of an account. It stays on offer."""
+    async with tx.within(org_id):
+        await one_change_at_a_time(tx)
+        now = await standing.of(tx)
+        people, _ = await standing.count(tx)
+    most = now.most("people", people)
+    return not now.over and (most is None or people < most)
 
 
 async def requests(tx: Tx) -> list[JoinRequest]:

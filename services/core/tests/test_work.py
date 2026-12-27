@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -25,6 +26,24 @@ async def change(org: Org, who: Person, task: dict[str, Any], version: int, **va
     return await who.http.patch(
         f"{org.path}/tasks/{task['id']}", json=values, headers={"If-Match": f'"{version}"'}
     )
+
+
+async def test_nothing_larger_than_the_limit_is_read(world: World) -> None:
+    http, path = world.a.owner.http, f"{world.a.path}/tasks"
+    read = 0
+
+    async def endless() -> AsyncIterator[bytes]:
+        nonlocal read
+        while True:
+            read += 1
+            yield b"x" * 2**20
+
+    r = await http.post(path, content=b"{}", headers={"content-length": str(10**12)})
+    assert (r.status_code, r.json()["code"]) == (413, "too_large")
+    # Nor when it does not say how much is coming
+    r = await http.post(path, content=endless(), headers={"content-type": "application/json"})
+    assert (r.status_code, r.json()["code"]) == (413, "too_large")
+    assert read < 30
 
 
 async def test_two_editors_get_a_clear_conflict(world: World) -> None:

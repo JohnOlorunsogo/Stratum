@@ -7,6 +7,7 @@ import { type FormEvent, useState } from "react";
 import { AddMethods } from "./account.tsx";
 import { useAction } from "./action.ts";
 import { api, forget, meQuery, queries } from "./data.ts";
+import { StillPaying } from "./our-plan.tsx";
 import { Page, Plate, Problem, Section, Sure } from "./parts.tsx";
 import { CodeForm, methodsQuery, PasskeyButton, Prove } from "./prove.tsx";
 import { NeedsSso } from "./sso.tsx";
@@ -213,6 +214,7 @@ export function Needs({ org }: { org: Organization }) {
     <Plate title={CLOSED[org.need ?? ""]?.title(org.name) ?? `${org.name} is closed to you`}>
       <p>{CLOSED[org.need ?? ""]?.why(org.name) ?? "Try again later."}</p>
       <Button onPress={() => void again()}>Check again</Button>
+      {org.need === "suspended" && org.role === "owner" && <StillPaying org={org.id} />}
       {elsewhere}
     </Plate>
   );

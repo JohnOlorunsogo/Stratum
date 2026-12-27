@@ -70,7 +70,9 @@ class SamlFirm(Firm):
             form["SAMLResponse"] = base64.b64encode(change(xml).encode()).decode()
             self.sent = form
             r = await polis.post(saml["acs_url"], data=form)
-        assert r.headers["location"].startswith(f"{WEB}/v1/auth/callback/sso?"), r.text
+        assert r.headers["location"].startswith(f"{WEB}/v1/auth/callback/sso/{self.org.id}?"), (
+            r.text
+        )
         r = await http.get(r.headers["location"].removeprefix(WEB))
         assert r.status_code == 303, r.text
         return str(r.headers["location"].removeprefix(WEB))

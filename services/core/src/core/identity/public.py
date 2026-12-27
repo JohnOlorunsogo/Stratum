@@ -126,12 +126,14 @@ def _sign_in_required() -> Problem:
 
 
 _IN_ORG = "/v1/orgs/{org_id}"
-# All that a session can change outside its organization when only the organization's own system
-# said who it is. Whoever runs that must not get at the rest of the person's account
+# All that a session can do outside its organization when only the organization's own system said
+# who it is. Whoever runs that must not get at the rest of the person's account, nor see it
 _BY_COMPANY = frozenset({
-    "signOut", "endSession", "allowPhone", "setPushAddress", "removePushAddress",
+    "signOut", "getMe", "allowPhone", "setPushAddress", "removePushAddress",
     "continueSingleSignOn",
 })  # fmt: skip
+# What an owner can still do while the organization is closed to everyone: stop paying for it
+_WHILE_SUSPENDED = frozenset({"getOurPlan", "cancelPlan", "openInvoices"})
 
 
 def _confirm() -> Problem:
@@ -148,7 +150,6 @@ async def _session(request: Request, response: Response, run: Run) -> SignedIn:
     route = request.scope["route"]
     if (
         not found.own
-        and request.method not in ("GET", "HEAD")
         and route.operation_id not in _BY_COMPANY
         and not route.path.startswith(f"{_IN_ORG}/")
     ):
@@ -276,8 +277,14 @@ async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> 
         run.limits.hit(ORGANIZATION, str(org_id)),
     )
     response.headers.update(left.headers)
-    if entry.need:
-        raise Problem(403, entry.need, _NEEDS[entry.need])
+    need = entry.need
+    if (
+        need == "suspended" and entry.role == "owner"
+        and request.scope["route"].operation_id in _WHILE_SUSPENDED
+    ):  # fmt: skip
+        need = entry.beside
+    if need:
+        raise Problem(403, need, _NEEDS[need])
     if entry.role == "guest" and not _for_guests(request):
         raise not_found()
     current_org.set(org_id)
@@ -335,10 +342,12 @@ async def head_count(run: Runtime, org_id: UUID) -> tuple[int, int]:
 
 
 async def set_plan(
-    run: Runtime, org_id: UUID, plan: Plan, ends_at: datetime | None, *, failing: bool = False
-) -> None:
+    run: Runtime, org_id: UUID, plan: Plan, ends_at: datetime | None, *, answer: int,
+    failing: bool = False,
+) -> None:  # fmt: skip
+    """`answer` counts up, so an older one that arrives last changes nothing."""
     async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
-        await buying.put(tx, plan, ends_at, failing=failing)
+        await buying.put(tx, plan, ends_at, answer=answer, failing=failing)
 
 
 async def export_asked(run: Runtime, org_id: UUID, by: UUID) -> None:

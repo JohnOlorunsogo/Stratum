@@ -65,6 +65,9 @@ const PROBLEMS: Record<string, string> = {
   sso_address:
     "The account you used there has no address at a domain of the organization. Use your work" +
     " account",
+  sso_other_account:
+    "Another account there was used for this person before. Sign in your own way first, then come" +
+    " in through your organization once",
   sso_owner: "Owners sign in with their own passkey or password",
   sso_guest: "You are there as a client. Sign in your own way",
   sso_audience:

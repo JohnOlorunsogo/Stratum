@@ -1,8 +1,10 @@
 """An export of everything: that nothing is forgotten, and that nothing of others is in it."""
 
+import base64
 import csv
 import io
 import json
+import os
 import re
 import zipfile
 from datetime import timedelta
@@ -226,6 +228,41 @@ async def test_who_may(world: World) -> None:
     for path in ("exports", f"exports/{export}/link"):
         r = await admin.http.post(f"{org.path}/{path}")
         assert (r.status_code, r.json()["code"]) == (403, "confirm_sign_in")
+
+
+async def test_two_at_a_time(world: World) -> None:
+    """Each can be as large as all files together."""
+    org = await world.org("Collector")
+    first = await asked(org)
+    await work(world)
+    await asked(org)
+    await work(world)
+    r = await org.owner.http.post(f"{org.path}/exports")
+    assert (r.status_code, r.json()["code"]) == (409, "exports_there")
+    assert (await org.owner.http.delete(f"{org.path}/exports/{first}")).status_code == 204
+    await asked(org)
+
+
+async def test_a_long_table_never_lies_in_memory_whole(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    org, most = await world.org("Longest"), [0]
+    monkeypatch.setattr(exports, "PART", 5_300_000)
+    real = exports._Sending.pour
+
+    async def seen(self: exports._Sending, *, last: bool = False) -> None:
+        most[0] = max(most[0], len(self.held.bytes))
+        await real(self, last=last)
+
+    monkeypatch.setattr(exports._Sending, "pour", seen)
+    # Random, so that packing it does not hide the size. Over 20 MB as CSV
+    monkeypatch.setattr(
+        exports, "_cells", lambda table, row, known: [base64.b64encode(os.urandom(8_000_000))] * 2
+    )
+    await asked(org)
+    await work(world)
+    assert (await state(org))["state"] == "ready"
+    assert 4_000_000 < most[0] < 15_000_000
 
 
 async def test_it_goes_after_a_week_or_when_removed(world: World) -> None:

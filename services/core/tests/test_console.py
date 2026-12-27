@@ -3,11 +3,17 @@
 import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid7
 
 import httpx
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.hashes import SHA256
+from cryptography.hazmat.primitives.serialization import Encoding
+from cryptography.x509.oid import NameOID
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -275,6 +281,83 @@ async def test_a_synced_passkey_is_no_hardware_key(
     assert (await enrol(browser(console), token, synced)).status_code == 204
 
 
+def _certificate(
+    by: tuple[x509.Certificate, Any] | None, unit: str
+) -> tuple[x509.Certificate, Any]:
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name(
+        [
+            x509.NameAttribute(NameOID.COUNTRY_NAME, "SE"),
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Maker of keys"),
+            x509.NameAttribute(NameOID.ORGANIZATIONAL_UNIT_NAME, unit),
+            x509.NameAttribute(NameOID.COMMON_NAME, unit),
+        ]
+    )
+    at = datetime.now(UTC)
+    made = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(by[0].subject if by else name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(at - timedelta(days=1))
+        .not_valid_after(at + timedelta(days=30))
+        .add_extension(x509.BasicConstraints(ca=by is None, path_length=None), critical=True)
+        .sign(by[1] if by else key, SHA256())
+    )
+    return made, key
+
+
+async def test_only_keys_of_the_makers_we_named(
+    console: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A program can say that it is a hardware key. It cannot sign as its maker."""
+    good, bad = _certificate(None, "Root"), _certificate(None, "Root")
+    roots = tmp_path / "makers.pem"
+    roots.write_bytes(good[0].public_bytes(Encoding.PEM))
+    monkeypatch.setattr(settings(), "console_key_roots", str(roots))
+
+    def made_by(root: tuple[x509.Certificate, Any]) -> tuple[bytes, Any]:
+        cert, key = _certificate(root, "Authenticator Attestation")
+        return cert.public_bytes(Encoding.DER), key
+
+    token = await invited(console, f"maker-{uuid7()}@stratum.test")
+    asked = (await browser(console).post("/api/enrol", json={"token": token})).json()["options"]
+    assert asked["attestation"] == "direct"
+    assert asked["authenticatorSelection"]["authenticatorAttachment"] == "cross-platform"
+    for key in (
+        Authenticator(origin=HERE),
+        Authenticator(origin=HERE, signs_itself=True),
+        Authenticator(origin=HERE, maker=made_by(bad)),
+    ):
+        r = await enrol(browser(console), token, key)
+        assert (r.status_code, r.json()["code"]) == (401, "key_refused")
+    good_one = Authenticator(origin=HERE, maker=made_by(good))
+    assert (await enrol(browser(console), token, good_one)).status_code == 204
+
+
+async def test_an_older_link_stops_with_a_newer_one(console: Any) -> None:
+    email = f"twice-{uuid7()}@stratum.test"
+    first, second = await invited(console, email), await invited(console, email)
+    key = Authenticator(origin=HERE)
+    assert (await enrol(browser(console), first, key)).status_code == 410
+    third = await invited(console, email)
+    assert (await enrol(browser(console), second, key)).status_code == 410
+    assert (await enrol(browser(console), third, key)).status_code == 204
+
+
+async def test_it_does_not_start_hosted_without_what_it_needs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings(), "env", "production")
+    monkeypatch.delenv("FORWARDED_ALLOW_IPS", raising=False)
+    with pytest.raises(RuntimeError, match="FORWARDED_ALLOW_IPS"):
+        create_app()
+    monkeypatch.setenv("FORWARDED_ALLOW_IPS", "127.0.0.1")
+    with pytest.raises(RuntimeError, match="CORE_CONSOLE_KEY_ROOTS"):
+        create_app()
+
+
 # --- organizations ------------------------------------------------------------
 
 
@@ -330,9 +413,10 @@ async def test_suspending_and_reopening(olu: Any, world: World, relay_engine: As
     acts = [d["action"] for d in await audited(world, org, relay_engine)]
     assert acts[-2:] == ["organization.suspended", "organization.reopened"]
     log = (await olu.get(path)).json()["done"]
+    # That it was opened is written down as well, before anything of it is shown
     assert [d["action"] for d in log] == [
-        "organization.reopen", "organization.suspend.refused", "organization.suspend",
-        "organization.suspend",
+        "organization.opened", "organization.reopen", "organization.suspend.refused",
+        "organization.suspend", "organization.suspend",
     ]  # fmt: skip
     assert {d["reason"] for d in log} == {WHY["reason"], None}
 
@@ -446,6 +530,41 @@ async def test_content_needs_an_owner_to_allow_it(
     # Refused looks are in our log, not in theirs, because nothing was seen
     log = (await olu.get(f"/api/organizations/{org.id}")).json()["done"]
     assert sum(d["action"] == "content.look" for d in log) == 4
+
+
+async def test_suspending_ends_it_too(olu: Any, world: World) -> None:
+    """Its owners cannot reach the button any more."""
+    org = await world.org("Shut")
+    r = await org.owner.http.post(f"{org.path}/support-access", json={"hours": 2})
+    assert r.status_code == 201
+    assert (await look(olu, org)).status_code == 200
+    path = f"/api/organizations/{org.id}"
+    assert (await olu.post(f"{path}/suspend", json=WHY | {"tell": TELL})).status_code == 204
+    r = await look(olu, org)
+    assert (r.status_code, r.json()["code"]) == (403, "not_allowed")
+    assert (await olu.post(f"{path}/reopen", json=WHY)).status_code == 204
+    assert (await look(olu, org)).status_code == 403
+
+
+async def test_what_is_looked_up_is_written_down(olu: Any, world: World) -> None:
+    org = await world.org("Curiosity")
+    for _ in range(2):
+        await olu.get(f"/api/organizations/{org.id}")
+    q = {"q": org.owner.email}
+    assert len((await olu.get("/api/organizations", params=q)).json()) == 1
+    log = [(d["action"], d["detail"]) for d in (await olu.get("/api/log")).json()]
+    assert log[0] == ("organizations.searched", {"q": "example.test"})
+    assert [a for a, _ in log[:3]].count("organization.opened") == 1
+    assert org.owner.email not in str(log)
+
+
+async def test_other_people_than_owners_are_nobodys_business(console: Any, world: World) -> None:
+    member = await world.join(world.a)
+    async with console.state.store.begin() as do:
+        rows = await do.all("SELECT email FROM identity.user_account")
+    seen = {r.email for r in rows}
+    assert world.a.owner.email in seen
+    assert member.email not in seen
 
 
 async def test_it_ends_by_itself(olu: Any, world: World) -> None:

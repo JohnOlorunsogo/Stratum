@@ -113,11 +113,12 @@ async def go_on(org_id: UUID, body: GoOn, me: Session, run: Run, here: Here) -> 
 
 
 @router.get(
-    "/v1/auth/callback/sso", response_class=RedirectResponse, status_code=303,
+    "/v1/auth/callback/sso/{org_id}", response_class=RedirectResponse, status_code=303,
     operation_id="finishSingleSignOn", tags=["sign-in"],
 )  # fmt: skip
 async def arrive(
-    run: Run, here: Here, state: str = "", code: str = "", error: str = "",
+    org_id: UUID, run: Run, here: Here, state: str = "", code: str = "", error: str = "",
+    iss: str | None = None,
     description: Annotated[str, Query(alias="error_description")] = "",
 ) -> RedirectResponse:  # fmt: skip
     """The browser arrives here from the organization's system, so every outcome is a page."""
@@ -126,7 +127,8 @@ async def arrive(
     try:
         async with nobody(run) as tx:
             found = await resume(tx, "sso", state)
-            if not here.tied(found.data["tie"]):
+            # Before the code goes anywhere: it may be meant for another organization's system
+            if found.data["org"] != str(org_id) or not here.tied(found.data["tie"]):
                 raise expired()
             await finish(tx, found)
         flow = found
@@ -134,7 +136,7 @@ async def arrive(
             raise _why(description)
         if flow.user_id and (before is None or before.user.id != flow.user_id):
             raise Problem(403, "other_person", "That belongs to a different account")
-        return await _finish(run, here, flow, code, before)
+        return await _finish(run, here, flow, code, iss, before)
     except Problem as e:
         if flow is None:
             return RedirectResponse(f"{settings().web_url}/sign-in?problem={e.code}", 303)
@@ -152,18 +154,21 @@ def _why(said: str) -> Problem:
 
 
 async def _finish(
-    run: Runtime, here: Browser, flow: Flow, code: str, before: sessions.SignedIn | None
-) -> RedirectResponse:
+    run: Runtime, here: Browser, flow: Flow, code: str, issuer: str | None,
+    before: sessions.SignedIn | None,
+) -> RedirectResponse:  # fmt: skip
     org_id = UUID(flow.data["org"])
     async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         conn = await sso.known(tx)
     if conn.version != flow.data["version"]:
         raise expired()
+    if isinstance(conn.provider, Company):
+        await conn.provider.spoke(issuer)
     profile = await conn.provider.profile(code, flow.data["nonce"], flow.data["verifier"])
     page = page_of(flow)
     if flow.data["purpose"] == "try":
         async with run.db.transaction(Module.IDENTITY, org_id=org_id, user_id=flow.user_id) as tx:
-            await sso.passed_test(tx, profile)
+            await sso.passed_test(tx, conn, profile)
         return page
     async with nobody(run) as tx:
         user = await sso.person(tx, run.authz, conn, profile, before if flow.user_id else None)
@@ -199,7 +204,7 @@ async def save(
         raise Problem(403, "owners_only", "Only an owner can do that")
     issuer = body.issuer.removesuffix("/.well-known/openid-configuration")
     try:
-        await Company(issuer, body.client_id, "").test()
+        await Company(org.org_id, issuer, body.client_id, "").test()
     except PROBLEMS as e:
         raise sso.failed() from e
     async with inside(run, org) as tx:

@@ -4516,6 +4516,10 @@
             "title": "Organizations",
             "type": "array"
           },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          },
           "recent": {
             "title": "Recent",
             "type": "boolean"
@@ -4532,6 +4536,7 @@
           "user",
           "organizations",
           "offers",
+          "own",
           "strong",
           "recent"
         ],
@@ -14716,11 +14721,21 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/v1/auth/callback/sso": {
+    "/v1/auth/callback/sso/{org_id}": {
       "get": {
         "description": "The browser arrives here from the organization's system, so every outcome is a page.",
         "operationId": "finishSingleSignOn",
         "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "state",
@@ -14749,6 +14764,22 @@
               "default": "",
               "title": "Error",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "iss",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Iss"
             }
           },
           {
@@ -18950,15 +18981,11 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "key": []
-          }
-        ],
         "summary": "List Exports",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       },
       "post": {
         "description": "All tables as JSON and CSV, and all files, also of private projects. The owners are told.",
@@ -19315,15 +19342,11 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "key": []
-          }
-        ],
         "summary": "Remove Export",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/exports/{export_id}/link": {
@@ -20445,15 +20468,11 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "key": []
-          }
-        ],
         "summary": "Withdraw Invitation",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/invitations/{invitation_id}/resend": {
@@ -22335,15 +22354,11 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "key": []
-          }
-        ],
         "summary": "Get Plan",
         "tags": [
           "plan"
-        ]
+        ],
+        "x-person-only": true
       },
       "put": {
         "operationId": "changePlan",
@@ -22554,15 +22569,11 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "key": []
-          }
-        ],
         "summary": "List Offers",
         "tags": [
           "plan"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/plan/payment": {
@@ -22651,15 +22662,11 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "key": []
-          }
-        ],
         "summary": "Check Payment",
         "tags": [
           "plan"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/portal/approvals/{approval_id}/decide": {
@@ -24880,15 +24887,11 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "key": []
-          }
-        ],
         "summary": "Withdraw Client Invitation",
         "tags": [
           "work"
-        ]
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/projects/{project_id}/export": {
@@ -27898,15 +27901,11 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "key": []
-          }
-        ],
         "summary": "Read",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       },
       "patch": {
         "description": "For owners.",
@@ -28246,15 +28245,11 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "key": []
-          }
-        ],
         "summary": "End",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       },
       "get": {
         "operationId": "getSupportAccess",
@@ -28300,15 +28295,11 @@
             "description": "Validation Error"
           }
         },
-        "security": [
-          {
-            "key": []
-          }
-        ],
         "summary": "Read",
         "tags": [
           "organization"
-        ]
+        ],
+        "x-person-only": true
       },
       "post": {
         "description": "For owners. Support can then read what is here, and change nothing. All owners are told.",

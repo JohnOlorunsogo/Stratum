@@ -19,6 +19,7 @@ from core.kit.api import Body
 from core.kit.config import settings
 from core.kit.db import Module
 from core.kit.errors import Problem
+from core.kit.limits import Rule
 from core.kit.logs import log
 from core.kit.plans import TERMS, Feature, Plan
 from core.kit.runtime import Run, Runtime
@@ -28,6 +29,8 @@ from core.platform.subscriptions import Bought, How, Page, Price
 
 router = APIRouter(tags=["plan"])
 PLAN = "/v1/orgs/{org_id}/plan"
+# Each makes several calls to Stripe
+ASKING = Rule("payment", 20, 60)
 
 
 class Use(BaseModel):
@@ -127,12 +130,13 @@ async def list_offers(org: InOrg, run: Run) -> list[PlanOffer]:
 async def start_payment(body: Order, org: InOrg, me: Recently, run: Run) -> Page:
     """Opens a payment page at Stripe, or sends an invoice."""
     await _payer(org, run)
+    await run.limits.hit(ASKING, str(org.org_id))
     page = await subscriptions.buy(
         run, org.org_id, name=await org_name(run, org.org_id), email=me.user.email,
         plan=body.plan, every=body.every, how=body.how,
     )  # fmt: skip
-    if body.how == "invoice":
-        await _log(run, org, "bought", body.plan, body.every)
+    what = "bought" if body.how == "invoice" else "began_to_pay"
+    await _log(run, org, what, body.plan, body.every)
     return page
 
 
@@ -140,6 +144,7 @@ async def start_payment(body: Order, org: InOrg, me: Recently, run: Run) -> Page
 async def check_payment(org: InOrg, run: Run) -> None:
     """After coming back from the payment page. Stripe tells us too, but perhaps later."""
     await _payer(org, run)
+    await run.limits.hit(ASKING, str(org.org_id))
     await subscriptions.follow(run, org.org_id)
 
 
@@ -170,7 +175,9 @@ async def keep_plan(org: InOrg, _: Recently, run: Run) -> None:
 async def open_invoices(org: InOrg, _: Recently, run: Run) -> Page:
     """Stripe's page with the invoices, the card and the address on them."""
     await _payer(org, run)
-    return await subscriptions.portal(run, org.org_id)
+    page = await subscriptions.portal(run, org.org_id)
+    await _log(run, org, "opened_invoices")
+    return page
 
 
 async def _log(
@@ -188,8 +195,10 @@ async def from_stripe(
     request: Request, run: Run, stripe_signature: str = Header(default="", max_length=2000)
 ) -> None:
     """Messages from Stripe. They only say where to look."""
+    if not settings().sells or not stripe_signature:
+        raise Problem(400, "not_signed", "This is not from the payment service")
     body = await request.body()
-    if not settings().sells or not stripe.signed(body, stripe_signature):
+    if not stripe.signed(body, stripe_signature):
         raise Problem(400, "not_signed", "This is not from the payment service")
     message = await request.json()
     about = message.get("data", {}).get("object", {})

@@ -10,7 +10,7 @@ import { TimeOff } from "./calendars.tsx";
 import { api, meQuery, queries } from "./data.ts";
 import { AppCode, NewPassword, RecoveryCodes } from "./enrol.tsx";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
-import { methodsQuery, PROVIDERS, ProviderButtons, surely } from "./prove.tsx";
+import { methodsQuery, PROVIDERS, Prove, ProviderButtons, surely } from "./prove.tsx";
 
 const sessionsQuery = queryOptions({
   queryKey: ["sessions"],
@@ -19,6 +19,8 @@ const sessionsQuery = queryOptions({
 
 export function Account() {
   const { problem } = useSearch({ from: "/inside/account" });
+  const { data: me } = useSuspenseQuery(meQuery);
+  if (!me.own) return <ThroughCompany />;
   return (
     <Page title="Your account">
       <Problem>{problemIn(problem)}</Problem>
@@ -33,6 +35,25 @@ export function Account() {
       <Away />
       <RecoverySection />
       <Sessions />
+    </Page>
+  );
+}
+
+/** An organization vouched for them. Its administrators could do that for anyone they add. */
+function ThroughCompany() {
+  const { data: me } = useSuspenseQuery(meQuery);
+  return (
+    <Page title="Your account">
+      <Section title={me.user.name} about={me.user.email}>
+        <p>
+          You came in through your organization. That opens your work there, not the rest of your
+          account: your name, how you sign in and where you are signed in.
+        </p>
+      </Section>
+      <Section title="Open the rest" about="Show once that it is you, in a way of your own.">
+        <Prove onDone={changed} />
+      </Section>
+      <Away />
     </Page>
   );
 }

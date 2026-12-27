@@ -138,7 +138,7 @@ async def done(do: Do, *, org: UUID | None = None, before: UUID | None = None) -
 
 @router.get("", operation_id="findOrganizations")
 async def find(
-    _: Me,
+    me: Me,
     store: Kept,
     q: Annotated[str, Query(max_length=200)] = "",
     status: Status | None = None,
@@ -148,6 +148,9 @@ async def find(
         "%" + q.strip().lower().replace("\\", r"\\").replace("%", r"\%").replace("_", r"\_") + "%"
     )
     async with store.begin() as do:
+        if q.strip():
+            # Of an address only where it is, because this log is kept for good
+            await do.write_down(me.id, "organizations.searched", q=q.strip().rpartition("@")[2])
         rows = await do.all(
             f"{_LINE} FROM identity.organization o"  # noqa: S608
             " WHERE (CAST(:status AS text) IS NULL OR o.status = :status)"
@@ -165,7 +168,7 @@ async def find(
 
 
 @router.get("/{org_id}", operation_id="getOrganizationDetail")
-async def detail(org_id: UUID, _: Me, store: Kept, run: Run) -> Detail:
+async def detail(org_id: UUID, me: Me, store: Kept, run: Run) -> Detail:
     async with store.begin() as do:
         o = await do.one(
             f"{_LINE}, o.agreed, o.version, o.sso_since, o.require_second_factor"
@@ -174,6 +177,12 @@ async def detail(org_id: UUID, _: Me, store: Kept, run: Run) -> Detail:
         )
         if o is None:
             raise not_found()
+        if not await do.one(
+            "SELECT 1 FROM operator.action WHERE staff_id = :me AND about_org = :id"
+            " AND action = 'organization.opened' AND at > now() - interval '10 minutes'",
+            me=me.id, id=org_id,
+        ):  # fmt: skip
+            await do.write_down(me.id, "organization.opened", org=org_id)
         owners = await do.all(
             "SELECT u.id, u.name, u.email FROM identity.membership m"
             " JOIN identity.user_account u ON u.id = m.user_id"
@@ -228,8 +237,12 @@ async def refuse(org_id: UUID, body: Why, me: Me, store: Kept, run: Run) -> None
 
 @router.post("/{org_id}/suspend", operation_id="suspendOrganization", status_code=204)
 async def suspend(org_id: UUID, body: Say, me: Me, store: Kept, run: Run) -> None:
-    change = operator_view.suspend(run.db, org_id, body.tell)
-    await _do(store, me, "organization.suspend", org_id, body, change, told=body.tell)
+    async def change() -> None:
+        await operator_view.suspend(run.db, org_id, body.tell)
+        async with run.db.transaction(Module.PLATFORM, org_id=org_id) as tx:
+            await support.stop(tx)
+
+    await _do(store, me, "organization.suspend", org_id, body, change(), told=body.tell)
 
 
 @router.post("/{org_id}/reopen", operation_id="reopenOrganization", status_code=204)
@@ -317,6 +330,11 @@ async def look(org_id: UUID, body: Look, me: Me, store: Kept, run: Run) -> Seen:
     if body.after is not None and len(body.after) != len(table.key):
         raise _nowhere()
     async with store.begin() as do:
+        if not await do.one(
+            "SELECT 1 FROM identity.organization WHERE id = :org AND status = 'active'", org=org_id
+        ):
+            # Its owners could not end it
+            raise Problem(403, "not_allowed", "Only an organization that is open can be looked at")
         await do.write_down(
             me.id, "content.look", org=org_id, reason=body.reason, table=body.table,
             after=body.after,

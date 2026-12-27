@@ -46,6 +46,8 @@ class Me(BaseModel):
     user: User
     organizations: list[Organization]
     offers: list[Offer]
+    # False: only an organization's system said who this is, so the rest of the account stays closed
+    own: bool
     # Signed in with two factors, and within the last 10 minutes
     strong: bool
     recent: bool
@@ -76,11 +78,17 @@ class OneCode(Body):
 
 @router.get("", operation_id="getMe")
 async def get_me(me: Session, run: Run) -> Me:
-    async with acting(run, me) as tx:
-        offers = await joining.offers(tx)
+    belongs = await organizations.of_person(run.db, me)
+    offers: list[Offer] = []
+    if me.own:
+        async with acting(run, me) as tx:
+            offers = await joining.offers(tx)
+    else:
+        # Where else they are is not for whoever runs this organization's system to know
+        belongs = [o for o in belongs if str(o.id) in me.through]
     return Me(
-        user=me.user, organizations=await organizations.of_person(run.db, me), offers=offers,
-        strong=me.strong, recent=me.recent,
+        user=me.user, organizations=belongs, offers=offers,
+        own=me.own, strong=me.strong, recent=me.recent,
     )  # fmt: skip
 
 

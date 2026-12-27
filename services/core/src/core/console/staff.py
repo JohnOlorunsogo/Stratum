@@ -8,23 +8,30 @@ import hashlib
 import json
 import secrets
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 from uuid import UUID, uuid7
 
 import webauthn
+from cryptography.hazmat.primitives.serialization import Encoding
+from cryptography.x509 import load_pem_x509_certificates
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
-from webauthn.helpers import base64url_to_bytes
+from webauthn.helpers import base64url_to_bytes, parse_attestation_object
 from webauthn.helpers.exceptions import WebAuthnException
 from webauthn.helpers.structs import (
+    AttestationConveyancePreference,
+    AttestationFormat,
+    AuthenticatorAttachment,
     AuthenticatorSelectionCriteria,
     CredentialDeviceType,
     PublicKeyCredentialDescriptor,
     ResidentKeyRequirement,
     UserVerificationRequirement,
 )
+from webauthn.registration.verify_registration_response import VerifiedRegistration
 
 from core.console.store import Do, Kept, Store
 from core.kit.api import Body
@@ -127,6 +134,24 @@ async def _use(do: Do, kind: StepKind, token: str) -> Any:
     return row
 
 
+_SIGNED = (AttestationFormat.PACKED, AttestationFormat.FIDO_U2F)
+
+
+def _roots() -> list[bytes]:
+    """The makers whose keys count. None are named where any key will do."""
+    named = settings().console_key_roots
+    if not named:
+        return []
+    pem = Path(named).read_bytes()
+    return [c.public_bytes(Encoding.PEM) for c in load_pem_x509_certificates(pem)]
+
+
+def _from_a_maker(seen: VerifiedRegistration) -> bool:
+    """A key can also sign for itself, or say nothing at all. The library lets both pass."""
+    said = parse_attestation_object(seen.attestation_object)
+    return said.fmt in _SIGNED and bool(said.att_stmt.x5c)
+
+
 # --- by command ---------------------------------------------------------------
 
 
@@ -139,6 +164,7 @@ async def invite(store: Store, email: str, name: str) -> str:
             email=email,
         )
         staff_id = row.id if row else uuid7()
+        await _no_open_links(do, staff_id)
         if row is None:
             await do.run(
                 "INSERT INTO operator.staff (id, name, email) VALUES (:id, :name, :email)",
@@ -148,6 +174,14 @@ async def invite(store: Store, email: str, name: str) -> str:
         await do.write_down(None, "operator.invited", who=email)
     # After the #, so it reaches no server log
     return f"{settings().console_url}/#/enrol/{token}"
+
+
+async def _no_open_links(do: Do, staff_id: UUID) -> None:
+    """An older link must not work beside a newer one, nor after a key was made."""
+    await do.run(
+        "UPDATE operator.step SET used_at = now() WHERE staff_id = :id AND used_at IS NULL",
+        id=staff_id,
+    )
 
 
 async def end(store: Store, email: str) -> None:
@@ -160,6 +194,7 @@ async def end(store: Store, email: str) -> None:
         if row is None:
             raise not_found()
         await _end_all(do, row.id)
+        await _no_open_links(do, row.id)
         await do.write_down(None, "operator.ended", who=email)
 
 
@@ -232,7 +267,12 @@ async def begin_enrol(body: Invited, store: Kept) -> Step:
         options = webauthn.generate_registration_options(
             rp_id=_site(), rp_name="Stratum operators", user_id=them.id.bytes,
             user_name=them.email, user_display_name=them.name,
+            # Which maker the key is from, signed by that maker
+            attestation=AttestationConveyancePreference.DIRECT if _roots() else
+            AttestationConveyancePreference.NONE,
             authenticator_selection=AuthenticatorSelectionCriteria(
+                authenticator_attachment=None if settings().console_takes_synced_keys
+                else AuthenticatorAttachment.CROSS_PLATFORM,
                 resident_key=ResidentKeyRequirement.REQUIRED,
                 user_verification=UserVerificationRequirement.REQUIRED,
             ),
@@ -258,9 +298,12 @@ async def finish_enrol(body: Enrol, store: Kept, _: Annotated[None, Depends(_slo
                 expected_challenge=base64url_to_bytes(found.challenge),
                 expected_rp_id=_site(), expected_origin=settings().console_url,
                 require_user_verification=True,
+                pem_root_certs_bytes_by_fmt={f: _roots() for f in _SIGNED},
             )  # fmt: skip
         except (WebAuthnException, ValueError, KeyError, TypeError) as e:
             raise _refused() from e
+        if _roots() and not _from_a_maker(seen):
+            raise _refused()
         synced = seen.credential_device_type != CredentialDeviceType.SINGLE_DEVICE
         if synced and not settings().console_takes_synced_keys:
             raise Problem(
@@ -273,6 +316,7 @@ async def finish_enrol(body: Enrol, store: Kept, _: Annotated[None, Depends(_slo
         ):
             raise not_found()
         await _end_all(do, found.staff_id)
+        await _no_open_links(do, found.staff_id)
         try:
             await do.run(
                 "INSERT INTO operator.key (id, staff_id, external_id, public_key, sign_count)"

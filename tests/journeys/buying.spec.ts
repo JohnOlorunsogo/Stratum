@@ -72,6 +72,15 @@ test("a stranger signs up, pays, upgrades, takes everything along and cancels, a
   await page.getByRole("dialog").getByRole("button", { name: "Cancel the subscription" }).click();
   await expect(page.getByText(/^Cancelled. You have everything until/)).toBeVisible();
 
+  // Closed by us, an owner still sees what they pay and can stop it
+  sql(`UPDATE identity.organization SET status = 'suspended' WHERE name = '${name}'`);
+  await page.goto(project);
+  await expect(page.getByRole("heading", { name: `${name} is closed for now` })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open invoices and card" })).toBeVisible();
+  await expect(page.getByText(/^Cancelled. Nothing more is charged/)).toBeVisible();
+  await noProblems(page, "a closed organization that still pays");
+  sql(`UPDATE identity.organization SET status = 'active' WHERE name = '${name}'`);
+
   // Its time runs out: everything can be read, nothing changed, and the way on is in sight
   sql(`UPDATE identity.organization SET ends_at = now() WHERE name = '${name}'`);
   await page.goto(project);

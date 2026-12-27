@@ -20,7 +20,8 @@ jobs:
       - run: corepack enable pnpm
       - uses: actions/setup-node@v6
         with: { node-version: 24, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      # The tests of Realtime need Valkey
+      - run: pnpm install --frozen-lockfile && make up
       - run: make lint types
       - run: make unit-js 2>&1 | tee unit.log
         shell: bash

@@ -5,6 +5,7 @@
 It serves its screens too, once they are built and CORE_CONSOLE_FILES names their folder.
 """
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -56,6 +57,14 @@ class Closed:
 
 def create_app() -> FastAPI:
     s = settings()
+    if s.env in ("staging", "production"):
+        if not os.environ.get("FORWARDED_ALLOW_IPS"):
+            raise RuntimeError("FORWARDED_ALLOW_IPS must name the proxy in front of the console")
+        if not (s.console_key_roots or s.console_takes_synced_keys):
+            raise RuntimeError(
+                "CORE_CONSOLE_KEY_ROOTS must name the makers of keys, or"
+                " CORE_CONSOLE_TAKES_SYNCED_KEYS allow any"
+            )
     logs.configure(s.cell)
     tracing.configure("console", s.otlp_endpoint if s.env != "test" else None)
     app = FastAPI(

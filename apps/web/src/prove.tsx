@@ -184,7 +184,7 @@ function FirstOwnWay({ email }: { email: string }) {
   return (
     <>
       <p>
-        You have no way of your own to sign in yet. We can email you a link to set up a passkey or a
+        No way of your own to sign in yet? We can email you a link to set up a passkey or a
         password. It opens everything that your organization’s sign-in does not.
       </p>
       <Problem>{problem}</Problem>
@@ -234,9 +234,12 @@ export function CodeForm({ onDone }: { onDone: () => unknown }) {
 /** Any way to sign in that this person has. `strong`: only ways that count as two factors. */
 export function Prove({ onDone, strong = false }: { onDone: () => unknown; strong?: boolean }) {
   const { data: me } = useSuspenseQuery(meQuery);
-  const { data: methods } = useQuery(methodsQuery);
-  if (!methods) return <p role="status">Loading your ways to sign in</p>;
-  const has = new Set(methods.items.map((m) => m.kind));
+  // Someone let in by an organization's system does not learn how this person signs in elsewhere
+  const { data: methods } = useQuery({ ...methodsQuery, enabled: me.own });
+  if (me.own && !methods) return <p role="status">Loading your ways to sign in</p>;
+  const has = new Set(
+    methods ? methods.items.map((m) => m.kind) : (["passkey", "password"] as const),
+  );
   const done = async () => {
     await queries.invalidateQueries({ queryKey: ["me"] });
     await onDone();
@@ -245,12 +248,11 @@ export function Prove({ onDone, strong = false }: { onDone: () => unknown; stron
   // Counts inside that organization, and to open the app on a phone
   const at = location.pathname;
   const through = me.organizations.filter(
-    (o) => o.single_sign_on && (at.startsWith(`/o/${o.id}`) || (at === "/phone" && !has.size)),
+    (o) => o.single_sign_on && (at.startsWith(`/o/${o.id}`) || (at === "/phone" && !me.own)),
   );
   return (
     <div className="stack">
       {!strong && through.map((o) => <SsoButton key={o.id} org={o.id} name={o.name} again />)}
-      {has.size === 0 && <FirstOwnWay email={me.user.email} />}
       {has.has("passkey") && passkeysWork() && <PasskeyButton confirm onDone={done} />}
       {has.has("password") && <PasswordForm confirm onDone={done} email={me.user.email} />}
       {strong && !has.has("password") && <CodeForm onDone={done} />}
@@ -261,6 +263,8 @@ export function Prove({ onDone, strong = false }: { onDone: () => unknown; stron
           back={location.pathname}
         />
       )}
+      {!me.own && !strong && <ProviderButtons purpose="confirm" back={location.pathname} />}
+      {!me.own && <FirstOwnWay email={me.user.email} />}
     </div>
   );
 }

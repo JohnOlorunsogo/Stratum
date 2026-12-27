@@ -36,7 +36,12 @@ async def create_api_key(body: KeyBody, org: InOrg, me: Recently, run: Run) -> N
     instead of repeating the answer: we would have to keep the secret for that."""
     async with inside(run, org) as tx:
         return await api_keys.create(
-            tx, body.name, body.days, may_write=body.may_write, email=me.user.email
+            tx,
+            body.name,
+            body.days,
+            may_write=body.may_write,
+            email=me.user.email,
+            through_sso=not me.own,
         )
 
 

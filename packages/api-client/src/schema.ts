@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/v1/auth/callback/sso": {
+    "/v1/auth/callback/sso/{org_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5618,6 +5618,8 @@ export interface components {
             offers: components["schemas"]["Offer"][];
             /** Organizations */
             organizations: components["schemas"]["Organization"][];
+            /** Own */
+            own: boolean;
             /** Recent */
             recent: boolean;
             /** Strong */
@@ -9598,10 +9600,13 @@ export interface operations {
                 state?: string;
                 code?: string;
                 error?: string;
+                iss?: string | null;
                 error_description?: string;
             };
             header?: never;
-            path?: never;
+            path: {
+                org_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

@@ -3,6 +3,7 @@
 import time
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from core.kit.caller import Caller, current_caller
@@ -11,6 +12,12 @@ from core.kit.logs import log
 
 # Far beyond what anyone should wait. Whoever looks into a complaint starts here
 SLOW = 2.0
+# Files go straight to the storage. The largest that comes here is a list of tasks to import
+LARGEST = 20 * 2**20
+
+
+def _too_large() -> Response:
+    return problem_response(413, "too_large", "That is more than can be sent at once")
 
 
 class Guard:
@@ -35,16 +42,41 @@ class Guard:
             refusal = problem_response(403, "wrong_origin", "Changes must come from the app")
             return await refusal(scope, receive, send)
 
+        said = sent.get("content-length", "0")
+        if not said.isdigit() or int(said) > LARGEST:
+            return await _too_large()(scope, receive, send)
+        came, over, answering = 0, False, False
+
+        async def counted() -> Message:
+            nonlocal came, over
+            message = await receive()
+            came += len(message.get("body", b""))
+            if came > LARGEST:
+                over = True
+                raise ValueError("too large")
+            return message
+
         began = time.perf_counter()
 
         async def with_headers(message: Message) -> None:
+            nonlocal answering
+            if over and not answering:
+                return  # Whatever was made of half a request
             if message["type"] == "http.response.start":
+                answering = True
                 headers = MutableHeaders(scope=message)
                 headers.setdefault("Cache-Control", "no-store")
                 headers["X-Content-Type-Options"] = "nosniff"
             await send(message)
 
-        await self._app(scope, receive, with_headers)
+        try:
+            await self._app(scope, counted, with_headers)
+        except ValueError:
+            if not over:
+                raise
+        if over and not answering:
+            over = False
+            await _too_large()(scope, receive, with_headers)
         took = time.perf_counter() - began
         if took > SLOW:
             # The kind of address, not the address, which can hold what someone searched for

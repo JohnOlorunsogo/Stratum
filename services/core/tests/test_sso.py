@@ -9,8 +9,9 @@ import httpx
 import pytest
 
 from core.identity import joining, sessions
+from core.identity.sso import Company
 from core.kit import outside
-from core.kit.config import settings
+from core.kit.config import Settings, settings
 from core.kit.db import Module
 from tests.test_providers import WEB, StandIn
 from tests.test_providers import running as running
@@ -55,7 +56,16 @@ class Firm:
         asked = {k: v[0] for k, v in parse_qs(urlsplit(r.json()["url"]).query).items()}
         code = secrets.token_hex(8)
         self.it.waiting[code] = (asked, person)
-        r = await http.get("/v1/auth/callback/sso", params={"state": asked["state"], "code": code})
+        assert asked["redirect_uri"] == f"{WEB}/v1/auth/callback/sso/{self.org.id}"
+        return await self.returns(http, asked["state"], code)
+
+    async def returns(
+        self, http: httpx.AsyncClient, state: str, code: str, at: UUID | None = None, **more: str
+    ) -> str:
+        r = await http.get(
+            f"/v1/auth/callback/sso/{at or self.org.id}",
+            params={"state": state, "code": code} | more,
+        )
         assert r.status_code == 303, r.text
         return str(r.headers["location"].removeprefix(WEB))
 
@@ -335,6 +345,151 @@ async def test_a_session_from_one_firm_does_not_vouch_in_another(firm: Firm) -> 
         "/here?problem=sso_address"
     )
     assert await second.need(http) == "single_sign_on"
+
+
+async def another(firm: Firm) -> Firm:
+    made = Firm(firm.world, await firm.world.org(f"firm-{uuid7()}"), firm.it, f"{uuid7()}.example")
+    base = f"/v1/orgs/{made.org.id}/domains"
+    domain = (await made.owner.http.post(base, json={"name": made.domain})).json()
+    await made.owner.http.post(f"{base}/{domain['id']}/verify")
+    return made
+
+
+async def test_a_code_goes_only_to_the_system_that_was_asked(firm: Firm) -> None:
+    """One firm's system could send someone on to another's, with a question of its own making."""
+    await firm.ready()
+    second = await another(firm)
+    await second.ready()
+    http = firm.world.browser()
+    r = await http.post("/v1/auth/sso", json={"email": f"x@{firm.domain}", "back": "/here"})
+    asked = {k: v[0] for k, v in parse_qs(urlsplit(r.json()["url"]).query).items()}
+    code = secrets.token_hex(8)
+    firm.it.waiting[code] = (asked, firm.someone())
+    came = await firm.returns(http, asked["state"], code, at=second.org.id)
+    assert came == "/sign-in?problem=expired"
+    # The code was given to nobody
+    assert code in firm.it.waiting
+    # A provider that says who it is has to be the one that was asked
+    came = await firm.returns(http, asked["state"], code, iss="https://elsewhere.example")
+    assert came == "/sign-in?problem=provider_failed"
+    assert code in firm.it.waiting
+
+
+async def test_a_session_from_one_firm_links_to_nobody_new_in_another(firm: Firm) -> None:
+    await firm.ready()
+    victim, http = firm.someone("Vic"), firm.world.browser()
+    await firm.arrive(http, victim)
+    who = (await http.get("/v1/me")).json()["user"]["id"]
+    second = await another(firm)
+    await second.ready(required=True)
+    session = Person(UUID(who), victim["email"], http)
+    await firm.world.add(second.org, session)
+    # This time at a domain of the second firm, and unknown there
+    assert await second.go_on(session, second.someone()) == "/here?problem=other_person"
+    assert await second.need(http) == "single_sign_on"
+
+
+async def test_a_second_account_with_the_same_address(firm: Firm) -> None:
+    """In many systems people can change their own address."""
+    await firm.ready()
+    member = await firm.world.person("Mel", domain=firm.domain)
+    await firm.world.add(firm.org, member)
+    first = firm.someone(email=member.email)
+    assert await firm.arrive(firm.world.browser(), first) == "/here"
+    other = firm.someone(email=member.email)
+    http = firm.world.browser()
+    assert await firm.arrive(http, other) == "/sign-in?problem=sso_other_account"
+    assert (await http.get("/v1/me")).status_code == 401
+    # Someone who signed in their own way decides which account is theirs
+    assert await firm.go_on(member, other) == "/here"
+    assert await firm.arrive(firm.world.browser(), other) == "/here"
+    assert await firm.arrive(firm.world.browser(), first) == "/sign-in?problem=sso_other_account"
+
+
+async def test_a_system_that_changed_meanwhile_vouches_for_nobody(
+    firm: Firm, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await firm.ready()
+    real, http = Company.profile, firm.world.browser()
+
+    async def slow(self: Company, *args: Any) -> Any:
+        found = await real(self, *args)
+        assert (await firm.owner.http.delete(firm.path)).status_code == 204
+        return found
+
+    monkeypatch.setattr(Company, "profile", slow)
+    assert await firm.arrive(http, firm.someone()) == "/sign-in?problem=expired"
+    assert (await http.get("/v1/me")).status_code == 401
+
+
+async def test_whoever_runs_the_system_sees_nothing_else_of_a_person(firm: Firm) -> None:
+    await firm.ready()
+    victim = await firm.world.person("Vic", domain=firm.domain)
+    await firm.world.add(firm.org, victim)
+    private = await firm.world.org(f"private-{uuid7()}")
+    await firm.world.add(private, victim)
+    http = firm.world.browser()
+    await firm.arrive(http, firm.someone(email=victim.email))
+    me = (await http.get("/v1/me")).json()
+    assert ([o["id"] for o in me["organizations"]], me["own"]) == ([str(firm.org.id)], False)
+    for r in (
+        await http.get("/v1/me/sessions"),
+        await http.get("/v1/me/methods"),
+        await http.delete(f"/v1/me/sessions/{victim.session_id}"),
+    ):
+        assert (r.status_code, r.json()["code"]) == (403, "confirm_sign_in"), r.text
+    theirs = (await victim.http.get("/v1/me")).json()
+    assert (len(theirs["organizations"]), theirs["own"]) == (2, True)
+    assert (await http.post("/v1/auth/sign-out")).status_code == 204
+
+
+async def test_keys_do_not_outlive_it(firm: Firm) -> None:
+    await firm.ready(required=True)
+    http, robin = firm.world.browser(), firm.someone()
+    await firm.arrive(http, robin)
+    keys = f"/v1/orgs/{firm.org.id}/api-keys"
+
+    async def key(of: httpx.AsyncClient) -> httpx.AsyncClient:
+        r = await of.post(keys, json={"name": "Robot", "days": 90})
+        assert r.status_code == 201, r.text
+        program = firm.world.browser()
+        program.headers["authorization"] = f"Bearer {r.json()['secret']}"
+        return program
+
+    theirs, owners = await key(http), await key(firm.owner.http)
+    projects = f"/v1/orgs/{firm.org.id}/projects"
+    assert (await theirs.get(projects)).status_code == 200
+    # They were shut out over there, so they come no more
+    async with firm.world.run.db.transaction(Module.IDENTITY, org_id=firm.org.id) as tx:
+        await tx.run(
+            "UPDATE identity.sso_person SET seen_at = now() - interval '31 days'"
+            " WHERE org_id = :org",
+            org=firm.org.id,
+        )
+    r = await theirs.get(projects)
+    assert (r.status_code, r.json()["code"]) == (403, "single_sign_on")
+    assert (await owners.get(projects)).status_code == 200
+    await firm.arrive(firm.world.browser(), robin)
+    assert (await theirs.get(projects)).status_code == 200
+    # Without the system there is nobody who said who they are
+    assert (await firm.owner.http.delete(firm.path)).status_code == 204
+    assert (await theirs.get(projects)).status_code == 401
+    assert (await owners.get(projects)).status_code == 200
+
+
+async def test_a_smaller_plan_lets_go_of_it(firm: Firm, monkeypatch: pytest.MonkeyPatch) -> None:
+    await firm.ready(required=True)
+    async with firm.world.run.db.transaction(Module.IDENTITY, org_id=firm.org.id) as tx:
+        await tx.run(
+            "UPDATE identity.organization SET plan = 'team', ends_at = NULL WHERE id = :org",
+            org=firm.org.id,
+        )
+    monkeypatch.setattr(Settings, "sells", True)
+    # It goes on working, and nobody is shut out by it
+    assert await firm.arrive(firm.world.browser(), firm.someone()) == "/here"
+    assert (await firm.change(required=False)).status_code == 200
+    r = await firm.change(required=True)
+    assert (r.status_code, r.json()["code"]) == (402, "not_in_plan")
 
 
 async def test_it_lasts_for_a_while(firm: Firm) -> None:

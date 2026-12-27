@@ -13,8 +13,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from core.identity import accounts, joining, mails, saml, sessions
+from core.identity import accounts, api_keys, joining, mails, saml, sessions, standing
 from core.identity.addresses import a_name, an_email
+from core.identity.flows import expired
 from core.identity.organizations import (
     ORG_CHANGED,
     add_member,
@@ -23,12 +24,12 @@ from core.identity.organizations import (
     only_owners,
     org_of,
 )
-from core.identity.providers import Profile, Provider
+from core.identity.providers import PROBLEMS, Profile, Provider
+from core.identity.providers import failed as provider_failed
 from core.identity.saml import SamlAddresses
 from core.identity.sessions import SignedIn
 from core.kit import audit, events
 from core.kit.authz import Authz
-from core.kit.config import settings
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.kit.events import EventData
@@ -66,6 +67,7 @@ class Known:
 
     org_id: UUID
     version: int
+    kind: Literal["oidc", "saml"]
     adds_people: bool
     provider: Provider
 
@@ -75,8 +77,23 @@ class Company(Provider):
 
     algorithms: ClassVar = ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384"]
 
-    def __init__(self, issuer: str, client_id: str, secret: str) -> None:
+    def __init__(self, org_id: UUID, issuer: str, client_id: str, secret: str) -> None:
         super().__init__("sso", client_id, secret, issuer)
+        self._org = org_id
+
+    @property
+    def redirect(self) -> str:
+        return saml.back_to(self._org)
+
+    async def spoke(self, issuer: str | None) -> None:
+        """A provider may say who it is when it sends someone back. Then it has to be this one."""
+        try:
+            await self._load()
+        except PROBLEMS as e:
+            raise provider_failed() from e
+        says = self._about.get("authorization_response_iss_parameter_supported") is True
+        if (issuer or says) and issuer != self._issuer:
+            raise Problem(400, "provider_failed", "Someone else answered than was asked")
 
     async def _get(self, url: str) -> dict[str, Any]:
         return await fetch_json(url)
@@ -140,7 +157,7 @@ async def read(tx: Tx) -> SingleSignOn:
     )
     return SingleSignOn(
         connection=Connection.model_validate(row, from_attributes=True) if row else None,
-        redirect_url=f"{settings().web_url}/v1/auth/callback/sso",
+        redirect_url=saml.back_to(org_of(tx)),
         saml=saml.addresses(),
         domains=[d.name for d in await joining.domains(tx) if d.verified],
     )
@@ -235,6 +252,7 @@ async def save(tx: Tx, version: int, new: System) -> SingleSignOn | None:
         await _forget(tx)
         # The ids of people in one system say nothing in another
         await tx.run("DELETE FROM identity.sso_person WHERE org_id = :org", org=org_of(tx))
+        await api_keys.end_through_sso(tx)
         await tx.run(
             "INSERT INTO identity.sso"
             " (org_id, kind, issuer, client_id, sealed_secret, certificate_until)"
@@ -273,6 +291,9 @@ async def change(
         raise Problem(409, "sso_untested", "Try it yourself first, so nobody is locked out")
     if (required, adds_people) == (now.required, now.adds_people):
         return was
+    if (required and not now.required) or (adds_people and not now.adds_people):
+        # Asking for less of it stays possible on every plan, so nobody is shut out
+        (await standing.of(tx)).allow("saveSingleSignOn")
     await tx.run(
         "UPDATE identity.sso SET adds_people = :adds, version = version + 1 WHERE org_id = :org",
         adds=adds_people, org=org_of(tx),
@@ -295,6 +316,7 @@ async def remove(tx: Tx) -> None:
     if not await tx.run("DELETE FROM identity.sso WHERE org_id = :org", org=org_of(tx)):
         raise not_found()
     await tx.run("DELETE FROM identity.sso_person WHERE org_id = :org", org=org_of(tx))
+    await api_keys.end_through_sso(tx)
     await _settings_of_everyone(tx, sso_since=None, require_sso=False)
     await audit.record(tx, "sso.removed", target=org_of(tx), kind="organization")
     await _tell_owners(tx, "it was removed")
@@ -315,14 +337,24 @@ async def known(tx: Tx) -> Known:
     secret = keys().unseal("sso", row.sealed_secret, org_of(tx)).decode()
     provider: Provider
     if row.kind == "saml":
-        provider = saml.Bridge(row.client_id, secret)
+        provider = saml.Bridge(org_of(tx), row.client_id, secret)
     else:
-        provider = Company(row.issuer, row.client_id, secret)
-    return Known(org_of(tx), row.version, row.adds_people, provider)
+        provider = Company(org_of(tx), row.issuer, row.client_id, secret)
+    return Known(org_of(tx), row.version, row.kind, row.adds_people, provider)
 
 
-async def passed_test(tx: Tx, profile: Profile) -> None:
+async def _still(tx: Tx, conn: Known) -> None:
+    """It answered for the system that was connected then. Nobody can change it from here on."""
+    version = await tx.value(
+        "SELECT version FROM identity.sso WHERE org_id = :org FOR SHARE", org=org_of(tx)
+    )
+    if version != conn.version:
+        raise expired()
+
+
+async def passed_test(tx: Tx, conn: Known, profile: Profile) -> None:
     await _owner(tx)
+    await _still(tx, conn)
     await tx.run(
         "UPDATE identity.sso SET tested_at = now(), tested_as = :who WHERE org_id = :org",
         who=(profile.email or profile.external_id)[:320], org=org_of(tx),
@@ -340,6 +372,7 @@ async def person(
     """Who this is, as a member of the organization. `tx` is outside any organization, and acts
     as this person afterwards. `asked` is whoever was signed in when they set out."""
     async with tx.within(conn.org_id):
+        await _still(tx, conn)
         user: UUID | None = await tx.value(
             "SELECT user_id FROM identity.sso_person WHERE org_id = :org AND subject = :subject",
             org=conn.org_id, subject=profile.external_id,
@@ -355,6 +388,7 @@ async def person(
     async with tx.within(conn.org_id):
         await _belongs(tx, authz, conn, user, email)
         if new:
+            await _may_replace(tx, conn, user, asked)
             await tx.run(
                 "DELETE FROM identity.sso_person WHERE org_id = :org AND user_id = :user",
                 org=conn.org_id, user=user,
@@ -364,7 +398,30 @@ async def person(
                 " VALUES (:org, :subject, :user)",
                 org=conn.org_id, subject=profile.external_id, user=user,
             )  # fmt: skip
+        else:
+            await tx.run(
+                "UPDATE identity.sso_person SET seen_at = now() WHERE org_id = :org"
+                " AND user_id = :user",
+                org=conn.org_id, user=user,
+            )  # fmt: skip
     return user
+
+
+async def _may_replace(tx: Tx, conn: Known, user: UUID, asked: SignedIn | None) -> None:
+    """A second account over there with someone's address is not yet that person: in many systems
+    people can change their own. What SAML says of an address comes from the system itself, and
+    some give everyone a new id each time."""
+    if conn.kind == "saml" or (asked and asked.own):
+        return
+    if await tx.value(
+        "SELECT true FROM identity.sso_person WHERE org_id = :org AND user_id = :user",
+        org=conn.org_id, user=user,
+    ):  # fmt: skip
+        raise Problem(
+            403, "sso_other_account",
+            "Another account over there belongs to you here. Sign in your own way first, then"
+            " come through your organization again",
+        )  # fmt: skip
 
 
 async def _by_email(tx: Tx, profile: Profile, ours: set[str], asked: SignedIn | None) -> UUID:
@@ -381,6 +438,9 @@ async def _by_email(tx: Tx, profile: Profile, ours: set[str], asked: SignedIn | 
     if found:
         return found
     if asked:
+        # Only a word of another organization's system may stand behind this session
+        if not asked.own:
+            raise Problem(403, "other_person", "That belongs to a different account")
         return asked.user.id
     try:
         name = a_name(profile.name)

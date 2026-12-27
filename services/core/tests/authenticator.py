@@ -42,15 +42,26 @@ class Authenticator:
             + more
         )
 
+    # Its maker's certificate and the key to it, for one that says where it comes from
+    signs_itself: bool = False
+    maker: tuple[bytes, ec.EllipticCurvePrivateKey] | None = None
+
     def create(self, options: dict[str, Any]) -> dict[str, Any]:
         point = self.key.public_key().public_numbers()
         public = cbor2.dumps(
             {1: 2, 3: -7, -1: 1, -2: point.x.to_bytes(32, "big"), -3: point.y.to_bytes(32, "big")}
         )
         data = self._data(NEW, bytes(16) + len(self.id).to_bytes(2, "big") + self.id + public)
+        client = self._client("webauthn.create", options["challenge"])
+        said: dict[str, Any] = {"fmt": "none", "attStmt": {}}
+        if self.maker or self.signs_itself:
+            by = self.maker[1] if self.maker else self.key
+            sig = by.sign(data + hashlib.sha256(client).digest(), ec.ECDSA(SHA256()))
+            said = {"fmt": "packed", "attStmt": {"alg": -7, "sig": sig}}
+            if self.maker:
+                said["attStmt"]["x5c"] = [self.maker[0]]
         return self._reply(
-            clientDataJSON=self._client("webauthn.create", options["challenge"]),
-            attestationObject=cbor2.dumps({"fmt": "none", "attStmt": {}, "authData": data}),
+            clientDataJSON=client, attestationObject=cbor2.dumps(said | {"authData": data})
         )
 
     def use(self, options: dict[str, Any]) -> dict[str, Any]:

@@ -16,14 +16,29 @@ from core.kit.events import EventData
 from core.kit.plans import Plan
 
 
-async def put(tx: Tx, plan: Plan, ends_at: datetime | None, *, failing: bool) -> None:
-    """What it pays for has changed. `failing` when a payment has just failed."""
+async def put(
+    tx: Tx, plan: Plan, ends_at: datetime | None, *, answer: int | None, failing: bool
+) -> None:
+    """What it pays for, or paid for once. `failing` while a payment is."""
     before = await tx.one(
-        "SELECT name, plan, ends_at, version FROM identity.organization WHERE id = :org FOR UPDATE",
+        "SELECT name, plan, ends_at, version, paid_answer FROM identity.organization"
+        " WHERE id = :org FOR UPDATE",
         org=org_of(tx),
     )
     if before is None:
         raise not_found()
+    if answer is not None:
+        if answer <= before.paid_answer:
+            return
+        await tx.run(
+            "UPDATE identity.organization SET paid_answer = :n WHERE id = :org",
+            n=answer, org=org_of(tx),
+        )  # fmt: skip
+    # An old subscription that ended does not end a trial given since
+    if before.plan == "trial" and ends_at and before.ends_at and (
+        ends_at <= datetime.now(UTC) and ends_at < before.ends_at
+    ):  # fmt: skip
+        return
     # Agreed by hand, and not for a payment to undo
     if before.plan == "enterprise" or (before.plan, before.ends_at) == (plan, ends_at):
         return

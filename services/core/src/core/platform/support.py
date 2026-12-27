@@ -62,6 +62,12 @@ async def end(tx: Tx) -> None:
     await audit.record(tx, "support.ended", target=tx.org_id, kind="organization")
 
 
+async def stop(tx: Tx) -> None:
+    """The organization was closed to its owners, who could not end it themselves."""
+    if await now(tx):
+        await end(tx)
+
+
 async def looked(tx: Tx, table: str) -> None:
     """Before anything is shown. The lock lets an owner's ending wait, so none slips past it."""
     if not await tx.value(

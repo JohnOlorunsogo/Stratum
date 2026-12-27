@@ -74,8 +74,8 @@ test("a firm connects its own sign-in, and its people come in through it", async
   await expect(nia.getByRole("heading", { name: "My work" })).toBeVisible();
   // The company's word does not reach the account itself
   await nia.goto("/account");
-  await nia.getByRole("button", { name: "Add a passkey" }).click();
-  const ask = nia.getByRole("dialog", { name: "Confirm it is you" });
+  await expect(nia.getByRole("region", { name: "Ways to sign in" })).toHaveCount(0);
+  const ask = nia.getByRole("region", { name: "Open the rest" });
   await ask.getByRole("button", { name: "Email me a link" }).click();
   await expect(ask.getByText(`On its way to ${system.who.email}`)).toBeVisible();
   await noProblems(nia, "no way of one's own");

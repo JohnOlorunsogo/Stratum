@@ -56,5 +56,5 @@ export function whatStops(now: PlanView, to: PlanOffer): string[] {
 const STOPS: typeof FEATURES = {
   budgets: "Budgets and rates can be read, but not changed",
   time_approval: "Weeks can no longer be submitted or approved",
-  single_sign_on: "Single sign-on stops, and people sign in with their own accounts",
+  single_sign_on: "Single sign-on keeps working, but it can only be loosened or removed",
 };

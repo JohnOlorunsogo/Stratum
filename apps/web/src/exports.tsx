@@ -55,8 +55,9 @@ export function WholeExports({ org }: { org: string }) {
         }}
       >
         <p>
-          It has all private projects, hours and rates too. The owners get an email about it, and
-          you get one when it is ready.
+          It has everything: all private projects, hours, rates and the audit log too. Whoever has
+          the file can read all of it. The owners get an email about it, and you get one when it is
+          ready.
         </p>
       </Sure>
     </Section>

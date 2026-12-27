@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     console_files: str = ""
     # Keys that leave the device through someone's cloud account are not hardware keys
     console_takes_synced_keys: bool = False
+    # A file with the root certificates of the makers whose keys count, as PEM. The key proves
+    # that it comes from one of them
+    console_key_roots: str = ""
     support_email: str = "support@stratum.test"
     smtp_url: str = "smtp://127.0.0.1:51025"
     # Sign-in with a provider is offered once its id and secret are set
@@ -85,6 +88,9 @@ class Settings(BaseSettings):
     stripe_key: str = ""
     stripe_webhook_secret: str = ""
     stripe_prices: dict[str, str] = {}
+    # Prices that are no longer sold but still paid by some, with the plan each stands for, such
+    # as {"price_123": "team_year"}
+    stripe_old_prices: dict[str, str] = {}
     stripe_url: str = "https://api.stripe.com"
     mail_from: str = "Stratum <no-reply@stratum.test>"
 
@@ -92,6 +98,10 @@ class Settings(BaseSettings):
     def _all_it_takes_to_sell(self) -> Self:
         if self.sells and not (self.stripe_webhook_secret and self.stripe_prices.keys() == PRICES):
             raise ValueError(f"To sell, set CORE_STRIPE_WEBHOOK_SECRET and _PRICES: {PRICES}")
+        if not set(self.stripe_old_prices.values()) <= PRICES:
+            raise ValueError(f"CORE_STRIPE_OLD_PRICES may name only {PRICES}")
+        if self.env == "production" and self.stripe_key.startswith(("sk_test_", "rk_test_")):
+            raise ValueError("CORE_STRIPE_KEY is a test key, which takes no money")
         return self
 
     @model_validator(mode="after")

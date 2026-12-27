@@ -331,7 +331,13 @@ function Terms({ offer, every, people, bought }: TermsProps) {
   );
 }
 
-function Paying({ org, plan }: { org: string; plan: PlanView }) {
+/** For owners of an organization that is closed. They can still see what they pay and stop it. */
+export function StillPaying({ org }: { org: string }) {
+  const { data: plan } = useQuery(planQuery(org));
+  return plan ? <Paying org={org} plan={plan} closed /> : null;
+}
+
+function Paying({ org, plan, closed }: { org: string; plan: PlanView; closed?: boolean }) {
   const bought = plan.bought;
   const [ending, setEnding] = useState(false);
   const { busy, problem, run } = useAction();
@@ -358,20 +364,25 @@ function Paying({ org, plan }: { org: string; plan: PlanView }) {
         {bought.ends_at ? (
           <>
             <p>
-              Cancelled. You have everything until {sayDay(bought.ends_at)}. After that it can be
-              read and exported, but not changed.
+              {closed
+                ? `Cancelled. Nothing more is charged. What is paid lasts until ${sayDay(bought.ends_at)}.`
+                : `Cancelled. You have everything until ${sayDay(bought.ends_at)}. After that it can be read and exported, but not changed.`}
             </p>
-            <Button
-              isDisabled={busy}
-              onPress={() =>
-                void run(async () => {
-                  await surely(() => api.POST("/v1/orgs/{org_id}/plan/keep", { params: at(org) }));
-                  await reload(org);
-                })
-              }
-            >
-              Keep the subscription
-            </Button>
+            {!closed && (
+              <Button
+                isDisabled={busy}
+                onPress={() =>
+                  void run(async () => {
+                    await surely(() =>
+                      api.POST("/v1/orgs/{org_id}/plan/keep", { params: at(org) }),
+                    );
+                    await reload(org);
+                  })
+                }
+              >
+                Keep the subscription
+              </Button>
+            )}
           </>
         ) : (
           <Button onPress={() => setEnding(true)}>Cancel the subscription</Button>
@@ -387,8 +398,9 @@ function Paying({ org, plan }: { org: string; plan: PlanView }) {
           }}
         >
           <p>
-            You have everything until {sayDay(bought.renews_at)}, which is paid. After that it can
-            be read and exported, but not changed. Nothing is deleted.
+            {closed
+              ? "Nothing more is charged after this. Nothing is deleted."
+              : `You have everything until ${sayDay(bought.renews_at)}, which is paid. After that it can be read and exported, but not changed. Nothing is deleted.`}
           </p>
         </Sure>
       </Section>

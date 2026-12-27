@@ -76,6 +76,8 @@ def create_app() -> FastAPI:
         # Without it every visitor seems to come from the proxy, and they share one set of limits
         raise RuntimeError("FORWARDED_ALLOW_IPS must name the proxy in front of Core")
     logs.configure(s.cell)
+    if s.env == "production" and not s.sells:
+        logs.log.warning("nothing is sold: CORE_STRIPE_KEY is not set, and no trial ends")
     tracing.configure("core", s.otlp_endpoint if s.env != "test" else None)
     # The page about the API in the web app reads it. No pages of others are loaded to show it
     app = FastAPI(

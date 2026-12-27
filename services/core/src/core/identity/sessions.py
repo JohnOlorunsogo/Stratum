@@ -81,6 +81,8 @@ class Entry:
     extras: tuple[str, ...]
     members_create_projects: bool
     standing: Standing | None
+    # What would stand between them if the organization were not suspended
+    beside: Need | None = None
 
 
 @dataclass(frozen=True)
@@ -319,8 +321,10 @@ def _came_through(org_id: UUID, org: Any, session: Any) -> bool:
 def need_of(org_id: UUID, org: Any, session: Any | None) -> Need | None:
     """The organization's own rules, checked against how this session signed in. `org` is a row
     with its settings and the membership, `session` a row or a `SignedIn`. None: an API key."""
-    if org.status == "suspended":
-        return "suspended"
+    return "suspended" if org.status == "suspended" else _beside(org_id, org, session)
+
+
+def _beside(org_id: UUID, org: Any, session: Any | None) -> Need | None:
     if org.status == "held":
         return "held"
     if org.locked_at is not None:
@@ -364,7 +368,7 @@ async def enter(db: Database, session_id: UUID, org_id: UUID) -> Entry | None:
     need = need_of(org_id, row, row)
     return Entry(
         row.user_id, session_id, row.role, need, tuple(row.extras), row.members_create_projects,
-        Standing.of(row),
+        Standing.of(row), _beside(org_id, row, row),
     )  # fmt: skip
 
 

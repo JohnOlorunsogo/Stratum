@@ -114,6 +114,13 @@ function answer(method, path, form) {
     return ok({
       url: `http://localhost:${PORT}/portal?back=${encodeURIComponent(form.return_url)}`,
     });
+  // Of a subscription by invoice, until someone says {"paid": "true"} below
+  if (method === "GET" && kind === "invoices")
+    return ok({
+      data: [...subscriptions.values()]
+        .filter((s) => s.customer === form.customer && s.collection_method === "send_invoice")
+        .filter((s) => !s.paid && form.status === "open"),
+    });
   if (kind === "subscription_items") {
     for (const s of subscriptions.values()) {
       const item = s.items.data.find((i) => i.id === key);
@@ -144,8 +151,9 @@ function answer(method, path, form) {
   }
   // Only here: what time or a bank would do. For example {"status": "past_due"}
   if (kind === "test" && method === "POST") {
-    const s = [...subscriptions.values()].find((x) => x.metadata.org_id === key);
+    const s = [...subscriptions.values()].findLast((x) => x.metadata.org_id === key);
     if (!s) return refuse(404, "resource_missing");
+    if (form.price) s.items.data[0].price = { id: form.price };
     Object.assign(s, form, form.ended_at ? { ended_at: Number(form.ended_at) } : {});
     void tell("customer.subscription.updated", s);
     return ok(s);

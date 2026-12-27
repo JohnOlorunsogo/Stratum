@@ -46,11 +46,22 @@ def addresses() -> SamlAddresses | None:
     )
 
 
+def back_to(org_id: UUID) -> str:
+    """Where a company's system sends people back to. Each has an address of its own, so that one
+    cannot have the answer of another delivered as if it were its own."""
+    return f"{settings().web_url}/v1/auth/callback/sso/{org_id}"
+
+
 class Bridge(Provider):
     algorithms: ClassVar = ["RS256"]
 
-    def __init__(self, client_id: str, secret: str) -> None:
+    def __init__(self, org_id: UUID, client_id: str, secret: str) -> None:
         super().__init__("sso", client_id, secret, settings().saml_public_url)
+        self._org = org_id
+
+    @property
+    def redirect(self) -> str:
+        return back_to(self._org)
 
     async def _load(self, *, again: bool = False) -> None:
         inside, public = settings().saml_url, settings().saml_public_url
@@ -118,7 +129,7 @@ async def _ask(method: str, **more: Any) -> httpx.Response:
 
 async def connect(org_id: UUID, metadata: str) -> Connected:
     """The same system again keeps its client id and secret, and takes on the new certificate."""
-    back = f"{settings().web_url}/v1/auth/callback/sso"
+    back = back_to(org_id)
     reply = await _ask(
         "POST",
         data={
