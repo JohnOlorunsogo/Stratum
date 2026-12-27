@@ -1,9 +1,11 @@
 from functools import lru_cache
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+LOCAL_STORAGE_KEY = "GK0123456789abcdef01234567"
 LOCAL_DB = "127.0.0.1:54329/core"
 
 
@@ -37,6 +39,21 @@ class Settings(BaseSettings):
     microsoft_client_id: str = ""
     microsoft_client_secret: str = ""
     microsoft_issuer: str = "https://login.microsoftonline.com/common/v2.0"
+    # Files. Any storage that speaks S3; the keys below open only the local one
+    storage_url: str = "http://127.0.0.1:53900"
+    # If browsers reach it by another address. Never the address of the app: what people upload
+    # must not share its origin
+    storage_public_url: str = ""
+    storage_region: str = "local"
+    storage_bucket: str = "files"
+    storage_key_id: str = LOCAL_STORAGE_KEY
+    storage_key_secret: str = "0123456789abcdef" * 4
+    # clamd, which looks for viruses, and Gotenberg, which turns office documents into pages.
+    # Neither may be reachable from outside
+    scanner: str = "127.0.0.1:53310"
+    # The most that clamd takes at once. Larger files go in parts
+    scan_at_once: int = 1900 * 2**20
+    office_url: str = "http://127.0.0.1:53030"
     mail_from: str = "Stratum <no-reply@stratum.test>"
 
     @model_validator(mode="after")
@@ -48,6 +65,11 @@ class Settings(BaseSettings):
                 raise ValueError("CORE_REALTIME_SECRET must be set outside local and test")
             if any(k.startswith("dev-") or len(k) < 32 for k in self.secret_keys):
                 raise ValueError("CORE_SECRET_KEYS needs keys of 32 or more random characters")
+            if self.storage_key_id == LOCAL_STORAGE_KEY:
+                raise ValueError("CORE_STORAGE_KEY_ID and _SECRET must be set outside local")
+            storage = urlsplit(self.storage_public_url or self.storage_url)
+            if storage.scheme != "https" or storage.hostname == urlsplit(self.web_url).hostname:
+                raise ValueError("Files need an https address of their own, apart from the app's")
             if not self.web_url.startswith("https://"):
                 raise ValueError("CORE_WEB_URL must use https outside local and test")
         return self

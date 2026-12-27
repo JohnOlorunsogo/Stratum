@@ -20,13 +20,16 @@ FROM = {
         f"GET {P}/bulk-changes", "GET /tasks", f"GET {T}", f"GET {T}/history",
         f"GET {P}/plan", f"GET {P}/outline",
         "GET /comments", "GET /comments/{comment_id}/versions", f"GET {P}/activity",
+        "GET /files", "GET /files/{file_id}", "GET /files/{file_id}/versions",
+        "GET /files/{file_id}/versions/{number}/link",
+        "GET /files/{file_id}/versions/{number}/pictures",
         "GET /matching-tasks", "POST /imports", "POST /imports/check", "GET /expenses",
     ),
     "contributor": (
         "POST /tasks", f"GET {P}/trash", f"POST {P}/bulk-copy", f"POST {P}/bulk-fit",
         # Of tasks that are not theirs, nothing changes: test_bulk.py
         f"POST {P}/bulk-edit", f"POST {P}/bulk-trash", "POST /time-entries", "POST /timer",
-        "POST /expenses", "POST /comments",
+        "POST /expenses", "POST /comments", "POST /uploads",
     ),
     "manager": (
         f"PATCH {T}", f"DELETE {T}", f"POST {P}/bulk-move", f"POST {P}/labels",
@@ -66,6 +69,12 @@ HOURS: dict[str, tuple[int, int, int, int]] = {
     "DELETE /comments/{comment_id}": (403, 403, 204, 404),
     # Nobody rewrites what someone else said
     "PATCH /comments/{comment_id}": (403, 403, 403, 403),
+    # Of someone else: only they go on with it
+    "GET /uploads/{upload_id}": (404, 404, 404, 404),
+    "POST /uploads/{upload_id}/complete": (404, 404, 404, 404),
+    "DELETE /uploads/{upload_id}": (404, 404, 404, 404),
+    "PATCH /files/{file_id}": (403, 403, 200, 412),
+    "DELETE /files/{file_id}": (403, 403, 204, 404),
     "GET /exports/billing/{export_id}/csv": (404, 404, 200, 200),
     "POST /exports/billing/{export_id}/cancel": (404, 404, 204, 204),
 }
@@ -152,14 +161,14 @@ async def call(world: World, org: Org, case: str, role: str) -> Any:
 
 def secrets(org: Org) -> set[str]:
     ids = {x["id"] for x in (org.project, org.task, org.label, org.extra, org.view, org.deleted,
-                             org.before, org.series)}  # fmt: skip
+                             org.before, org.series, org.file, org.upload)}  # fmt: skip
     return ids | {"Website", '"First"', "Binned", "Gone", "Hidden", '"WEB"', "987654"}
 
 
 def test_no_endpoint_is_forgotten() -> None:
     words = (
         "project", "task", "import", "bulk", "work", "time", "week", "rate-", "job", "budget",
-        "expense", "billing", "comment",
+        "expense", "billing", "comment", "file", "upload",
     )  # fmt: skip
     about = {c for c in CASES if any(w in c for w in words)}
     assert about - {"POST /invitations/import"} <= set(ROLE) | set(ELSE) | set(HOURS)

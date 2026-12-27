@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from core.file.scan import scan_next
 from core.identity import accounts, mails, organizations, passwords, sessions, totp
 from core.identity.accounts import New
 from core.identity.sessions import Method, OrgRole
@@ -73,6 +74,9 @@ class Org:
     export: dict[str, Any] = field(init=False)
     # What the owner said about the task
     comment: dict[str, Any] = field(init=False)
+    # Checked and ready, and one of which nothing has arrived yet
+    file: dict[str, Any] = field(init=False)
+    upload: dict[str, Any] = field(init=False)
     # On the project as a viewer. `member` is only in the organization
     viewer: Person = field(init=False)
 
@@ -158,6 +162,37 @@ class World:
         ) as tx:
             await organizations.add_member(tx, self.run.authz, person.id, role, [])
 
+    async def send(self, upload: dict[str, Any], content: bytes) -> None:
+        """The missing parts, as a browser would: straight to the storage."""
+        async with httpx.AsyncClient() as http:
+            for part in upload["links"]:
+                at = (part["number"] - 1) * upload["part_size"]
+                r = await http.put(part["url"], content=content[at : at + part["size"]])
+                assert r.status_code == 200, r.text
+
+    async def file(
+        self, org: Org, who: Person, name: str, content: bytes, **where: Any
+    ) -> dict[str, Any]:
+        """Uploaded, but not checked yet."""
+        if "file_id" not in where:
+            where = {"project_id": org.project["id"]} | where
+        r = await who.http.post(
+            f"{org.path}/uploads", json=where | {"name": name, "size": len(content)}
+        )
+        assert r.status_code == 201, r.text
+        await self.send(r.json(), content)
+        r = await who.http.post(f"{org.path}/uploads/{r.json()['id']}/complete")
+        assert r.status_code == 200, r.text
+        made: dict[str, Any] = r.json()
+        return made
+
+    async def scanned(self) -> None:
+        """As Background would, until nothing waits."""
+        relay = create_async_engine(settings().relay_database_url)
+        while await scan_next(relay, self.run):
+            pass
+        await relay.dispose()
+
     async def org(self, name: str) -> Org:
         owner = await self.person(f"{name}-owner")
         made = await organizations.create(
@@ -205,6 +240,14 @@ class World:
         )
         assert r.status_code == 201, r.text
         org.comment = r.json()["comment"]
+        org.file = await self.file(org, owner, "Hidden plan.txt", b"hidden", task_id=org.task["id"])
+        r = await owner.http.post(
+            f"{org.path}/uploads",
+            json={"project_id": org.project["id"], "name": "Hidden half.txt", "size": 5},
+        )
+        assert r.status_code == 201, r.text
+        org.upload = r.json()
+        await self.scanned()
         org.member = await self.join(org)
         r = await owner.http.post(
             f"{org.path}/members/{org.member.id}/time-off",

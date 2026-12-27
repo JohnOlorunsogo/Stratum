@@ -825,7 +825,7 @@ export interface paths {
         };
         /**
          * List Comments
-         * @description The newest threads first. Ask for one task, or for a project as a whole.
+         * @description The newest threads first. Ask for one task or file, or for a project as a whole.
          */
         get: operations["listComments"];
         put?: never;
@@ -1083,6 +1083,111 @@ export interface paths {
          * @description Grouped by client, project and rate, or every entry and expense with `detail`.
          */
         get: operations["downloadBillingExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Files
+         * @description All files of a project, whatever task they were added to. What changed last comes first.
+         */
+        get: operations["listFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File */
+        get: operations["getFile"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete File
+         * @description With all its versions, for good.
+         */
+        delete: operations["deleteFile"];
+        options?: never;
+        head?: never;
+        /**
+         * Change File
+         * @description Its name, or the task it belongs to.
+         */
+        patch: operations["changeFile"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/files/{file_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List File Versions
+         * @description The newest first.
+         */
+        get: operations["listFileVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/files/{file_id}/versions/{number}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open File
+         * @description A link to save it. Refused until it was checked, and for good if something was found.
+         */
+        get: operations["openFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/files/{file_id}/versions/{number}/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview File
+         * @description What is in it, drawn here. Empty when it has no preview.
+         */
+        get: operations["previewFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2663,6 +2768,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Upload
+         * @description Then send each part to its link, ask for more links until all have arrived, and complete.
+         */
+        post: operations["startUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Upload
+         * @description What has arrived, and where to send the rest. An upload can go on for 7 days.
+         */
+        get: operations["getUpload"];
+        put?: never;
+        post?: never;
+        /** Cancel Upload */
+        delete: operations["cancelUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/uploads/{upload_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Upload
+         * @description Makes it a file. It can be opened once it was checked. Fine to send twice.
+         */
+        post: operations["completeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/weeks/{week_on}": {
         parameters: {
             query?: never;
@@ -3507,6 +3673,8 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /** Receipt Id */
+            receipt_id: string | null;
             /**
              * Spent On
              * Format: date
@@ -3528,6 +3696,8 @@ export interface components {
             billable?: boolean | null;
             /** Description */
             description?: string | null;
+            /** Receipt Id */
+            receipt_id?: string | null;
             /** Spent On */
             spent_on?: string | null;
         };
@@ -3559,6 +3729,9 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            receipt: components["schemas"]["Receipt"] | null;
+            /** Receipt Id */
+            receipt_id: string | null;
             /**
              * Spent On
              * Format: date
@@ -3647,6 +3820,68 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** FileChange */
+        FileChange: {
+            /** Name */
+            name?: string | null;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /** FileVersions */
+        FileVersions: {
+            /** Items */
+            items: components["schemas"]["VersionView"][];
+        };
+        /** FileView */
+        FileView: {
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /** Current */
+            current: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            latest: components["schemas"]["VersionView"];
+            /** May Change */
+            may_change: boolean;
+            /** May Delete */
+            may_delete: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "library" | "receipt";
+            /** Task Id */
+            task_id: string | null;
+            /** Task Number */
+            task_number: number | null;
+            /** Task Title */
+            task_title: string | null;
+            /** Version */
+            version: number;
         };
         /**
          * Fit
@@ -4255,7 +4490,7 @@ export interface components {
         };
         /**
          * NewComment
-         * @description About a task, or about a project as a whole. A reply goes where its thread is.
+         * @description About a task or a file, or about a project as a whole. A reply goes where its thread is.
          */
         NewComment: {
             /**
@@ -4268,6 +4503,8 @@ export interface components {
             body: {
                 [key: string]: unknown;
             };
+            /** File Id */
+            file_id?: string | null;
             /** Project Id */
             project_id?: string | null;
             /** Reply To */
@@ -4301,6 +4538,8 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /** Receipt Id */
+            receipt_id?: string | null;
             /**
              * Spent On
              * Format: date
@@ -4662,6 +4901,28 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * NewUpload
+         * @description A new file in a project, or a new version of one.
+         */
+        NewUpload: {
+            /** File Id */
+            file_id?: string | null;
+            /** Name */
+            name: string;
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Purpose
+             * @default library
+             * @enum {string}
+             */
+            purpose?: "library" | "receipt";
+            /** Size */
+            size: number;
+            /** Task Id */
+            task_id?: string | null;
+        };
         /** NextStep */
         NextStep: {
             /** Flow */
@@ -4696,6 +4957,13 @@ export interface components {
         OpenTasks: {
             /** Count */
             count: number;
+        };
+        /** Opened */
+        Opened: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
         };
         /** @enum {string} */
         Order: "day_first" | "month_first";
@@ -4785,6 +5053,13 @@ export interface components {
             /** Tasks */
             tasks: number;
         };
+        /** PageSize */
+        PageSize: {
+            /** Height */
+            height: number;
+            /** Width */
+            width: number;
+        };
         /** Page[AuditRecord] */
         Page_AuditRecord_: {
             /** Items */
@@ -4817,6 +5092,13 @@ export interface components {
         Page_ExportView_: {
             /** Items */
             items: components["schemas"]["ExportView"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[FileView] */
+        Page_FileView_: {
+            /** Items */
+            items: components["schemas"]["FileView"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -4876,6 +5158,15 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** PartLink */
+        PartLink: {
+            /** Number */
+            number: number;
+            /** Size */
+            size: number;
+            /** Url */
+            url: string;
+        };
         /** PasskeyOffer */
         PasskeyOffer: {
             /** Flow */
@@ -4930,6 +5221,20 @@ export interface components {
              * @description As the person saw it. A task changed since is left alone
              */
             version: number;
+        };
+        /** Picture */
+        Picture: {
+            /** Height */
+            height: number;
+            /** Url */
+            url: string;
+            /** Width */
+            width: number;
+        };
+        /** Pictures */
+        Pictures: {
+            /** Items */
+            items: components["schemas"]["Picture"][];
         };
         Place: components["schemas"]["Beside"] | null;
         /**
@@ -5342,6 +5647,23 @@ export interface components {
         RateCards: {
             /** Items */
             items: components["schemas"]["RateCardView"][];
+        };
+        /** Receipt */
+        Receipt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Number */
+            number: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "scanning" | "ready" | "blocked";
         };
         /** Repeat */
         Repeat: {
@@ -6339,6 +6661,31 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** UploadView */
+        UploadView: {
+            /** Arrived */
+            arrived: number;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Links */
+            links: components["schemas"]["PartLink"][];
+            /** Name */
+            name: string;
+            /** Part Size */
+            part_size: number;
+            /** Parts */
+            parts: number;
+            /** Size */
+            size: number;
+        };
         /** Use */
         Use: {
             /** Approved Seconds */
@@ -6399,6 +6746,55 @@ export interface components {
             type: string;
         };
         Value: number | string | null;
+        /** VersionView */
+        VersionView: {
+            /** Blocked For */
+            blocked_for: ("virus" | "program" | "too_complex" | "lost") | null;
+            /** Checked */
+            checked: ("whole" | "parts" | "locked") | null;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string | null;
+            /** Name */
+            name: string;
+            /** Number */
+            number: number;
+            /** Pages */
+            pages: components["schemas"]["PageSize"][];
+            /** Person */
+            person: string;
+            /**
+             * Preview
+             * @enum {string}
+             */
+            preview: "none" | "waiting" | "ready" | "failed";
+            /** Size */
+            size: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "scanning" | "ready" | "blocked";
+            /**
+             * Uploaded At
+             * Format: date-time
+             */
+            uploaded_at: string;
+            /**
+             * Uploaded By
+             * Format: uuid
+             */
+            uploaded_by: string;
+        };
         /** View */
         View: {
             /** Name */
@@ -6609,6 +7005,9 @@ export type Export = components['schemas']['Export'];
 export type ExportView = components['schemas']['ExportView'];
 export type FieldChange = components['schemas']['FieldChange'];
 export type FieldChoice = components['schemas']['FieldChoice'];
+export type FileChange = components['schemas']['FileChange'];
+export type FileVersions = components['schemas']['FileVersions'];
+export type FileView = components['schemas']['FileView'];
 export type Fit = components['schemas']['Fit'];
 export type FitQuestion = components['schemas']['FitQuestion'];
 export type FromProject = components['schemas']['FromProject'];
@@ -6675,21 +7074,25 @@ export type NewTime = components['schemas']['NewTime'];
 export type NewTimeOff = components['schemas']['NewTimeOff'];
 export type NewTimer = components['schemas']['NewTimer'];
 export type NewUpdate = components['schemas']['NewUpdate'];
+export type NewUpload = components['schemas']['NewUpload'];
 export type NextStep = components['schemas']['NextStep'];
 export type Offer = components['schemas']['Offer'];
 export type OneCode = components['schemas']['OneCode'];
 export type OpenTasks = components['schemas']['OpenTasks'];
+export type Opened = components['schemas']['Opened'];
 export type Order = components['schemas']['Order'];
 export type Organization = components['schemas']['Organization'];
 export type OrganizationChange = components['schemas']['OrganizationChange'];
 export type OrganizationDetail = components['schemas']['OrganizationDetail'];
 export type Outcome = components['schemas']['Outcome'];
 export type Outline = components['schemas']['Outline'];
+export type PageSize = components['schemas']['PageSize'];
 export type PageAuditRecord = components['schemas']['Page_AuditRecord_'];
 export type PageChange = components['schemas']['Page_Change_'];
 export type PageClient = components['schemas']['Page_Client_'];
 export type PageEntryView = components['schemas']['Page_EntryView_'];
 export type PageExportView = components['schemas']['Page_ExportView_'];
+export type PageFileView = components['schemas']['Page_FileView_'];
 export type PageHappeningView = components['schemas']['Page_HappeningView_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageProject = components['schemas']['Page_Project_'];
@@ -6698,11 +7101,14 @@ export type PageThread = components['schemas']['Page_Thread_'];
 export type PageTrashed = components['schemas']['Page_Trashed_'];
 export type PageUpdate = components['schemas']['Page_Update_'];
 export type PageWorkItem = components['schemas']['Page_WorkItem_'];
+export type PartLink = components['schemas']['PartLink'];
 export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
 export type PersonRole = components['schemas']['PersonRole'];
 export type PersonRoles = components['schemas']['PersonRoles'];
 export type Picked = components['schemas']['Picked'];
+export type Picture = components['schemas']['Picture'];
+export type Pictures = components['schemas']['Pictures'];
 export type Place = components['schemas']['Place'];
 export type PlanPreview = components['schemas']['PlanPreview'];
 export type PlannedTask = components['schemas']['PlannedTask'];
@@ -6724,6 +7130,7 @@ export type RateCard = components['schemas']['RateCard'];
 export type RateCardChange = components['schemas']['RateCardChange'];
 export type RateCardView = components['schemas']['RateCardView'];
 export type RateCards = components['schemas']['RateCards'];
+export type Receipt = components['schemas']['Receipt'];
 export type Repeat = components['schemas']['Repeat'];
 export type Returning = components['schemas']['Returning'];
 export type Role = components['schemas']['Role'];
@@ -6779,11 +7186,13 @@ export type Trashed = components['schemas']['Trashed'];
 export type Trouble = components['schemas']['Trouble'];
 export type Unit = components['schemas']['Unit'];
 export type Update = components['schemas']['Update'];
+export type UploadView = components['schemas']['UploadView'];
 export type Use = components['schemas']['Use'];
 export type UsePasskey = components['schemas']['UsePasskey'];
 export type User = components['schemas']['User'];
 export type ValidationError = components['schemas']['ValidationError'];
 export type Value = components['schemas']['Value'];
+export type VersionView = components['schemas']['VersionView'];
 export type View = components['schemas']['View'];
 export type Waited = components['schemas']['Waited'];
 export type Week = components['schemas']['Week'];
@@ -8338,6 +8747,7 @@ export interface operations {
         parameters: {
             query?: {
                 task_id?: string | null;
+                file_id?: string | null;
                 project_id?: string | null;
                 limit?: number;
                 cursor?: string | null;
@@ -9036,6 +9446,241 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listFiles: {
+        parameters: {
+            query: {
+                project_id: string;
+                task_id?: string | null;
+                q?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_FileView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                file_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listFileVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileVersions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    openFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Opened"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pictures"];
                 };
             };
             /** @description Validation Error */
@@ -13003,6 +13648,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SheetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    startUpload: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    completeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileView"];
                 };
             };
             /** @description Validation Error */

@@ -2,12 +2,13 @@
 
 from collections.abc import Sequence
 from datetime import date
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Response
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
+from core.file.public import drop_receipt, receipts
 from core.identity.public import InOrg, OrgContext, names, roles_of
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
@@ -388,6 +389,8 @@ class NewExpense(Body):
     # Sent back so nobody enters euros where the project counts in yen
     currency: Currency
     billable: bool = True
+    # Uploaded before, as a receipt
+    receipt_id: UUID | None = None
 
 
 class ExpenseChange(Body):
@@ -395,16 +398,27 @@ class ExpenseChange(Body):
     description: What | None = None
     amount_minor: Amount | None = None
     billable: bool | None = None
+    # Null takes it off, and erases it
+    receipt_id: UUID | None = None
 
     @model_validator(mode="after")
     def _all_stay_set(self) -> Self:
-        if any(getattr(self, f) is None for f in self.model_fields_set):
-            raise ValueError("no field can be empty")
+        if any(getattr(self, f) is None for f in self.model_fields_set - {"receipt_id"}):
+            raise ValueError("only the receipt can be empty")
         return self
+
+
+class Receipt(BaseModel):
+    id: UUID
+    name: str
+    state: Literal["scanning", "ready", "blocked"]
+    # Of the version that can be opened. Null while there is none
+    number: int | None
 
 
 class ExpenseView(Expense):
     person: str
+    receipt: Receipt | None
 
 
 class ProjectExpenses(Page[ExpenseView]):
@@ -430,17 +444,36 @@ async def list_expenses(
         )  # fmt: skip
     page, more = found[:limit], len(found) > limit
     people = await names(run, org.org_id, {x.user_id for x in page})
+    slips = await receipts(run, org.org_id, {x.receipt_id for x in page if x.receipt_id})
     return ProjectExpenses(
-        items=[ExpenseView(**x.model_dump(), person=people.get(x.user_id, "")) for x in page],
+        items=[
+            ExpenseView(
+                **x.model_dump(),
+                person=people.get(x.user_id, ""),
+                receipt=Receipt.model_validate(slips[x.receipt_id], from_attributes=True)
+                if x.receipt_id in slips
+                else None,
+            )
+            for x in page
+        ],
         next_cursor=encode_cursor(page[-1].spent_on, page[-1].id) if more else None,
         currency=terms.currency,
     )
+
+
+async def _receipt(run: Runtime, org: OrgContext, receipt_id: UUID, project_id: UUID) -> None:
+    """Only one's own, and of this project: it opens to those who look after its money."""
+    found = (await receipts(run, org.org_id, [receipt_id])).get(receipt_id)
+    if found is None or found.project_id != project_id or found.uploaded_by != org.user_id:
+        raise Problem(422, "unknown_receipt", "Upload the receipt for this project first")
 
 
 @router.post("/expenses", status_code=201, operation_id="addExpense")
 async def add_expense(body: NewExpense, org: InOrg, run: Run, repeat: Repeatable) -> Expense:
     await require(run, org, "can_log_time", body.project_id)
     project = await open_project(run, org.org_id, body.project_id)
+    if body.receipt_id:
+        await _receipt(run, org, body.receipt_id, body.project_id)
     async with books(run, org) as tx:
         currency = (await rates.settle(tx, project)).currency
         if currency is None:
@@ -468,13 +501,21 @@ async def change_expense(
     now = await _expense(run, org, expense_id)
     await require(run, org, "can_log_time", now.project_id)
     await open_project(run, org.org_id, now.project_id)
+    if "receipt_id" in body.model_fields_set and body.receipt_id != now.receipt_id:
+        if now.user_id != org.user_id:
+            raise Problem(403, "not_allowed", "Only the person who paid can change the receipt")
+        if body.receipt_id:
+            await _receipt(run, org, body.receipt_id, now.project_id)
     try:
         async with books(run, org) as tx:
-            return await expenses.change(
+            after = await expenses.change(
                 tx, expense_id, version, body.model_dump(exclude_unset=True)
             )
     except Stale as e:
         raise conflict(e.current, e.version) from e
+    if now.receipt_id and after.receipt_id != now.receipt_id:
+        await drop_receipt(run, org.org_id, org.user_id, now.receipt_id)
+    return after
 
 
 @router.delete("/expenses/{expense_id}", status_code=204, operation_id="removeExpense")
@@ -483,7 +524,9 @@ async def remove_expense(expense_id: UUID, org: InOrg, run: Run) -> None:
     await require(run, org, "can_log_time", now.project_id)
     await not_archived(run, org.org_id, now.project_id)
     async with books(run, org) as tx:
-        await expenses.remove(tx, expense_id)
+        gone = await expenses.remove(tx, expense_id)
+    if gone.receipt_id:
+        await drop_receipt(run, org.org_id, org.user_id, gone.receipt_id)
 
 
 async def _decide(

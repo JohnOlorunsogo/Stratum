@@ -80,6 +80,8 @@ Action = Literal[
     "billing.exported",
     "billing.cancelled",
     "comment.removed",
+    "file.deleted",
+    "file.blocked",
     "audit.exported",
 ]
 Target = Literal[
@@ -101,6 +103,7 @@ Target = Literal[
     "expense",
     "billing",
     "comment",
+    "file",
 ]
 
 

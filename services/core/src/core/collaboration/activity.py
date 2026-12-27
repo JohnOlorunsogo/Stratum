@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from core.collaboration import comments
 from core.collaboration.base import About, org_of
 from core.collaboration.happenings import COMMENT_ADDED
+from core.file.public import FILE_MOVED, file_facts
 from core.kit.db import Module, Tx
 from core.kit.events import Envelope, Reader
 from core.kit.runtime import Runtime
@@ -28,6 +29,9 @@ SHOWN: dict[str, tuple[Topic, About]] = {
     "work.task.restored": ("tasks", "task"),
     "work.plan.changed": ("plan", "project"),
     COMMENT_ADDED.name: ("comments", "task"),
+    "file.version.ready": ("files", "file"),
+    "file.version.blocked": ("files", "file"),
+    "file.file.deleted": ("files", "file"),
 }
 # Says nothing by itself: where a card lies, and what follows from another change
 _SILENT = {"rank"}
@@ -60,7 +64,13 @@ class ActivityFeed(Reader):
             now = (await task_facts(self.runtime, event.orgid, [task_id])).get(task_id)
             if now:
                 await comments.move(tx, "task", [task_id], now.project_id)
-        if event.type not in SHOWN:
+        if event.type == FILE_MOVED.name:
+            file_id = UUID(event.subject)
+            at = (await file_facts(self.runtime, event.orgid, [file_id])).get(file_id)
+            if at:
+                await comments.move(tx, "file", [file_id], at.project_id)
+        # A receipt is only for some
+        if event.type not in SHOWN or event.data.get("receipt"):
             return
         changed = [c for c in event.data.get("changed", ()) if c not in _SILENT]
         if event.type.endswith(".changed") and not changed and event.type != "work.plan.changed":
@@ -77,8 +87,8 @@ class ActivityFeed(Reader):
             " VALUES (:org, :id, :p, CAST(:at AS timestamptz), :who, :topic, :kind, :about,"
             "   :about_id, :changed) ON CONFLICT DO NOTHING",
             org=event.orgid, id=event.id, p=UUID(event.partitionkey), at=event.time,
-            who=event.actorid, topic=topic, kind=event.type, about=about, about_id=about_id,
-            changed=changed,
+            who=event.actorid or event.data.get("uploaded_by"), topic=topic, kind=event.type,
+            about=about, about_id=about_id, changed=changed,
         )  # fmt: skip
 
 

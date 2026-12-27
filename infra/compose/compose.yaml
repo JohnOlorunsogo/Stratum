@@ -65,6 +65,45 @@ services:
       - garage:/var/lib/garage
       - ./garage/garage.toml:/etc/garage.toml:ro
 
+  clamav:
+    # Looks for viruses. It takes files over the network and answers yes or no
+    image: clamav/clamav-debian:1.5.5
+    environment:
+      # Its own limits are far lower, and what is above them it calls clean without a look
+      CLAMD_CONF_StreamMaxLength: 2000M
+      CLAMD_CONF_MaxFileSize: 2000M
+      CLAMD_CONF_MaxScanSize: 4000M
+      CLAMD_CONF_MaxFiles: "50000"
+      CLAMD_CONF_MaxScanTime: "600000"
+      # Said out loud when it could not look at everything
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_AlertEncryptedArchive: "yes"
+      CLAMD_CONF_AlertEncryptedDoc: "yes"
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    ports: ["127.0.0.1:53310:3310"]
+    mem_limit: 2500m
+    volumes:
+      - clamav:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 3s
+      timeout: 5s
+      retries: 100
+
+  gotenberg:
+    # Turns office documents into pages. Documents can name things to fetch, so it reaches nothing
+    image: gotenberg/gotenberg:9.17.0-libreoffice
+    mem_limit: 1g
+    networks: [closed]
+
+  gotenberg-door:
+    # A container without a way out cannot publish a port either
+    image: alpine/socat:1.8.0.3
+    command: ["TCP-LISTEN:3000,fork,reuseaddr", "TCP:gotenberg:3000"]
+    ports: ["127.0.0.1:53030:3000"]
+    networks: [closed, default]
+    depends_on: [gotenberg]
+
   mailpit:
     image: axllent/mailpit:v1.35.1
     ports: ["127.0.0.1:51025:1025", "127.0.0.1:58025:8025"]
@@ -73,6 +112,11 @@ services:
     image: jaegertracing/jaeger:2.23.0
     ports: ["127.0.0.1:54318:4318", "127.0.0.1:56686:16686"]
 
+networks:
+  closed:
+    internal: true
+
 volumes:
   postgres:
   garage:
+  clamav:

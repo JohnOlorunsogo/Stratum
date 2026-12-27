@@ -88,6 +88,8 @@
             "billing.exported",
             "billing.cancelled",
             "comment.removed",
+            "file.deleted",
+            "file.blocked",
             "audit.exported"
           ],
           "title": "Action",
@@ -149,7 +151,8 @@
             "rate_card",
             "expense",
             "billing",
-            "comment"
+            "comment",
+            "file"
           ],
           "title": "Target Kind",
           "type": "string"

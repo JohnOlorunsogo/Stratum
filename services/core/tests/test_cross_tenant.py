@@ -372,6 +372,27 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "DELETE /comments/{comment_id}": lambda o: on(f"/comments/{o.comment['id']}"),
     "GET /comments/{comment_id}/versions": lambda o: on(f"/comments/{o.comment['id']}/versions"),
     "GET /projects/{project_id}/activity": lambda o: on(f"/projects/{o.project['id']}/activity"),
+    "POST /uploads": lambda o: on(
+        "/uploads", json={"file_id": o.file["id"], "name": "Taken over.txt", "size": 1}
+    ),
+    "GET /uploads/{upload_id}": lambda o: on(f"/uploads/{o.upload['id']}"),
+    "POST /uploads/{upload_id}/complete": lambda o: on(f"/uploads/{o.upload['id']}/complete"),
+    "DELETE /uploads/{upload_id}": lambda o: on(f"/uploads/{o.upload['id']}"),
+    "GET /files": lambda o: on("/files", params={"project_id": o.project["id"]}),
+    "GET /files/{file_id}": lambda o: on(f"/files/{o.file['id']}"),
+    "GET /files/{file_id}/versions": lambda o: on(f"/files/{o.file['id']}/versions"),
+    "GET /files/{file_id}/versions/{number}/link": lambda o: on(
+        f"/files/{o.file['id']}/versions/1/link"
+    ),
+    "GET /files/{file_id}/versions/{number}/pictures": lambda o: on(
+        f"/files/{o.file['id']}/versions/1/pictures"
+    ),
+    "PATCH /files/{file_id}": lambda o: on(
+        f"/files/{o.file['id']}",
+        json={"name": "Taken over.txt"},
+        headers={"If-Match": f'"{o.file["version"] + 1}"'},
+    ),
+    "DELETE /files/{file_id}": lambda o: on(f"/files/{o.file['id']}"),
     "PATCH /expenses/{expense_id}": lambda o: on(
         f"/expenses/{o.expense['id']}", json={"amount_minor": 2}, headers=VERSION
     ),
@@ -413,6 +434,7 @@ PLAIN: dict[str, Call] = {
 }
 # Refused for the owner too, but for a reason that shows they reached the record
 REACHED = {
+    "POST /uploads/{upload_id}/complete": "parts_missing",
     "POST /exports/billing": "nothing_to_bill",
     "POST /expenses": "no_currency",
     "POST /time-entries/{entry_id}/correct": "not_approved",

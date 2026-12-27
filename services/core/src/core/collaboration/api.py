@@ -15,6 +15,7 @@ from core.collaboration import activity, comments
 from core.collaboration.activity import Happening, Topic
 from core.collaboration.base import About, Audience, Repeatable, Version, talk
 from core.collaboration.comments import Comment, Earlier, Stale
+from core.file.public import file_facts
 from core.identity.public import InOrg, OrgContext, names, roles_of, team_names, team_people
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
@@ -29,9 +30,10 @@ MOST_MENTIONS = 50
 
 
 class NewComment(Body):
-    """About a task, or about a project as a whole. A reply goes where its thread is."""
+    """About a task or a file, or about a project as a whole. A reply goes where its thread is."""
 
     task_id: UUID | None = None
+    file_id: UUID | None = None
     project_id: UUID | None = None
     reply_to: UUID | None = None
     audience: Audience = "internal"
@@ -39,8 +41,9 @@ class NewComment(Body):
 
     @model_validator(mode="after")
     def _one_place(self) -> Self:
-        if sum(x is not None for x in (self.task_id, self.project_id, self.reply_to)) != 1:
-            raise ValueError("send one of task_id, project_id and reply_to")
+        places = (self.task_id, self.file_id, self.project_id, self.reply_to)
+        if sum(x is not None for x in places) != 1:
+            raise ValueError("send one of task_id, file_id, project_id and reply_to")
         if self.reply_to and "audience" in self.model_fields_set:
             raise ValueError("a reply has the audience of its thread")
         return self
@@ -85,9 +88,18 @@ class CommentHistory(BaseModel):
 class HappeningView(Happening):
     # Null for what the system did by itself
     actor: str | None
-    # Null when it is gone from the project
+    # Of the task or file. Null when it is gone from the project
     title: str | None
     number: int | None
+
+
+def _asked(
+    task_id: UUID | None, file_id: UUID | None, project_id: UUID | None
+) -> list[tuple[About, UUID]]:
+    places: tuple[tuple[About, UUID | None], ...] = (
+        ("task", task_id), ("file", file_id), ("project", project_id),
+    )  # fmt: skip
+    return [(about, i) for about, i in places if i]
 
 
 async def _place(
@@ -101,6 +113,11 @@ async def _place(
         if task is None:
             raise not_found()
         project_id = task.project_id
+    elif about == "file":
+        file = (await file_facts(run, org.org_id, [about_id])).get(about_id)
+        if file is None:
+            raise not_found()
+        project_id = file.project_id
     obj = f"project:{project_id}"
     if action == "can_view_internal":
         await run.authz.require_read(org.user_id, action, obj)
@@ -199,15 +216,14 @@ async def _one(run: Runtime, org: OrgContext, comment_id: UUID, action: str) -> 
 
 @router.get("/comments", operation_id="listComments")
 async def list_comments(
-    org: InOrg, run: Run, task_id: UUID | None = None, project_id: UUID | None = None,
-    limit: Limit = 50, cursor: str | None = None,
+    org: InOrg, run: Run, task_id: UUID | None = None, file_id: UUID | None = None,
+    project_id: UUID | None = None, limit: Limit = 50, cursor: str | None = None,
 ) -> Page[Thread]:  # fmt: skip
-    """The newest threads first. Ask for one task, or for a project as a whole."""
-    if (task_id is None) == (project_id is None):
-        raise Problem(422, "invalid_request", "Send either task_id or project_id")
-    about: About = "task" if task_id else "project"
-    about_id = task_id or project_id
-    assert about_id is not None  # noqa: S101
+    """The newest threads first. Ask for one task or file, or for a project as a whole."""
+    asked = _asked(task_id, file_id, project_id)
+    if len(asked) != 1:
+        raise Problem(422, "invalid_request", "Send one of task_id, file_id and project_id")
+    about, about_id = asked[0]
     before = decode_cursor(cursor, [UUID])[0] if cursor else None
     place = await _place(run, org, about, about_id, "can_view_internal")
     async with talk(run, org) as tx:
@@ -235,8 +251,7 @@ async def add_comment(body: NewComment, org: InOrg, run: Run, repeat: Repeatable
         about, about_id, audience = root.about, root.about_id, root.audience
         project_id = root.project_id
     else:
-        about = "task" if body.task_id else "project"
-        about_id = body.task_id or body.project_id  # type: ignore[assignment]
+        about, about_id = _asked(body.task_id, body.file_id, body.project_id)[0]
         audience = body.audience
         project_id = await _place(run, org, about, about_id, "can_comment_internal")
     may, lacking = await _reach(run, org, project_id, audience, mentioned(body.body))
@@ -314,9 +329,10 @@ async def list_comment_versions(comment_id: UUID, org: InOrg, run: Run) -> Comme
 async def activity_views(
     run: Runtime, org: OrgContext, found: Sequence[Happening]
 ) -> list[HappeningView]:
-    people, tasks = await asyncio.gather(
+    people, tasks, files = await asyncio.gather(
         names(run, org.org_id, {h.actor_id for h in found if h.actor_id}),
         task_facts(run, org.org_id, {h.about_id for h in found if h.about == "task"}),
+        file_facts(run, org.org_id, {h.about_id for h in found if h.about == "file"}),
     )
     out = []
     for h in found:
@@ -324,10 +340,14 @@ async def activity_views(
         if task and task.project_id != h.project_id:
             # It moved to a project this person may not know of
             task = None
+        file = files.get(h.about_id) if h.about == "file" else None
+        if file and file.project_id != h.project_id:
+            file = None
         out.append(
             HappeningView(
                 **h.model_dump(), actor=people.get(h.actor_id, "") if h.actor_id else None,
-                title=task.title if task else None, number=task.number if task else None,
+                title=task.title if task else file.name if file else None,
+                number=task.number if task else None,
             )
         )  # fmt: skip
     return out

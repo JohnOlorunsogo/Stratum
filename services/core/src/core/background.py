@@ -13,6 +13,10 @@ from collections.abc import Awaitable, Callable
 import valkey.asyncio as valkey
 
 from core.collaboration.activity import ActivityFeed
+from core.file.cleaning import erase, forget_uploads
+from core.file.following import FilesOfTasks
+from core.file.previews import draw_next
+from core.file.scan import scan_next
 from core.identity import operator_view
 from core.identity.joining import recheck_domains
 from core.identity.organizations import MembershipGrants
@@ -50,6 +54,7 @@ READERS = {
         LeaversTime,
         BudgetWatch,
         ProjectGrants,
+        FilesOfTasks,
         ActivityFeed,
         RealtimeFeed,
         MailSender,
@@ -109,6 +114,8 @@ async def main(argv: list[str]) -> None:
     watch.runtime = run
     activity = ActivityFeed(relay_engine, run.db)
     activity.runtime = run
+    task_files = FilesOfTasks(relay_engine, run.db)
+    task_files.runtime = run
     readers: list[Reader] = [
         membership,
         teams,
@@ -116,6 +123,7 @@ async def main(argv: list[str]) -> None:
         LeaversTime(relay_engine, run.db),
         watch,
         projects,
+        task_files,
         activity,
         feed,
         mail,
@@ -148,6 +156,18 @@ async def main(argv: list[str]) -> None:
         await make_due(relay_engine, run)
         return 0
 
+    async def scan() -> int:
+        return await scan_next(relay_engine, run)
+
+    async def draw() -> int:
+        return await draw_next(relay_engine, run)
+
+    async def erase_files() -> int:
+        return await erase(relay_engine, run)
+
+    async def end_uploads() -> int:
+        return await forget_uploads(relay_engine, run)
+
     async def check_audit_log() -> int:
         if await audit_log.check_is_due(relay_engine):
             await audit_log.check(relay_engine)
@@ -157,6 +177,7 @@ async def main(argv: list[str]) -> None:
         await recheck_domains(run.db, await operator_view.domains_due(relay_engine))
         return 0
 
+    await run.storage.prepare()
     log.info("background started")
     relay = Relay(relay_engine)
     wakes = {r.name: asyncio.Event() for r in readers}
@@ -181,6 +202,12 @@ async def main(argv: list[str]) -> None:
             ("bulk changes", forget_bulk_changes, 3600),
             ("repeating tasks", repeat_tasks, 3600),
             ("history months", prepare_history, 24 * 3600),
+            # Two, so one large file does not keep everyone else's waiting
+            ("scan 1", scan, 1),
+            ("scan 2", scan, 1),
+            ("previews", draw, 1),
+            ("erase files", erase_files, 60),
+            ("unfinished uploads", end_uploads, 3600),
             ("audit check", check_audit_log, 3600),
             ("domain check", check_domains, 3600),
         )

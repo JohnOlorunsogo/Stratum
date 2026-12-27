@@ -80,7 +80,7 @@ class RealtimeFeed(Reader):
             "traceparent": event.traceparent,
             **about,
         }
-        if event.type.startswith("time."):
+        if event.type.startswith("time.") or about.get("receipt"):
             # Viewers listen here too, and hours and money are only for some: each screen asks again
             raw = {
                 "seq": event.sequence, "type": "time.changed", "subject": event.partitionkey,
