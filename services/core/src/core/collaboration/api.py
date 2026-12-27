@@ -19,9 +19,10 @@ from core.file.public import file_facts
 from core.identity.public import InOrg, OrgContext, names, roles_of, team_names, team_people
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
-from core.kit.rich_text import Message, mentioned
+from core.kit.rich_text import Message, mentioned, plain
 from core.kit.runtime import Run, Runtime
-from core.work.public import project_facts, task_facts
+from core.kit.search import Sought, beginning, excerpt
+from core.work.public import project_facts, projects_of, task_facts
 
 router = APIRouter(prefix="/v1/orgs/{org_id}", tags=["collaboration"])
 
@@ -91,6 +92,27 @@ class HappeningView(Happening):
     # Of the task or file. Null when it is gone from the project
     title: str | None
     number: int | None
+
+
+class FoundComment(BaseModel):
+    id: UUID
+    project_id: UUID
+    project_code: str
+    project_name: str
+    about: About
+    about_id: UUID
+    # Of the task or file
+    title: str | None
+    number: int | None
+    author: str
+    created_at: datetime
+    # The part with the words in it
+    excerpt: str
+
+
+class RecentView(HappeningView):
+    project_code: str
+    project_name: str
 
 
 def _asked(
@@ -371,3 +393,74 @@ async def list_activity(
         items=await activity_views(run, org, page),
         next_cursor=encode_cursor(page[-1].at, page[-1].id) if len(found) > limit else None,
     )
+
+
+@router.get("/recent-activity", operation_id="listRecentActivity")
+async def list_recent_activity(
+    org: InOrg, run: Run, limit: Annotated[int, Query(ge=1, le=50)] = 10
+) -> Page[RecentView]:
+    """The newest that happened in all projects the caller is on."""
+    mine = await projects_of(run, org, mine=True)
+    async with talk(run, org) as tx:
+        found = await activity.newest(tx, sorted(mine), limit)
+    views, places = await asyncio.gather(
+        activity_views(run, org, found),
+        project_facts(run, org.org_id, {h.project_id for h in found}),
+    )
+    items = [
+        RecentView(**v.model_dump(), project_code=p.code, project_name=p.name)
+        for v in views
+        if (p := places.get(v.project_id))
+    ]
+    return Page(items=items, next_cursor=None)
+
+
+@router.get("/search/comments", operation_id="searchComments")
+async def search_comments(
+    q: Sought, org: InOrg, run: Run, limit: Limit = 20, cursor: str | None = None
+) -> Page[FoundComment]:
+    """The newest first. Not those on what was deleted."""
+    before: UUID | None = decode_cursor(cursor, [UUID])[0] if cursor else None
+    seen = await projects_of(run, org)
+    shown: list[FoundComment] = []
+    while seen:
+        async with talk(run, org) as tx:
+            found = await comments.matching(tx, q, seen, before, limit + 1)
+        shown += await _found(run, org, q, found)
+        if len(found) <= limit or len(shown) > limit:
+            break
+        before = found[-1].id
+    page = shown[:limit]
+    return Page(items=page, next_cursor=encode_cursor(page[-1].id) if len(shown) > limit else None)
+
+
+async def _found(
+    run: Runtime, org: OrgContext, q: str, found: Sequence[Comment]
+) -> list[FoundComment]:
+    projects, tasks, files, people = await asyncio.gather(
+        project_facts(run, org.org_id, {c.project_id for c in found}),
+        task_facts(run, org.org_id, {c.about_id for c in found if c.about == "task"}),
+        file_facts(run, org.org_id, {c.about_id for c in found if c.about == "file"}),
+        names(run, org.org_id, {c.author_id for c in found}),
+    )
+    out = []
+    for c in found:
+        project = projects.get(c.project_id)
+        task, file = tasks.get(c.about_id), files.get(c.about_id)
+        thing = task or file
+        # Deleted, or just moved to a project this person may not know of
+        if project is None or (c.about != "project" and thing is None):
+            continue
+        if thing and thing.project_id != c.project_id:
+            continue
+        said = plain(c.body)
+        out.append(
+            FoundComment(
+                id=c.id, project_id=c.project_id, project_code=project.code,
+                project_name=project.name, about=c.about, about_id=c.about_id,
+                title=task.title if task else file.name if file else None,
+                number=task.number if task else None, author=people.get(c.author_id, ""),
+                created_at=c.created_at, excerpt=excerpt(said, q) or beginning(said),
+            )
+        )  # fmt: skip
+    return out

@@ -61,7 +61,7 @@ faults: ## Kills real processes. Uses the test database, so do not run it beside
 	cd services/core && uv run python ../../tests/faults/faults.py
 
 size: ## Speed with 50,000 tasks. Alone, because anything beside it counts too
-	cd services/core && uv run pytest -q -s tests/speed_of_reads_and_writes.py
+	cd services/core && CORE_REQUESTS_A_MINUTE=100000 uv run pytest -q -s tests/speed_of_reads_and_writes.py
 
 check: ## What the pipeline runs, apart from journeys
 	$(MAKE) -j4 lint types unit

@@ -1,5 +1,5 @@
 """Reads within 200 ms and writes within 300 ms (95%), in an organization with 50,000 tasks: 2,000
-of the person who asks, and 5,000 in their projects that nobody owns.
+of the person who asks, and 5,000 in their projects that nobody owns. And 100,000 comments.
 
 Not part of the usual run: the other tests beside it would count as well. `make size` runs it."""
 
@@ -16,7 +16,7 @@ from core.kit.config import settings
 from core.kit.db import Module
 from core.work import tasks
 from core.work.tasks import Ready
-from tests.world import World
+from tests.world import World, said
 
 PROJECTS, EACH, ROUNDS = 25, 2_000, 40
 
@@ -31,12 +31,14 @@ async def test_50_000_tasks(world: World) -> None:
         body = {"name": f"Project {n}", "code": f"P{n}", "visibility": "organization"}
         projects.append((await http.post(f"{path}/projects", json=body)).json())
     pick = random.Random(1)
+    vocabulary = [f"{pick.choice('bcdfglmprst')}{pick.randbytes(3).hex()}" for _ in range(5_000)]
     for project in projects:
         r = await http.get(f"{path}/projects/{project['id']}")
         statuses = [tasks.Status(**s) for s in r.json()["statuses"]]
         new = [
             Ready(
-                id=uuid7(), parent_id=None, title=f"Task {i} {pick.random()}", description=None,
+                id=uuid7(), parent_id=None, title=f"Task {i} {pick.random()}",
+                description=said(" ".join(pick.choices(vocabulary, k=60))),
                 status=pick.choice(statuses), priority=pick.randrange(4),
                 owner_id=pick.choices([org.owner.id, helper.id, None], [4, 86, 10])[0],
                 contributor_ids=[], label_ids=[], start_on=None, due_on=None, estimate_secs=None,
@@ -48,10 +50,22 @@ async def test_50_000_tasks(world: World) -> None:
         async with world.run.db.transaction(Module.WORK, org_id=org.id, user_id=org.owner.id) as tx:
             await tasks.create_many(tx, UUID(project["id"]), new)
     assert len(ids) == 50_000
+    async with world.run.db.transaction(Module.COLLABORATION, org_id=org.id) as tx:
+        for project in projects:
+            await tx.run(
+                "INSERT INTO collaboration.comment"
+                " (org_id, project_id, about, about_id, audience, body, author_id)"
+                " SELECT :org, :p, 'project', :p, 'internal', jsonb_build_object('type', 'doc',"
+                "   'content', jsonb_build_array(jsonb_build_object('type', 'paragraph', 'content',"
+                "   jsonb_build_array(jsonb_build_object('type', 'text', 'text', b.said))))), :me"
+                " FROM unnest(CAST(:bodies AS text[])) AS b(said)",
+                org=org.id, p=UUID(project["id"]), me=org.owner.id,
+                bodies=[" ".join(pick.choices(vocabulary, k=25)) for _ in range(4_000)],
+            )  # fmt: skip
     # A real database does this by itself, within a minute
     owner = create_engine(settings().owner_database_url, isolation_level="AUTOCOMMIT")
     with owner.connect() as conn:
-        conn.execute(text("ANALYZE work.task, work.change"))
+        conn.execute(text("ANALYZE work.task, work.change, collaboration.comment"))
     owner.dispose()
 
     def project() -> str:
@@ -89,6 +103,12 @@ async def test_50_000_tasks(world: World) -> None:
             lambda: f"{path}/matching-tasks", project_id=project, today=lambda: "2026-03-09",
             q=lambda: f"Task {pick.randrange(EACH)}", sort=lambda: "-priority",
         ),
+        "a word in tasks": get(lambda: f"{path}/search/tasks", q=lambda: pick.choice(vocabulary)),
+        "one in all of them": get(lambda: f"{path}/search/tasks", q=lambda: "ta"),
+        "a word in comments": get(
+            lambda: f"{path}/search/comments", q=lambda: pick.choice(vocabulary)
+        ),
+        "two letters in comments": get(lambda: f"{path}/search/comments", q=lambda: "b0"),
         "the trash": get(lambda: f"{path}/projects/{project()}/trash"),
     }  # fmt: skip
     writes: dict[str, Callable[[], Any]] = {

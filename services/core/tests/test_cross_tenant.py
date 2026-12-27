@@ -270,6 +270,10 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "DELETE /time-off/{time_off_id}": lambda o: on(f"/time-off/{o.away['id']}"),
     "GET /closed-projects": None,
     "GET /my-work": None,
+    "GET /recent-activity": None,
+    "GET /search/projects": None,
+    "GET /search/tasks": None,
+    "GET /search/comments": None,
     "GET /members/{user_id}/open-tasks": lambda o: on(f"/members/{o.member.id}/open-tasks"),
     "GET /projects/{project_id}/members": lambda o: on(f"/projects/{o.project['id']}/members"),
     "POST /projects/{project_id}/members": lambda o: on(
@@ -426,6 +430,10 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     ),
 }
 PLAIN: dict[str, Call] = {
+    # What the other organization has too
+    "GET /search/projects": {"params": {"q": "web"}},
+    "GET /search/tasks": {"params": {"q": "hidden"}},
+    "GET /search/comments": {"params": {"q": "hidden"}},
     "POST /notifications/read": {"json": {"ids": []}},
     "PATCH /notification-preferences": {
         "json": {"zone": "Europe/Oslo"},

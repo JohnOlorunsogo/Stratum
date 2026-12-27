@@ -92,6 +92,20 @@ async def threads(
     return [_read(r) for r in roots], [_read(r) for r in replies]
 
 
+async def matching(
+    tx: Tx, q: str, projects: Collection[UUID], before: UUID | None, limit: int
+) -> list[Comment]:
+    """Comments with these words, the newest first. Ask only about projects the person may see."""
+    rows = await tx.all(
+        f"SELECT {_COLUMNS} FROM collaboration.comment"  # noqa: S608
+        " WHERE org_id = :org AND project_id = ANY(:projects) AND deleted_at IS NULL"
+        "   AND words @@ (SELECT kit.sought(:q))"
+        "   AND (CAST(:before AS uuid) IS NULL OR id < :before) ORDER BY id DESC LIMIT :limit",
+        org=org_of(tx), projects=list(projects), q=q, before=before, limit=limit,
+    )  # fmt: skip
+    return [_read(r) for r in rows]
+
+
 async def _tell(
     tx: Tx, kind: EventType[CommentData], c: Comment, mentioned: Collection[UUID] = ()
 ) -> None:

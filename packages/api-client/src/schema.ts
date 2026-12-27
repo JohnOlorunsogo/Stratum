@@ -2435,6 +2435,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/recent-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recent Activity
+         * @description The newest that happened in all projects the caller is on.
+         */
+        get: operations["listRecentActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/search/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Comments
+         * @description The newest first. Not those on what was deleted.
+         */
+        get: operations["searchComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/search/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Projects
+         * @description By code, name and description. Archived ones too.
+         */
+        get: operations["searchProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/search/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Tasks
+         * @description By number, title and description.
+         */
+        get: operations["searchTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/starters": {
         parameters: {
             query?: never;
@@ -4011,6 +4091,86 @@ export interface components {
              */
             to_project_id: string;
         };
+        /** FoundComment */
+        FoundComment: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "project" | "task" | "file";
+            /**
+             * About Id
+             * Format: uuid
+             */
+            about_id: string;
+            /** Author */
+            author: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number | null;
+            /** Project Code */
+            project_code: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Title */
+            title: string | null;
+        };
+        /** FoundProject */
+        FoundProject: {
+            /** Archived */
+            archived: boolean;
+            /** Code */
+            code: string;
+            /** Excerpt */
+            excerpt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** FoundTask */
+        FoundTask: {
+            /** Excerpt */
+            excerpt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Project Code */
+            project_code: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            status: components["schemas"]["Status"];
+            /** Title */
+            title: string;
+        };
         /** FromProject */
         FromProject: {
             /**
@@ -5259,6 +5419,27 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** Page[FoundComment] */
+        Page_FoundComment_: {
+            /** Items */
+            items: components["schemas"]["FoundComment"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[FoundProject] */
+        Page_FoundProject_: {
+            /** Items */
+            items: components["schemas"]["FoundProject"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[FoundTask] */
+        Page_FoundTask_: {
+            /** Items */
+            items: components["schemas"]["FoundTask"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Page[HappeningView] */
         Page_HappeningView_: {
             /** Items */
@@ -5284,6 +5465,13 @@ export interface components {
         Page_Project_: {
             /** Items */
             items: components["schemas"]["Project"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[RecentView] */
+        Page_RecentView_: {
+            /** Items */
+            items: components["schemas"]["RecentView"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -5881,6 +6069,55 @@ export interface components {
              * @enum {string}
              */
             state: "scanning" | "ready" | "blocked";
+        };
+        /** RecentView */
+        RecentView: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "project" | "task" | "file";
+            /**
+             * About Id
+             * Format: uuid
+             */
+            about_id: string;
+            /** Actor */
+            actor: string | null;
+            /** Actor Id */
+            actor_id: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Changed */
+            changed: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Number */
+            number: number | null;
+            /** Project Code */
+            project_code: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Title */
+            title: string | null;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "tasks" | "comments" | "files" | "plan" | "project";
         };
         /** Repeat */
         Repeat: {
@@ -7272,6 +7509,9 @@ export type FileVersions = components['schemas']['FileVersions'];
 export type FileView = components['schemas']['FileView'];
 export type Fit = components['schemas']['Fit'];
 export type FitQuestion = components['schemas']['FitQuestion'];
+export type FoundComment = components['schemas']['FoundComment'];
+export type FoundProject = components['schemas']['FoundProject'];
+export type FoundTask = components['schemas']['FoundTask'];
 export type FromProject = components['schemas']['FromProject'];
 export type GoTo = components['schemas']['GoTo'];
 export type Going = components['schemas']['Going'];
@@ -7358,10 +7598,14 @@ export type PageClient = components['schemas']['Page_Client_'];
 export type PageEntryView = components['schemas']['Page_EntryView_'];
 export type PageExportView = components['schemas']['Page_ExportView_'];
 export type PageFileView = components['schemas']['Page_FileView_'];
+export type PageFoundComment = components['schemas']['Page_FoundComment_'];
+export type PageFoundProject = components['schemas']['Page_FoundProject_'];
+export type PageFoundTask = components['schemas']['Page_FoundTask_'];
 export type PageHappeningView = components['schemas']['Page_HappeningView_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageNoticeView = components['schemas']['Page_NoticeView_'];
 export type PageProject = components['schemas']['Page_Project_'];
+export type PageRecentView = components['schemas']['Page_RecentView_'];
 export type PageSheetView = components['schemas']['Page_SheetView_'];
 export type PageThread = components['schemas']['Page_Thread_'];
 export type PageTrashed = components['schemas']['Page_Trashed_'];
@@ -7401,6 +7645,7 @@ export type RateCardView = components['schemas']['RateCardView'];
 export type RateCards = components['schemas']['RateCards'];
 export type ReadNotices = components['schemas']['ReadNotices'];
 export type Receipt = components['schemas']['Receipt'];
+export type RecentView = components['schemas']['RecentView'];
 export type Repeat = components['schemas']['Repeat'];
 export type Returning = components['schemas']['Returning'];
 export type Role = components['schemas']['Role'];
@@ -12890,6 +13135,147 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listRecentActivity: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RecentView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    searchComments: {
+        parameters: {
+            query: {
+                /** @description Words, the last of which may be unfinished */
+                q: string;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_FoundComment_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    searchProjects: {
+        parameters: {
+            query: {
+                /** @description Words, the last of which may be unfinished */
+                q: string;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_FoundProject_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    searchTasks: {
+        parameters: {
+            query: {
+                /** @description Words, the last of which may be unfinished */
+                q: string;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_FoundTask_"];
+                };
             };
             /** @description Validation Error */
             422: {

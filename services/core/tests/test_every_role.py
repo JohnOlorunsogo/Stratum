@@ -105,6 +105,11 @@ ELSE: dict[str, tuple[int, int, int]] = {
     "POST /weeks/{week_on}/withdraw": (409, 409, 409),
     "POST /projects": (404, 201, 201),
     "GET /my-work": (200, 200, 200),
+    # Finds nothing of it: `secrets`
+    "GET /search/projects": (200, 200, 200),
+    "GET /search/tasks": (200, 200, 200),
+    "GET /search/comments": (200, 200, 200),
+    "GET /recent-activity": (200, 200, 200),
     # Everyone's own
     "GET /notifications": (200, 200, 200),
     "GET /notifications/unread-count": (200, 200, 200),
@@ -176,7 +181,7 @@ def secrets(org: Org) -> set[str]:
 def test_no_endpoint_is_forgotten() -> None:
     words = (
         "project", "task", "import", "bulk", "work", "time", "week", "rate-", "job", "budget",
-        "expense", "billing", "comment", "file", "upload",
+        "expense", "billing", "comment", "file", "upload", "search", "activity",
     )  # fmt: skip
     about = {c for c in CASES if any(w in c for w in words)}
     assert about - {"POST /invitations/import"} <= set(ROLE) | set(ELSE) | set(HOURS)

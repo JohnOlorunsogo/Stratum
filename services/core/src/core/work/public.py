@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from core.identity.public import team_people
+from core.identity.public import OrgContext, team_people, teams_of
 from core.kit.db import Module
 from core.kit.events import Envelope
 from core.kit.runtime import Runtime
@@ -16,7 +16,7 @@ from core.work.happenings import PROJECT_CHANGED
 __all__ = [
     "PROJECT_CHANGED", "DueTask", "ProjectFacts", "TaskFacts", "approvers", "client_names",
     "due_tasks", "last_event_number", "leaders", "project_ends_access", "project_facts",
-    "project_people", "task_facts", "task_people",
+    "project_people", "projects_of", "task_facts", "task_people",
 ]  # fmt: skip
 
 
@@ -83,6 +83,23 @@ async def task_facts(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.id: TaskFacts.model_validate(r, from_attributes=True) for r in rows}
+
+
+async def projects_of(run: Runtime, org: OrgContext, *, mine: bool = False) -> set[UUID]:
+    """The projects whose inside this person may see. With `mine`, only those they are on, and not
+    archived."""
+    teams = await teams_of(run, org.org_id, org.user_id)
+    async with run.db.transaction(Module.WORK, org_id=org.org_id, user_id=org.user_id) as tx:
+        rows = await tx.all(
+            "SELECT p.id FROM work.project p WHERE p.org_id = :org AND p.deleted_at IS NULL"  # noqa: S608
+            f" AND {projects.MAY_SEE} AND NOT (:mine AND p.archived_at IS NOT NULL)",
+            org=org.org_id, person=org.user_id, teams=teams, mine=mine,
+            open=org.role != "guest" and not mine,
+        )  # fmt: skip
+    seen = await run.authz.which(
+        org.user_id, "can_view_internal", [f"project:{r.id}" for r in rows]
+    )
+    return {UUID(o.removeprefix("project:")) for o in seen}
 
 
 async def project_people(run: Runtime, org_id: UUID, project_id: UUID) -> set[UUID]:
