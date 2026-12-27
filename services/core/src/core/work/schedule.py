@@ -330,13 +330,16 @@ def plan(
         if at.borrowed:
             continue
         i, first, last = wished[task], nodes[task, 0], nodes[task, 1 if children[task] else 0]
-        if (first.start, last.end) == first.was and (task in moves or spans[task] == place(i)):
-            dates = (i.start, i.due)
-        else:
+        # An end that stays keeps its date, which may lie on a weekend
+        own = task in moves or at == place(i)
+        starts, ends = i.start, i.due
+        if not own or last.end != last.was[1]:
             ends = date.fromordinal(axis.day(last.end - 1))
+        idle = first.was[0] == first.was[1] != last.end
+        if not own or first.start != first.was[0] or idle:
             starts = ends if i.milestone else date.fromordinal(axis.day(first.start))
-            # A date that was left open stays open
-            dates = (starts if i.start else None, ends if i.due else None)
+        # A date that was left open stays open
+        dates = (starts if i.start else None, ends if i.due else None)
         if dates != (known[task].start, known[task].due):
             changed[task] = dates
     for task in moves:
@@ -412,6 +415,11 @@ def _push(axis: _Axis, n: _Node, side: int | None) -> None:
     n.start, n.end = start, end
 
 
+def _end_once_moved(n: _Node) -> int:
+    """Work planned wholly outside working days takes its time as soon as it slips."""
+    return n.start + n.days if n.start == n.end and not n.milestone else n.end
+
+
 def _slack(
     nodes: Mapping[_Key, _Node],
     out: Mapping[_Key, Sequence[_Edge]],
@@ -419,7 +427,8 @@ def _slack(
     items: Mapping[UUID, Item],
 ) -> dict[UUID, int]:
     """How far each can slip before the end of the plan does. Somebody's time off is counted as it
-    falls now, so a task that slips past their holiday may have a day or two less than this says."""
+    falls now, so a task that slips past it may have a day or two less than this says. Work wholly
+    outside working days may have a day more, if the end of another holds back its end."""
     ends = [n.end for n in nodes.values() if items[n.task].state == "open"]
     if not ends:
         return {}
@@ -428,7 +437,8 @@ def _slack(
         node = nodes[key]
         if node.fixed:
             continue
-        room = last - node.end
+        end = _end_once_moved(node)
+        room = last - end
         for e in out[key]:
             target = nodes[e.target]
             if target.fixed or e.target not in by_node:
@@ -438,9 +448,10 @@ def _slack(
                 gap = target.end - node.end
             else:
                 gap = (target.end if e.to_end else target.start) - (
-                    (node.end if e.from_end else node.start) + e.lag
+                    (end if e.from_end else node.start) + e.lag
                 )
-            room = min(room, max(0, gap) + by_node[e.target])
+            room = min(room, gap + by_node[e.target])
+        room = max(0, room)
         by_node[key] = room
         found[node.task] = min(room, found.get(node.task, room))
     return found
