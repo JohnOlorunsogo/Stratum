@@ -35,7 +35,7 @@ hr {
   border: 0;
   border-top: 1px solid var(--rule);
 }
-:is(p, li, td, th, .row) > a:not([class]),
+:where(main) a:not([class]),
 a.line-title {
   color: var(--blueprint);
   text-underline-offset: 3px;
