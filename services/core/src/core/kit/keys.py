@@ -142,6 +142,12 @@ class Keys:
         except InvalidTag as e:
             raise ValueError("sealed value was altered") from e
 
+    def reseal(self, purpose: str, sealed: bytes, owner: UUID) -> bytes | None:
+        """The same value closed with the newest key, or None if it is already."""
+        if sealed[:4] == self._now.id:
+            return None
+        return self.seal(purpose, self.unseal(purpose, sealed, owner), owner)
+
 
 @lru_cache
 def keys() -> Keys:

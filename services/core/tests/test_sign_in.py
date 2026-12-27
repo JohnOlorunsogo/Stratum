@@ -6,9 +6,12 @@ from uuid import uuid7
 
 import httpx
 import pytest
+from sqlalchemy.ext.asyncio import AsyncEngine
 
-from core.identity import auth_api, passwords
+from core.identity import auth_api, passwords, resealing
+from core.kit.config import settings
 from core.kit.db import Module
+from core.kit.keys import Keys
 from core.kit.limits import Rule
 from tests.authenticator import Authenticator
 from tests.world import PASSWORD, SECRET, World, app_code, audited, later_code, letters, newest
@@ -510,6 +513,44 @@ async def test_secrets_are_stored_sealed(world: World) -> None:
         )
     assert SECRET not in bytes(sealed)
     assert later_code() != ""
+
+
+async def test_an_old_secret_key_can_go(
+    world: World, relay_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user_id, _ = await world.account()
+    org, db, old = await world.org("Keys"), world.run.db, settings().secret_keys
+    async with db.transaction(Module.IDENTITY, org_id=org.id) as tx:
+        await tx.run(
+            "INSERT INTO identity.sso (org_id, kind, issuer, client_id, sealed_secret)"
+            " VALUES (:org, 'oidc', 'https://sso.nowhere.test', 'keys', :sealed)"
+            " ON CONFLICT DO NOTHING",
+            org=org.id, sealed=Keys(old).seal("sso", b"hidden", org.id),
+        )  # fmt: skip
+
+    async def closed_by(ring: Keys) -> int:
+        monkeypatch.setattr(resealing, "keys", lambda: ring)
+        return await resealing.reseal(relay_engine, db)
+
+    try:
+        assert await closed_by(Keys(["new", *old])) >= 2
+        async with db.transaction(Module.IDENTITY, org_id=None) as tx:
+            app = await tx.value(
+                "SELECT sealed_secret FROM identity.credential WHERE user_id = :u"
+                " AND kind = 'totp'",
+                u=user_id,
+            )
+        async with db.transaction(Module.IDENTITY, org_id=org.id) as tx:
+            sso = await tx.value(
+                "SELECT sealed_secret FROM identity.sso WHERE org_id = :org", org=org.id
+            )
+        # Without the old one
+        alone = Keys(["new"])
+        assert alone.unseal("totp", bytes(app), user_id) == SECRET
+        assert alone.unseal("sso", bytes(sso), org.id) == b"hidden"
+        assert await closed_by(alone) == 0
+    finally:
+        await closed_by(Keys([*old, "new"]))
 
 
 async def test_signing_in_replaces_the_session_that_was_there(world: World) -> None:

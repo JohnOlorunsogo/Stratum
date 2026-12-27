@@ -6,16 +6,21 @@ python -m core.operator add EMAIL NAME           a link to set up a key, for 24 
 python -m core.operator end EMAIL                they are no operator any more, at once
 python -m core.operator forget EMAIL             delete the account of someone who asked for it and
                                                  cannot sign in. First make sure that it is them
+python -m core.operator reseal                   after a new secret key: close with it what the old
+                                                 one closed. Only then may the old one go
 python -m core.operator check-audit              check the audit log now
 """
 
 import asyncio
 import sys
 
+from sqlalchemy.ext.asyncio import AsyncEngine
+
 from core.console import staff
 from core.console.store import Store
 from core.identity.accounts import id_for_email
 from core.identity.former import delete_account
+from core.identity.resealing import reseal
 from core.kit.config import settings
 from core.kit.db import Module, engine
 from core.kit.errors import Problem
@@ -33,6 +38,15 @@ async def _forget(email: str) -> str:
         async with run.db.transaction(Module.IDENTITY, org_id=None, user_id=who) as tx:
             await delete_account(tx, run.authz)
         return "Their account is deleted"
+    finally:
+        await run.close()
+
+
+async def _reseal(relay: AsyncEngine) -> str:
+    run = await Runtime.start()
+    try:
+        done = await reseal(relay, run.db)
+        return f"{done} secrets are closed with the new key now. The rest already were"
     finally:
         await run.close()
 
@@ -56,6 +70,8 @@ async def main(argv: list[str]) -> str:
                 return f"{email} is no operator any more"
             case ["forget", email]:
                 return await _forget(email)
+            case ["reseal"]:
+                return await _reseal(relay)
             case ["check-audit"]:
                 broken = await audit_log.check(relay)
                 return f"ALTERED: {broken}" if broken else "The audit log is intact"

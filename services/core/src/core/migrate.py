@@ -17,8 +17,7 @@ from core.kit.config import settings
 
 def migrate(url: str) -> bool:
     """False when it is newer than this program."""
-    config = Config("alembic.ini", cmd_opts=None)
-    config.cmd_opts = None
+    config = Config("alembic.ini")
     engine = create_engine(url)
     try:
         with engine.connect() as conn:
