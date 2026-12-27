@@ -68,7 +68,9 @@ export function NewProject({ org, ...begin }: Props) {
     ...outlineQuery(org, copy ?? ""),
     enabled: from === "project" && copy !== null,
   });
-  const { data: members = [], isPending: finding } = useQuery(membersQuery(org));
+  const { data: everyone = [], isPending: finding } = useQuery(membersQuery(org));
+  // Guests are clients, who take no part in the work
+  const members = everyone.filter((m) => m.role !== "guest");
   const { busy, problem, run } = useAction();
   const attempt = useRef({ what: "", key: "" });
 

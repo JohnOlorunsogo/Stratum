@@ -30,5 +30,9 @@ test("what happened", () => {
   expect(say({ kind: "status", count: 2 })).toBe("Ada changed the status of 2 tasks");
   expect(say({ kind: "due", what: "late", actors: [] })).toMatch(/^Late: X \(.*9.*\)$/);
   expect(say({ kind: "approval", what: "returned" })).toBe("Ada returned your time: X");
+  expect(say({ kind: "client", what: "asked" })).toBe("Ada asks for your approval of X");
+  expect(say({ kind: "client", what: "changes_requested", count: 2 })).toBe(
+    "Ada asked for changes to 2 things",
+  );
   expect(say({ kind: "budget", what: "80" })).toBe("The budget of X has reached 80%");
 });

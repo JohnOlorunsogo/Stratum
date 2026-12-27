@@ -238,7 +238,13 @@ export async function addToProject(page: Page, name: string): Promise<void> {
 /** The names there begin with the number of the task. */
 export async function waitFor(page: Page, title: string) {
   const input = page.getByRole("combobox", { name: "Task to wait for" });
-  await input.click();
-  await input.pressSequentially(title);
-  await page.getByRole("option", { name: new RegExp(`${title}$`) }).click();
+  const option = page.getByRole("option", { name: new RegExp(`${title}$`) });
+  // The panel gets shorter when a change made just before is saved. If that scrolls it, the list
+  // closes, and opens again when someone types on
+  await expect(async () => {
+    await input.click();
+    await input.fill("");
+    await input.pressSequentially(title);
+    await option.click({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 }

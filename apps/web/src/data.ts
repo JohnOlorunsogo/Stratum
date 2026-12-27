@@ -517,10 +517,11 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     /** The list of what happened is written a moment after the change itself. */
     const happened = () => {
       clearTimeout(news);
-      news = setTimeout(
-        () => void client.invalidateQueries({ queryKey: ["activity", org, project] }),
-        1_000,
-      );
+      news = setTimeout(() => {
+        void client.invalidateQueries({ queryKey: ["activity", org, project] });
+        void client.invalidateQueries({ queryKey: ["portal", org, project] });
+        void client.invalidateQueries({ queryKey: ["project", org, project, "summary"] });
+      }, 1_000);
     };
     // For a change made just before this page opened
     happened();
@@ -558,6 +559,8 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
       happened();
       if (change.type.startsWith("file."))
         return void client.invalidateQueries({ queryKey: ["files", org] });
+      if (change.type.startsWith("collab.approval."))
+        return void client.invalidateQueries({ queryKey: ["project", org, project, "approvals"] });
       if (change.type.startsWith("collab."))
         return void client.invalidateQueries({ queryKey: ["comments", org] });
       if (change.type === "work.plan.changed") return void replan(org, project);

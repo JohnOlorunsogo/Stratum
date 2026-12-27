@@ -44,6 +44,7 @@ import {
 import { Problem, Section, when } from "./parts.tsx";
 import { Loading, nameIn, ProjectHead } from "./project.tsx";
 import { onDay, STATUSES } from "./projects.tsx";
+import { Summary, summaryQuery } from "./summary.tsx";
 import { Again } from "./templates.tsx";
 
 export function Overview({ org, project }: { org: string; project: string }) {
@@ -54,11 +55,12 @@ export function Overview({ org, project }: { org: string; project: string }) {
   const view = useQuery(projectQuery(org, project));
   const { data: on, error: peopleFailed } = useQuery(projectPeopleQuery(org, project));
   const updates = useInfiniteQuery(updatesQuery(org, project));
+  const summary = useQuery(summaryQuery(org, project));
   const { data: members } = useQuery({ ...membersQuery(org), enabled: staff });
   const failed = view.error ?? peopleFailed;
   if (failed) throw failed;
   // All of it at once: a part that comes later would move what someone is already using
-  if (!view.data || !on || updates.isPending) return <Loading />;
+  if (!view.data || !on || updates.isPending || summary.isPending) return <Loading />;
   const leads = view.data.actions.includes("can_manage");
   const nameOf = (id: string) => nameIn(id, on.people, members);
   const heads = on.members
@@ -68,6 +70,7 @@ export function Overview({ org, project }: { org: string; project: string }) {
   return (
     <section className="sheet" aria-labelledby="project-name">
       <ProjectHead org={org} view={view.data} />
+      <Summary org={org} view={view.data} nameOf={nameOf} />
       <Updates org={org} project={project} leads={leads} nameOf={nameOf} />
       <Section
         title="Details"

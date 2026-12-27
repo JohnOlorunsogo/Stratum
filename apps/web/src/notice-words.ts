@@ -10,9 +10,17 @@ export const NOTICE_KINDS: { id: NoticeKind; text: string }[] = [
   { id: "mentioned", text: "Someone mentions you" },
   { id: "commented", text: "Someone comments on your work, or in a thread you are in" },
   { id: "approval", text: "Time is sent for your approval, or yours is decided on" },
+  { id: "client", text: "The client answers, or it is the client’s turn" },
   { id: "due", text: "Your task is due, late, or its due date moves" },
   { id: "status", text: "The status of your task changes" },
   { id: "budget", text: "A budget you look after reaches a warning level" },
+];
+
+/** Clients hear of less, so they choose about less. */
+export const CLIENT_KINDS: typeof NOTICE_KINDS = [
+  { id: "client", text: "Something waits for you, or for your approval" },
+  { id: "commented", text: "The team writes to you" },
+  { id: "mentioned", text: "Someone mentions you" },
 ];
 
 const date = (d: string) => day.format(new Date(d));
@@ -69,6 +77,17 @@ export function sayNotice(
       const before =
         n.what === "submitted" ? "sent time for your approval:" : `${n.what} your time:`;
       return { who, before, many: one ? null : `${n.count} timesheets`, after: "" };
+    }
+    case "client": {
+      const things = `${n.count} things`;
+      const said: Record<string, [string, string]> = {
+        asked: ["asks for your approval of", ""],
+        waiting: ["is waiting for you:", ""],
+        approved: ["approved", ""],
+        changes_requested: ["asked for changes to", ""],
+      };
+      const [before, after] = said[n.what] ?? ["changed", ""];
+      return { who, before, many: one ? null : things, after };
     }
     case "budget":
       return {

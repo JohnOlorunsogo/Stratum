@@ -2,6 +2,7 @@ import { Button, Pick } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { type ReactNode, Suspense, useEffect, useState } from "react";
+import { portalsQuery, useLivePortal } from "./client-data.ts";
 import { meQuery, projectQuery, projectsQuery } from "./data.ts";
 import { unreadQuery, useLiveNotices, useZone } from "./notices.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
@@ -133,7 +134,64 @@ export function Gate() {
       </>
     );
   }
-  return <Shell org={org} />;
+  return here?.role === "guest" ? <ClientShell org={org} name={here.name} /> : <Shell org={org} />;
+}
+
+/** For clients: their projects, and what is new. Nothing of how the firm works. */
+function ClientShell({ org, name }: { org: string; name: string }) {
+  useLiveNotices(org);
+  useLivePortal(org);
+  useZone(org);
+  const { data: me } = useSuspenseQuery(meQuery);
+  const { data: projects } = useQuery(portalsQuery(org));
+  return (
+    <Frame
+      top={<p className="org-name">{name}</p>}
+      nav={
+        <>
+          <nav aria-label="Your projects">
+            <h2 className="rail-title">Your projects</h2>
+            <ul>
+              {projects?.map((p) => (
+                <li key={p.id}>
+                  <Link
+                    to="/o/$org/portal/$project"
+                    params={{ org, project: p.id }}
+                    className="rail-link rail-plain"
+                  >
+                    <span className="rail-name">{p.name}</span>
+                    {p.waiting > 0 && (
+                      <span className="rail-count">
+                        {p.waiting}
+                        <span className="visually-hidden"> waiting for you</span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <nav aria-label="Organization">
+            <h2 className="rail-title">You</h2>
+            <ul>
+              <li>
+                <Link to="/o/$org/notifications" params={{ org }} className="rail-link rail-plain">
+                  Notifications
+                  <Unread org={org} />
+                </Link>
+              </li>
+              <li>
+                <Link to="/organizations" className="rail-link rail-plain">
+                  Your organizations
+                  {me.offers.length > 0 && ` (${me.offers.length} waiting)`}
+                </Link>
+              </li>
+            </ul>
+          </nav>
+        </>
+      }
+    />
+  );
 }
 
 /** Without the word "waiting", " (3)" would say nothing to someone who only hears it. */

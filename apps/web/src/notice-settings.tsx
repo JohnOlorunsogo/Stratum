@@ -5,14 +5,16 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAction } from "./action.ts";
-import { everyProjectQuery } from "./data.ts";
-import { NOTICE_KINDS } from "./notice-words.ts";
+import { everyProjectQuery, meQuery } from "./data.ts";
+import { CLIENT_KINDS, NOTICE_KINDS } from "./notice-words.ts";
 import { forgetForProject, preferencesQuery, saveForProject, savePreferences } from "./notices.ts";
 import { Page, Problem, Section } from "./parts.tsx";
 
 type Kinds = PreferencesView["kinds"];
 
 export function NoticeSettings({ org }: { org: string }) {
+  const { data: me } = useSuspenseQuery(meQuery);
+  const isClient = me.organizations.find((o) => o.id === org)?.role === "guest";
   const { data: now } = useSuspenseQuery(preferencesQuery(org));
   return (
     <Page title="Notification settings">
@@ -23,11 +25,19 @@ export function NoticeSettings({ org }: { org: string }) {
       </p>
       <Section
         title="What you hear of"
-        about="For all projects, unless you choose something else for one below. You are never told of what you did yourself."
+        about={
+          isClient
+            ? "You are never told of what you did yourself."
+            : "For all projects, unless you choose something else for one below. You are never told of what you did yourself."
+        }
       >
-        <Ways kinds={now.kinds} onSave={(kinds) => savePreferences(org, now, { kinds })} />
+        <Ways
+          kinds={now.kinds}
+          rows={isClient ? CLIENT_KINDS : NOTICE_KINDS}
+          onSave={(kinds) => savePreferences(org, now, { kinds })}
+        />
       </Section>
-      <OwnProjects org={org} now={now} />
+      {!isClient && <OwnProjects org={org} now={now} />}
       <Times key={now.version} org={org} now={now} />
     </Page>
   );
@@ -35,16 +45,17 @@ export function NoticeSettings({ org }: { org: string }) {
 
 interface WaysProps {
   kinds: Kinds;
+  rows?: typeof NOTICE_KINDS;
   /** Gets all of them, with the one that changed. */
   onSave: (kinds: Kinds) => Promise<void>;
 }
 
-function Ways({ kinds, onSave }: WaysProps) {
+function Ways({ kinds, rows = NOTICE_KINDS, onSave }: WaysProps) {
   const { busy, problem, run } = useAction();
   return (
     <>
       <ul className="lines notice-ways">
-        {NOTICE_KINDS.map(({ id, text }) => {
+        {rows.map(({ id, text }) => {
           const ways = kinds[id];
           if (!ways) return null;
           const set = (change: Partial<typeof ways>) =>

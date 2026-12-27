@@ -359,6 +359,11 @@ export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
         <Link to="/o/$org/p/$project/activity" params={params}>
           Activity
         </Link>
+        {view.client_id && (
+          <Link to="/o/$org/p/$project/client" params={params}>
+            Client
+          </Link>
+        )}
         {view.actions.some((a) => a === "can_view_budget" || a === "can_log_time") && (
           <Link to="/o/$org/p/$project/budget" params={params}>
             {view.actions.includes("can_view_budget") ? "Budget" : "Expenses"}

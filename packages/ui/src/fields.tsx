@@ -89,13 +89,21 @@ interface AreaProps {
   maxLength?: number;
   hint?: string;
   isRequired?: boolean;
+  isDisabled?: boolean;
   rows?: number;
+  /** On leaving the box. */
+  onCommit?: () => void;
 }
 
 /** A few lines of plain text. */
-export function Area({ label, rows = 4, hint, maxLength, ...props }: AreaProps) {
+export function Area({ label, rows = 4, hint, maxLength, onCommit, ...props }: AreaProps) {
   return (
-    <TextField {...props} className="field" {...(maxLength ? { maxLength } : {})}>
+    <TextField
+      {...props}
+      className="field"
+      {...(maxLength ? { maxLength } : {})}
+      {...(onCommit ? { onBlur: onCommit } : {})}
+    >
       <Label>{label}</Label>
       <TextArea className="input" rows={rows} />
       {hint && (

@@ -27,6 +27,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import { clashes, partOf } from "./changed.ts";
+import { ClientTask } from "./client-task.tsx";
 import { CustomFields } from "./custom-fields.tsx";
 import { api, Clash, changeTask, createTask, dropTask, taskQuery } from "./data.ts";
 import { Dependencies } from "./dependencies.tsx";
@@ -330,6 +331,7 @@ export function TaskPanel(props: Props) {
                   isDisabled={!mayEdit}
                   {...{ task, people, nameOf, save }}
                 />
+                <ClientTask {...{ org, view, task, save }} />
                 {mayEdit && <PartOf {...{ view, task, tasks, levels }} save={save} />}
                 <p className="panel-note">
                   Created by {task.created_by === me ? "you" : nameOf(task.created_by)}.

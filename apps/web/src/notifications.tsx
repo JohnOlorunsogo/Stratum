@@ -54,7 +54,7 @@ export function Notifications({ org }: { org: string }) {
       {list.data && found.length === 0 && (
         <div className="empty">
           <h2>{show === "unread" ? "Nothing unread" : "Nothing yet"}</h2>
-          <p>Tasks you are given, mentions, approvals and due dates appear here for 90 days.</p>
+          <p>What concerns you appears here, and stays for 90 days.</p>
         </div>
       )}
       {found.length > 0 && (
@@ -134,6 +134,26 @@ function About({ org, notice: n, onOpen }: AboutProps): ReactNode {
     );
   }
   if (!s?.title) return n.about === "file" ? "a file that is gone" : "a task that is gone";
+  if (n.portal) {
+    const about = n.about === "task" ? { task: s.id } : n.about === "file" ? { file: s.id } : {};
+    return (
+      <Link
+        to="/o/$org/portal/$project"
+        params={project}
+        search={{ ...about, ...comment }}
+        onClick={onOpen}
+      >
+        {s.title}
+      </Link>
+    );
+  }
+  if (n.kind === "client") {
+    return (
+      <Link to="/o/$org/p/$project/client" params={project} onClick={onOpen}>
+        {s.title}
+      </Link>
+    );
+  }
   if (n.kind === "budget") {
     return (
       <Link to="/o/$org/p/$project/budget" params={project} onClick={onOpen}>

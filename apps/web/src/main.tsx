@@ -59,6 +59,9 @@ const ProjectSetup = lazy(() =>
   import("./project-setup.tsx").then((m) => ({ default: m.ProjectSetup })),
 );
 const Rates = lazy(() => import("./rates.tsx").then((m) => ({ default: m.Rates })));
+const ClientTab = lazy(() => import("./client-tab.tsx").then((m) => ({ default: m.ClientTab })));
+const Portal = lazy(() => import("./portal.tsx").then((m) => ({ default: m.Portal })));
+const PortalHome = lazy(() => import("./portal.tsx").then((m) => ({ default: m.PortalHome })));
 const Settings = lazy(() => import("./settings.tsx").then((m) => ({ default: m.Settings })));
 const Teams = lazy(() => import("./teams.tsx").then((m) => ({ default: m.Teams })));
 const Templates = lazy(() => import("./templates.tsx").then((m) => ({ default: m.Templates })));
@@ -150,10 +153,15 @@ const org = createRoute({
     const me = await signedIn(location.href);
     const here = me.organizations.find((o) => o.id === params.org);
     if (!here) throw new ApiError(404, {});
+    // Clients have pages of their own
+    const place = location.pathname.split("/")[3] ?? "";
+    if (here.role === "guest" && !here.need && !["portal", "notifications"].includes(place))
+      throw redirect({ to: "/o/$org/portal", params });
     return { here };
   },
   loader: async ({ params, context }) => {
-    if (!context.here.need) await queries.ensureQueryData(projectsQuery(params.org));
+    if (!context.here.need && context.here.role !== "guest")
+      await queries.ensureQueryData(projectsQuery(params.org));
   },
   component: Gate,
 });
@@ -242,6 +250,36 @@ const projectActivity = createRoute({
     const { org, project } = projectActivity.useParams();
     const { comment } = projectActivity.useSearch();
     return <Activity key={project} org={org} project={project} comment={comment} />;
+  },
+});
+const projectClient = createRoute({
+  getParentRoute: () => org,
+  path: "/p/$project/client",
+  component: function Route() {
+    const { org, project } = projectClient.useParams();
+    return <ClientTab key={project} org={org} project={project} />;
+  },
+});
+const portals = createRoute({
+  getParentRoute: () => org,
+  path: "/portal",
+  component: function Route() {
+    return <PortalHome org={portals.useParams().org} />;
+  },
+});
+const portal = createRoute({
+  getParentRoute: () => org,
+  path: "/portal/$project",
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { task?: string; file?: string; comment?: string } => ({
+    ...text(s, "task"),
+    ...text(s, "file"),
+    ...text(s, "comment"),
+  }),
+  component: function Route() {
+    const { org, project } = portal.useParams();
+    return <Portal key={project} {...{ org, project }} {...portal.useSearch()} />;
   },
 });
 const projectBudget = createRoute({
@@ -473,6 +511,9 @@ const router = createRouter({
       projectMembers,
       projectFiles,
       projectActivity,
+      projectClient,
+      portals,
+      portal,
       projectBudget,
       projectTrash,
       projectSetup,

@@ -2067,3 +2067,216 @@ main:focus {
     grid-template-columns: minmax(0, 1fr) 300px;
   }
 }
+
+/* --- clients: approvals as a drawing carries them, a stamp and a block of revisions --- */
+.stamp {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1.5px dashed var(--rule-control);
+  border-radius: var(--radius-control);
+  color: var(--graphite-2);
+  font-size: var(--size-note);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stamp[data-standing="asked"] {
+  border-color: var(--blueprint);
+  color: var(--blueprint);
+}
+.stamp[data-standing="approved"] {
+  border: 4px double var(--stamp);
+  padding: 0 7px;
+  color: var(--stamp);
+}
+.stamp[data-standing="changes_requested"] {
+  border-style: solid;
+  border-color: var(--redline);
+  color: var(--redline);
+}
+.stamp-link {
+  border-radius: var(--radius-control);
+}
+.standing-row {
+  align-items: center;
+}
+.rounds {
+  width: 100%;
+  border: 1px solid var(--rule-strong);
+  border-collapse: collapse;
+}
+.rounds :is(th, td) {
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.rounds thead th {
+  background: var(--well);
+  color: var(--graphite-2);
+  font-size: var(--size-note);
+  font-weight: 550;
+}
+.rounds th {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+.rounds tbody th {
+  color: var(--graphite);
+  font-weight: 600;
+}
+.rounds td {
+  width: 45%;
+}
+.rounds .said {
+  margin-top: 4px;
+  color: var(--graphite);
+}
+.approval {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.approval + .approval {
+  margin-top: 12px;
+}
+.approval > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.approval h3 {
+  min-width: 0;
+  font-size: var(--size-body);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.client-look {
+  margin-bottom: 20px;
+}
+
+/* --- the portal: whose turn it is comes before all else --- */
+.portal-head {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.turns {
+  display: grid;
+  gap: 4px;
+  padding: 4px 0 28px;
+}
+.turns h2 {
+  font-size: var(--size-lead);
+  font-weight: 650;
+}
+.turns ul {
+  margin: 8px 0 0;
+  padding: 0;
+  border-top: 2px solid var(--blueprint);
+  list-style: none;
+}
+.turns li {
+  padding: 14px 0;
+}
+.turns li + li {
+  border-top: 1px solid var(--rule);
+}
+.rail-plain:has(.rail-count) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.rail-count {
+  margin-left: auto;
+  color: var(--blueprint);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.turn-title {
+  font-size: var(--size-lead);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.decide {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+}
+.decide[data-open] {
+  padding: 16px;
+  border-radius: var(--radius-panel);
+  background: var(--blueprint-wash);
+}
+.decide[data-open] .rounds {
+  background: var(--sheet);
+}
+.portal-list strong {
+  color: var(--blueprint);
+  white-space: nowrap;
+}
+
+/* --- how a project stands: the figures on one ruled line, the names under them --- */
+.summary {
+  display: grid;
+  gap: 24px;
+  padding-bottom: 28px;
+}
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 40px;
+  margin: 0;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.figures > div {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  min-width: 140px;
+}
+.figures dt {
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+}
+.figures dd {
+  margin: 0;
+  color: var(--graphite-2);
+}
+.figures strong {
+  color: var(--graphite);
+  font-size: var(--size-title);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.figures [data-bad] :is(strong, p) {
+  color: var(--redline);
+}
+.summary-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 28px 40px;
+}
+.summary-lists:empty {
+  display: none;
+}
+.summary-lists h2 {
+  margin-bottom: 8px;
+  font-size: var(--size-body);
+  font-weight: 650;
+}
+.summary-end {
+  display: grid;
+  flex: none;
+  gap: 4px;
+  justify-items: end;
+}
+.summary-due {
+  color: var(--graphite-2);
+  font-variant-numeric: tabular-nums;
+}
+.summary-due[data-late] {
+  color: var(--redline);
+  font-weight: 550;
+}

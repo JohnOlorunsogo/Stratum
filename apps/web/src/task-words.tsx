@@ -3,6 +3,7 @@ import type { CustomField, Dependency, Task } from "@stratum/api-client";
 import { type Category, RichText, StatusMark } from "@stratum/ui";
 import type { ReactNode } from "react";
 import { ownField } from "./changed.ts";
+import { type Standing, sayStanding } from "./client-words.ts";
 import { sayValue } from "./custom-fields.tsx";
 import { sayLink } from "./dependency-words.ts";
 import { sayDuration } from "./duration.ts";
@@ -28,6 +29,11 @@ export const FIELDS: Record<string, string> = {
   waits_for: "Waits for",
   holds_back: "Holds back",
   repeats: "Repeats",
+  client_visible: "The client sees it",
+  client_note: "Note to the client",
+  waits_for_client: "The client’s turn",
+  needs_approval: "Needs the client’s approval",
+  approval: "Approval",
 };
 
 export interface Names {
@@ -65,7 +71,12 @@ export function inWords(field: string, value: unknown, names: Names): ReactNode 
     return "nothing";
   switch (field) {
     case "milestone":
+    case "client_visible":
+    case "waits_for_client":
+    case "needs_approval":
       return value ? "yes" : "no";
+    case "approval":
+      return sayStanding(value as Standing, "team");
     case "waits_for":
     case "holds_back": {
       const link = value as Link;

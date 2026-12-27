@@ -12,6 +12,8 @@ import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-qu
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useDeferredValue, useEffect, useRef, useState } from "react";
 import { useAction, useVersion } from "./action.ts";
+import { AskApproval } from "./ask-approval.tsx";
+import { reloadClientSide } from "./client-data.ts";
 import { api, meQuery, projectQuery, tasksQuery, useLiveProject } from "./data.ts";
 import { sayCheck, saySize, sayState } from "./file-words.ts";
 import { fileQuery, filesQuery, picturesQuery, save, versionsQuery } from "./files-data.ts";
@@ -332,7 +334,7 @@ function OneFile({ org, view, id, me, at }: OneFileProps) {
         </Notice>
       )}
       {number !== null && <Pages {...{ org, file, number }} />}
-      <Versions {...{ org, file, number }} onShow={setShown} />
+      <Versions {...{ org, view, file, number }} onShow={setShown} />
       <Section title="Comments" about="About this file.">
         <Talk org={org} view={view} place={{ file_id: file.id }} me={me} at={at} />
       </Section>
@@ -396,13 +398,27 @@ function Pages({ org, file, number }: { org: string; file: FileView; number: num
 
 interface VersionsProps {
   org: string;
+  view: ProjectView;
   file: FileView;
   /** The one whose pages are shown. */
   number: number | null;
   onShow: (number: number) => void;
 }
 
-function Versions({ org, file, number, onShow }: VersionsProps) {
+function Versions({ org, view, file, number, onShow }: VersionsProps) {
+  const [asking, setAsking] = useState<number | null>(null);
+  const shares =
+    view.client_id !== null &&
+    view.actions.includes("can_share_with_client") &&
+    file.purpose === "library";
+  const share = (v: VersionView) =>
+    run(async () => {
+      const params = { path: { org_id: org, file_id: file.id, number: v.number } };
+      await (v.shared_at
+        ? api.POST("/v1/orgs/{org_id}/files/{file_id}/versions/{number}/unshare", { params })
+        : api.POST("/v1/orgs/{org_id}/files/{file_id}/versions/{number}/share", { params }));
+      await reloadClientSide(org, view.id);
+    });
   const found = useQuery(versionsQuery(org, file.id));
   const { busy, problem, run } = useAction();
   const note = (v: VersionView) =>
@@ -417,7 +433,12 @@ function Versions({ org, file, number, onShow }: VersionsProps) {
             <div>
               <p className="line-title">
                 Version {v.number}
-                {v.number === number && file.latest.number > 1 && ", shown above"}
+                {v.number === number && file.latest.number > 1 && ", shown above"}{" "}
+                {v.shared_at && (
+                  <span className="readers" data-audience="client">
+                    Client sees this
+                  </span>
+                )}
               </p>
               <p className="quiet">
                 {v.name !== file.name && `${v.name}, `}
@@ -430,6 +451,25 @@ function Versions({ org, file, number, onShow }: VersionsProps) {
               )}
             </div>
             <div className="row">
+              {shares && v.state === "ready" && (
+                <>
+                  <Button
+                    kind="quiet"
+                    aria-label={`${v.shared_at ? "Stop sharing" : "Share"} version ${v.number}`}
+                    isDisabled={busy}
+                    onPress={() => void share(v)}
+                  >
+                    {v.shared_at ? "Stop sharing" : "Share with client"}
+                  </Button>
+                  <Button
+                    kind="quiet"
+                    aria-label={`Ask for approval of version ${v.number}`}
+                    onPress={() => setAsking(v.number)}
+                  >
+                    Ask for approval
+                  </Button>
+                </>
+              )}
               {v.state === "ready" && v.preview === "ready" && v.number !== number && (
                 <Button
                   kind="quiet"
@@ -453,6 +493,14 @@ function Versions({ org, file, number, onShow }: VersionsProps) {
           </li>
         ))}
       </ol>
+      <AskApproval
+        org={org}
+        project={view.id}
+        what={{ file_id: file.id, file_version: asking ?? 1 }}
+        name={`Version ${asking} of ${file.name}`}
+        isOpen={asking !== null}
+        onClose={() => setAsking(null)}
+      />
     </Section>
   );
 }

@@ -7,6 +7,7 @@ export const TOPICS = [
   { id: "tasks", text: "Tasks" },
   { id: "comments", text: "Comments" },
   { id: "files", text: "Files" },
+  { id: "approvals", text: "Approvals" },
   { id: "plan", text: "Plan" },
   { id: "project", text: "Project" },
 ] as const;
@@ -26,6 +27,11 @@ const FIELDS: Record<string, string> = {
   parent_id: "where it belongs",
   milestone: "whether it is a milestone",
   repeat_id: "how it repeats",
+  client_visible: "whether the client sees",
+  client_note: "the note to the client",
+  waits_for_client: "whose turn it is",
+  needs_approval: "whether the client must approve",
+  approval: "the approval",
   custom: "a field",
   // Of a project
   name: "the name",
@@ -72,6 +78,12 @@ export function sayDone(h: Pick<HappeningView, "kind" | "changed" | "about">): s
       return `changed ${what}`;
     case "collab.comment.added":
       return h.about === "project" ? "commented on the project" : "commented on";
+    case "collab.approval.requested":
+      return "asked the client to approve";
+    case "collab.approval.decided":
+      return h.changed.includes("approved") ? "approved" : "answered the question about";
+    case "collab.approval.withdrawn":
+      return "took back the question about";
     case "file.version.ready":
       return "added a file:";
     case "file.version.blocked":
