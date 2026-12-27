@@ -117,8 +117,13 @@ async def test_an_iphone_hears_of_a_task(
     await carries(world, ann, fresh(1), sandbox=True)
     task = await new_task(org, org.owner, title="Measure the site", owner_id=str(ann.id))
     await follow()
+    async with db.transaction(Module.NOTIFICATION, org_id=org.id) as tx:
+        [wait] = await tx.all("SELECT push_at - first_at AS secs FROM notification.notice")
+        assert wait.secs == timedelta(seconds=10)
+        # Longer than any machine takes to get here
+        await tx.run("UPDATE notification.notice SET push_at = push_at + interval '1 hour'")
     assert await pushed() == []
-    await ready(db, org)
+    await ready(db, org, timedelta(hours=1, minutes=2))
     [text] = await pushed()
     assert text.endswith("gave you “Measure the site”")
     [got] = phones.got

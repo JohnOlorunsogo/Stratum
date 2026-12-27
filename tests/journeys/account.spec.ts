@@ -143,7 +143,7 @@ test("an old or weak session is asked for more before a sensitive change", async
   await page.getByRole("button", { name: /Role/ }).last().click();
   await page.getByRole("option", { name: "Administrator" }).click();
   await page.getByRole("button", { name: "Send invitation" }).click();
-  await expect(ask).toContainText("more than 10 minutes ago");
+  await expect(ask).toContainText("from the last 10 minutes");
   await ask.getByRole("button", { name: "Use a passkey" }).click();
   await expect(page.getByText(`Invitation sent to ${invited}`)).toBeVisible();
 
