@@ -79,6 +79,7 @@ class Org:
     upload: dict[str, Any] = field(init=False)
     # Of the owner
     key_id: UUID = field(init=False)
+    whole: UUID = field(init=False)
     # Invited to the project, and not here yet
     guest: dict[str, Any] = field(init=False)
     # Of a milestone, still open
@@ -321,6 +322,13 @@ class World:
         )
         assert r.status_code == 200, r.text
         org.guest = r.json()["invitations"][0]
+        async with self.run.db.transaction(Module.PLATFORM, org_id=org.id) as tx:
+            org.whole = uuid7()
+            await tx.run(
+                "INSERT INTO platform.whole_export (org_id, id, asked_by, state, expires_at)"
+                " VALUES (:org, :id, :by, 'ready', now() + interval '1 day')",
+                org=org.id, id=org.whole, by=org.owner.id,
+            )  # fmt: skip
         async with self.run.db.transaction(Module.IDENTITY, org_id=org.id) as tx:
             org.key_id = uuid7()
             await tx.run(

@@ -50,7 +50,8 @@ NEEDS: dict[str, Feature] = {
 # What still works once the time is over, besides all reading
 ALWAYS = frozenset({
     # Paying, taking everything along, and leaving
-    "exportAuditEvents", "exportProject", "exportBilling", "removeMember", "transferOwnership",
+    "exportAuditEvents", "askForWholeExport", "openWholeExport", "removeWholeExport",
+    "exportProject", "exportBilling", "removeMember", "transferOwnership",
     "startPayment", "changePlan", "cancelPlan", "keepPlan", "openInvoices", "checkPayment",
     # Closing doors
     "withdrawInvitation", "withdrawClientInvitation", "removeProjectMember", "removeDomain",

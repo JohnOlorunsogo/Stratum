@@ -34,7 +34,7 @@ from core.notification.jobs import forget_old as forget_notices
 from core.notification.jobs import remind, send_emails, send_pushes
 from core.notification.push import Pusher
 from core.notification.service import MailSender
-from core.platform import audit_log, subscriptions
+from core.platform import audit_log, exports, subscriptions
 from core.platform.audit_log import AuditWriter
 from core.platform.subscriptions import PeopleChange
 from core.realtime import RealtimeFeed
@@ -225,6 +225,12 @@ async def main(argv: list[str]) -> None:
     async def follow_payments() -> int:
         return await subscriptions.follow_again(relay_engine, run)
 
+    async def make_exports() -> int:
+        return await exports.make_next(relay_engine, run)
+
+    async def forget_exports() -> int:
+        return await exports.forget_old(relay_engine, run)
+
     async def tell_of_ends() -> int:
         return await tell_of_the_end(relay_engine, run.db)
 
@@ -265,6 +271,10 @@ async def main(argv: list[str]) -> None:
             ("scan 1", scan, 1),
             ("scan 2", scan, 1),
             ("previews", draw, 1),
+            # Two here as well
+            ("exports 1", make_exports, 5),
+            ("exports 2", make_exports, 5),
+            ("old exports", forget_exports, 600),
             ("erase files", erase_files, 60),
             ("unfinished uploads", end_uploads, 3600),
             ("audit check", check_audit_log, 3600),

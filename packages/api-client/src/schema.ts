@@ -1247,6 +1247,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Exports */
+        get: operations["listWholeExports"];
+        put?: never;
+        /**
+         * Ask For Export
+         * @description All tables as JSON and CSV, and all files, also of private projects. The owners are told.
+         */
+        post: operations["askForWholeExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/exports/billing": {
         parameters: {
             query?: never;
@@ -1305,6 +1326,40 @@ export interface paths {
         get: operations["downloadBillingExport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/exports/{export_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Export */
+        delete: operations["removeWholeExport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/exports/{export_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Export */
+        post: operations["openWholeExport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4797,6 +4852,11 @@ export interface components {
              * Format: date
              */
             through_on: string;
+        };
+        /** ExportLink */
+        ExportLink: {
+            /** Url */
+            url: string;
         };
         /** ExportView */
         ExportView: {
@@ -8876,6 +8936,37 @@ export interface components {
             /** Recovery Codes */
             recovery_codes: string[];
         };
+        /** WholeExport */
+        WholeExport: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Asked By
+             * Format: uuid
+             */
+            asked_by: string;
+            /** Asked By Name */
+            asked_by_name?: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Size */
+            size: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "making" | "ready" | "failed" | "gone";
+        };
         /**
          * Word
          * @description A word in the status column that is no status, and what it is taken to mean.
@@ -9123,6 +9214,7 @@ export type Expense = components['schemas']['Expense'];
 export type ExpenseChange = components['schemas']['ExpenseChange'];
 export type ExpenseView = components['schemas']['ExpenseView'];
 export type Export = components['schemas']['Export'];
+export type ExportLink = components['schemas']['ExportLink'];
 export type ExportView = components['schemas']['ExportView'];
 export type FieldChange = components['schemas']['FieldChange'];
 export type FieldChoice = components['schemas']['FieldChoice'];
@@ -9376,6 +9468,7 @@ export type Ways = components['schemas']['Ways'];
 export type WaysChange = components['schemas']['WaysChange'];
 export type Week = components['schemas']['Week'];
 export type Welcome = components['schemas']['Welcome'];
+export type WholeExport = components['schemas']['WholeExport'];
 export type Word = components['schemas']['Word'];
 export type WorkItem = components['schemas']['WorkItem'];
 export type WorkingCalendar = components['schemas']['WorkingCalendar'];
@@ -11921,6 +12014,68 @@ export interface operations {
             };
         };
     };
+    listWholeExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholeExport"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    askForWholeExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholeExport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listBillingExports: {
         parameters: {
             query?: {
@@ -12043,6 +12198,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeWholeExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    openWholeExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportLink"];
                 };
             };
             /** @description Validation Error */

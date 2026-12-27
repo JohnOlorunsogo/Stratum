@@ -13,6 +13,7 @@ import { type FormEvent, useState } from "react";
 import { useAction } from "./action.ts";
 import { Calendars } from "./calendars.tsx";
 import { api, organizationQuery, queries } from "./data.ts";
+import { WholeExports } from "./exports.tsx";
 import { Page, Problem, Section, Sure } from "./parts.tsx";
 import { surely } from "./prove.tsx";
 import { SsoSettings } from "./sso.tsx";
@@ -34,6 +35,7 @@ export function Settings({ org }: { org: string }) {
       <Calendars org={org} />
       <Domains org={org} />
       <SsoSettings org={org} />
+      <WholeExports org={org} />
     </Page>
   );
 }

@@ -119,6 +119,13 @@ class Storage:
             UploadId=handle, PartNumber=number, ContentLength=size,
         )  # fmt: skip
 
+    async def send_part(self, key: str, handle: str, number: int, content: bytes) -> Part:
+        """From here."""
+        async with self._ask(
+            "PUT", "upload_part", key, content=content, UploadId=handle, PartNumber=number
+        ) as answer:
+            return Part(number, len(content), answer.headers["etag"])
+
     async def parts(self, key: str, handle: str) -> list[Part]:
         """Those that arrived whole."""
         found: list[Part] = []
@@ -170,13 +177,34 @@ class Storage:
         except Missing:
             return None
 
-    async def read(self, key: str, *, chunk: int = 2**18) -> AsyncIterator[bytes]:
-        async with self._ask("GET", "get_object", key) as answer:
+    async def read(self, key: str, *, chunk: int = 2**18, at: int = 0) -> AsyncIterator[bytes]:
+        headers = {"range": f"bytes={at}-"} if at else None
+        async with self._ask("GET", "get_object", key, headers=headers) as answer:
+            if at and answer.status_code != 206:
+                raise StorageError("get_object: cannot begin in the middle")
             try:
                 async for piece in answer.aiter_bytes(chunk):
                     yield piece
             except httpx.HTTPError as e:
                 raise StorageError(f"get_object: {type(e).__name__}") from None
+
+    async def read_on(self, key: str) -> AsyncIterator[bytes]:
+        """For a long read: when the line breaks, it goes on from there."""
+        got, failed = 0, 0
+        while True:
+            try:
+                async for piece in self.read(key, at=got):
+                    yield piece
+                    got += len(piece)
+                    failed = 0
+                return
+            except Missing:
+                raise
+            except StorageError:
+                failed += 1
+                if failed == 4:
+                    raise
+                await asyncio.sleep(2**failed)
 
     def download_link(self, key: str, name: str, seconds: int) -> str:
         """Always to be saved and never shown, whatever is in it."""

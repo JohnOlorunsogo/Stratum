@@ -44,6 +44,9 @@ Kind = Literal[
     "plan_ending",
     "plan_over",
     "payment_failed",
+    "export_asked",
+    "export_ready",
+    "export_failed",
 ]
 
 
@@ -216,6 +219,26 @@ _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
          "Put it back within 7 days. After that, people with this domain can no longer join by"
          " themselves. Nobody loses access."],
         ("Open domain settings", settings().web_url),
+    ),
+    "export_asked": lambda p: (
+        f"{p['by']} is exporting everything in {p['org']}",
+        [f"{p['by']} asked for an export of everything that {p['org']} has on Stratum, with all"
+         " files and all private projects.",
+         "Owners and administrators can fetch it for 7 days. If you did not expect this, open the"
+         " settings to remove it."],
+        ("Open settings", f"{settings().web_url}/o/{p['org_id']}/settings"),
+    ),
+    "export_ready": lambda p: (
+        f"The export of {p['org']} is ready",
+        [f"Everything that {p['org']} has on Stratum is ready to download, for the next 7 days.",
+         "Keep it safe. It has all files and all private projects."],
+        ("Fetch it", f"{settings().web_url}/o/{p['org_id']}/settings"),
+    ),
+    "export_failed": lambda p: (
+        f"The export of {p['org']} could not be made",
+        [f"We tried several times to export everything that {p['org']} has on Stratum, and it did"
+         " not work. We have been told as well. You can ask for a new one at any time."],
+        ("Open settings", f"{settings().web_url}/o/{p['org_id']}/settings"),
     ),
     "trial_ending": lambda p: (
         f"The trial of {p['org']} ends on {p['day']}",

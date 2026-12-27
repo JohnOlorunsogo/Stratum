@@ -2743,6 +2743,19 @@
         "title": "Export",
         "type": "object"
       },
+      "ExportLink": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "ExportLink",
+        "type": "object"
+      },
       "ExportView": {
         "properties": {
           "cancelled_at": {
@@ -13917,6 +13930,93 @@
         "title": "Welcome",
         "type": "object"
       },
+      "WholeExport": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "asked_by": {
+            "format": "uuid",
+            "title": "Asked By",
+            "type": "string"
+          },
+          "asked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By Name"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "making",
+              "ready",
+              "failed",
+              "gone"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "asked_by",
+          "asked_at",
+          "finished_at",
+          "expires_at",
+          "size"
+        ],
+        "title": "WholeExport",
+        "type": "object"
+      },
       "Word": {
         "description": "A word in the status column that is no status, and what it is taken to mean.",
         "properties": {
@@ -18655,6 +18755,101 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/exports": {
+      "get": {
+        "operationId": "listWholeExports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WholeExport"
+                  },
+                  "title": "Response Listwholeexports",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "List Exports",
+        "tags": [
+          "organization"
+        ]
+      },
+      "post": {
+        "description": "All tables as JSON and CSV, and all files, also of private projects. The owners are told.",
+        "operationId": "askForWholeExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WholeExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask For Export",
+        "tags": [
+          "organization"
+        ],
+        "x-person-only": true
+      }
+    },
     "/v1/orgs/{org_id}/exports/billing": {
       "get": {
         "description": "Newest first.",
@@ -18924,6 +19119,111 @@
         "tags": [
           "time and budget"
         ]
+      }
+    },
+    "/v1/orgs/{org_id}/exports/{export_id}": {
+      "delete": {
+        "operationId": "removeWholeExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "Remove Export",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/exports/{export_id}/link": {
+      "post": {
+        "operationId": "openWholeExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Export",
+        "tags": [
+          "organization"
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/files": {

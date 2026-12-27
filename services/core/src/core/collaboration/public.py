@@ -11,6 +11,7 @@ from core.collaboration.happenings import (
     COMMENT_CHANGED,
     Standing,
 )
+from core.collaboration.taking import TAKING
 from core.kit.db import Module
 from core.kit.runtime import Runtime
 
@@ -19,6 +20,7 @@ __all__ = [
     "APPROVAL_REQUESTED",
     "COMMENT_ADDED",
     "COMMENT_CHANGED",
+    "TAKING",
     "Standing",
     "files_on_record",
     "standing_of",

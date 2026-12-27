@@ -1,6 +1,6 @@
 """What other parts may use from the file module."""
 
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection
 from datetime import datetime
 from typing import NamedTuple
 from uuid import UUID
@@ -11,6 +11,7 @@ from core.file import files, uploads
 from core.file.base import OPEN_SECONDS, PICTURE_SECONDS, State, shelf
 from core.file.files import FileVersion
 from core.file.happenings import FILE_MOVED
+from core.file.taking import TAKING
 from core.identity.public import OrgContext
 from core.kit.db import Module
 from core.kit.errors import not_found
@@ -18,6 +19,7 @@ from core.kit.runtime import Runtime
 
 __all__ = [
     "FILE_MOVED",
+    "TAKING",
     "FileFacts",
     "ReceiptFacts",
     "SharedFile",
@@ -200,3 +202,8 @@ async def drop_receipts(
     """Their project is gone for good."""
     async with run.db.transaction(Module.FILE, org_id=org_id) as tx:
         await files.purge(tx, project_id, "receipt", keep=keep)
+
+
+def version_bytes(run: Runtime, org_id: UUID, version_id: UUID) -> AsyncIterator[bytes]:
+    """Of a version that passed the virus check. Whether anyone may have it is for the caller."""
+    return run.storage.read_on(files.key_of(org_id, version_id))

@@ -122,6 +122,10 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "PATCH /single-sign-on": None,
     "DELETE /single-sign-on": None,
     "POST /single-sign-on/test": None,
+    "GET /exports": None,
+    "POST /exports": None,
+    "POST /exports/{export_id}/link": lambda o: on(f"/exports/{o.whole}/link"),
+    "DELETE /exports/{export_id}": lambda o: on(f"/exports/{o.whole}"),
     "GET /join-requests": None,
     "POST /join-requests/{request_id}/decide": lambda o: on(
         f"/join-requests/{o.request}/decide", json={"approve": True}

@@ -1,0 +1,46 @@
+"""What time and budget gives to a whole export."""
+
+from core.kit.db import Module
+from core.kit.taking import Table, Taking
+
+TAKING = Taking(
+    Module.TIME_BUDGET,
+    (
+        Table("time_entries", "Time that was written down, in seconds", "time_budget.time_entry t",
+              ("id", "user_id", "project_id", "task_id", "worked_on", "seconds", "billable",
+               "note", "state", "timesheet_id", "corrects_id", "rate_minor", "currency",
+               "created_by", "created_at"), people=("user_id", "created_by")),
+        Table("timesheets", "One person's week on one project", "time_budget.timesheet t",
+              ("id", "user_id", "project_id", "week_on", "state", "submitted_at", "decided_by",
+               "decided_at", "reason"), people=("user_id", "decided_by")),
+        Table("expenses", "Expenses", "time_budget.expense t",
+              ("id", "project_id", "user_id", "spent_on", "description", "amount_minor",
+               "currency", "billable", "approved_by", "approved_at", "created_at",
+               "receipt_id"), people=("user_id", "approved_by")),
+        Table("budgets", "Budgets", "time_budget.budget t",
+              ("project_id", "kind", "currency", "amount_minor", "seconds"),
+              key=("project_id",)),
+        Table("budget_warnings", "At which parts of a budget its leads are warned",
+              "time_budget.budget_threshold t", ("project_id", "percent", "reached_at"),
+              key=("project_id", "percent")),
+        Table("job_roles", "Job roles", "time_budget.job_role t", ("id", "name")),
+        Table("people_job_roles", "Who has which job role, and since when",
+              "time_budget.person_role t", ("user_id", "valid_from", "role_id"),
+              key=("user_id", "valid_from"), people=("user_id",)),
+        Table("rate_cards", "Rate cards: of the organization, a client or a project",
+              "time_budget.rate_card t",
+              ("id", "client_id", "project_id", "currency", "created_by", "created_at"),
+              people=("created_by",)),
+        Table("rates", "The rates on them, for an hour", "time_budget.rate t",
+              ("id", "card_id", "user_id", "role_id", "amount_minor", "valid_from"),
+              people=("user_id",)),
+        Table("billing_exports", "What was billed, and when", "time_budget.billing_export t",
+              ("id", "through_on", "created_by", "created_at", "cancelled_by", "cancelled_at"),
+              people=("created_by", "cancelled_by")),
+        Table("billing_lines", "The lines of those", "time_budget.billing_line t",
+              ("id", "export_id", "project_id", "client_id", "entry_id", "expense_id", "user_id",
+               "on_day", "seconds", "rate_minor", "amount_minor", "currency", "live"),
+              people=("user_id",)),
+    ),
+    {"running_timer": "Timers that are running right now"},
+)  # fmt: skip

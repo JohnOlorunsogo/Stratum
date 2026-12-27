@@ -12,7 +12,17 @@ from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from pydantic import Field, model_validator
 
-from core.identity import accounts, api_keys, buying, guests, mails, sessions, standing, teams
+from core.identity import (
+    accounts,
+    api_keys,
+    buying,
+    exporting,
+    guests,
+    mails,
+    sessions,
+    standing,
+    teams,
+)
 from core.identity.addresses import Email, count_invitation, slow_mail_to
 from core.identity.guests import GUEST_JOINED, GuestInvitation
 from core.identity.mails import MAIL_REQUESTED, Mail, letter
@@ -23,6 +33,7 @@ from core.identity.organizations import (
     ORG_CHANGED,
 )
 from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
+from core.identity.taking import TAKING
 from core.identity.teams import TEAM_CHANGED, TEAM_ENDED
 from core.kit.api import Body
 from core.kit.caller import current_caller
@@ -42,6 +53,7 @@ __all__ = [
     "MEMBER_ADDED",
     "MEMBER_CHANGED",
     "MEMBER_ENDED",
+    "TAKING",
     "TEAM_ENDED",
     "CurrentUser",
     "Email",
@@ -326,6 +338,16 @@ async def set_plan(
 ) -> None:
     async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         await buying.put(tx, plan, ends_at, failing=failing)
+
+
+async def export_asked(run: Runtime, org_id: UUID, by: UUID) -> None:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        await exporting.asked(tx, by)
+
+
+async def export_finished(run: Runtime, org_id: UUID, to: UUID, *, good: bool) -> None:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        await exporting.finished(tx, to, good=good)
 
 
 async def find_mail(run: Runtime, mail_id: UUID) -> Mail | None:

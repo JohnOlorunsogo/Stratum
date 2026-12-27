@@ -16,9 +16,10 @@ from core.work import grants, members, portal, projects, tasks
 from core.work.base import Stale, work
 from core.work.happenings import PROJECT_CHANGED, PROJECT_PURGED, TASK_PURGED
 from core.work.portal import ClientItem, ClientProject
+from core.work.taking import TAKING
 
 __all__ = [
-    "PROJECT_CHANGED", "PROJECT_PURGED", "TASK_PURGED", "ClientItem", "ClientProject",
+    "PROJECT_CHANGED", "PROJECT_PURGED", "TAKING", "TASK_PURGED", "ClientItem", "ClientProject",
     "DueTask", "ProjectFacts", "TaskFacts",
     "approvers", "client_items", "client_names", "client_projects", "client_sees", "clients_on",
     "due_tasks", "has_clients", "last_event_number", "leaders",

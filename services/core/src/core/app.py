@@ -27,7 +27,7 @@ from core.kit.logs import log
 from core.kit.runtime import Runtime
 from core.notification import api as notification_api
 from core.platform import api as platform_api
-from core.platform import plan_api
+from core.platform import exports_api, plan_api
 from core.time_budget import api as time_api
 from core.work import api as work_api
 
@@ -135,7 +135,7 @@ def create_app() -> FastAPI:
     errors.install(app)
     for module in (
         identity_api, work_api, time_api, collaboration_api, file_api, notification_api,
-        platform_api, plan_api,
+        platform_api, exports_api, plan_api,
         realtime,
     ):  # fmt: skip
         app.include_router(module.router)

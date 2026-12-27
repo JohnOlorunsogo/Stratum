@@ -14,9 +14,11 @@ from core.time_budget.happenings import (
     SHEET_SUBMITTED,
     THRESHOLD_REACHED,
 )
+from core.time_budget.taking import TAKING
 
 __all__ = [
-    "SHEET_APPROVED", "SHEET_RETURNED", "SHEET_SUBMITTED", "THRESHOLD_REACHED", "SheetFacts",
+    "SHEET_APPROVED", "SHEET_RETURNED", "SHEET_SUBMITTED", "TAKING", "THRESHOLD_REACHED",
+    "SheetFacts",
     "sheet_facts",
 ]  # fmt: skip
 
