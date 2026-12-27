@@ -39,6 +39,7 @@ import { type Save, Typed, withFormer } from "./task-inputs.tsx";
 import { inWords, type Names, nameOfField, PRIORITY } from "./task-words.tsx";
 
 const Talk = lazy(() => import("./talk.tsx").then((m) => ({ default: m.Talk })));
+const TaskFiles = lazy(() => import("./files.tsx").then((m) => ({ default: m.TaskFiles })));
 const TaskTime = lazy(() => import("./task-time.tsx").then((m) => ({ default: m.TaskTime })));
 const Editor = lazy(() => import("@stratum/ui/editor").then((m) => ({ default: m.Editor })));
 
@@ -352,6 +353,15 @@ export function TaskPanel(props: Props) {
                 },
               ]
             : []),
+          {
+            id: "files",
+            text: "Files",
+            content: (
+              <Suspense fallback={<p role="status">Loading the files</p>}>
+                <TaskFiles org={org} view={view} task={task.id} />
+              </Suspense>
+            ),
+          },
           {
             id: "comments",
             text: "Comments",

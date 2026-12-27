@@ -4,7 +4,8 @@
 :8080 {
 	encode zstd gzip
 	header {
-		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		# Files go straight to the storage and their previews come from it. Nothing else may
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: {$STORAGE_ORIGIN}; style-src 'self' 'unsafe-inline'; connect-src 'self' {$STORAGE_ORIGIN}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 		Referrer-Policy same-origin
 		X-Content-Type-Options nosniff
 	}

@@ -9,6 +9,8 @@
   --vellum: light-dark(oklch(96.6% 0.006 200), oklch(19.5% 0.012 225));
   --sheet: light-dark(oklch(99.2% 0.003 200), oklch(23% 0.013 225));
   --lifted: light-dark(oklch(100% 0 0), oklch(27% 0.014 225));
+  /* What a page or picture lies on, in both themes */
+  --paper: oklch(100% 0 0);
   --well: light-dark(oklch(95% 0.007 200), oklch(17% 0.011 225));
 
   --graphite: light-dark(oklch(25% 0.018 230), oklch(94% 0.006 200));
@@ -685,4 +687,41 @@ textarea.input {
     width: 44px;
     height: 44px;
   }
+}
+
+/* --- how far something is --- */
+.progress-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.progress-track {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--rule-strong);
+}
+.progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--blueprint);
+}
+.progress-value {
+  color: var(--graphite-2);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- files dropped on a page --- */
+.drop-area {
+  display: grid;
+  gap: 16px;
+  border-radius: var(--radius-panel);
+  outline: 2px dashed transparent;
+  outline-offset: 8px;
+}
+.drop-area[data-drop-target] {
+  outline-color: var(--blueprint);
+  background: var(--blueprint-wash);
 }

@@ -20,3 +20,4 @@ export {
   saysAnything,
   withNames,
 } from "./rich-text.tsx";
+export { DropArea, Progress } from "./sending.tsx";

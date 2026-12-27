@@ -353,6 +353,9 @@ export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
         <Link to="/o/$org/p/$project/overview" params={params}>
           Overview
         </Link>
+        <Link to="/o/$org/p/$project/files" params={params}>
+          Files
+        </Link>
         <Link to="/o/$org/p/$project/activity" params={params}>
           Activity
         </Link>

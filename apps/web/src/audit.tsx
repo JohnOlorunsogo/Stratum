@@ -72,6 +72,8 @@ const ACTIONS: Record<string, string> = {
   "expense.changed": "Expense of someone else changed",
   "expense.approved": "Expense approved",
   "expense.reopened": "Approval of an expense taken back",
+  "file.blocked": "File blocked by the virus check",
+  "file.deleted": "File deleted",
   "billing.exported": "Billing exported",
   "billing.cancelled": "Billing export cancelled",
   "comment.removed": "Comment of someone else deleted",

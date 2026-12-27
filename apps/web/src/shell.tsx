@@ -8,6 +8,7 @@ import { Loading } from "./project.tsx";
 import { ConfirmDialog } from "./prove.tsx";
 import { waitingSheetsQuery } from "./time.ts";
 import { RailTimer } from "./timer.tsx";
+import { Uploads } from "./upload-tray.tsx";
 
 const THEMES = { system: "System theme", light: "Light theme", dark: "Dark theme" } as const;
 type Theme = keyof typeof THEMES;
@@ -156,7 +157,12 @@ function Shell({ org }: { org: string }) {
 
   return (
     <Frame
-      foot={<RailTimer key={org} org={org} />}
+      foot={
+        <>
+          <RailTimer key={org} org={org} />
+          <Uploads key={`up ${org}`} org={org} />
+        </>
+      }
       top={
         me.organizations.length > 1 ? (
           <Pick

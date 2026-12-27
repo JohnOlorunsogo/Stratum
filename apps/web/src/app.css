@@ -1840,3 +1840,96 @@ main:focus {
     display: none;
   }
 }
+
+/* --- files --- */
+.library,
+.file {
+  display: grid;
+  gap: 16px;
+  padding-top: 20px;
+}
+.drop-area > .row {
+  align-items: center;
+}
+.library .drop-area .field {
+  max-width: 320px;
+}
+.file > p > a,
+.lines a {
+  color: inherit;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 3px;
+}
+.lines a:hover {
+  text-decoration-color: currentColor;
+}
+.file-state {
+  color: var(--graphite-2);
+  font-size: var(--size-note);
+}
+.file-state[data-state="blocked"] {
+  color: var(--redline);
+  font-weight: 550;
+}
+.file-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.file-head > :first-child {
+  min-width: 0;
+}
+.file-head h2 {
+  font-size: var(--size-lead);
+  font-weight: 650;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+/* The pages lie on the vellum as they would on a table */
+.pages {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  max-height: min(72vh, 900px);
+  padding: 20px;
+  overflow: auto;
+  border-radius: var(--radius-panel);
+  background: var(--well);
+}
+.pages img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  outline: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+/* --- uploads on their way --- */
+.tray ul {
+  display: grid;
+  gap: 12px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.tray li {
+  display: grid;
+  gap: 2px;
+  padding-inline: 8px;
+}
+.tray-name {
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tray .quiet {
+  font-size: var(--size-note);
+}
+.tray .row {
+  margin-left: -14px;
+}

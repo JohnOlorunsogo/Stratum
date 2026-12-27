@@ -6,8 +6,8 @@ import { useMemo } from "react";
 import type { TopicChoice } from "./activity-words.ts";
 import { api, membersQuery, projectPeopleQuery, queries, teamsQuery } from "./data.ts";
 
-/** What comments are about: one of the two. */
-export type Place = { task_id: string } | { project_id: string };
+/** What comments are about: one of these. */
+export type Place = { task_id: string } | { project_id: string } | { file_id: string };
 export const keyOf = (place: Place) => Object.values(place)[0] as string;
 
 export const commentsQuery = (org_id: string, place: Place) =>

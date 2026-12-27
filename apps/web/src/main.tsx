@@ -31,6 +31,7 @@ import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
 import { isMonday, mondayOf } from "./weeks.ts";
 
 // Screens that are opened now and then come when they are, so the first one opens sooner
+const Files = lazy(() => import("./files.tsx").then((m) => ({ default: m.Files })));
 const Activity = lazy(() => import("./activity.tsx").then((m) => ({ default: m.Activity })));
 const Approvals = lazy(() => import("./approvals.tsx").then((m) => ({ default: m.Approvals })));
 const AuditLog = lazy(() => import("./audit.tsx").then((m) => ({ default: m.AuditLog })));
@@ -210,6 +211,19 @@ const projectSetup = createRoute({
   component: function Route() {
     const { org, project } = projectSetup.useParams();
     return <ProjectSetup key={project} org={org} project={project} />;
+  },
+});
+const projectFiles = createRoute({
+  getParentRoute: () => org,
+  path: "/p/$project/files",
+  validateSearch: (s: Record<string, unknown>): { file?: string; comment?: string } => ({
+    ...text(s, "file"),
+    ...text(s, "comment"),
+  }),
+  component: function Route() {
+    const { org, project } = projectFiles.useParams();
+    const search = projectFiles.useSearch();
+    return <Files key={project} {...{ org, project, ...search }} />;
   },
 });
 const projectActivity = createRoute({
@@ -418,6 +432,7 @@ const router = createRouter({
       projectRoute,
       overview,
       projectMembers,
+      projectFiles,
       projectActivity,
       projectBudget,
       projectTrash,

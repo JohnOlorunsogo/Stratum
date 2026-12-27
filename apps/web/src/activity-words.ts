@@ -72,6 +72,12 @@ export function sayDone(h: Pick<HappeningView, "kind" | "changed" | "about">): s
       return `changed ${what}`;
     case "collab.comment.added":
       return h.about === "project" ? "commented on the project" : "commented on";
+    case "file.version.ready":
+      return "added a file:";
+    case "file.version.blocked":
+      return "tried to add a file that was blocked:";
+    case "file.file.deleted":
+      return "deleted a file";
     default:
       return "changed something";
   }

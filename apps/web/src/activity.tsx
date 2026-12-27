@@ -107,6 +107,19 @@ export function Happenings({ org, items, me, codeOf }: HappeningsProps) {
                   {h.title}
                 </Link>
               ))}
+            {h.about === "file" &&
+              h.kind !== "file.file.deleted" &&
+              (h.title === null ? (
+                "one that is gone"
+              ) : (
+                <Link
+                  to="/o/$org/p/$project/files"
+                  params={{ org, project: h.project_id }}
+                  search={{ file: h.about_id }}
+                >
+                  {h.title}
+                </Link>
+              ))}
           </p>
           <p className="quiet">{when(h.at)}</p>
         </li>

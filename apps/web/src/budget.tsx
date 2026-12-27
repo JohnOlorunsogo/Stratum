@@ -15,11 +15,13 @@ import { KINDS, readPercents, standing } from "./budget-words.ts";
 import { api, meQuery, projectQuery, useLiveProject } from "./data.ts";
 import { today } from "./day.ts";
 import { readDuration, sayDuration } from "./duration.ts";
+import { save } from "./files-data.ts";
 import { CURRENCIES, readMoney, sayAmount, sayMoney } from "./numbers.ts";
 import { Problem, Section, Sure } from "./parts.tsx";
 import { Loading, ProjectHead } from "./project.tsx";
 import { onDay } from "./projects.tsx";
 import { RateCardBox } from "./rate-card.tsx";
+import { type Attached, ReceiptOf } from "./receipt.tsx";
 import { budgetQuery, expensesQuery, projectRatesQuery, reloadTime } from "./time.ts";
 import { sayTime } from "./time-lines.tsx";
 
@@ -325,8 +327,25 @@ function Expenses({ org, view, me }: { org: string; view: ProjectView; me: strin
                   {x.billed ? "Billed" : x.approved_at ? "Approved" : "Not approved"}
                   {!x.billable && ", not billable"}
                 </p>
+                {x.receipt && x.receipt.state !== "ready" && (
+                  <p className="file-state" data-state={x.receipt.state}>
+                    {x.receipt.state === "scanning"
+                      ? "The receipt is being checked for viruses"
+                      : "The receipt was blocked by the virus check"}
+                  </p>
+                )}
               </div>
               <div className="row">
+                {x.receipt && x.receipt.number !== null && (
+                  <Button
+                    kind="quiet"
+                    aria-label={`Receipt of ${x.description}`}
+                    isDisabled={busy}
+                    onPress={() => void run(() => saveReceipt(org, x.receipt))}
+                  >
+                    Receipt
+                  </Button>
+                )}
                 {!x.approved_at && x.user_id === me && adds && (
                   <Button
                     kind="quiet"
@@ -392,6 +411,10 @@ function Expenses({ org, view, me }: { org: string; view: ProjectView; me: strin
   );
 }
 
+const saveReceipt = async (org: string, receipt: ExpenseView["receipt"]) => {
+  if (receipt && receipt.number !== null) await save(org, receipt, receipt.number);
+};
+
 interface EditExpenseProps {
   org: string;
   project: string;
@@ -405,6 +428,8 @@ function EditExpense({ org, project, currency, expense, onDone }: EditExpensePro
   const [typed, setTyped] = useState(expense ? sayAmount(expense.amount_minor, currency) : "");
   const [on, setOn] = useState<string | null>(expense?.spent_on ?? today());
   const [billable, setBillable] = useState(expense?.billable ?? true);
+  const [receipt, setReceipt] = useState<Attached | null>(expense?.receipt ?? null);
+  const [waiting, setWaiting] = useState(false);
   const [removing, setRemoving] = useState(false);
   const attempt = useRef({ what: "", key: "" });
   const { busy, problem, run } = useAction();
@@ -414,7 +439,10 @@ function EditExpense({ org, project, currency, expense, onDone }: EditExpensePro
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!fits || !on || !what.trim()) return;
-    const body = { description: what.trim(), amount_minor: amount, spent_on: on, billable };
+    const body = {
+      ...{ description: what.trim(), amount_minor: amount, spent_on: on, billable },
+      ...(receipt?.id === expense?.receipt?.id ? {} : { receipt_id: receipt?.id ?? null }),
+    };
     void run(async () => {
       if (expense) {
         await against((version) =>
@@ -455,9 +483,14 @@ function EditExpense({ org, project, currency, expense, onDone }: EditExpensePro
         <Check isSelected={billable} onChange={setBillable}>
           Billable to the client
         </Check>
+        <ReceiptOf {...{ org, project, receipt }} onChange={setReceipt} onWaiting={setWaiting} />
         <Problem>{problem}</Problem>
         <div className="row">
-          <Button type="submit" kind="primary" isDisabled={busy || !fits || !on || !what.trim()}>
+          <Button
+            type="submit"
+            kind="primary"
+            isDisabled={busy || waiting || !fits || !on || !what.trim()}
+          >
             Save expense
           </Button>
           {expense && <Button onPress={() => setRemoving(true)}>Delete</Button>}

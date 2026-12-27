@@ -53,10 +53,14 @@ export const queries = new QueryClient({
   },
 });
 
+/** What else must go when someone signs in or out. */
+export const alsoForget = new Set<() => void>();
+
 /** Someone signed in or out: nothing loaded for the last person may stay. The emailed links keep
  * theirs, because each can be read only until it is used. */
 export function forget(): void {
   tokenUsed();
+  for (const also of alsoForget) also();
   queries.removeQueries({
     predicate: (q) => !["enrol", "invitation"].includes(String(q.queryKey[0])),
   });
@@ -527,6 +531,7 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
       void client.invalidateQueries({ queryKey: ["project", org, project] });
       void client.invalidateQueries({ queryKey: ["task", org] });
       void client.invalidateQueries({ queryKey: ["comments", org] });
+      void client.invalidateQueries({ queryKey: ["files", org] });
       // Of the money, only what is about a project. The timer and approvals look for themselves
       void client.invalidateQueries({
         predicate: ({ queryKey: [what, where, , about] }) =>
@@ -551,6 +556,8 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     let crowd: ReturnType<typeof setTimeout> | undefined;
     const onChange = async (change: Change) => {
       happened();
+      if (change.type.startsWith("file."))
+        return void client.invalidateQueries({ queryKey: ["files", org] });
       if (change.type.startsWith("collab."))
         return void client.invalidateQueries({ queryKey: ["comments", org] });
       if (change.type === "work.plan.changed") return void replan(org, project);

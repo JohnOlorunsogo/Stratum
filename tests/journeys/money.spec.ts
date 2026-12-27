@@ -160,9 +160,20 @@ test("close: hours are approved, billed to the cent, and the project is kept as 
   await member.getByRole("button", { name: "Add expense" }).click();
   await member.getByLabel("What for").fill("Train");
   await member.getByLabel("Amount in EUR").fill("42.35");
+  const [chooser] = await Promise.all([
+    member.waitForEvent("filechooser"),
+    member.getByRole("button", { name: "Add receipt" }).click(),
+  ]);
+  await chooser.setFiles({ name: "Ticket.txt", mimeType: "text/plain", buffer: Buffer.from("42") });
+  await expect(member.getByRole("button", { name: "Replace receipt" })).toBeVisible();
   await noProblems(member, "a new expense");
   await member.getByRole("button", { name: "Save expense" }).click();
   await expect(member.getByRole("list", { name: "Expenses" })).toContainText("€42.35");
+  // It opens once it was checked, here without asking for it again
+  const receipt = member.getByRole("button", { name: "Receipt of Train" });
+  await expect(receipt).toBeVisible({ timeout: 20_000 });
+  const [saved] = await Promise.all([member.waitForEvent("download"), receipt.click()]);
+  expect(saved.suggestedFilename()).toBe("Ticket.txt");
   await shot(member, "money-expenses");
 
   await rail(member, "My time").click();

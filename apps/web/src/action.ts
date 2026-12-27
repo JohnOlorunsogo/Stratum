@@ -5,8 +5,11 @@ import { NoPasskey } from "./passkey.ts";
 /** The person decided against it. Nothing to report. */
 export class Cancelled extends Error {}
 
+/** Went wrong in a way that its own words explain. */
+export class Told extends Error {}
+
 export function words(e: unknown): string {
-  if (e instanceof ApiError || e instanceof NoPasskey) return e.message;
+  if (e instanceof ApiError || e instanceof NoPasskey || e instanceof Told) return e.message;
   return "The server did not answer. Try again";
 }
 

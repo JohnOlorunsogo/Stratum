@@ -14,22 +14,28 @@ export function Button({ kind = "plain", ...props }: ButtonProps) {
 }
 
 interface FileButtonProps {
-  accept: string[];
+  /** Any kind when left out. */
+  accept?: string[];
+  kind?: ButtonProps["kind"];
   isDisabled?: boolean;
   onPick: (file: File) => void;
+  /** Several at once. Then `onPick` is called for each. */
+  many?: boolean;
   children: ReactNode;
 }
 
-export function FileButton({ accept, isDisabled, onPick, children }: FileButtonProps) {
+export function FileButton({ accept, kind, isDisabled, onPick, many, children }: FileButtonProps) {
   return (
     <FileTrigger
-      acceptedFileTypes={accept}
+      {...(accept ? { acceptedFileTypes: accept } : {})}
+      allowsMultiple={many ?? false}
       onSelect={(files) => {
-        const file = files?.[0];
-        if (file) onPick(file);
+        for (const file of files ?? []) onPick(file);
       }}
     >
-      <Button isDisabled={isDisabled ?? false}>{children}</Button>
+      <Button kind={kind ?? "plain"} isDisabled={isDisabled ?? false}>
+        {children}
+      </Button>
     </FileTrigger>
   );
 }
