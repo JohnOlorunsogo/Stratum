@@ -10,7 +10,9 @@ from typing import Any
 from uuid import UUID, uuid7
 
 import httpx
+from sqlalchemy import create_engine, text
 
+from core.kit.config import settings
 from core.kit.db import Module
 from core.work import tasks
 from core.work.tasks import Ready
@@ -46,6 +48,11 @@ async def test_50_000_tasks(world: World) -> None:
         async with world.run.db.transaction(Module.WORK, org_id=org.id, user_id=org.owner.id) as tx:
             await tasks.create_many(tx, UUID(project["id"]), new)
     assert len(ids) == 50_000
+    # A real database does this by itself, within a minute
+    owner = create_engine(settings().owner_database_url, isolation_level="AUTOCOMMIT")
+    with owner.connect() as conn:
+        conn.execute(text("ANALYZE work.task, work.change"))
+    owner.dispose()
 
     def project() -> str:
         return str(pick.choice(projects)["id"])
@@ -105,4 +112,4 @@ async def test_50_000_tasks(world: World) -> None:
             )
             if worst > limit:
                 slow[name] = round(worst)
-    assert not slow
+    assert not slow, slow

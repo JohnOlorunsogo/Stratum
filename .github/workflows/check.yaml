@@ -28,7 +28,11 @@ jobs:
         if: failure() && hashFiles('unit.log') != ''
         run: grep -E "^(FAILED|E  )|FAIL |AssertionError" unit.log | head -9 | sed 's/^/::error::/'
       - run: make faults
-      - run: make size
+      - run: make size 2>&1 | tee size.log
+        shell: bash
+      - name: Name what was too slow
+        if: failure() && hashFiles('size.log') != ''
+        run: grep -E "median|^E  " size.log | tail -20 | paste -sd '~' - | sed 's/~/%0A/g; s/^/::error::/'
       - name: Contracts are up to date
         run: make generate && git diff --exit-code packages
 
