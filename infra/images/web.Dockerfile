@@ -6,7 +6,9 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY packages ./packages
 COPY services/realtime ./services/realtime
 COPY apps/web ./apps/web
-RUN pnpm install --frozen-lockfile --filter web... && pnpm --filter web build
+# Packages stay on the builder between builds
+RUN --mount=type=cache,id=pnpm,target=/pnpm \
+  pnpm install --frozen-lockfile --store-dir /pnpm/store --config.cache-dir=/pnpm/cache --filter web... && pnpm --filter web build
 
 FROM caddy:2-alpine
 COPY infra/images/Caddyfile /etc/caddy/Caddyfile

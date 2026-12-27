@@ -24,3 +24,5 @@ apps/mobile/android/
 expo-env.d.ts
 # From Firebase, for pushes to Android
 google-services.json
+infra/hosted/extra.env
+infra/hosted/keys/

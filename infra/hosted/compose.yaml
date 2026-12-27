@@ -1,0 +1,447 @@
+# Stratum on one server. See README.md here. Settings come from .env, which prepare.sh makes.
+name: stratum-hosted
+
+x-service: &service
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+  security_opt: ["no-new-privileges:true"]
+
+x-core: &core
+  CORE_ENV: production
+  CORE_DATABASE_URL: postgresql+psycopg://core_app:${DB_APP:?}@postgres:5432/core
+  CORE_RELAY_DATABASE_URL: postgresql+psycopg://core_relay:${DB_RELAY:?}@postgres:5432/core
+  CORE_VALKEY_URL: valkey://:${VALKEY_SECRET:?}@valkey:6379/0
+  CORE_OPENFGA_URL: http://openfga:8080
+  CORE_OPENFGA_KEY: ${OPENFGA_SECRET:?}
+  CORE_WEB_ORIGINS: '["https://${APP_HOST:?}"]'
+  CORE_WEB_URL: https://${APP_HOST:?}
+  CORE_CONSOLE_URL: ${CONSOLE_URL:-http://localhost:8002}
+  CORE_REALTIME_SECRET: ${REALTIME_SECRET:?}
+  CORE_SECRET_KEYS: '["${SECRET_KEY:?}"]'
+  CORE_STORAGE_URL: http://garage:3900
+  CORE_STORAGE_PUBLIC_URL: https://${FILES_HOST:?}
+  CORE_STORAGE_KEY_ID: ${STORAGE_KEY_ID:?}
+  CORE_STORAGE_KEY_SECRET: ${STORAGE_KEY_SECRET:?}
+  CORE_SCANNER: clamav:3310
+  CORE_OFFICE_URL: http://gotenberg:3000
+  CORE_SAML_URL: http://polis:5225
+  CORE_SAML_PUBLIC_URL: https://${SSO_HOST:?}
+  CORE_SAML_KEY: ${SAML_KEY:?}
+  CORE_SMTP_URL: ${SMTP_URL:?}
+  CORE_MAIL_FROM: ${MAIL_FROM:?}
+  CORE_SUPPORT_EMAIL: ${SUPPORT_EMAIL:?}
+  CORE_OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
+  CORE_METRICS_PORT: "9464"
+
+# The place for copies, on somebody else's computers: anything that speaks S3
+x-away: &away
+  PGBACKREST_STANZA: main
+  PGBACKREST_PG1_PATH: /var/lib/postgresql/18/docker
+  PGBACKREST_REPO1_TYPE: s3
+  PGBACKREST_REPO1_PATH: /database
+  PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_ENDPOINT:?Fill in where backups go in .env}
+  PGBACKREST_REPO1_S3_REGION: ${BACKUP_REGION:-auto}
+  PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_BUCKET:?}
+  PGBACKREST_REPO1_S3_KEY: ${BACKUP_KEY_ID:?}
+  PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_KEY_SECRET:?}
+  PGBACKREST_REPO1_S3_URI_STYLE: path
+  PGBACKREST_REPO1_STORAGE_VERIFY_TLS: ${BACKUP_VERIFY_TLS:-y}
+  # Encrypted here, so whoever keeps them reads nothing
+  PGBACKREST_REPO1_CIPHER_TYPE: aes-256-cbc
+  PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_SECRET:?}
+  # A full copy each day, so what was deleted is gone from the oldest within the day after
+  PGBACKREST_REPO1_RETENTION_FULL_TYPE: time
+  PGBACKREST_REPO1_RETENTION_FULL: "35"
+  PGBACKREST_COMPRESS_TYPE: zst
+  PGBACKREST_START_FAST: "y"
+  PGBACKREST_PROCESS_MAX: "2"
+  PGBACKREST_LOG_LEVEL_CONSOLE: warn
+  PGBACKREST_LOG_LEVEL_FILE: "off"
+
+services:
+  web:
+    <<: *service
+    build: { context: ../.., dockerfile: infra/images/web.Dockerfile }
+    environment:
+      SITE_ADDRESS: ${APP_HOST:?}
+      FILES_HOST: ${FILES_HOST:?}
+      SSO_HOST: ${SSO_HOST:?}
+      STORAGE_ORIGIN: https://${FILES_HOST:?}
+      CORE_UPSTREAM: core:8000
+      REALTIME_UPSTREAM: realtime:8000
+      # Only to try it on a computer without a name of its own: "tls internal"
+      TLS: ${TLS:-}
+    ports: ["${HTTP:-80}:80", "${HTTPS:-443}:443", "${HTTPS:-443}:443/udp"]
+    volumes:
+      - ./sites:/etc/caddy/sites:ro
+      # Its certificates. Asking for new ones at each start would soon be refused
+      - caddy:/data
+    networks: { front: { ipv4_address: 172.30.10.2, ipv6_address: "fd5e:7a7a:10::2" } }
+    depends_on:
+      core: { condition: service_healthy }
+
+  core:
+    <<: *service
+    image: stratum-core
+    build: { context: ../.., dockerfile: infra/images/core.Dockerfile }
+    # One keeps up with twenty firms of 100 people at twice their busiest (tests/load). The second is
+    # room to spare, and there while the first restarts
+    deploy: { replicas: 2 }
+    env_file: [{ path: extra.env, required: false }]
+    environment:
+      <<: *core
+      # Nobody else may say on whose behalf they ask
+      FORWARDED_ALLOW_IPS: 172.30.10.2,fd5e:7a7a:10::2
+    networks: [front, back]
+    depends_on: &ready
+      migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+      openfga: { condition: service_healthy }
+      garage: { condition: service_started }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  background:
+    <<: *service
+    image: stratum-core
+    command: ["python", "-m", "core.background"]
+    env_file: [{ path: extra.env, required: false }]
+    environment: *core
+    networks: [back, closed, scan]
+    depends_on: *ready
+
+  operator:
+    <<: *service
+    build: { context: ../.., dockerfile: infra/images/operator.Dockerfile }
+    env_file: [{ path: extra.env, required: false }]
+    environment:
+      <<: *core
+      CORE_OPERATOR_DATABASE_URL: postgresql+psycopg://core_operator:${DB_OPERATOR:?}@postgres:5432/core
+      # Nothing stands in front of it, so nobody is believed about whom they ask for
+      FORWARDED_ALLOW_IPS: 127.0.0.1
+    # On this server alone. People come through SSH, or through a private network of your own
+    ports: ["127.0.0.1:8002:8002"]
+    # The makers whose hardware keys it takes: see extra.env
+    volumes: ["./keys:/keys:ro"]
+    networks: [back]
+    depends_on: *ready
+
+  migrate:
+    image: stratum-core
+    command: ["python", "-m", "core.migrate"]
+    environment:
+      <<: *core
+      CORE_OWNER_DATABASE_URL: postgresql+psycopg://core_owner:${DB_OWNER:?}@postgres:5432/core
+    networks: [back]
+    depends_on:
+      core-image: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+
+  # Only so that the image exists before `migrate` needs it
+  core-image:
+    image: stratum-core
+    build: { context: ../.., dockerfile: infra/images/core.Dockerfile }
+    command: ["true"]
+    network_mode: none
+
+  realtime:
+    <<: *service
+    build: { context: ../.., dockerfile: infra/images/realtime.Dockerfile }
+    environment:
+      REALTIME_VALKEY_URL: redis://:${VALKEY_SECRET:?}@valkey:6379/0
+      REALTIME_CORE_URL: http://core:8000
+      REALTIME_CORE_SECRET: ${REALTIME_SECRET:?}
+      REALTIME_ORIGINS: https://${APP_HOST:?}
+    networks: [front, back]
+    depends_on:
+      core: { condition: service_healthy }
+
+  postgres:
+    <<: *service
+    image: stratum-postgres
+    build: { context: ../.., dockerfile: infra/images/postgres.Dockerfile }
+    command:
+      - postgres
+      - -cmax_connections=200  # the same in backup/aside.sh, or no copy ever starts
+      - -cpassword_encryption=scram-sha-256
+      # Every change goes away within a minute. copy-away.sh sees to it too
+      - -carchive_mode=on
+      - -carchive_timeout=60
+      - -carchive_command=pgbackrest archive-push %p
+    environment:
+      <<: *away
+      POSTGRES_PASSWORD: ${DB_SUPERUSER:?}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+      DB_OWNER: ${DB_OWNER:?}
+      DB_APP: ${DB_APP:?}
+      DB_RELAY: ${DB_RELAY:?}
+      DB_OPERATOR: ${DB_OPERATOR:?}
+      DB_OPENFGA: ${DB_OPENFGA:?}
+      DB_POLIS: ${DB_POLIS:?}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - socket:/var/run/postgresql
+      - ../compose/postgres/01-bootstrap.sql:/docker-entrypoint-initdb.d/01-bootstrap.sql:ro
+      - ./02-passwords.sh:/docker-entrypoint-initdb.d/02-passwords.sh:ro
+    networks: [back]
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "polis"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+  backup:
+    <<: *service
+    image: stratum-postgres
+    command: ["copy-away.sh"]
+    user: postgres
+    entrypoint: []
+    environment:
+      <<: *away
+      STORAGE_KEY_ID: ${STORAGE_KEY_ID:?}
+      STORAGE_KEY_SECRET: ${STORAGE_KEY_SECRET:?}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - socket:/var/run/postgresql
+      - measures:/measures
+    networks: [back]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # --- only while restore-organization.sh runs ---
+  aside:
+    image: stratum-postgres
+    profiles: [aside]
+    command: ["aside.sh", "${MOMENT:-}"]
+    user: postgres
+    entrypoint: []
+    environment: *away
+    volumes: [aside:/aside]
+    networks: [back]
+    healthcheck:
+      # Ready when it has reached the moment, not before
+      test:
+        ["CMD-SHELL", "[ \"$$(psql -h /tmp -XAtqc 'SELECT pg_is_in_recovery()')\" = f ]"]
+      interval: 3s
+      timeout: 3s
+      retries: 1200
+
+  migrate-aside:
+    image: stratum-core
+    profiles: [aside]
+    command: ["python", "-m", "core.migrate"]
+    environment:
+      <<: *core
+      CORE_OWNER_DATABASE_URL: postgresql+psycopg://core_owner:${DB_OWNER:?}@aside:5432/core
+    networks: [back]
+
+  restore-one:
+    image: stratum-core
+    profiles: [aside]
+    entrypoint: ["python", "-m", "core.restoring"]
+    environment:
+      <<: *core
+      RESTORE_FROM: postgresql://postgres:${DB_SUPERUSER:?}@aside:5432/core
+      RESTORE_TO: postgresql://postgres:${DB_SUPERUSER:?}@postgres:5432/core
+    networks: [back]
+
+  valkey:
+    <<: *service
+    image: valkey/valkey:9.2.2-alpine
+    # A cache and fan-out channel, never the only copy of anything, so nothing is persisted
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        printf 'save ""\nappendonly no\nmaxmemory 512mb\nmaxmemory-policy volatile-lru\nrequirepass %s\n' \
+          "$$REDISCLI_AUTH" > /tmp/valkey.conf
+        exec valkey-server /tmp/valkey.conf
+    environment: { REDISCLI_AUTH: "${VALKEY_SECRET:?}" }
+    networks: [back]
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  openfga-migrate:
+    image: openfga/openfga:v1.23.1
+    command: migrate
+    environment: &openfga
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://openfga:${DB_OPENFGA:?}@postgres:5432/openfga?sslmode=disable
+    networks: [back]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  openfga:
+    <<: *service
+    image: openfga/openfga:v1.23.1
+    command: run
+    environment:
+      <<: *openfga
+      OPENFGA_PLAYGROUND_ENABLED: "false"
+      OPENFGA_AUTHN_METHOD: preshared
+      OPENFGA_AUTHN_PRESHARED_KEYS: ${OPENFGA_SECRET:?}
+    networks: [back]
+    depends_on:
+      openfga-migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/grpc_health_probe", "-addr=:8081"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  garage:
+    <<: *service
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?}
+      GARAGE_DEFAULT_ACCESS_KEY: ${STORAGE_KEY_ID:?}
+      GARAGE_DEFAULT_SECRET_KEY: ${STORAGE_KEY_SECRET:?}
+      GARAGE_DEFAULT_BUCKET: files
+    volumes:
+      - garage:/var/lib/garage
+      - ./garage.toml:/etc/garage.toml:ro
+    networks: [front, back]
+
+  clamav:
+    <<: *service
+    image: clamav/clamav-debian:1.5.5
+    environment:
+      CLAMD_CONF_StreamMaxLength: 2000M
+      CLAMD_CONF_MaxFileSize: 2000M
+      CLAMD_CONF_MaxScanSize: 4000M
+      CLAMD_CONF_MaxFiles: "50000"
+      CLAMD_CONF_MaxScanTime: "600000"
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_AlertEncryptedArchive: "yes"
+      CLAMD_CONF_AlertEncryptedDoc: "yes"
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    mem_limit: 2500m
+    volumes:
+      - clamav:/var/lib/clamav
+    # It opens what strangers send, so it sees nothing but Background and its own updates
+    networks: [scan]
+
+  gotenberg:
+    <<: *service
+    # Documents can name things to fetch, so it reaches nothing
+    image: gotenberg/gotenberg:9.17.0-libreoffice
+    mem_limit: 1g
+    networks: [closed]
+
+  polis:
+    <<: *service
+    image: boxyhq/jackson:26.2.0
+    command: ["sh", "/start.sh"]
+    environment:
+      HOSTNAME: 0.0.0.0
+      DB_ENGINE: sql
+      DB_TYPE: postgres
+      DB_URL: postgres://polis:${DB_POLIS:?}@postgres:5432/polis
+      DB_ENCRYPTION_KEY: ${POLIS_ENCRYPTION_KEY:?}
+      JACKSON_API_KEYS: ${SAML_KEY:?}
+      CLIENT_SECRET_VERIFIER: ${POLIS_VERIFIER:?}
+      NEXTAUTH_SECRET: ${POLIS_SESSIONS:?}
+      EXTERNAL_URL: https://${SSO_HOST:?}
+      NEXTAUTH_URL: https://${SSO_HOST:?}
+      SAML_AUDIENCE: https://${SSO_HOST:?}
+      OPENID_JWS_ALG: RS256
+      OPENID_REDIRECT_EXACT_MATCH: "true"
+      IDP_ENABLED: "false"
+      SSO_TRACES_DISABLE: "true"
+      DO_NOT_TRACK: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    mem_limit: 768m
+    volumes:
+      - ../compose/polis/start.sh:/start.sh:ro
+    networks: [front, back]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # --- seeing trouble: its pages are for this server alone, like the console ---
+  prometheus:
+    <<: *service
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=35d
+      - --storage.tsdb.retention.size=5GB
+    volumes:
+      - ./watch/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./watch/rules.yml:/etc/prometheus/rules.yml:ro
+      - prometheus:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [back]
+
+  alertmanager:
+    <<: *service
+    image: prom/alertmanager:v0.35.1
+    entrypoint: ["sh", "/start.sh"]
+    environment:
+      SMTP_URL: ${SMTP_URL:?Fill in where email goes out in .env}
+      MAIL_FROM: ${MAIL_FROM:?}
+      ALERT_EMAIL: ${ALERT_EMAIL:?Fill in who is told about trouble in .env}
+      ALERT_TLS: ${ALERT_TLS:-true}
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+    volumes:
+      - ./watch/alertmanager.sh:/start.sh:ro
+      - alertmanager:/alertmanager
+    networks: [back]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # How full the disk and the memory are, and what the copying wrote down
+  server:
+    <<: *service
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.filesystem
+      - --collector.meminfo
+      - --collector.loadavg
+      - --collector.textfile
+      - --collector.textfile.directory=/measures
+    volumes: ["/:/host:ro", "measures:/measures:ro"]
+    networks: [back]
+
+networks:
+  front:
+    # Without this, everyone who comes by IPv6 would seem to be one and the same
+    enable_ipv6: true
+    ipam:
+      config:
+        - { subnet: 172.30.10.0/24, ip_range: 172.30.10.128/25 }
+        - { subnet: "fd5e:7a7a:10::/64", ip_range: "fd5e:7a7a:10:0:1::/80" }
+  back:
+  scan:
+  closed: { internal: true }
+
+volumes:
+  postgres:
+  socket:
+  aside:
+  measures:
+  prometheus:
+  alertmanager:
+  garage:
+  clamav:
+  caddy:

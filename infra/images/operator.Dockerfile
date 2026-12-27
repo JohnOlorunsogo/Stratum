@@ -5,7 +5,9 @@ WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/operator ./apps/operator
-RUN pnpm install --frozen-lockfile --filter operator... && pnpm --filter operator build
+# Packages stay on the builder between builds
+RUN --mount=type=cache,id=pnpm,target=/pnpm \
+  pnpm install --frozen-lockfile --store-dir /pnpm/store --config.cache-dir=/pnpm/cache --filter operator... && pnpm --filter operator build
 
 FROM ghcr.io/astral-sh/uv:0.14-python3.14-trixie-slim AS build
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never

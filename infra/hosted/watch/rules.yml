@@ -1,0 +1,110 @@
+# Each says what people notice, and docs for whoever is woken are in RUNBOOK.md under the same name.
+# `page`: someone looks now. `look`: someone looks today.
+groups:
+  - name: people
+    rules:
+      - alert: PartIsDown
+        expr: up == 0 or absent(up{job="core"}) or absent(up{job="background"}) or absent(up{job="realtime"})
+        for: 90s
+        labels: { level: page }
+        annotations: { what: "{{ $labels.job }} does not answer" }
+      - alert: PartIsDown
+        # Two run, so that one can stop. When one keeps falling over, the other hides it
+        expr: count(up{job="core"} == 1) < 2
+        for: 5m
+        labels: { level: look, job: core }
+        annotations: { what: "Only {{ $value }} copy of core answers" }
+      - alert: RequestsFail
+        # More than 1 in 50, and more than a stray one
+        expr: |
+          sum(rate(stratum_request_seconds_count{outcome="failed"}[3m]))
+            / sum(rate(stratum_request_seconds_count[3m])) > 0.02
+          and sum(increase(stratum_request_seconds_count{outcome="failed"}[3m])) > 3
+        for: 1m
+        labels: { level: page }
+        annotations: { what: "{{ $value | humanizePercentage }} of requests fail" }
+      - alert: RequestsAreSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(stratum_request_seconds_bucket{method="GET"}[5m]))) > 0.5
+        for: 5m
+        labels: { level: look }
+        annotations: { what: "1 in 20 reads takes over {{ $value | humanizeDuration }}. The promise is 200 ms" }
+      - alert: PermissionsUnanswered
+        expr: increase(stratum_permission_failures_total[2m]) > 10
+        for: 1m
+        labels: { level: page }
+        annotations: { what: "The permission engine does not answer, so changes are refused" }
+      - alert: EventsWait
+        # Live updates, notices and the audit log all come after this
+        expr: stratum_oldest_event_seconds > 60
+        for: 1m
+        labels: { level: page }
+        annotations: { what: "Events wait for {{ $value | humanizeDuration }}" }
+      - alert: ScreensAreCutOff
+        expr: stratum_feed_connected == 0
+        for: 2m
+        labels: { level: page }
+        annotations: { what: "Live updates have lost the cache. Screens refresh every 30 seconds" }
+  - name: background
+    rules:
+      - alert: MeasuringStopped
+        # The rules below would go on seeing the last good numbers. The database is down, mostly
+        expr: time() - stratum_measured_at_seconds{job="background"} > 90
+        for: 1m
+        labels: { level: page }
+        annotations: { what: "Background cannot look at the database" }
+      - alert: StillAlive
+        expr: vector(1)
+        labels: { level: none }
+        annotations: { what: "Alarms work" }
+      - alert: JobFails
+        expr: stratum_job_failing == 1
+        for: 5m
+        labels: { level: look }
+        annotations: { what: "The job \"{{ $labels.step }}\" has failed for 5 minutes" }
+      - alert: JobIsSilent
+        # A large file can keep one busy for 15 minutes
+        expr: stratum_job_silent_seconds > 1200
+        for: 2m
+        labels: { level: look }
+        annotations: { what: "The job \"{{ $labels.step }}\" has not run when it should" }
+      - alert: EventsHeld
+        expr: stratum_held_events > 0
+        for: 5m
+        labels: { level: look }
+        annotations: { what: "{{ $labels.reader }} holds {{ $value }} events that it failed at" }
+      - alert: AuditLogAltered
+        expr: stratum_audit_logs_altered > 0
+        labels: { level: page }
+        annotations: { what: "{{ $value }} audit logs do not add up" }
+  - name: server
+    rules:
+      - alert: DiskFills
+        expr: |
+          min by (device) (
+            node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs|zfs",mountpoint!~"/(boot|etc).*"}
+              / node_filesystem_size_bytes
+          ) < 0.15
+        for: 5m
+        labels: { level: page }
+        annotations: { what: "{{ $value | humanizePercentage }} of {{ $labels.device }} is free" }
+      - alert: MemoryIsShort
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.08
+        for: 10m
+        labels: { level: look }
+        annotations: { what: "{{ $value | humanizePercentage }} of the memory is free" }
+      - alert: ChangesAreNotBackedUp
+        # They wait on this disk meanwhile, and would be lost with it
+        expr: stratum_changes_not_backed_up == 1
+        for: 5m
+        labels: { level: page }
+        annotations: { what: "The database cannot send its changes to the place for backups" }
+      - alert: BackupIsOld
+        expr: |
+          time() - stratum_backup_finished_seconds{what="database"} > 26 * 3600
+          or time() - stratum_backup_finished_seconds{what="files"} > 2 * 3600
+          or absent(stratum_backup_finished_seconds{what="database"})
+          or absent(stratum_backup_finished_seconds{what="files"})
+        for: 1h
+        labels: { level: page }
+        annotations: { what: "No fresh copy of the {{ $labels.what }}" }

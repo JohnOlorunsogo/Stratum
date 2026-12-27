@@ -1,0 +1,22 @@
+# What people upload, on an address of its own so that it never shares the app's origin
+{$FILES_HOST} {
+	{$TLS}
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy garage:3900
+}
+
+# The part of Polis that browsers and customers' systems need. Its own screens stay inside
+{$SSO_HOST} {
+	{$TLS}
+	header Strict-Transport-Security "max-age=31536000"
+	@open path /api/oauth/* /oauth/jwks /.well-known/*
+	handle @open {
+		reverse_proxy polis:5225
+	}
+	handle /error {
+		redir https://{$SITE_ADDRESS}/sign-in?problem=sso_failed
+	}
+	handle {
+		respond 404
+	}
+}

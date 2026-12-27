@@ -1,0 +1,24 @@
+#!/bin/sh
+# Where files are and where their copies go. `. places.sh` makes these known to rclone:
+#   live:files   the storage of this server
+#   safe:now     the copy, encrypted before it leaves
+#   safe:gone    what was deleted here, by day, kept as long as the database copies
+export RCLONE_CONFIG=/dev/null RCLONE_S3_NO_CHECK_BUCKET=true
+export RCLONE_CONFIG_LIVE_TYPE=s3 RCLONE_CONFIG_LIVE_PROVIDER=Other
+export RCLONE_CONFIG_LIVE_ENDPOINT=http://garage:3900 RCLONE_CONFIG_LIVE_REGION=local
+export RCLONE_CONFIG_LIVE_FORCE_PATH_STYLE=true
+export RCLONE_CONFIG_LIVE_ACCESS_KEY_ID="$STORAGE_KEY_ID"
+export RCLONE_CONFIG_LIVE_SECRET_ACCESS_KEY="$STORAGE_KEY_SECRET"
+
+export RCLONE_CONFIG_AWAY_TYPE=s3 RCLONE_CONFIG_AWAY_PROVIDER=Other
+export RCLONE_CONFIG_AWAY_ENDPOINT="https://$PGBACKREST_REPO1_S3_ENDPOINT"
+export RCLONE_CONFIG_AWAY_REGION="$PGBACKREST_REPO1_S3_REGION"
+export RCLONE_CONFIG_AWAY_FORCE_PATH_STYLE=true
+export RCLONE_CONFIG_AWAY_ACCESS_KEY_ID="$PGBACKREST_REPO1_S3_KEY"
+export RCLONE_CONFIG_AWAY_SECRET_ACCESS_KEY="$PGBACKREST_REPO1_S3_KEY_SECRET"
+[ "${PGBACKREST_REPO1_STORAGE_VERIFY_TLS:-y}" = n ] && export RCLONE_NO_CHECK_CERTIFICATE=true
+
+export RCLONE_CONFIG_SAFE_TYPE=crypt
+export RCLONE_CONFIG_SAFE_REMOTE="away:$PGBACKREST_REPO1_S3_BUCKET/files"
+RCLONE_CONFIG_SAFE_PASSWORD=$(printf %s "$PGBACKREST_REPO1_CIPHER_PASS" | rclone obscure -)
+export RCLONE_CONFIG_SAFE_PASSWORD

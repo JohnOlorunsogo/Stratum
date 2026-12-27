@@ -1,13 +1,21 @@
 {
 	admin off
 }
-:8080 {
+# Hosted on one server, the files and single sign-on have addresses of their own beside this one
+import /etc/caddy/sites/*.caddy
+{$SITE_ADDRESS::8080} {
+	{$TLS}
 	encode zstd gzip
 	header {
 		# Files go straight to the storage and their previews come from it. Nothing else may
 		Content-Security-Policy "default-src 'self'; img-src 'self' data: {$STORAGE_ORIGIN}; style-src 'self' 'unsafe-inline'; connect-src 'self' {$STORAGE_ORIGIN}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 		Referrer-Policy same-origin
 		X-Content-Type-Options nosniff
+		Strict-Transport-Security "max-age=31536000"
+	}
+	# Files go straight to the storage, so nothing that comes through here is large
+	request_body {
+		max_size 20MB
 	}
 	# Core's internal paths are never reachable from outside
 	handle /internal/* {
@@ -17,7 +25,10 @@
 		reverse_proxy {$REALTIME_UPSTREAM}
 	}
 	handle /v1/* {
-		reverse_proxy {$CORE_UPSTREAM}
+		reverse_proxy {$CORE_UPSTREAM} {
+			# While it restarts, a request waits a moment instead of failing
+			lb_try_duration 5s
+		}
 	}
 	handle {
 		root * /srv

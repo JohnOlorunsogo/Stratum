@@ -28,6 +28,8 @@ jobs:
       - name: Name the failed tests
         if: failure() && hashFiles('unit.log') != ''
         run: grep -E "FAIL |AssertionError" unit.log | head -9 | sed 's/^/::error::/'
+      - name: Alarms go off when they should
+        run: infra/hosted/watch/check.sh
       - name: Contracts are up to date
         run: make generate && git diff --exit-code packages
 
@@ -111,7 +113,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      matrix: { image: [core, realtime, web, operator] }
+      matrix: { image: [core, realtime, web, operator, postgres] }
     steps:
       - uses: actions/checkout@v6
       - run: docker build -f infra/images/${{ matrix.image }}.Dockerfile -t ${{ matrix.image }} .

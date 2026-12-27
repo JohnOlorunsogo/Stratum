@@ -3,7 +3,9 @@ RUN corepack enable pnpm
 WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY services/realtime ./services/realtime
-RUN pnpm --filter realtime deploy --prod --legacy /out
+# Packages stay on the builder between builds
+RUN --mount=type=cache,id=pnpm,target=/pnpm \
+  pnpm --store-dir /pnpm/store --config.cache-dir=/pnpm/cache --filter realtime deploy --prod --legacy /out
 
 FROM node:24-trixie-slim
 WORKDIR /app
