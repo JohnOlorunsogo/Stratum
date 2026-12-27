@@ -38,7 +38,7 @@ export function Files({ org, project, file, comment }: FilesProps) {
   if (!view.data) return <Loading />;
   return (
     <section className="sheet" aria-labelledby="project-name">
-      <ProjectHead org={org} view={view.data} />
+      <ProjectHead org={org} view={view.data} page="Files" />
       {file ? (
         <OneFile key={file} org={org} view={view.data} id={file} me={me.user.id} at={comment} />
       ) : (

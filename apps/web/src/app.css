@@ -1418,6 +1418,10 @@ main:focus {
   }
 }
 @media (max-width: 480px) {
+  /* Rather break a word than push the page aside */
+  .list :is(td, th) {
+    overflow-wrap: anywhere;
+  }
   .tools {
     flex-direction: column;
     align-items: stretch;

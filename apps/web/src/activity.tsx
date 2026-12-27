@@ -20,7 +20,7 @@ export function Activity(p: { org: string; project: string; comment?: string | u
   if (!view.data) return <Loading />;
   return (
     <section className="sheet" aria-labelledby="project-name">
-      <ProjectHead org={org} view={view.data} />
+      <ProjectHead org={org} view={view.data} page="Activity" />
       <Section title="Discussion" about="About the project as a whole. A task has its own.">
         <Talk
           org={org}

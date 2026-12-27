@@ -34,7 +34,7 @@ export function Budget({ org, project }: { org: string; project: string }) {
   const sees = view.actions.includes("can_view_budget");
   return (
     <section className="sheet" aria-labelledby="project-name">
-      <ProjectHead org={org} view={view} />
+      <ProjectHead org={org} view={view} page="Budget" />
       {sees && <Use org={org} view={view} />}
       {sees && <Rates org={org} view={view} />}
       <Expenses org={org} view={view} me={me.user.id} />

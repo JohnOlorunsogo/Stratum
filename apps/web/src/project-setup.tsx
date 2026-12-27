@@ -38,7 +38,7 @@ export function ProjectSetup({ org, project }: { org: string; project: string })
   const keepsLabels = view.actions.includes("can_edit_any_task");
   return (
     <section className="sheet" aria-labelledby="project-name">
-      <ProjectHead org={org} view={view} />
+      <ProjectHead org={org} view={view} page="Setup" />
       {leads && !view.archived_at && <Statuses org={org} view={view} />}
       {leads && !view.archived_at && <WorkingDays org={org} view={view} />}
       {leads && !view.archived_at && <Fields org={org} view={view} />}

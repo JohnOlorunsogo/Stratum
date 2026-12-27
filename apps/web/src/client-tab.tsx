@@ -44,7 +44,7 @@ export function ClientTab({ org, project }: { org: string; project: string }) {
   const params = { org, project };
   return (
     <section className="sheet" aria-labelledby="project-name">
-      <ProjectHead org={org} view={view.data} />
+      <ProjectHead org={org} view={view.data} page="Client" />
       <p className="client-look">
         <Link to="/o/$org/portal/$project" params={params}>
           See the project as the client does

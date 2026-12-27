@@ -66,7 +66,7 @@ export function Trash({ org, project }: { org: string; project: string }) {
 
   return (
     <section className="sheet" aria-labelledby="project-name">
-      <ProjectHead org={org} view={view} />
+      <ProjectHead org={org} view={view} page="Trash" />
       <p className="lead">
         Deleted tasks stay here for 30 days. Then they are removed for good.
         {!view.actions.includes("can_trash_any_task") && " You see the ones you deleted."}

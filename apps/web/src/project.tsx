@@ -178,7 +178,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   return (
     <div className="project" data-panel={opened ? "" : undefined} data-show={show}>
       <section aria-labelledby="project-name" className="sheet">
-        <ProjectHead org={org} view={view.data} />
+        <ProjectHead org={org} view={view.data} page="Tasks" />
         <div className="tools">
           {view.data.actions.includes("can_create_task") && (
             <NewTask org={org} project={project} onAdded={setAdded} />
@@ -332,11 +332,11 @@ function Ways({ org, project }: { org: string; project: string }) {
 }
 
 /** The title block on each page of a project, and the way between them. */
-export function ProjectHead({ org, view }: { org: string; view: ProjectView }) {
+export function ProjectHead({ org, view, page }: { org: string; view: ProjectView; page: string }) {
   const params = { org, project: view.id };
   return (
     <>
-      <title>{`${view.name} · Stratum`}</title>
+      <title>{`${page} · ${view.name} · Stratum`}</title>
       <header className="sheet-head">
         <span className="code">{view.code}</span>
         <h1 id="project-name">{view.name}</h1>

@@ -68,7 +68,7 @@ export function Overview({ org, project }: { org: string; project: string }) {
 
   return (
     <section className="sheet" aria-labelledby="project-name">
-      <ProjectHead org={org} view={view.data} />
+      <ProjectHead org={org} view={view.data} page="Overview" />
       <Summary org={org} view={view.data} nameOf={nameOf} />
       <Updates org={org} project={project} leads={leads} nameOf={nameOf} />
       <Section

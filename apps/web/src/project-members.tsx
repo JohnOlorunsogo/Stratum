@@ -54,7 +54,7 @@ export function ProjectMembers({ org, project }: { org: string; project: string 
 
   return (
     <section className="sheet" aria-labelledby="project-name">
-      <ProjectHead org={org} view={view.data} />
+      <ProjectHead org={org} view={view.data} page="Members" />
       <table className="list" aria-label="Project members">
         <thead>
           <tr>
