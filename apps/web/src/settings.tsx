@@ -11,6 +11,7 @@ import { Button, Check, Field, Notice, Pick } from "@stratum/ui";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useAction } from "./action.ts";
+import { Calendars } from "./calendars.tsx";
 import { api, organizationQuery, queries } from "./data.ts";
 import { Page, Problem, Section, Sure } from "./parts.tsx";
 import { surely } from "./prove.tsx";
@@ -29,6 +30,7 @@ export function Settings({ org }: { org: string }) {
       <Name key={`name ${detail.version}`} org={detail} />
       <Rules key={`rules ${detail.version}`} org={detail} />
       <NewProjects org={detail} />
+      <Calendars org={org} />
       <Domains org={org} />
     </Page>
   );

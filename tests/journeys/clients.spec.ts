@@ -24,12 +24,12 @@ test("a client gets a project, and everyone reads how it is going", async ({ bro
   await ben.goto(overview);
   await choose(ada, "Client", client);
   await ada.getByLabel("Description").fill("A new site.\nIn two languages.");
-  await pick(ada, /^Active Status/, "Planned");
+  await pick(ada, /^Planned Status/, "On hold");
   await ada.getByLabel("Due").fill("2031-05-20");
   await ada.getByRole("button", { name: "Save details" }).click();
   await expect(ada.getByText("Saved", { exact: true })).toBeVisible();
   await expect(ben.getByRole("link", { name: client })).toBeVisible();
-  await expect(ben.getByText("Planned")).toBeVisible();
+  await expect(ben.getByText("On hold")).toBeVisible();
 
   await pick(ada, /The project is/, "At risk");
   await ada.getByLabel("Why").fill("The texts are late");

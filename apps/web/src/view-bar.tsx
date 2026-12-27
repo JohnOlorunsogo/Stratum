@@ -11,7 +11,7 @@ import { Button, Check, type Choice, Dialog, Field, Input, Pick, PickSome } from
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import { api, reloadProject } from "./data.ts";
-import { type Look, narrows, readLook, sameLook, USUAL, withoutFilter } from "./look.ts";
+import { type Look, narrows, readLook, type Show, sameLook, USUAL, withoutFilter } from "./look.ts";
 import { Problem, Sure } from "./parts.tsx";
 import { PRIORITY } from "./task-words.tsx";
 
@@ -51,7 +51,7 @@ interface Props {
   view: ProjectView;
   people: Person[];
   nameOf: (id: string) => string;
-  show: "list" | "board";
+  show: "list" | Show;
   look: Look;
   saved: SavedView | undefined;
   views: SavedView[];
@@ -188,7 +188,7 @@ export function ViewBar(props: Props) {
                 />
               );
             })}
-            {show === "list" && (
+            {(show === "list" || show === "gantt") && (
               <>
                 <Pick
                   label="In order of"
@@ -232,20 +232,22 @@ export function ViewBar(props: Props) {
                   )}
                   onChange={(id) => set({ group: id === NONE ? null : id })}
                 />
-                <PickSome
-                  label="Columns"
-                  none="Only the title"
-                  value={look.columns ?? USUAL}
-                  choices={known(
-                    [...COLUMNS, ...view.fields.map((f) => ({ id: f.id, text: f.name }))],
-                    look.columns ?? [],
-                    "A removed field",
-                  )}
-                  onChange={(ids) => {
-                    const all = [...COLUMNS.map((c) => c.id), ...view.fields.map((f) => f.id)];
-                    set({ columns: all.filter((id) => ids.includes(id)) });
-                  }}
-                />
+                {show === "list" && (
+                  <PickSome
+                    label="Columns"
+                    none="Only the title"
+                    value={look.columns ?? USUAL}
+                    choices={known(
+                      [...COLUMNS, ...view.fields.map((f) => ({ id: f.id, text: f.name }))],
+                      look.columns ?? [],
+                      "A removed field",
+                    )}
+                    onChange={(ids) => {
+                      const all = [...COLUMNS.map((c) => c.id), ...view.fields.map((f) => f.id)];
+                      set({ columns: all.filter((id) => ids.includes(id)) });
+                    }}
+                  />
+                )}
               </>
             )}
           </>

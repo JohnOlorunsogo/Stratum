@@ -35,25 +35,26 @@ interface Beside {
 }
 export const BesideRows = createContext<Beside>({ changedBy: () => null, levels: new Map() });
 
-function Title({ task, view }: { task: Task; view: ProjectView }) {
+export function Title({ task, view, plain }: { task: Task; view: ProjectView; plain?: boolean }) {
   const { changedBy, levels } = useContext(BesideRows);
   const [by, level] = [changedBy(task.id), levels.get(task.id) ?? 1];
   return (
     <div className="title-line" data-level={level}>
       {level > 1 && <span className="visually-hidden">Subtask, level {level}: </span>}
       <span className="title">{task.title}</span>{" "}
-      {task.children > 0 && (
+      {task.children > 0 && !plain && (
         <span className="progress">
           {task.children_done} of {task.children} done
         </span>
       )}{" "}
-      {view.labels
-        .filter((l) => task.label_ids.includes(l.id))
-        .map((l) => (
-          <span key={l.id} className="tag">
-            {l.name}
-          </span>
-        ))}{" "}
+      {!plain &&
+        view.labels
+          .filter((l) => task.label_ids.includes(l.id))
+          .map((l) => (
+            <span key={l.id} className="tag">
+              {l.name}
+            </span>
+          ))}{" "}
       {by && <Revision by={by} />}
     </div>
   );
@@ -351,7 +352,7 @@ const TICKS = 40;
 const LAYOUT = { estimatedRowHeight: 41, headingHeight: 28 };
 
 /** How wide something is, kept up to date. */
-function useRoom(of: { current: HTMLElement | null }): number {
+export function useRoom(of: { current: HTMLElement | null }): number {
   const [room, setRoom] = useState(0);
   useLayoutEffect(() => {
     if (!of.current) return;

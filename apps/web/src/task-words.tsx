@@ -1,9 +1,10 @@
 /** Task fields in words, for the history and for choosing between two versions. */
-import type { CustomField, Task } from "@stratum/api-client";
+import type { CustomField, Dependency, Task } from "@stratum/api-client";
 import { type Category, RichText, StatusMark } from "@stratum/ui";
 import type { ReactNode } from "react";
 import { ownField } from "./changed.ts";
 import { sayValue } from "./custom-fields.tsx";
+import { sayLink } from "./dependency-words.ts";
 import { sayDuration } from "./duration.ts";
 import { onDay } from "./projects.tsx";
 
@@ -22,6 +23,9 @@ export const FIELDS: Record<string, string> = {
   estimate_secs: "Estimate",
   parent_id: "Part of",
   project_id: "Moved",
+  milestone: "Milestone",
+  waits_for: "Waits for",
+  holds_back: "Holds back",
 };
 
 export interface Names {
@@ -31,6 +35,13 @@ export interface Names {
   fields: CustomField[];
   tasks: Task[];
   nameOf: (id: string) => string;
+}
+
+interface Link {
+  number: number;
+  title: string;
+  kind: Dependency["kind"];
+  lag: number;
 }
 
 const by = <T extends { id: string }>(list: T[], value: unknown): T | undefined =>
@@ -51,6 +62,13 @@ export function inWords(field: string, value: unknown, names: Names): ReactNode 
   if (value === null || value === undefined || (Array.isArray(value) && value.length === 0))
     return "nothing";
   switch (field) {
+    case "milestone":
+      return value ? "yes" : "no";
+    case "waits_for":
+    case "holds_back": {
+      const link = value as Link;
+      return `${names.code}-${link.number} ${link.title}: ${sayLink(field, link.kind, link.lag)}`;
+    }
     case "description":
       return <RichText doc={value as Record<string, unknown>} />;
     case "status_id": {

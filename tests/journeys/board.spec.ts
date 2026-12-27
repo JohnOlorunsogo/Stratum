@@ -68,7 +68,8 @@ test("the board works by keyboard alone", async ({ browser }) => {
   await expect(card(page, "Backlog", a)).toBeVisible();
   // The columns scroll, the page does not
   expect(await sideways(page)).toBe(0);
-  await page.keyboard.press("Tab");
+  // Past the other ways to show the tasks
+  for (const _ of ["Gantt", "Calendar", "the first card"]) await page.keyboard.press("Tab");
   await expect(card(page, "Backlog", a)).toBeFocused();
   // Open and close: back on the same card
   await page.keyboard.press("Enter");

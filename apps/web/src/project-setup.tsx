@@ -1,13 +1,22 @@
 /** How a project is set up, and how it ends. */
-import { data, type Label, newKey, type ProjectView, type Status } from "@stratum/api-client";
+import {
+  data,
+  ifMatch,
+  type Label,
+  newKey,
+  type ProjectView,
+  type Status,
+} from "@stratum/api-client";
 import { Button, type Category, Dialog, Field, Pick, StatusMark } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { useAction } from "./action.ts";
+import { calendarsQuery } from "./calendars.tsx";
 import {
   api,
   meQuery,
+  merge,
   projectQuery,
   queries,
   reloadProject,
@@ -31,11 +40,52 @@ export function ProjectSetup({ org, project }: { org: string; project: string })
     <section className="sheet" aria-labelledby="project-name">
       <ProjectHead org={org} view={view} />
       {leads && !view.archived_at && <Statuses org={org} view={view} />}
+      {leads && !view.archived_at && <WorkingDays org={org} view={view} />}
       {leads && !view.archived_at && <Fields org={org} view={view} />}
       {keepsLabels && <Labels org={org} project={project} labels={view.labels} />}
       {leads && <Ending org={org} view={view} />}
       {!leads && !keepsLabels && <p>Leads and managers of this project can change its setup.</p>}
     </section>
+  );
+}
+
+const USUAL = "usual";
+
+function WorkingDays({ org, view }: { org: string; view: ProjectView }) {
+  const { data: calendars } = useQuery(calendarsQuery(org));
+  const { busy, problem, run } = useAction();
+  if (!calendars || calendars.length === 0) return null;
+  const usual = calendars.find((c) => c.is_default)?.name ?? "Monday to Friday";
+  return (
+    <Section title="Working days" about="The days the plan counts, and the holidays it skips.">
+      <Pick
+        label="Calendar"
+        value={view.calendar_id ?? USUAL}
+        choices={[
+          { id: USUAL, text: `The usual one, ${usual}` },
+          ...calendars.map((c) => ({ id: c.id, text: c.name })),
+        ]}
+        isDisabled={busy}
+        onChange={(id) =>
+          void run(async () => {
+            const change = { calendar_id: id === USUAL ? null : id };
+            await merge(view, change, (version) =>
+              data(
+                api.PATCH("/v1/orgs/{org_id}/projects/{project_id}", {
+                  params: {
+                    path: { org_id: org, project_id: view.id },
+                    header: { "if-match": ifMatch(version) },
+                  },
+                  body: change,
+                }),
+              ),
+            );
+            await reloadProject(org, view.id);
+          })
+        }
+      />
+      <Problem>{problem}</Problem>
+    </Section>
   );
 }
 

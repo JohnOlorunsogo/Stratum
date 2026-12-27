@@ -298,13 +298,21 @@ export const matchingQuery = (org_id: string, project_id: string, look: Look) =>
   });
 };
 
-/** Something changed, so other tasks may match now. Changes that come together ask once. */
+/** What waits for what, and how much each task can slip. See plan.ts */
+const replan = (org: string, project: string) =>
+  queries.invalidateQueries({ queryKey: ["project", org, project, "plan"] });
+
+/** Something changed, so other tasks may match now, and the plan can be another. Changes that come
+ * together ask once. */
 const rematching = new Map<string, ReturnType<typeof setTimeout>>();
 function rematch(org: string, project: string): void {
   clearTimeout(rematching.get(project));
   rematching.set(
     project,
-    setTimeout(() => void queries.invalidateQueries({ queryKey: ["matching", org, project] }), 100),
+    setTimeout(() => {
+      void queries.invalidateQueries({ queryKey: ["matching", org, project] });
+      void replan(org, project);
+    }, 100),
   );
 }
 
@@ -524,6 +532,7 @@ export function useLiveProject(org: string, project: string, me: string): Map<st
     let asking = 0;
     let crowd: ReturnType<typeof setTimeout> | undefined;
     const onChange = async (change: Change) => {
+      if (change.type === "work.plan.changed") return void replan(org, project);
       if (!change.type.startsWith("work.task.")) return reload();
       // Still loading, so there is no list yet to put the task in
       if (!client.getQueryData(list.queryKey)) return catchUp(change.seq);

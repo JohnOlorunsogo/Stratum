@@ -18,10 +18,11 @@ import { Account } from "./account.tsx";
 import { forget, loadProject, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
 import { tokenFor } from "./emailed.ts";
 import { Invitation, Recover, Start } from "./enrol.tsx";
-import { type Look, readLook } from "./look.ts";
+import { isShow, type Look, readLook, type Show } from "./look.ts";
 import { MyWork } from "./my-work.tsx";
 import { NewProject, Organizations } from "./organizations.tsx";
-import { boardQuery, ProjectPage } from "./project.tsx";
+import { planQuery } from "./plan.ts";
+import { boardQuery, calendarQuery, ganttQuery, ProjectPage } from "./project.tsx";
 import { Projects } from "./projects.tsx";
 import { whenSessionEnds } from "./session.ts";
 import { Gate, Inside } from "./shell.tsx";
@@ -149,7 +150,7 @@ const orgHome = createRoute({
 
 interface ProjectSearch {
   task?: string;
-  show?: "board";
+  show?: Show;
   /** A saved view. */
   view?: string;
   /** What someone changed since they opened it. */
@@ -162,7 +163,7 @@ const projectRoute = createRoute({
     ...text(s, "task"),
     ...text(s, "view"),
     ...(s.look === undefined ? {} : { look: readLook(s.look) }),
-    ...(s.show === "board" ? { show: "board" } : {}),
+    ...(isShow(s.show) ? { show: s.show } : {}),
   }),
   loaderDeps: ({ search }) => ({ show: search.show }),
   loader: ({ params, context, deps }) => {
@@ -170,6 +171,10 @@ const projectRoute = createRoute({
     // Not waited for: the page shows each part as it comes
     loadProject(params.org, params.project);
     if (deps.show === "board") void queries.prefetchQuery(boardQuery);
+    if (deps.show === "gantt") void queries.prefetchQuery(ganttQuery);
+    if (deps.show === "calendar") void queries.prefetchQuery(calendarQuery);
+    if (deps.show === "gantt" || deps.show === "calendar")
+      void queries.prefetchQuery(planQuery(params.org, params.project));
   },
   component: function Route() {
     const { org, project } = projectRoute.useParams();

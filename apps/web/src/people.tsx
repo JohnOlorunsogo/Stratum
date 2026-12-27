@@ -11,6 +11,7 @@ import { Button, Check, Dialog, Field, FileButton, Find, Notice, Pick } from "@s
 import { queryOptions, useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { useAction } from "./action.ts";
+import { TimeOff } from "./calendars.tsx";
 import { api, membersQuery, meQuery, queries } from "./data.ts";
 import { ROLES } from "./organizations.tsx";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
@@ -367,6 +368,10 @@ function Manage(props: { org: Organization; member: MemberDetail; onDone: () => 
           </Button>
         </>
       )}
+      <details>
+        <summary>Time off</summary>
+        <TimeOff org={org.id} user={member.user_id} name={member.name} />
+      </details>
       <div className="row dialog-more">
         {offered.map((s) => (
           <Button key={s} kind="quiet" onPress={() => setStep(s)}>

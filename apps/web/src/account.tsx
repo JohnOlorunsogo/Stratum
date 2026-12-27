@@ -1,10 +1,11 @@
 /** A person's own account: their name, how they sign in, where they are signed in. */
 import { type AppSetup, data, type MethodInfo } from "@stratum/api-client";
-import { Button, Dialog, Field, Notice } from "@stratum/ui";
+import { Button, Dialog, Field, Notice, Pick } from "@stratum/ui";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { problemIn, useAction } from "./action.ts";
+import { TimeOff } from "./calendars.tsx";
 import { api, meQuery, queries } from "./data.ts";
 import { AppCode, NewPassword, RecoveryCodes } from "./enrol.tsx";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
@@ -29,9 +30,33 @@ export function Account() {
         <MethodList />
         <AddMethods />
       </Section>
+      <Away />
       <RecoverySection />
       <Sessions />
     </Page>
+  );
+}
+
+function Away() {
+  const { data: me } = useSuspenseQuery(meQuery);
+  const open = me.organizations.filter((o) => !o.need);
+  const [org, setOrg] = useState(open[0]?.id ?? "");
+  if (open.length === 0) return null;
+  return (
+    <Section
+      title="Time off"
+      about="Plans keep these days free of your work. Colleagues see only that dates move, not why."
+    >
+      {open.length > 1 && (
+        <Pick
+          label="Organization"
+          value={org}
+          choices={open.map((o) => ({ id: o.id, text: o.name }))}
+          onChange={setOrg}
+        />
+      )}
+      <TimeOff key={org} org={org} user={me.user.id} />
+    </Section>
   );
 }
 

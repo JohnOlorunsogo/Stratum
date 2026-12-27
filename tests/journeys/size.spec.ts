@@ -111,3 +111,84 @@ test("a project with 1,000 tasks is usable within 1.5 seconds", async ({ browser
   expect(at95(moved ?? [])).toBeLessThan(1_500);
   expect(Math.max(...steps)).toBeLessThan(1_500);
 });
+
+test("a plan of 2,000 tasks recalculates within half a second and scrolls smoothly", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const page = await visitor(browser, { viewport: { width: 1500, height: 900 } });
+  await signUp(page, address("plan-size"), "Plan Person");
+  const org = await createOrganization(page, "Plan size");
+  await createProject(page, "A big plan");
+  const project = new URL(page.url()).pathname.split("/")[4];
+  // 40 strands of 50 tasks, each a day after the one before
+  sql(`INSERT INTO work.task (org_id, project_id, number, title, status_id, priority, start_on,
+         due_on, work_days, rank, created_by)
+       SELECT p.org_id, p.id, n, 'Task ' || n || ' of the plan',
+         (SELECT id FROM work.workflow_status s WHERE s.project_id = p.id
+           ORDER BY position LIMIT 1),
+         2, d, d, 1, 'h' || lpad(n::text, 6, '0') || '1', p.created_by
+       FROM work.project p, generate_series(1, 2000) n,
+         LATERAL (SELECT date '2027-03-01' + (n - 1) % 50 % 5 + 7 * ((n - 1) % 50 / 5) AS d) x
+       WHERE p.id = '${project}'`);
+  sql(`UPDATE work.project SET next_task_number = 2001 WHERE id = '${project}'`);
+  sql(`INSERT INTO work.dependency (org_id, project_id, before_id, after_id, kind, lag_days,
+         created_by)
+       SELECT a.org_id, a.project_id, a.id, b.id, 'FS', 0, a.created_by FROM work.task a
+       JOIN work.task b ON b.project_id = a.project_id AND b.number = a.number + 1
+       WHERE a.project_id = '${project}' AND a.number % 50 <> 0`);
+  await page.goto(`${BUILT}/o/${org}/p/${project}?show=gantt`);
+  const plan = page.getByRole("grid", { name: "Plan" });
+  const first = plan.getByRole("button", { name: /-1: / });
+  await first.waitFor();
+
+  // Each day further pushes the 49 tasks after it
+  const times: number[] = [];
+  const trying = page.getByRole("region", { name: "New dates" });
+  for (let i = 0; i < 10; i++) {
+    const box = await first.boundingBox();
+    if (!box) throw new Error("not on screen");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 1.5, box.y + box.height / 2, { steps: 3 });
+    const [reply] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/schedule:preview")),
+      page.mouse.up(),
+    ]);
+    await reply.finished();
+    times.push(reply.request().timing().responseEnd);
+    await expect(trying.getByText("49 more tasks move.")).toBeVisible();
+  }
+  await trying.getByRole("button", { name: "Cancel" }).click();
+
+  await slowed(page);
+  await page.mouse.move(700, 600);
+  const frames = page.evaluate(
+    () =>
+      new Promise<number[]>((done) => {
+        const gaps: number[] = [];
+        const start = performance.now();
+        let last = start;
+        const tick = (t: number) => {
+          gaps.push(t - last);
+          last = t;
+          if (t - start < 3_000) requestAnimationFrame(tick);
+          else done(gaps.slice(1));
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  for (let i = 0; i < 80; i++) {
+    await page.mouse.wheel(0, 150);
+    await page.waitForTimeout(16);
+  }
+  const gaps = await frames;
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(3_000);
+  console.log(
+    `2,000 tasks in a plan: recalculated within ${at95(times).toFixed(0)} ms; scrolling, processor slowed ${SLOWER} times: 95% of frames within ${at95(gaps).toFixed(0)} ms, longest ${Math.max(...gaps).toFixed(0)} ms`,
+  );
+  expect(at95(times)).toBeLessThan(500);
+  expect(at95(gaps)).toBeLessThan(50);
+  expect(Math.max(...gaps)).toBeLessThan(200);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/plan-size.png` });
+});

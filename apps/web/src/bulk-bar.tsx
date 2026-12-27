@@ -271,7 +271,13 @@ function Result({ org, code, said, outcome, to, onUndo, onClose }: ResultProps) 
   );
 }
 
-const DID = { edit: "changed", move: "moved", copy: "copied", trash: "deleted" } as const;
+const DID = {
+  edit: "changed",
+  move: "moved",
+  copy: "copied",
+  trash: "deleted",
+  plan: "rescheduled",
+} as const;
 
 interface RecentProps {
   changes: { id: string; kind: keyof typeof DID; tasks: number; at: string }[];
@@ -617,6 +623,14 @@ function Left({ fit, nameOf }: { fit: Fit; nameOf: (id: string) => string }) {
       id: `label ${l.name}`,
       text: `The label ${l.name} is dropped from ${count(l.tasks)}`,
     })),
+    ...(fit.dependencies > 0
+      ? [
+          {
+            id: "dependencies",
+            text: `${fit.dependencies === 1 ? "1 dependency" : `${fit.dependencies} dependencies`} on tasks that stay behind ${fit.dependencies === 1 ? "is" : "are"} dropped`,
+          },
+        ]
+      : []),
   ];
   if (lines.length === 0) return <p className="quiet">Everything else comes along.</p>;
   return (

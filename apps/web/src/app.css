@@ -684,6 +684,8 @@ main:focus {
   color: var(--graphite-3);
   font-size: var(--size-note);
   font-weight: 550;
+  /* It stays in place while rows go by under it */
+  background: var(--sheet);
 }
 .tasks :is([role="gridcell"], [role="rowheader"]) {
   display: flex;
@@ -1178,4 +1180,367 @@ main:focus {
 }
 .import-scroll .list {
   margin-bottom: 0;
+}
+
+/* --- gantt --- */
+.gantt-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+/* How the plan stands, above it */
+.standing {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+:is(.standing, .notice) .row {
+  align-items: center;
+}
+.standing ~ .notice {
+  margin-bottom: 12px;
+}
+/* What a new date does to the rest: stays in sight while the plan scrolls */
+.try-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  max-height: 45vh;
+  margin-top: 12px;
+  padding: 12px 16px;
+  overflow: auto;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-panel);
+  background: var(--lifted);
+}
+.shifts {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.shifts .was {
+  color: var(--graphite-3);
+}
+.dependency-how {
+  display: block;
+}
+.dependency-how::first-letter {
+  text-transform: uppercase;
+}
+/* Three years of them, without pushing Save out of reach */
+.holidays {
+  max-height: 260px;
+  overflow: auto;
+}
+.gantt {
+  position: relative;
+  isolation: isolate;
+}
+.gantt-rows [role="presentation"] {
+  /* A row clips what it holds by itself */
+  contain: layout style;
+}
+.gantt-rows .col-title .title-line {
+  display: flex;
+  min-width: 0;
+}
+.gantt-rows .col-title .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gantt-rows :is([role="gridcell"], [role="rowheader"]) {
+  min-height: 0;
+  padding-block: 0;
+}
+.gantt-rows .col-time {
+  padding: 0;
+}
+.gantt-rows .react-aria-Row[data-hovered] {
+  background: var(--rule);
+}
+.gantt-scale {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.gantt-scale > div {
+  position: relative;
+  height: 24px;
+}
+.gantt-scale span {
+  position: absolute;
+  top: 3px;
+  padding-left: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gantt-scale > :first-child {
+  color: var(--graphite-2);
+}
+.gantt-scale > :last-child {
+  font-weight: 400;
+}
+.gantt-back {
+  position: absolute;
+  right: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.gantt-back > * {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.gantt-off {
+  background: var(--well);
+}
+.gantt-month {
+  border-left: 1px solid var(--rule);
+}
+.gantt-today {
+  border-left: 1px solid var(--redline);
+}
+.gantt-ties {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+.gantt-ties path {
+  fill: none;
+  stroke: var(--graphite-3);
+}
+.gantt-ties [data-critical] {
+  stroke: var(--graphite);
+  stroke-width: 2;
+}
+.gantt-ties [data-head] {
+  fill: var(--graphite-3);
+  stroke: none;
+}
+.gantt-ties [data-head][data-critical] {
+  fill: var(--graphite);
+}
+.lane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.lane > * {
+  position: absolute;
+}
+/* Taller than what is drawn, so it is easy to hit */
+.bar-place {
+  top: 7px;
+  height: 24px;
+  touch-action: pan-y;
+}
+.bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--graphite-2);
+  font: 400 var(--size-note) / 1 var(--text);
+  cursor: grab;
+}
+.bar-face {
+  position: absolute;
+  inset: 3px 0;
+  border: 1px solid var(--blueprint);
+  border-radius: 2px;
+  background: color-mix(in oklch, var(--sheet), var(--blueprint) 16%);
+}
+/* Thick outlines carry the critical path, as they carry the edges of an object on a drawing */
+.bar[data-critical] .bar-face {
+  border-width: 2.5px;
+  border-color: var(--graphite);
+}
+.bar[data-category="done"] .bar-face {
+  border-color: var(--stamp);
+  background: color-mix(in oklch, var(--sheet), var(--stamp) 22%);
+}
+.bar[data-category="cancelled"] .bar-face {
+  border-style: dotted;
+  border-color: var(--graphite-3);
+  background: none;
+}
+.bar[data-tried]:not([data-shape="milestone"]) .bar-face {
+  border-style: dashed;
+}
+.bar[data-shape="parent"] .bar-face {
+  bottom: 12px;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+}
+.bar[data-shape="milestone"] .bar-face {
+  inset: 3px;
+  transform: rotate(45deg) scale(0.72);
+}
+.bar-place[data-side="left"] {
+  left: 4px;
+}
+.bar-place[data-side="right"] {
+  right: 4px;
+}
+.bar-place[data-side] .bar {
+  width: auto;
+  cursor: pointer;
+}
+.bar-place[data-side="left"] .bar::before {
+  content: "← " / "";
+}
+.bar-place[data-side="right"] .bar::after {
+  content: " →" / "";
+}
+.bar-planned,
+.bar-old {
+  pointer-events: none;
+}
+/* What was planned at first, as a thin line under the bar */
+.bar-planned {
+  top: 31px;
+  height: 3px;
+  background: var(--graphite-3);
+}
+.bar-old {
+  top: 10px;
+  height: 18px;
+  border: 1px dashed var(--graphite-3);
+  border-radius: 2px;
+}
+.bar-old[data-milestone] {
+  transform: rotate(45deg) scale(0.72);
+}
+.bar-handle {
+  top: 7px;
+  width: 8px;
+  height: 24px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.lane-none {
+  top: 6px;
+  left: 4px;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px dashed var(--rule-control);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--graphite-2);
+  font: 400 var(--size-note) / 1 var(--text);
+  opacity: 0;
+}
+.lane-none[data-focus-visible],
+.react-aria-Row:is([data-hovered], [data-focus-within]) .lane-none {
+  opacity: 1;
+}
+
+/* --- calendar --- */
+.calendar h2 {
+  flex: 0 1 11em;
+  align-self: center;
+  margin: 0;
+  font-size: var(--size-lead);
+}
+.calendar table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.calendar th {
+  padding: 4px 6px;
+  color: var(--graphite-2);
+  font-size: var(--size-note);
+  text-align: left;
+}
+.calendar td {
+  height: 104px;
+  padding: 4px 6px;
+  border: 1px solid var(--rule);
+  vertical-align: top;
+}
+.calendar td[data-off] {
+  background: var(--well);
+}
+.calendar td[data-outside] .calendar-day {
+  color: var(--graphite-3);
+}
+.calendar-day {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 2px;
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+.calendar td[data-today] {
+  box-shadow: inset 0 2px 0 var(--redline);
+}
+.calendar td[data-today] time {
+  font-weight: 700;
+}
+.calendar td ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.calendar td li {
+  min-width: 0;
+}
+.calendar td .button {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 2px 4px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The name says enough at this size. Screen readers still hear the status */
+.calendar td .status {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+/* Seven columns do not fit a phone: only the days that have something */
+@media (max-width: 760px) {
+  .calendar :is(table, tbody, tr) {
+    display: block;
+  }
+  .calendar thead,
+  .calendar td[data-empty]:not([data-today]) {
+    display: none;
+  }
+  .calendar td {
+    display: block;
+    height: auto;
+    padding: 8px;
+  }
+  .calendar td .button {
+    min-height: 44px;
+  }
+  .calendar td .calendar-day time .visually-hidden {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .calendar td .calendar-day time [aria-hidden] {
+    display: none;
+  }
 }

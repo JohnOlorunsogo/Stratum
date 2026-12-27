@@ -1,6 +1,6 @@
 /** TSK-6: fields that a project adds to its tasks. */
 import { expect, type Page, test } from "@playwright/test";
-import { addTask, addToProject, pick, row, together, unique } from "./people.ts";
+import { addTask, addToProject, choose, pick, row, together, unique } from "./people.ts";
 
 const box = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
 const fields = (page: Page) => page.getByRole("list", { name: "Fields" });
@@ -8,10 +8,7 @@ const fields = (page: Page) => page.getByRole("list", { name: "Fields" });
 async function add(page: Page, name: string, kind: string): Promise<void> {
   await page.getByLabel("New field").fill(name);
   await pick(page, "Holds", kind);
-  if (kind === "Money") {
-    await page.getByRole("combobox", { name: "Currency" }).fill("EUR");
-    await page.getByRole("option", { name: "EUR Euro" }).click();
-  }
+  if (kind === "Money") await choose(page, "Currency", "EUR Euro");
   if (kind === "Choice") await page.getByLabel("Choices").fill("Draft\nFinal");
   await page.getByRole("button", { name: "Add field" }).click();
   await expect(fields(page).getByText(name, { exact: true })).toBeVisible();
@@ -58,7 +55,10 @@ test("a project asks its own questions about its tasks", async ({ browser }) => 
   // The same one: the second chooses
   await box(owner, "Pages").fill("20");
   await box(member, "Pages").fill("30");
+  // Saved for certain before the owner saves. The mark beside the row can be of the change before
+  const saved = member.waitForResponse((r) => r.request().method() === "PATCH" && r.ok());
   await box(member, "Pages").press("Enter");
+  await saved;
   await expect(row(owner, title).locator(".revision")).toBeVisible();
   await box(owner, "Pages").press("Enter");
   const notice = owner.getByRole("alert").filter({ hasText: "Someone changed this first." });

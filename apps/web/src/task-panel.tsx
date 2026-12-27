@@ -9,6 +9,7 @@ import {
 } from "@stratum/api-client";
 import {
   Button,
+  Check,
   type Choice,
   DateInput,
   Field,
@@ -28,6 +29,7 @@ import { useAction } from "./action.ts";
 import { clashes, partOf } from "./changed.ts";
 import { CustomFields } from "./custom-fields.tsx";
 import { api, Clash, changeTask, createTask, dropTask, taskQuery } from "./data.ts";
+import { Dependencies } from "./dependencies.tsx";
 import { readDuration, sayDuration } from "./duration.ts";
 import { mayChange } from "./may.ts";
 import { Problem, Sure } from "./parts.tsx";
@@ -260,20 +262,34 @@ export function TaskPanel(props: Props) {
                   onChange={(contributor_ids) => void save(task, { contributor_ids })}
                   isDisabled={!leads}
                 />
-                <div className="pair">
-                  <DateInput
-                    label="Start"
-                    value={task.start_on}
-                    onChange={(start_on) => void save(task, { start_on })}
+                {task.children === 0 && (leads || task.milestone) && (
+                  <Check
+                    isSelected={task.milestone}
                     isDisabled={!leads}
-                  />
+                    onChange={(milestone) =>
+                      void save(task, milestone ? { milestone, start_on: null } : { milestone })
+                    }
+                  >
+                    Milestone: one date to reach, no work of its own
+                  </Check>
+                )}
+                <div className="pair">
+                  {!task.milestone && (
+                    <DateInput
+                      label="Start"
+                      value={task.start_on}
+                      onChange={(start_on) => void save(task, { start_on })}
+                      isDisabled={!leads}
+                    />
+                  )}
                   <DateInput
-                    label="Due"
+                    label={task.milestone ? "Date" : "Due"}
                     value={task.due_on}
                     onChange={(due_on) => void save(task, { due_on })}
                     isDisabled={!leads}
                   />
                 </div>
+                <Dependencies {...{ org, view, task, tasks, onOpen }} may={leads} />
                 <Typed
                   label="Estimate"
                   hint="Like 2h 30m or 1.5"

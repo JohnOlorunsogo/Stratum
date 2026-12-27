@@ -180,12 +180,13 @@ test("the whole slice works with only a keyboard", async ({ browser }) => {
     page.getByRole("button", { name: /View$/ }),
     page.getByRole("searchbox"),
     page.getByRole("button", { name: "Filter and sort" }),
-    page.getByRole("link", { name: "List", exact: true }),
+    ...["List", "Board", "Gantt", "Calendar"].map((name) =>
+      page.getByRole("link", { name, exact: true }),
+    ),
   ]) {
     await page.keyboard.press("Tab");
     await expect(next).toBeFocused();
   }
-  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("End");
   // Tests running beside this one add tasks to the same project, so ours may not be last

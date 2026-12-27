@@ -17,7 +17,16 @@ import {
   useLiveState,
   viewsQuery,
 } from "./data.ts";
-import { groupsOf, type Look, narrows, readLook, sameLook, USUAL } from "./look.ts";
+import {
+  groupsOf,
+  isShow,
+  type Look,
+  narrows,
+  readLook,
+  type Show,
+  sameLook,
+  USUAL,
+} from "./look.ts";
 import { outline } from "./outline.ts";
 import { TaskPanel } from "./task-panel.tsx";
 import { BesideRows, TaskTable } from "./task-table.tsx";
@@ -28,6 +37,18 @@ import { ViewBar } from "./view-bar.tsx";
 export const boardQuery = queryOptions({
   queryKey: ["code", "board"],
   queryFn: async () => ({ TaskBoard: (await import("./board.tsx")).TaskBoard }),
+  staleTime: Number.POSITIVE_INFINITY,
+});
+
+export const ganttQuery = queryOptions({
+  queryKey: ["code", "gantt"],
+  queryFn: async () => ({ PlanView: (await import("./plan-view.tsx")).PlanView }),
+  staleTime: Number.POSITIVE_INFINITY,
+});
+
+export const calendarQuery = queryOptions({
+  queryKey: ["code", "calendar"],
+  queryFn: async () => ({ CalendarView: (await import("./calendar-view.tsx")).CalendarView }),
   staleTime: Number.POSITIVE_INFINITY,
 });
 
@@ -45,6 +66,8 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   const search = useSearch({ from: "/o/$org/p/$project" });
   const { task: openId, show } = search;
   const { data: board } = useQuery({ ...boardQuery, enabled: show === "board" });
+  const { data: gantt } = useQuery({ ...ganttQuery, enabled: show === "gantt" });
+  const { data: calendar } = useQuery({ ...calendarQuery, enabled: show === "calendar" });
   const navigate = useNavigate({ from: "/o/$org/p/$project" });
   const people = on?.people;
   // The same function until a name changes: rows are drawn again whenever it differs
@@ -128,6 +151,29 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
     open();
   }
 
+  const empty = narrows(look) ? (
+    <div className="empty">
+      <h2>No task matches</h2>
+      <p>Change the filter above, or clear it.</p>
+    </div>
+  ) : (
+    <div className="empty">
+      <h2>No tasks yet</h2>
+      <p>
+        Add the first piece of work above
+        {view.data.actions.includes("can_create_task") && (
+          <>
+            , or{" "}
+            <Link to="/o/$org/import" params={{ org }} search={{ project }}>
+              import them from a spreadsheet
+            </Link>
+          </>
+        )}
+        .
+      </p>
+    </div>
+  );
+
   return (
     <div className="project" data-panel={opened ? "" : undefined} data-show={show}>
       <section aria-labelledby="project-name" className="sheet">
@@ -154,13 +200,13 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
             go({
               view: v?.id,
               look: undefined,
-              ...(v ? { show: v.settings.show === "board" ? "board" : undefined } : {}),
+              ...(v ? { show: isShow(v.settings.show) ? v.settings.show : undefined } : {}),
             })
           }
         >
           <Ways org={org} project={project} />
         </ViewBar>
-        {picks && show !== "board" && (
+        {picks && !show && (
           <BulkBar
             org={org}
             view={view.data}
@@ -191,55 +237,50 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
             levels: list.levels,
           }}
         >
-          {show !== "board"
-            ? // The list says that it is empty only once that is certain
-              (!asks || matching.data) && (
-                <TaskTable
-                  view={view.data}
-                  groups={list.groups}
-                  chosen={look.columns ?? USUAL}
-                  sort={look.sort ?? null}
-                  picked={picks ? picked : null}
-                  onPick={(ids) => setTicked(new Set(ids))}
-                  onSort={(sort) => setLook({ ...look, sort })}
-                  empty={
-                    narrows(look) ? (
-                      <div className="empty">
-                        <h2>No task matches</h2>
-                        <p>Change the filter above, or clear it.</p>
-                      </div>
-                    ) : (
-                      <div className="empty">
-                        <h2>No tasks yet</h2>
-                        <p>
-                          Add the first piece of work above
-                          {view.data.actions.includes("can_create_task") && (
-                            <>
-                              , or{" "}
-                              <Link to="/o/$org/import" params={{ org }} search={{ project }}>
-                                import them from a spreadsheet
-                              </Link>
-                            </>
-                          )}
-                          .
-                        </p>
-                      </div>
-                    )
-                  }
-                  nameOf={nameOf}
-                  onOpen={open}
-                />
-              )
-            : board && (
-                <board.TaskBoard
-                  org={org}
-                  view={view.data}
-                  tasks={shown}
-                  me={me.user.id}
-                  nameOf={nameOf}
-                  onOpen={open}
-                />
-              )}
+          {show === "gantt" && gantt && (
+            <gantt.PlanView
+              org={org}
+              view={view.data}
+              groups={list.groups}
+              tasks={tasks.data}
+              onOpen={open}
+              empty={empty}
+            />
+          )}
+          {show === "calendar" && calendar && (
+            <calendar.CalendarView
+              org={org}
+              view={view.data}
+              tasks={shown}
+              onOpen={open}
+              empty={empty}
+            />
+          )}
+          {/* The list says that it is empty only once that is certain */}
+          {!show && (!asks || matching.data) && (
+            <TaskTable
+              view={view.data}
+              groups={list.groups}
+              chosen={look.columns ?? USUAL}
+              sort={look.sort ?? null}
+              picked={picks ? picked : null}
+              onPick={(ids) => setTicked(new Set(ids))}
+              onSort={(sort) => setLook({ ...look, sort })}
+              empty={empty}
+              nameOf={nameOf}
+              onOpen={open}
+            />
+          )}
+          {show === "board" && board && (
+            <board.TaskBoard
+              org={org}
+              view={view.data}
+              tasks={shown}
+              me={me.user.id}
+              nameOf={nameOf}
+              onOpen={open}
+            />
+          )}
         </BesideRows>
       </section>
       {opened && (
@@ -261,25 +302,28 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   );
 }
 
-/** Two ways to see the same tasks. */
+const WAYS: [Show | undefined, string][] = [
+  [undefined, "List"],
+  ["board", "Board"],
+  ["gantt", "Gantt"],
+  ["calendar", "Calendar"],
+];
+
+/** The ways to see the same tasks. */
 function Ways({ org, project }: { org: string; project: string }) {
-  const to = { to: "/o/$org/p/$project", params: { org, project } } as const;
   return (
     <nav aria-label="Show tasks as" className="ways">
-      <Link
-        {...to}
-        search={({ show: _, ...rest }) => rest}
-        activeOptions={{ exact: true, includeSearch: true }}
-      >
-        List
-      </Link>
-      <Link
-        {...to}
-        search={(now) => ({ ...now, show: "board" })}
-        activeOptions={{ exact: true, includeSearch: true }}
-      >
-        Board
-      </Link>
+      {WAYS.map(([show, text]) => (
+        <Link
+          key={text}
+          to="/o/$org/p/$project"
+          params={{ org, project }}
+          search={({ show: _, ...rest }) => (show ? { ...rest, show } : rest)}
+          activeOptions={{ exact: true, includeSearch: true }}
+        >
+          {text}
+        </Link>
+      ))}
     </nav>
   );
 }

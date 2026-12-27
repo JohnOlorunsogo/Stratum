@@ -3,6 +3,10 @@
 import type { ProjectView, Settings, Task } from "@stratum/api-client";
 import { same } from "./order.ts";
 
+/** Other ways to show tasks than as a list. */
+export type Show = "board" | "gantt" | "calendar";
+export const isShow = (v: unknown): v is Show => v === "board" || v === "gantt" || v === "calendar";
+
 export type Look = Omit<Settings, "show">;
 
 const LISTS = ["status", "owner", "label", "field"] as const;

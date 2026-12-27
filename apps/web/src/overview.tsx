@@ -248,6 +248,7 @@ const LABELS: Record<keyof ProjectChange, string> = {
   status: "status",
   visibility: "visibility",
   description: "description",
+  calendar_id: "working days",
 };
 
 interface DetailsProps {
