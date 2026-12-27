@@ -132,6 +132,9 @@ a.line-title {
   font-size: var(--size-body);
   font-weight: 650;
 }
+.plate .section {
+  grid-template-columns: minmax(0, 1fr);
+}
 /* A section whose answers need the whole sheet */
 .import-wide {
   grid-template-columns: minmax(0, 1fr);
