@@ -234,3 +234,11 @@ export async function addToProject(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
   await page.getByRole("link", { name: "Tasks", exact: true }).click();
 }
+
+/** The names there begin with the number of the task. */
+export async function waitFor(page: Page, title: string) {
+  const input = page.getByRole("combobox", { name: "Task to wait for" });
+  await input.click();
+  await input.pressSequentially(title);
+  await page.getByRole("option", { name: new RegExp(`${title}$`) }).click();
+}

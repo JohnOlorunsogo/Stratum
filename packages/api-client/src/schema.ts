@@ -1567,6 +1567,26 @@ export interface paths {
         patch: operations["changeProjectMember"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/projects/{project_id}/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Outline
+         * @description What a template or a copy of the project would hold.
+         */
+        get: operations["getProjectOutline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/projects/{project_id}/plan": {
         parameters: {
             query?: never;
@@ -1983,6 +2003,63 @@ export interface paths {
          * @description Send only what changes. `member_ids` is the whole team as it should be.
          */
         patch: operations["changeTeam"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Templates */
+        get: operations["listTemplates"];
+        put?: never;
+        /**
+         * Create Template
+         * @description Everyone in the organization except guests can read what is in it, so a lead decides.
+         */
+        post: operations["createTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Template */
+        get: operations["getTemplate"];
+        /** Change Template */
+        put: operations["changeTemplate"];
+        post?: never;
+        /** Remove Template */
+        delete: operations["removeTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/templates/{template_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Template Version */
+        post: operations["saveTemplateVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orgs/{org_id}/time-off/{time_off_id}": {
@@ -2580,6 +2657,20 @@ export interface components {
              */
             to_project_id: string;
         };
+        /** FromProject */
+        FromProject: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Roles
+             * @description A name for each role. The same name joins them
+             * @default []
+             */
+            roles?: components["schemas"]["RoleName"][];
+        };
         /** GoTo */
         GoTo: {
             /** Url */
@@ -2857,6 +2948,23 @@ export interface components {
              */
             user_id: string;
         };
+        /**
+         * MadeFrom
+         * @description The template behind a project.
+         */
+        MadeFrom: {
+            /** Name */
+            name: string;
+            /** Newest Number */
+            newest_number: number;
+            /** Number */
+            number: number;
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+        };
         /** Many */
         Many: {
             /** Tasks */
@@ -3103,8 +3211,26 @@ export interface components {
              * @description Prefix for task numbers
              */
             code: string;
+            /**
+             * Copy Of
+             * @description A project of the organization
+             */
+            copy_of?: string | null;
             /** Name */
             name: string;
+            /**
+             * People
+             * @description Who takes which role. They join the project as contributors
+             * @default []
+             */
+            people?: components["schemas"]["RolePerson"][];
+            /**
+             * Start On
+             * @description Without it, tasks from a template or copy have no dates
+             */
+            start_on?: string | null;
+            /** Template Version Id */
+            template_version_id?: string | null;
             /**
              * Visibility
              * @default private
@@ -3177,6 +3303,27 @@ export interface components {
             status_id?: string | null;
             /** Title */
             title: string;
+        };
+        /** NewTemplate */
+        NewTemplate: {
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /** Name */
+            name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Roles
+             * @description A name for each role. The same name joins them
+             * @default []
+             */
+            roles?: components["schemas"]["RoleName"][];
         };
         /** NewTimeOff */
         NewTimeOff: {
@@ -3309,6 +3456,18 @@ export interface components {
             id: string | null;
             /** Skipped */
             skipped: components["schemas"]["Skipped"][];
+            /** Tasks */
+            tasks: number;
+        };
+        /**
+         * Outline
+         * @description What a person sees before they use it.
+         */
+        Outline: {
+            /** Days */
+            days: number | null;
+            /** Roles */
+            roles: components["schemas"]["Role"][];
             /** Tasks */
             tasks: number;
         };
@@ -3616,6 +3775,16 @@ export interface components {
             /** People */
             people: components["schemas"]["Person"][];
         };
+        /** ProjectOutline */
+        ProjectOutline: {
+            /** Days */
+            days: number | null;
+            made_from: components["schemas"]["MadeFrom"] | null;
+            /** Roles */
+            roles: components["schemas"]["Role"][];
+            /** Tasks */
+            tasks: number;
+        };
         /** ProjectPlan */
         ProjectPlan: {
             baseline: components["schemas"]["Baseline"] | null;
@@ -3693,6 +3862,20 @@ export interface components {
             /** Token */
             token: string;
         };
+        /**
+         * Role
+         * @description Work that goes to one person. `key` stays the same as long as the role does.
+         */
+        Role: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string | null;
+            /** Tasks */
+            tasks: number;
+            /** User Id */
+            user_id: string | null;
+        };
         /** RoleChange */
         RoleChange: {
             /**
@@ -3700,6 +3883,26 @@ export interface components {
              * @enum {string}
              */
             role: "lead" | "manager" | "contributor" | "viewer";
+        };
+        /** RoleName */
+        RoleName: {
+            /**
+             * Key
+             * @description As the outline of the project says
+             */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /** RolePerson */
+        RolePerson: {
+            /** Key */
+            key: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** SavedMoves */
         SavedMoves: {
@@ -3962,6 +4165,8 @@ export interface components {
             project_id: string;
             /** Rank */
             rank: string;
+            /** Role */
+            role: string | null;
             /** Start On */
             start_on: string | null;
             /**
@@ -4077,6 +4282,8 @@ export interface components {
             project_id: string;
             /** Rank */
             rank: string;
+            /** Role */
+            role: string | null;
             /** Start On */
             start_on: string | null;
             /**
@@ -4144,6 +4351,79 @@ export interface components {
              * @default
              */
             name?: string;
+        };
+        /** Template */
+        Template: {
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            newest: components["schemas"]["TemplateVersion"];
+            /** Version */
+            version: number;
+        };
+        /** TemplateDetail */
+        TemplateDetail: {
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            newest: components["schemas"]["TemplateVersion"];
+            /** Version */
+            version: number;
+            /** Versions */
+            versions: components["schemas"]["TemplateVersion"][];
+        };
+        /** TemplateValues */
+        TemplateValues: {
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /** Name */
+            name: string;
+        };
+        /** TemplateVersion */
+        TemplateVersion: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            outline: components["schemas"]["Outline"];
         };
         Text: string;
         /** TimeOff */
@@ -4355,6 +4635,8 @@ export interface components {
             project_name: string;
             /** Rank */
             rank: string;
+            /** Role */
+            role: string | null;
             /** Start On */
             start_on: string | null;
             status: components["schemas"]["Status"];
@@ -4442,6 +4724,7 @@ export type FieldChange = components['schemas']['FieldChange'];
 export type FieldChoice = components['schemas']['FieldChoice'];
 export type Fit = components['schemas']['Fit'];
 export type FitQuestion = components['schemas']['FitQuestion'];
+export type FromProject = components['schemas']['FromProject'];
 export type GoTo = components['schemas']['GoTo'];
 export type Going = components['schemas']['Going'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
@@ -4464,6 +4747,7 @@ export type Label = components['schemas']['Label'];
 export type LabelName = components['schemas']['LabelName'];
 export type Lost = components['schemas']['Lost'];
 export type LostPerson = components['schemas']['LostPerson'];
+export type MadeFrom = components['schemas']['MadeFrom'];
 export type Many = components['schemas']['Many'];
 export type Matching = components['schemas']['Matching'];
 export type Me = components['schemas']['Me'];
@@ -4487,6 +4771,7 @@ export type NewPassword = components['schemas']['NewPassword'];
 export type NewProject = components['schemas']['NewProject'];
 export type NewStatus = components['schemas']['NewStatus'];
 export type NewTask = components['schemas']['NewTask'];
+export type NewTemplate = components['schemas']['NewTemplate'];
 export type NewTimeOff = components['schemas']['NewTimeOff'];
 export type NewUpdate = components['schemas']['NewUpdate'];
 export type NextStep = components['schemas']['NextStep'];
@@ -4498,6 +4783,7 @@ export type Organization = components['schemas']['Organization'];
 export type OrganizationChange = components['schemas']['OrganizationChange'];
 export type OrganizationDetail = components['schemas']['OrganizationDetail'];
 export type Outcome = components['schemas']['Outcome'];
+export type Outline = components['schemas']['Outline'];
 export type PageAuditRecord = components['schemas']['Page_AuditRecord_'];
 export type PageChange = components['schemas']['Page_Change_'];
 export type PageClient = components['schemas']['Page_Client_'];
@@ -4518,10 +4804,14 @@ export type ProjectChange = components['schemas']['ProjectChange'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
 export type ProjectMember = components['schemas']['ProjectMember'];
 export type ProjectMembers = components['schemas']['ProjectMembers'];
+export type ProjectOutline = components['schemas']['ProjectOutline'];
 export type ProjectPlan = components['schemas']['ProjectPlan'];
 export type ProjectView = components['schemas']['ProjectView'];
 export type Prove = components['schemas']['Prove'];
+export type Role = components['schemas']['Role'];
 export type RoleChange = components['schemas']['RoleChange'];
+export type RoleName = components['schemas']['RoleName'];
+export type RolePerson = components['schemas']['RolePerson'];
 export type SavedMoves = components['schemas']['SavedMoves'];
 export type SavedView = components['schemas']['SavedView'];
 export type SecondFactor = components['schemas']['SecondFactor'];
@@ -4544,6 +4834,10 @@ export type TaskPage = components['schemas']['TaskPage'];
 export type Team = components['schemas']['Team'];
 export type TeamBody = components['schemas']['TeamBody'];
 export type TeamChange = components['schemas']['TeamChange'];
+export type Template = components['schemas']['Template'];
+export type TemplateDetail = components['schemas']['TemplateDetail'];
+export type TemplateValues = components['schemas']['TemplateValues'];
+export type TemplateVersion = components['schemas']['TemplateVersion'];
 export type Text = components['schemas']['Text'];
 export type TimeOff = components['schemas']['TimeOff'];
 export type Trashed = components['schemas']['Trashed'];
@@ -7863,6 +8157,38 @@ export interface operations {
             };
         };
     };
+    getProjectOutline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOutline"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getPlan: {
         parameters: {
             query?: never;
@@ -8919,6 +9245,212 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Team"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTemplate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                template_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateValues"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveTemplateVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                template_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromProject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetail"];
                 };
             };
             /** @description Validation Error */

@@ -83,18 +83,31 @@ def _refused(e: IntegrityError) -> Problem | None:
     return None
 
 
+class Start(BaseModel):
+    """What a new project has from the beginning, when it is made from something."""
+
+    workflow: tuple[tuple[str, Category], ...] = DEFAULT_WORKFLOW
+    description: str = ""
+    start_on: date | None = None
+    due_on: date | None = None
+    calendar_id: UUID | None = None
+    template_version_id: UUID | None = None
+
+
 async def create(
     tx: Tx, authz: Authz, *, name: str, code: str, visibility: Visibility, lead: UUID,
-    client_id: UUID | None = None,
+    client_id: UUID | None = None, start: Start | None = None,
 ) -> ProjectDetail:  # fmt: skip
-    org, project_id = org_of(tx), uuid7()
+    org, project_id, start = org_of(tx), uuid7(), start or Start()
     try:
         await tx.run(
             "INSERT INTO work.project"
-            " (org_id, id, code, name, visibility, client_id, lead_id, created_by)"
-            " VALUES (:org, :id, :code, :name, :visibility, :client, :lead, :by)",
+            " (org_id, id, code, name, visibility, client_id, lead_id, created_by, description,"
+            "  start_on, due_on, calendar_id, template_version_id)"
+            " VALUES (:org, :id, :code, :name, :visibility, :client, :lead, :by, :description,"
+            "  :start_on, :due_on, :calendar_id, :template_version_id)",
             org=org, id=project_id, code=code, name=name, visibility=visibility,
-            client=client_id, lead=lead, by=tx.user_id,
+            client=client_id, lead=lead, by=tx.user_id, **start.model_dump(exclude={"workflow"}),
         )  # fmt: skip
     except IntegrityError as e:
         raise _refused(e) or e from e
@@ -105,7 +118,7 @@ async def create(
         ),
         [
             {"org": org, "project": project_id, "name": n, "category": c, "position": i}
-            for i, (n, c) in enumerate(DEFAULT_WORKFLOW)
+            for i, (n, c) in enumerate(start.workflow)
         ],
     )
     await tx.run(

@@ -35,10 +35,13 @@ hr {
   border: 0;
   border-top: 1px solid var(--rule);
 }
-:is(p, li, td, th) > a:not([class]),
+:is(p, li, td, th, .row) > a:not([class]),
 a.line-title {
   color: var(--blueprint);
   text-underline-offset: 3px;
+}
+.row > a:not([class]) {
+  align-self: center;
 }
 
 /* A page of its own: one small drawing sheet, with the title block that every drawing carries */
@@ -201,6 +204,7 @@ a.line-title {
   border: 0;
 }
 .checks legend {
+  padding: 0;
   margin-bottom: 6px;
   color: var(--graphite-2);
   font-size: var(--size-note);

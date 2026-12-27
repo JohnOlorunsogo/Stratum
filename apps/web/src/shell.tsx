@@ -182,6 +182,11 @@ function Shell({ org }: { org: string }) {
                       Teams
                     </Link>
                   </li>
+                  <li>
+                    <Link to="/o/$org/templates" params={{ org }} className="rail-link rail-plain">
+                      Templates
+                    </Link>
+                  </li>
                 </>
               )}
             </ul>

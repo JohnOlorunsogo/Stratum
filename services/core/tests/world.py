@@ -52,6 +52,7 @@ class Org:
     extra: dict[str, Any] = field(init=False)
     view: dict[str, Any] = field(init=False)
     calendar: dict[str, Any] = field(init=False)
+    template: dict[str, Any] = field(init=False)
     away: dict[str, Any] = field(init=False)
     # Only after `World.throw_away`
     trashed: dict[str, Any] = field(init=False)
@@ -65,6 +66,12 @@ class Org:
     @property
     def path(self) -> str:
         return f"/v1/orgs/{self.id}"
+
+
+def as_template(org: Org) -> dict[str, Any]:
+    """The project, with a name for the only role in it."""
+    roles = [{"key": f"user:{org.owner.id}", "name": "Lead"}]
+    return {"project_id": org.project["id"], "roles": roles}
 
 
 class World:
@@ -161,6 +168,11 @@ class World:
         )
         assert r.status_code == 201, r.text
         org.calendar = r.json()
+        r = await owner.http.post(
+            f"{org.path}/templates", json={"name": "Usual"} | as_template(org)
+        )
+        assert r.status_code == 201, r.text
+        org.template = r.json()
         org.member = await self.join(org)
         r = await owner.http.post(
             f"{org.path}/members/{org.member.id}/time-off",

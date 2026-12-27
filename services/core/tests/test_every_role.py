@@ -18,7 +18,7 @@ FROM = {
     "viewer": (
         f"GET {P}", f"GET {P}/members", f"GET {P}/updates", f"GET {P}/views", f"POST {P}/views",
         f"GET {P}/bulk-changes", "GET /tasks", f"GET {T}", f"GET {T}/history",
-        f"GET {P}/plan",
+        f"GET {P}/plan", f"GET {P}/outline",
         "GET /matching-tasks", "POST /imports", "POST /imports/check",
     ),
     "contributor": (
@@ -39,7 +39,7 @@ FROM = {
         f"DELETE {P}/fields/{{field_id}}", f"POST {P}/members",
         f"PATCH {P}/members/{{principal_id}}", f"DELETE {P}/members/{{principal_id}}",
         f"POST {P}/statuses", f"PUT {P}/statuses/order", f"PUT {P}/statuses/{{status_id}}",
-        f"DELETE {P}/statuses/{{status_id}}",
+        f"DELETE {P}/statuses/{{status_id}}", "POST /templates",
     ),
 }  # fmt: skip
 ROLE = {case: role for role, cases in FROM.items() for case in cases}
@@ -66,6 +66,12 @@ ELSE: dict[str, tuple[int, int, int]] = {
     "POST /calendars": (404, 403, 201),
     "PUT /calendars/{calendar_id}": (404, 403, 200),
     "DELETE /calendars/{calendar_id}": (404, 403, 204),
+    "GET /templates": (404, 200, 200),
+    "GET /templates/{template_id}": (404, 200, 200),
+    "PUT /templates/{template_id}": (404, 403, 200),
+    "DELETE /templates/{template_id}": (404, 403, 204),
+    # An administrator may, but not with a project that is closed to them
+    "POST /templates/{template_id}/versions": (404, 403, 404),
     "GET /holiday-countries": (404, 403, 200),
     "GET /public-holidays": (404, 403, 200),
     # Someone else's

@@ -44,11 +44,13 @@ import {
 import { Problem, Section, when } from "./parts.tsx";
 import { Loading, nameIn, ProjectHead } from "./project.tsx";
 import { onDay, STATUSES } from "./projects.tsx";
+import { Again } from "./templates.tsx";
 
 export function Overview({ org, project }: { org: string; project: string }) {
   const { data: me } = useSuspenseQuery(meQuery);
   useLiveProject(org, project, me.user.id);
-  const staff = me.organizations.find((o) => o.id === org)?.role !== "guest";
+  const here = me.organizations.find((o) => o.id === org);
+  const staff = here?.role !== "guest";
   const view = useQuery(projectQuery(org, project));
   const { data: on, error: peopleFailed } = useQuery(projectPeopleQuery(org, project));
   const updates = useInfiniteQuery(updatesQuery(org, project));
@@ -79,6 +81,7 @@ export function Overview({ org, project }: { org: string; project: string }) {
           <Facts org={org} view={view.data} staff={staff} nameOf={nameOf} />
         )}
       </Section>
+      {here && <Again org={here} view={view.data} />}
     </section>
   );
 }

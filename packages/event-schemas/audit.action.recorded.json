@@ -68,6 +68,10 @@
             "calendar.created",
             "calendar.changed",
             "calendar.removed",
+            "template.created",
+            "template.changed",
+            "template.version_saved",
+            "template.removed",
             "audit.exported"
           ],
           "title": "Action",
@@ -121,7 +125,8 @@
             "team",
             "client",
             "task",
-            "calendar"
+            "calendar",
+            "template"
           ],
           "title": "Target Kind",
           "type": "string"

@@ -60,6 +60,10 @@ Action = Literal[
     "calendar.created",
     "calendar.changed",
     "calendar.removed",
+    "template.created",
+    "template.changed",
+    "template.version_saved",
+    "template.removed",
     "audit.exported",
 ]
 Target = Literal[
@@ -73,6 +77,7 @@ Target = Literal[
     "client",
     "task",
     "calendar",
+    "template",
 ]
 
 

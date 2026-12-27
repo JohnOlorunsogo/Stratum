@@ -1,19 +1,31 @@
 import asyncio
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Query
 from fastapi.responses import StreamingResponse
 from pydantic import Field, model_validator
 
-from core.identity.public import InOrg, OrgContext, names, team_names, teams_of
+from core.identity.public import InOrg, OrgContext, names, roles_of, team_names, teams_of
 from core.kit import audit
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor
 from core.kit.errors import Problem, not_found
+from core.kit.limits import HEAVY
 from core.kit.runtime import Run, Runtime
-from core.work import export, fields, labels, lifecycle, members, projects, updates, workflow
+from core.work import (
+    export,
+    fields,
+    labels,
+    lifecycle,
+    members,
+    outline,
+    projects,
+    templates,
+    updates,
+    workflow,
+)
 from core.work.base import Repeatable, Stale, Version, work
 from core.work.clients import Currency
 from core.work.fields import CustomField, Kind
@@ -26,6 +38,7 @@ from core.work.projects import (
     Project,
     ProjectDetail,
     ProjectStatus,
+    Start,
     Status,
     Visibility,
     Wanted,
@@ -35,11 +48,36 @@ from core.work.updates import Update
 router = APIRouter()
 
 
+class RolePerson(Body):
+    key: str = Field(max_length=200)
+    user_id: UUID
+
+
 class NewProject(Body):
     name: str = Field(min_length=1, max_length=200)
     code: str = Field(pattern=r"^[A-Z][A-Z0-9]{1,9}$", description="Prefix for task numbers")
     visibility: Visibility = "private"
     client_id: UUID | None = None
+    # At most one of these. Without either it is blank
+    template_version_id: UUID | None = None
+    copy_of: UUID | None = Field(default=None, description="A project of the organization")
+    start_on: date | None = Field(
+        default=None, description="Without it, tasks from a template or copy have no dates"
+    )
+    people: list[RolePerson] = Field(
+        default=[], max_length=1000,
+        description="Who takes which role. They join the project as contributors",
+    )  # fmt: skip
+
+    @model_validator(mode="after")
+    def _one_source(self) -> Self:
+        if self.template_version_id and self.copy_of:
+            raise ValueError("choose a template or a project, not both")
+        if self.people and not (self.template_version_id or self.copy_of):
+            raise ValueError("a blank project has no roles")
+        if len({p.key for p in self.people}) != len(self.people):
+            raise ValueError("fill each role once")
+        return self
 
 
 class ProjectChange(Body):
@@ -85,14 +123,35 @@ async def may_create_projects(org: OrgContext, run: Runtime) -> None:
 @router.post("/projects", status_code=201, operation_id="createProject")
 async def create_project(body: NewProject, org: InOrg, run: Run, once: Repeatable) -> ProjectDetail:
     await may_create_projects(org, run)
-    async with work(run, org) as tx:
-        return await once.run(
-            tx, body, ProjectDetail,
-            lambda: projects.create(
-                tx, run.authz, name=body.name, code=body.code, visibility=body.visibility,
-                lead=org.user_id, client_id=body.client_id,
-            ),
+    source = body.template_version_id or body.copy_of
+    if source:
+        await run.limits.hit(HEAVY, str(org.user_id))
+    if body.copy_of:
+        await run.authz.require_read(org.user_id, "can_view_internal", f"project:{body.copy_of}")
+    people = {p.key: p.user_id for p in body.people}
+    if set(people.values()) - set(await roles_of(run, org.org_id, set(people.values()))):
+        raise Problem(422, "not_a_member", "Invite this person to the organization first")
+    basics: Any = {
+        "name": body.name, "code": body.code, "visibility": body.visibility,
+        "lead": org.user_id, "client_id": body.client_id,
+    }  # fmt: skip
+
+    async def make() -> ProjectDetail:
+        if body.copy_of:
+            draft = await outline.of_project(tx, body.copy_of)
+        elif body.template_version_id:
+            draft = await templates.draft(tx, body.template_version_id)
+        else:
+            return await projects.create(
+                tx, run.authz, **basics, start=Start(start_on=body.start_on)
+            )
+        return await outline.build(
+            tx, run.authz, draft, **basics, start_on=body.start_on, people=people,
+            template_version_id=body.template_version_id,
         )  # fmt: skip
+
+    async with work(run, org) as tx:
+        return await once.run(tx, body, ProjectDetail, make)
 
 
 async def visible(

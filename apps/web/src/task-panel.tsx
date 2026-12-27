@@ -391,6 +391,7 @@ function Owner({ task, people, nameOf, isDisabled, save }: OwnerProps) {
         if (owner_id !== task.owner_id) void save(task, { owner_id });
       }}
       isDisabled={isDisabled}
+      {...(task.role ? { hint: `Planned for: ${task.role}` } : {})}
     />
   );
 }

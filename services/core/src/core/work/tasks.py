@@ -41,6 +41,8 @@ class Task(BaseModel):
     # A point in time, on its due date. It has no start and no subtasks
     milestone: bool
     estimate_secs: int | None
+    # Which role of a template it was planned for, whoever does it now
+    role: str | None
     # Values of the project's own fields, by the id of the field. Empty ones are left out
     custom: dict[str, JsonValue]
     rank: str
@@ -238,6 +240,7 @@ class Ready(BaseModel):
     due_on: date | None
     milestone: bool = False
     estimate_secs: int | None
+    role: str | None = None
     custom: dict[str, JsonValue]
 
 
@@ -273,15 +276,15 @@ async def create_many(tx: Tx, project_id: UUID, new: Sequence[Ready]) -> None:
     await tx.run(
         "INSERT INTO work.task (org_id, project_id, created_by, id, parent_id, number, title,"
         " description, status_id, priority, owner_id, start_on, due_on, milestone, work_days,"
-        " estimate_secs, custom, rank, completed_at)"
+        " estimate_secs, role, custom, rank, completed_at)"
         " SELECT :org, :p, :by, n.id, n.parent_id, n.number, n.title, n.description, n.status_id,"
         " n.priority, n.owner_id, n.start_on, n.due_on, n.milestone, n.work_days, n.estimate_secs,"
-        " n.custom, n.rank,"
+        " n.role, n.custom, n.rank,"
         " CASE WHEN n.done THEN now() END"
         " FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS n(id uuid, parent_id uuid, number int,"
         "   title text, description jsonb, status_id uuid, priority int, owner_id uuid,"
         "   start_on date, due_on date, milestone boolean, work_days int,"
-        "   estimate_secs int, custom jsonb, rank text, done boolean)",
+        "   estimate_secs int, role text, custom jsonb, rank text, done boolean)",
         org=org, p=project_id, by=tx.user_id, rows=json.dumps(rows),
     )  # fmt: skip
     for field, (table, column) in _LINKS.items():

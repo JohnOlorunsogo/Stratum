@@ -1,12 +1,12 @@
 /** Which organizations a person is in or may join, and what one asks for before it opens. */
-import { data, newKey, type Offer, type Organization } from "@stratum/api-client";
-import { Button, Field, Find, Pick } from "@stratum/ui";
+import { data, type Offer, type Organization } from "@stratum/api-client";
+import { Button, Field } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { AddMethods } from "./account.tsx";
 import { useAction } from "./action.ts";
-import { api, clientsQuery, forget, meQuery, queries } from "./data.ts";
+import { api, forget, meQuery, queries } from "./data.ts";
 import { Page, Plate, Problem, Section, Sure } from "./parts.tsx";
 import { CodeForm, methodsQuery, PasskeyButton, Prove } from "./prove.tsx";
 
@@ -148,77 +148,6 @@ function NewOrganization() {
         Create organization
       </Button>
     </form>
-  );
-}
-
-/** A short code people can say out loud, taken from the name until they type their own. */
-function codeFor(name: string): string {
-  const words = name.toUpperCase().match(/[A-Z0-9]+/g) ?? [];
-  const letters = words.length > 1 ? words.map((w) => w[0]).join("") : (words[0] ?? "");
-  return letters.replace(/^[0-9]+/, "").slice(0, 4);
-}
-
-export function NewProject({ org }: { org: string }) {
-  const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [typed, setTyped] = useState<string | null>(null);
-  const { data: clients = [] } = useQuery(clientsQuery(org));
-  const [client, setClient] = useState<string | null>(null);
-  const [visibility, setVisibility] = useState<"private" | "organization">("private");
-  const { busy, problem, run } = useAction();
-  const [key] = useState(newKey);
-  const code = typed ?? codeFor(name);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      const made = await data(
-        api.POST("/v1/orgs/{org_id}/projects", {
-          params: { path: { org_id: org }, header: { "idempotency-key": key } },
-          body: { name: name.trim(), code, visibility, client_id: client },
-        }),
-      );
-      await queries.invalidateQueries({ queryKey: ["projects", org] });
-      await navigate({ to: "/o/$org/p/$project", params: { org, project: made.id } });
-    });
-  };
-  const fits = /^[A-Z][A-Z0-9]{1,9}$/.test(code);
-  return (
-    <Page title="New project">
-      <form onSubmit={submit} className="stack narrow">
-        <Field label="Project name" value={name} onChange={setName} maxLength={200} isRequired />
-        <Field
-          label="Code"
-          hint={`Tasks are numbered with it, like ${fits ? code : "WEB"}-1. 2 to 10 letters and numbers`}
-          value={code}
-          onChange={(v) => setTyped(v.toUpperCase())}
-          maxLength={10}
-          isCode
-          isRequired
-        />
-        {clients.length > 0 && (
-          <Find
-            label="Client"
-            hint="Leave empty for your own work"
-            value={client}
-            choices={clients.map((c) => ({ id: c.id, text: c.name }))}
-            onChange={setClient}
-          />
-        )}
-        <Pick
-          label="Who can see it"
-          value={visibility}
-          choices={[
-            { id: "private", text: "Only people added to it" },
-            { id: "organization", text: "Everyone in the organization" },
-          ]}
-          onChange={setVisibility}
-        />
-        <Problem>{problem}</Problem>
-        <Button type="submit" kind="primary" isDisabled={busy || !name.trim() || !fits}>
-          Create project
-        </Button>
-      </form>
-    </Page>
   );
 }
 

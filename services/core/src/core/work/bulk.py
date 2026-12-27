@@ -261,7 +261,7 @@ async def move(
     return await _keep(tx, "move", project_id, len(going), steps, skipped, target_id)
 
 
-_AS_IT_IS = ("description", "priority", "start_on", "due_on", "milestone", "estimate_secs")
+_AS_IT_IS = ("description", "priority", "start_on", "due_on", "milestone", "estimate_secs", "role")
 
 
 async def copy(

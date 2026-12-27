@@ -76,6 +76,47 @@ class Plan:
         return {t for t, days in self.slack.items() if days <= 0}
 
 
+class Ruler:
+    """Working days counted from one day. That day is 0, or the next working day if it is none."""
+
+    def __init__(self, calendar: Calendar, origin: date) -> None:
+        self._calendar, self._origin = calendar, origin.toordinal()
+        self._ahead, self._behind = list[int](), list[int]()
+        self._up, self._down = self._origin, self._origin - 1
+
+    def _more(self, step: Literal[1, -1]) -> None:
+        at = self._up if step == 1 else self._down
+        if not 1 <= at <= date.max.toordinal() or abs(at - self._origin) > _MOST_DAYS:
+            raise TooFar
+        if self._calendar.works(date.fromordinal(at)):
+            (self._ahead if step == 1 else self._behind).append(at)
+        if step == 1:
+            self._up += 1
+        else:
+            self._down -= 1
+
+    def day(self, number: int) -> date:
+        found, at = (self._ahead, number) if number >= 0 else (self._behind, -number - 1)
+        while len(found) <= at:
+            self._more(1 if number >= 0 else -1)
+        return date.fromordinal(found[at])
+
+    def first(self, day: date) -> int:
+        """The number of the first working day from this one."""
+        wanted = day.toordinal()
+        if wanted >= self._origin:
+            while not self._ahead or self._ahead[-1] < wanted:
+                self._more(1)
+            return bisect_left(self._ahead, wanted)
+        while self._down >= wanted:
+            self._more(-1)
+        return -sum(d >= wanted for d in self._behind)
+
+    def last(self, day: date) -> int:
+        """The number of the last working day up to this one."""
+        return self.first(date.fromordinal(day.toordinal() + 1)) - 1
+
+
 class _Axis:
     """Working days by number."""
 

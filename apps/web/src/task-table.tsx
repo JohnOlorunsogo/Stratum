@@ -131,7 +131,7 @@ const COLUMNS: TaskColumn[] = [
     sorts: false,
     width: 150,
     from: 720,
-    cell: (t, { nameOf }) => (t.owner_id ? nameOf(t.owner_id) : "No owner"),
+    cell: (t, { nameOf }) => (t.owner_id ? nameOf(t.owner_id) : (t.role ?? "No owner")),
   },
   {
     id: "contributors",

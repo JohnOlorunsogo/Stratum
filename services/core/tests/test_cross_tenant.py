@@ -6,13 +6,14 @@ A new endpoint without a case here fails `test_every_endpoint_is_covered`.
 from collections.abc import Callable
 from typing import Any
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute, iter_route_contexts
 
 from core.identity import joining
 from core.kit.config import settings
-from tests.world import Org, World
+from tests.world import Org, World, as_template
 
 # Endpoints outside any organization, each with the reason it is safe
 STRANGER = "needs no account, and names no organization"
@@ -243,6 +244,17 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
         headers=VERSION,
     ),
     "DELETE /calendars/{calendar_id}": lambda o: on(f"/calendars/{o.calendar['id']}"),
+    "GET /templates": None,
+    "POST /templates": lambda o: on("/templates", json={"name": "Taken over"} | as_template(o)),
+    "GET /templates/{template_id}": lambda o: on(f"/templates/{o.template['id']}"),
+    "PUT /templates/{template_id}": lambda o: on(
+        f"/templates/{o.template['id']}", json={"name": "Taken over"}, headers=VERSION
+    ),
+    "DELETE /templates/{template_id}": lambda o: on(f"/templates/{o.template['id']}"),
+    "POST /templates/{template_id}/versions": lambda o: on(
+        f"/templates/{o.template['id']}/versions", json=as_template(o)
+    ),
+    "GET /projects/{project_id}/outline": lambda o: on(f"/projects/{o.project['id']}/outline"),
     "GET /holiday-countries": None,
     "GET /public-holidays": None,
     "GET /members/{user_id}/time-off": lambda o: on(f"/members/{o.member.id}/time-off"),
@@ -366,6 +378,23 @@ async def test_the_same_calls_work_for_the_owner(world: World, case: str) -> Non
         assert r.json()["code"] == REACHED[case]
     else:
         assert r.status_code in (200, 201, 202, 204), r.text
+
+
+async def test_making_a_project_from_what_another_organization_has(world: World) -> None:
+    async def make(**source: Any) -> httpx.Response:
+        body = {"name": "Theirs", "code": "THEIRS", **source}
+        return await world.a.owner.http.post(f"{world.a.path}/projects", json=body)
+
+    r = await make(copy_of=world.b.project["id"])
+    assert r.status_code == 404
+    r = await make(template_version_id=world.b.template["newest"]["id"])
+    assert (r.status_code, r.json()["code"]) == (422, "unknown_template")
+    # Their project, as a template of mine, or as a new version of mine
+    for path in ("templates", f"templates/{world.a.template['id']}/versions"):
+        body = {"project_id": world.b.project["id"]}
+        body |= {"name": "Theirs"} if path == "templates" else {}
+        r = await world.a.owner.http.post(f"{world.a.path}/{path}", json=body)
+        assert r.status_code == 404, r.text
 
 
 async def test_nothing_changed_in_the_other_organization(world: World) -> None:

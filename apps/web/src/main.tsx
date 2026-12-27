@@ -20,7 +20,7 @@ import { tokenFor } from "./emailed.ts";
 import { Invitation, Recover, Start } from "./enrol.tsx";
 import { isShow, type Look, readLook, type Show } from "./look.ts";
 import { MyWork } from "./my-work.tsx";
-import { NewProject, Organizations } from "./organizations.tsx";
+import { Organizations } from "./organizations.tsx";
 import { planQuery } from "./plan.ts";
 import { boardQuery, calendarQuery, ganttQuery, ProjectPage } from "./project.tsx";
 import { Projects } from "./projects.tsx";
@@ -33,6 +33,7 @@ const AuditLog = lazy(() => import("./audit.tsx").then((m) => ({ default: m.Audi
 const Clients = lazy(() => import("./clients.tsx").then((m) => ({ default: m.Clients })));
 const ClientPage = lazy(() => import("./clients.tsx").then((m) => ({ default: m.ClientPage })));
 const Import = lazy(() => import("./import.tsx").then((m) => ({ default: m.Import })));
+const NewProject = lazy(() => import("./new-project.tsx").then((m) => ({ default: m.NewProject })));
 const Overview = lazy(() => import("./overview.tsx").then((m) => ({ default: m.Overview })));
 const People = lazy(() => import("./people.tsx").then((m) => ({ default: m.People })));
 const ProjectMembers = lazy(() =>
@@ -43,6 +44,7 @@ const ProjectSetup = lazy(() =>
 );
 const Settings = lazy(() => import("./settings.tsx").then((m) => ({ default: m.Settings })));
 const Teams = lazy(() => import("./teams.tsx").then((m) => ({ default: m.Teams })));
+const Templates = lazy(() => import("./templates.tsx").then((m) => ({ default: m.Templates })));
 const Trash = lazy(() => import("./trash.tsx").then((m) => ({ default: m.Trash })));
 
 /** A new version replaces those files. A page opened before then has to start again to find them,
@@ -248,8 +250,31 @@ const teams = createRoute({
 const newProject = createRoute({
   getParentRoute: () => org,
   path: "/new-project",
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { template?: string; version?: string; copy?: string } => ({
+    ...text(s, "template"),
+    ...text(s, "version"),
+    ...text(s, "copy"),
+  }),
   component: function Route() {
-    return <NewProject org={newProject.useParams().org} />;
+    const { template, version, copy } = newProject.useSearch();
+    return (
+      <NewProject
+        key={`${template} ${version} ${copy}`}
+        org={newProject.useParams().org}
+        template={template}
+        version={version}
+        copy={copy}
+      />
+    );
+  },
+});
+const templates = createRoute({
+  getParentRoute: () => org,
+  path: "/templates",
+  component: function Route() {
+    return <Templates org={templates.useRouteContext().here} />;
   },
 });
 const importing = createRoute({
@@ -337,6 +362,7 @@ const router = createRouter({
       projectSetup,
       importing,
       newProject,
+      templates,
       people,
       clients,
       client,

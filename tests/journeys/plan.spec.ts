@@ -9,6 +9,7 @@ import {
   signUp,
   titleField,
   visitor,
+  waitFor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
 
@@ -22,14 +23,6 @@ const march = (days: number) => new Date(Date.UTC(2027, 2, 1 + days)).toISOStrin
 
 const bar = (page: Page, title: RegExp) =>
   page.getByRole("grid", { name: "Plan" }).getByRole("button", { name: title });
-
-/** The names there begin with the number of the task. */
-async function waitFor(page: Page, title: string) {
-  const input = page.getByRole("combobox", { name: "Task to wait for" });
-  await input.click();
-  await input.pressSequentially(title);
-  await page.getByRole("option", { name: new RegExp(`${title}$`) }).click();
-}
 
 async function dates(page: Page, title: string, start: string | null, due: string) {
   await page
