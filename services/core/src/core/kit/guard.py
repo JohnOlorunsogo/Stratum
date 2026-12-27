@@ -1,8 +1,11 @@
 """What stands before every request."""
 
+import asyncio
 import time
+from collections import Counter
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -18,10 +21,29 @@ LARGEST = 20 * 2**20
 # Each request at work needs one of 20 database connections now and then. With many more than that,
 # all of them only wait for each other. Better to answer most in time and ask the rest to come again
 MOST_AT_ONCE = 40
+# An office behind one address has many people, but no address may take every place
+MOST_OF_ONE_NETWORK = 25
+# Seconds. Enough for the largest over a slow line
+LONGEST_SENDING = 60
 
 
 def _too_large() -> Response:
     return problem_response(413, "too_large", "That is more than can be sent at once")
+
+
+async def _whole(receive: Receive) -> bytes | None:
+    """None when it is too large, whatever its headers said."""
+    parts, came = [], 0
+    while True:
+        message = await receive()
+        if message["type"] == "http.disconnect":
+            raise ClientDisconnect
+        parts.append(message.get("body", b""))
+        came += len(parts[-1])
+        if came > LARGEST:
+            return None
+        if not message.get("more_body", False):
+            return b"".join(parts)
 
 
 class Guard:
@@ -30,6 +52,7 @@ class Guard:
     def __init__(self, app: ASGIApp, origins: frozenset[str]) -> None:
         self._app, self._origins = app, origins
         self._at_work = 0
+        self._of: Counter[str] = Counter()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -50,46 +73,57 @@ class Guard:
         said = sent.get("content-length", "0")
         if not said.isdigit() or int(said) > LARGEST:
             return await _too_large()(scope, receive, send)
-        # Whether Core is alive must always be answered, or a full one is restarted
-        if self._at_work >= MOST_AT_ONCE and not scope["path"].startswith("/health"):
+        # The whole request first. A slow or silent sender holds no place, and nobody has to be
+        # signed in to be one
+        try:
+            async with asyncio.timeout(LONGEST_SENDING):
+                body = await _whole(receive)
+        except TimeoutError:
+            refusal = problem_response(408, "too_slow", "The request did not arrive in time")
+            return await refusal(scope, receive, send)
+        except ClientDisconnect:
+            return None
+        if body is None:
+            return await _too_large()(scope, receive, send)
+
+        # Whether Core is alive must always be answered, or a full one is restarted. And Realtime,
+        # which asks for ten screens at most at once, ends them all when it hears nothing
+        always = scope["path"].startswith(("/health", "/internal/"))
+        who = current_caller.get().network
+        if not always and (self._at_work >= MOST_AT_ONCE or self._of[who] >= MOST_OF_ONE_NETWORK):
             REQUESTS.labels(method_of(scope["method"]), "unknown", outcome(503)).observe(0)
             return await too_busy()(scope, receive, send)
-        came, over, answering, status = 0, False, False, 500
+        status, given = 500, False
 
-        async def counted() -> Message:
-            nonlocal came, over
-            message = await receive()
-            came += len(message.get("body", b""))
-            if came > LARGEST:
-                over = True
-                raise ValueError("too large")
-            return message
+        async def again() -> Message:
+            nonlocal given
+            if given:
+                return await receive()  # Only that they have left
+            given = True
+            return {"type": "http.request", "body": body, "more_body": False}
 
         began = time.perf_counter()
-        self._at_work += 1
+        if not always:
+            self._at_work += 1
+            self._of[who] += 1
 
         async def with_headers(message: Message) -> None:
-            nonlocal answering, status
-            if over and not answering:
-                return  # Whatever was made of half a request
+            nonlocal status
             if message["type"] == "http.response.start":
-                answering, status = True, message["status"]
+                status = message["status"]
                 headers = MutableHeaders(scope=message)
                 headers.setdefault("Cache-Control", "no-store")
                 headers["X-Content-Type-Options"] = "nosniff"
             await send(message)
 
         try:
-            try:
-                await self._app(scope, counted, with_headers)
-            except ValueError:
-                if not over:
-                    raise
-            if over and not answering:
-                over = False
-                await _too_large()(scope, receive, with_headers)
+            await self._app(scope, again, with_headers)
         finally:
-            self._at_work -= 1
+            if not always:
+                self._at_work -= 1
+                self._of[who] -= 1
+                if not self._of[who]:
+                    del self._of[who]
             took = time.perf_counter() - began
             # The kind of address, not the address, which can hold what someone searched for
             route = getattr(scope.get("route"), "path", "unknown")

@@ -18,7 +18,8 @@ export interface Config {
 
 export function fromEnv(env: NodeJS.ProcessEnv = process.env): Config {
   const hosted = env.REALTIME_ENV === "staging" || env.REALTIME_ENV === "production";
-  if (hosted && (env.REALTIME_CORE_SECRET ?? "dev-").startsWith("dev-")) {
+  const secret = env.REALTIME_CORE_SECRET ?? "";
+  if (hosted && (secret.startsWith("dev-") || secret.length < 32)) {
     throw new Error("REALTIME_CORE_SECRET must be set outside local use");
   }
   return {
@@ -31,7 +32,7 @@ export function fromEnv(env: NodeJS.ProcessEnv = process.env): Config {
     cookie: hosted ? "__Host-access" : "access",
     recheckMs: 25_000,
     unusedMs: 60_000,
-    unconfirmedMs: 30_000,
+    unconfirmedMs: 45_000,
     otlpEndpoint: hosted ? (env.REALTIME_OTLP ?? null) : "http://127.0.0.1:54318",
   };
 }

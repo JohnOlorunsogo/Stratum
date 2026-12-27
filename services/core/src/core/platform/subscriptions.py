@@ -125,6 +125,13 @@ def _which(found: Sequence[Subscription]) -> Subscription | None:
     return next((s for s in found if s.status in LIVE), found[0] if found else None)
 
 
+async def _of_customer(customer: str) -> list[Subscription]:
+    answer = await stripe.call(
+        "GET", "/subscriptions", {"customer": customer, "status": "all", "limit": 10}
+    )
+    return [stripe.read(s) for s in answer["data"]]
+
+
 async def follow(run: Runtime, org_id: UUID) -> bool:
     """False when the organization never came to a payment page."""
     async with run.db.transaction(Module.PLATFORM, org_id=org_id) as tx:
@@ -136,10 +143,7 @@ async def follow(run: Runtime, org_id: UUID) -> bool:
     if question is None:
         return False
     # Nothing is held open meanwhile: Stripe may take its time, and others need the database
-    answer = await stripe.call(
-        "GET", "/subscriptions", {"customer": question.customer, "status": "all", "limit": 10}
-    )
-    found = [stripe.read(s) for s in answer["data"]]
+    found = await _of_customer(question.customer)
     if sum(s.status in LIVE for s in found) > 1:
         log.error("two subscriptions are paid for", extra={"organization": str(org_id)})
     people, _ = await head_count(run, org_id)
@@ -453,8 +457,12 @@ async def stop(run: Runtime, org_id: UUID) -> None:
     if not await follow(run, org_id):
         return
     row = await _row(run, org_id)
-    if row is not None and row.status in LIVE:
-        await stripe.call("DELETE", f"/subscriptions/{row.reference}")
+    if row is None:
+        return
+    # All of them: if two were bought by accident, nobody would know of the other one later
+    for one in await _of_customer(row.customer):
+        if one.status in LIVE:
+            await stripe.call("DELETE", f"/subscriptions/{one.id}")
 
 
 async def portal(run: Runtime, org_id: UUID) -> Page:

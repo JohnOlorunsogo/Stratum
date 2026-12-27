@@ -194,7 +194,8 @@ async def tell_who_left(
         left = await tx.all(
             "SELECT m.user_id, m.version, u.deleted_at FROM identity.membership m"
             " JOIN identity.user_account u ON u.id = m.user_id"
-            " WHERE m.org_id = :org AND m.ended_at > :since ORDER BY m.user_id",
+            " WHERE m.org_id = :org AND (m.ended_at > :since OR u.deleted_at > :since)"
+            " AND m.ended_at IS NOT NULL ORDER BY m.user_id",
             org=org_id, since=since,
         )  # fmt: skip
         for r in left:

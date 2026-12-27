@@ -57,7 +57,12 @@ async def authorize(
     # The feed reveals internal activity, so clients cannot listen to it
     if org.role == "guest":
         raise not_found()
-    await run.authz.require_read(org.user_id, "can_view_internal", f"project:{body.project_id}")
+    # Never from an answer of a while ago. Realtime has its own patience, and the two would add up
+    # to more than the minute in which access must end
+    if not await run.authz.allowed(
+        org.user_id, "can_view_internal", f"project:{body.project_id}", change=True
+    ):
+        raise not_found()
     seq = await last_event_number(run, org.org_id, body.project_id)
     if seq is None:
         raise not_found()

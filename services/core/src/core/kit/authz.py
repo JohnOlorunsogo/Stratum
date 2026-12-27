@@ -47,9 +47,10 @@ class AuthzUnavailable(Problem):
 
 
 class Authz:
-    def __init__(self, url: str, store: str) -> None:
+    def __init__(self, url: str, store: str, key: str = "") -> None:
         self._http = httpx.AsyncClient(
             base_url=url,
+            headers={"Authorization": f"Bearer {key}"} if key else None,
             timeout=httpx.Timeout(1.0, connect=0.5),
             transport=httpx.AsyncHTTPTransport(retries=1),
         )

@@ -5,14 +5,17 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from core import restoring
 from core.kit.config import settings
 from core.kit.db import Module
 from core.restoring import KEPT, SCHEMAS, restore
+from core.work import members
 from core.work.leaving import Leavers
 from tests.test_audit import catch_up
 from tests.test_closing import close
@@ -142,6 +145,70 @@ async def test_back_to_a_moment(world: World, aside: str, relay_engine: AsyncEng
     said = [x.text for x in await letters(world, org.owner.email)]
     assert any("restoring your organization's work" in s for s in said)
     await everything.dispose()
+
+
+async def test_nobody_gets_back_what_they_lost_since(
+    world: World, aside: str, relay_engine: AsyncEngine
+) -> None:
+    org = await world.org("Access")
+    off, less, left = [await world.join(org, "member", "manager") for _ in range(3)]
+    http, project = org.owner.http, f"{org.path}/projects/{org.project['id']}"
+    made = await http.post(
+        f"{org.path}/projects", json={"name": "Open", "code": "OPN", "visibility": "organization"}
+    )
+    assert made.status_code == 201, made.text
+    open_one = f"{org.path}/projects/{made.json()['id']}"
+    await catch_up(world, relay_engine)
+    at = datetime.now(UTC)
+    copy_now()
+
+    async with world.run.db.transaction(Module.WORK, org_id=org.id, user_id=org.owner.id) as tx:
+        p = UUID(org.project["id"])
+        await members.remove(tx, world.run.authz, p, off.id)
+        await tx.run(
+            "UPDATE work.project_member SET role = 'viewer'"
+            " WHERE org_id = :o AND principal_id = :w",
+            o=org.id, w=less.id,
+        )  # fmt: skip
+        await tx.run("UPDATE work.project SET visibility = 'private' WHERE org_id = :o", o=org.id)
+    assert (await http.delete(f"{org.path}/members/{left.id}")).status_code == 204
+    leavers = Leavers(relay_engine, world.run.db)
+    leavers.runtime = world.run
+    await catch_up(world, relay_engine)
+    while await leavers.run_once():
+        pass
+    await world.add(org, left, "member")
+    await restore(world.run, org.id, at, aside, live(aside), settle=0)
+    await catch_up(world, relay_engine)
+    while await leavers.run_once():
+        pass
+
+    for who in (off, left):
+        assert (await who.http.get(project)).status_code == 404
+        assert (await who.http.get(open_one)).status_code == 404
+    r = await less.http.get(project)
+    assert r.status_code == 200
+    r = await less.http.post(
+        f"{org.path}/tasks", json={"project_id": org.project["id"], "title": "Mine again"}
+    )
+    assert r.status_code == 403, r.text
+    assert (await http.get(open_one)).json()["visibility"] == "private"
+
+
+async def test_a_failed_attempt_opens_it_again(
+    world: World, aside: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    org = await world.org("Half way")
+    copy_now()
+
+    async def breaks(*_: object) -> None:
+        raise RuntimeError("the connection broke")
+
+    monkeypatch.setattr(restoring, "_nothing_dangles", breaks)
+    with pytest.raises(RuntimeError, match="broke"):
+        await restore(world.run, org.id, datetime.now(UTC), aside, live(aside), settle=0)
+    found = await org.owner.http.get(f"{org.path}/tasks/{org.task['id']}")
+    assert found.status_code == 200, found.text
 
 
 async def test_only_what_is_open(world: World, aside: str) -> None:

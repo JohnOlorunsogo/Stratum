@@ -22,6 +22,7 @@ HELD = Gauge("stratum_held_events", "Events that a reader failed at", ["reader"]
 FAILING = Gauge("stratum_job_failing", "1 while a job fails", ["step"])
 SILENT = Gauge("stratum_job_silent_seconds", "How far past its time a job is", ["step"])
 UNSENT = Gauge("stratum_changes_not_backed_up", "1 while the database cannot send its changes away")
+MEASURED = Gauge("stratum_measured_at_seconds", "When all of these were last looked at")
 ALTERED = Gauge("stratum_audit_logs_altered", "Audit logs that do not add up")
 
 
@@ -86,4 +87,5 @@ async def look(engine: AsyncEngine) -> int:
             )
             or 0
         )
+    MEASURED.set_to_current_time()
     return 0

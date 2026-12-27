@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import sys
 from contextvars import ContextVar
 from datetime import UTC, datetime
@@ -17,6 +18,14 @@ _STANDARD = set(vars(logging.makeLogRecord({}))) | {"message", "taskName"}
 def current_trace_id() -> str | None:
     ctx = trace.get_current_span().get_span_context()
     return format(ctx.trace_id, "032x") if ctx.is_valid else None
+
+
+# PostgreSQL adds the values that did not fit, and those can be somebody's address
+_VALUES = re.compile(r"^(DETAIL|CONTEXT|LINE \d+):.*(\n[ \t]+\^.*)?$", re.M)
+
+
+def without_values(error: str) -> str:
+    return _VALUES.sub(r"\1: left out", error)
 
 
 class _Json(logging.Formatter):
@@ -37,7 +46,7 @@ class _Json(logging.Formatter):
             **{k: v for k, v in vars(record).items() if k not in _STANDARD},
         }
         if record.exc_info:
-            line["error"] = self.formatException(record.exc_info)
+            line["error"] = without_values(self.formatException(record.exc_info))
         return json.dumps(line, default=str)
 
 

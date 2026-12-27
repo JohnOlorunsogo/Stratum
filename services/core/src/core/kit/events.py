@@ -23,7 +23,7 @@ from valkey.exceptions import TimeoutError as ValkeyTimeout
 
 from core.kit.config import settings
 from core.kit.db import Database, Module, Tx
-from core.kit.logs import current_org, log
+from core.kit.logs import current_org, log, without_values
 from core.kit.tracing import context_from, traceparent, tracer
 
 Topic = Literal[
@@ -268,7 +268,7 @@ class Reader:
                                 extra={"reader": self.name, "event": str(event.id)},
                                 exc_info=True,
                             )
-                            return f"{type(e).__name__}: {e}"[:2000]
+                            return without_values(f"{type(e).__name__}: {e}")[:2000]
                         await asyncio.sleep(delay)
         finally:
             current_org.reset(token)

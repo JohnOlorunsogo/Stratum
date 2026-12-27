@@ -216,7 +216,7 @@ async def may_save(tx: Tx, version: int) -> SingleSignOn | None:
     return was
 
 
-async def _forget(tx: Tx) -> None:
+async def forget_system(tx: Tx) -> None:
     """Polis need not know the system any longer that is about to go."""
     row = await tx.one(
         "SELECT client_id, sealed_secret FROM identity.sso WHERE org_id = :org AND kind = 'saml'",
@@ -249,7 +249,7 @@ async def save(tx: Tx, version: int, new: System) -> SingleSignOn | None:
             sealed=sealed, until=new.certificate_until, org=org_of(tx),
         )  # fmt: skip
     else:
-        await _forget(tx)
+        await forget_system(tx)
         # The ids of people in one system say nothing in another
         await tx.run("DELETE FROM identity.sso_person WHERE org_id = :org", org=org_of(tx))
         await api_keys.end_through_sso(tx)
@@ -312,7 +312,7 @@ async def change(
 
 async def remove(tx: Tx) -> None:
     await _owner(tx)
-    await _forget(tx)
+    await forget_system(tx)
     if not await tx.run("DELETE FROM identity.sso WHERE org_id = :org", org=org_of(tx)):
         raise not_found()
     await tx.run("DELETE FROM identity.sso_person WHERE org_id = :org", org=org_of(tx))

@@ -22,6 +22,7 @@ from core.identity import (
     guests,
     mails,
     sessions,
+    sso,
     standing,
     teams,
 )
@@ -78,6 +79,7 @@ __all__ = [
     "ensure_recent",
     "ensure_strong",
     "find_mail",
+    "forget_sso",
     "guest_addresses",
     "guest_invitations",
     "head_count",
@@ -419,6 +421,11 @@ async def shut_for_good(run: Runtime, org_id: UUID) -> str | None:
     """Returns the plan it had. None: it is open again."""
     async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         return await closing.shut(tx, org_id)
+
+
+async def forget_sso(run: Runtime, org_id: UUID) -> None:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        await sso.forget_system(tx)
 
 
 async def say_goodbye(run: Runtime, org_id: UUID) -> None:

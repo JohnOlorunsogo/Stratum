@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     valkey_url: str = "valkey://127.0.0.1:56380/0"
     openfga_url: str = "http://127.0.0.1:58080"
     openfga_store: str = "stratum"
+    # Whoever may write there decides who sees what, so hosted it asks who is there
+    openfga_key: str = ""
     web_origins: list[str] = ["http://localhost:55173"]
     realtime_secret: str = "dev-realtime-secret"  # noqa: S105
     otlp_endpoint: str | None = "http://127.0.0.1:54318"
@@ -111,7 +113,7 @@ class Settings(BaseSettings):
         if not self.secret_keys:
             raise ValueError("CORE_SECRET_KEYS must hold at least one key")
         if self.env in ("staging", "production"):
-            if self.realtime_secret.startswith("dev-"):
+            if self.realtime_secret.startswith("dev-") or len(self.realtime_secret) < 32:
                 raise ValueError("CORE_REALTIME_SECRET must be set outside local and test")
             if any(k.startswith("dev-") or len(k) < 32 for k in self.secret_keys):
                 raise ValueError("CORE_SECRET_KEYS needs keys of 32 or more random characters")

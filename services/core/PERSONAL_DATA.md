@@ -8,7 +8,8 @@ with the database: a new field about a person fails the build until it is here.
 - **Account:** until the person deletes their account. Their name becomes "Former member" then.
 - **Organization:** as long as the organization has it, at most until 30 days after it closes. What a
   person did there stays when they leave, without their name once their account is deleted.
-- Backups are kept for 35 days. What is deleted here is gone from them within 36.
+- Backups are kept for 35 days, and what is deleted there for 7 more, so that an intruder cannot
+  destroy them. What is deleted here is gone from them within 43.
 
 Whoever runs Stratum is the processor for everything marked **Organization**, and the controller for
 the rest.
@@ -103,11 +104,28 @@ Everyone sees all of their own. Others see hours only if they lead the project o
 
 | Table | Fields | Purpose | How long |
 | --- | --- | --- | --- |
-| platform.audit_event | actor_id, ip, device, detail | Who changed access, settings or money. Cannot be altered | 1 year, or 7 on Enterprise, also after closing |
+| platform.audit_event | actor_id, ip, device, detail | Who changed access, settings or money. Cannot be altered | As long as the organization, and 1 year after it closes, or 7 on Enterprise |
 | platform.support_access | allowed_by, ended_by | Who let support look | Organization |
 | platform.whole_export | asked_by | Who took a copy of everything | Organization |
 | events.outbox | payload | News between the parts: ids and names of fields, never text | 1 day |
 | events.event_log | envelope | The same | 14 days |
 | events.held | envelope | News that a part could not handle | 30 days after it could |
+| kit.idempotency | user_id, response | The answer to a request, so that sending it twice does it once | 1 day |
 
-Logs hold ids, the kind of address asked for and errors, never emails, names or text.
+## Those who run Stratum
+
+| Table | Fields | Purpose | How long |
+| --- | --- | --- | --- |
+| operator.staff | email, name | Who may sign in to the operator console | For good: it says who did what |
+| operator.key | staff_id, last_used_at | Their passkeys. Only public halves | The same |
+| operator.session | staff_id, ip | Where they signed in | The same |
+| operator.action | staff_id, ip, reason, detail | What they did, and why | The same |
+
+## Outside the database
+
+- **Logs** hold ids, the kind of address asked for and errors. Values that the database quotes in an
+  error are cut out before it is written.
+- **Stripe**, once an organization pays, has what its owner typed there: name, email, address, card.
+  Stripe keeps it by its own rules, also after the organization is deleted here.
+- **Polis**, for single sign-on by SAML, has the sign-in address and certificate of the company. It
+  is told to forget them when the connection or the organization goes.

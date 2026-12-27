@@ -5,6 +5,7 @@ import { Redis } from "iovalkey";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import WebSocket from "ws";
 import type { Config } from "../src/config.ts";
+import { mayListen } from "../src/core.ts";
 import type { ServerMessage } from "../src/protocol.ts";
 import { type Running, start } from "../src/server.ts";
 
@@ -311,6 +312,45 @@ test("a burst of news does not become a burst of questions", async () => {
     expect(most).toBeLessThanOrEqual(10);
     // All 30 are the same session, so one unsent question serves them all: not 630
     expect(asked.length).toBeLessThan(60);
+  } finally {
+    slow = 0;
+  }
+});
+
+test("a screen hears nothing more when its access was confirmed too long ago", async () => {
+  const project = randomUUID();
+  answer = { status: 200, seq: 0 };
+  const s = await screen(await node());
+  s.listen(project);
+  await vi.waitFor(() => expect(s.got.length).toBe(1));
+  // Core hangs, so nobody can say whether they still may
+  slow = 1_500;
+  try {
+    await new Promise((r) => setTimeout(r, 600));
+    await publish(project, 1);
+    await vi.waitFor(() => expect(s.closed()).toBe(1013));
+    expect(seqs(s.got)).toEqual([]);
+  } finally {
+    slow = 0;
+  }
+});
+
+test("one session cannot make all others wait", async () => {
+  answer = { status: 200, seq: 0 };
+  slow = 50;
+  try {
+    const mine = { session_id: randomUUID() };
+    const greedy = Array.from({ length: 300 }, () => mayListen(config, mine, org, randomUUID()));
+    const began = Date.now();
+    const other = await mayListen(config, { session_id: randomUUID() }, org, randomUUID());
+    expect(other.ok).toBe(true);
+    // Behind 100 questions, ten at once, and not behind 300
+    expect(Date.now() - began).toBeLessThan(1_100);
+    const said = await Promise.all(greedy);
+    // Ten at once and 100 that wait, less what the test before still held
+    const answered = said.filter((a) => a.ok === true).length;
+    expect(answered).toBeGreaterThanOrEqual(100);
+    expect(answered).toBeLessThanOrEqual(110);
   } finally {
     slow = 0;
   }

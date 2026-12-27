@@ -109,6 +109,11 @@ async def _leave_no_trace(tx: Tx, who: UUID, email: str) -> None:
         "UPDATE identity.invitation SET email = :gone WHERE org_id = :org AND email = :email",
         org=org_of(tx), gone=f"deleted-{who}", email=email,
     )  # fmt: skip
+    await tx.run(
+        "UPDATE identity.sso SET tested_as = NULL"
+        " WHERE org_id = :org AND lower(tested_as) = :email",
+        org=org_of(tx), email=email.lower(),
+    )  # fmt: skip
     for table in ("join_request", "sso_person"):
         await tx.run(
             f"DELETE FROM identity.{table} WHERE org_id = :org AND user_id = :who",  # noqa: S608

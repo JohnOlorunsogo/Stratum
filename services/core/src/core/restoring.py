@@ -4,8 +4,9 @@ infra/hosted/restore-organization.sh makes that copy and runs this:
     python -m core.restoring ORG MOMENT        with RESTORE_FROM and RESTORE_TO in the environment
 
 What goes back: projects, tasks, time, money, comments and files. What stays as it is now: who
-belongs to the organization, how they sign in, its plan and its audit log. So nobody who was
-removed since gets in again. Nothing of another organization is read or written.
+belongs to the organization and to each project that still exists, who may see it, how they sign in,
+the plan and the audit log. So nobody who was removed since gets in again. Nothing of another
+organization is read or written.
 
 Background must be stopped, or it could write in between. The script sees to that.
 """
@@ -85,6 +86,36 @@ async def _replace(before: Conn, now: Conn, org: UUID, tables: list[Table]) -> d
                     await target.write(block)
             counts[t.title] = writing.rowcount
     return counts
+
+
+async def _remember_access(now: Conn, org: UUID) -> None:
+    for name, what in (
+        ("access_member", "SELECT * FROM work.project_member"),
+        ("access_project", "SELECT id, visibility, lead_id FROM work.project"),
+    ):
+        query = sql.SQL("CREATE TEMP TABLE {} ON COMMIT DROP AS {} WHERE org_id = {}")
+        await now.execute(query.format(sql.Identifier(name), sql.SQL(what), sql.Literal(org)))
+
+
+async def _access_as_now(now: Conn, org: UUID, at: datetime) -> None:
+    """Rights that someone lost since must not come back with the work."""
+    for query in (
+        "DELETE FROM work.project_member m USING access_project a"
+        " WHERE m.org_id = %(org)s AND m.project_id = a.id",
+        "INSERT INTO work.project_member SELECT m.* FROM access_member m"
+        " JOIN work.project p ON p.org_id = m.org_id AND p.id = m.project_id",
+        "UPDATE work.project p SET visibility = a.visibility, lead_id = a.lead_id"
+        " FROM access_project a WHERE p.org_id = %(org)s AND p.id = a.id",
+        # In projects that were gone: not those who left the organization, even if they are back
+        "DELETE FROM work.project_member m WHERE m.org_id = %(org)s AND m.principal_kind = 'user'"
+        " AND NOT EXISTS (SELECT FROM access_project a WHERE a.id = m.project_id)"
+        " AND NOT EXISTS (SELECT FROM identity.membership i WHERE i.org_id = m.org_id"
+        "   AND i.user_id = m.principal_id AND i.ended_at IS NULL AND i.created_at <= %(at)s)",
+        "UPDATE work.project p SET lead_id = NULL WHERE p.org_id = %(org)s AND lead_id IS NOT NULL"
+        " AND NOT EXISTS (SELECT FROM work.project_member m WHERE m.org_id = p.org_id"
+        "   AND m.project_id = p.id AND m.principal_id = p.lead_id AND m.role = 'lead')",
+    ):
+        await now.execute(query, {"org": org, "at": at})
 
 
 async def _nothing_dangles(now: Conn, org: UUID, tables: list[Table]) -> None:
@@ -175,23 +206,31 @@ async def restore(
         ).fetchone()
         if status is None or status[0] not in ("active", "suspended"):
             raise SystemExit("There is no such organization that is open or suspended")
+        tables = await _same_shape(before, now)
         await now.commit()
-        if status[0] == "active":
+        opens = status[0] == "active"
+        if opens:
             await operator_view.suspend(
                 run.db, org, f"We are restoring your organization's work to {at:%d %B %Y, %H:%M}"
                 " UTC. Nobody can use it meanwhile. It opens again when we are done",
             )  # fmt: skip
-        await asyncio.sleep(settle)
-
-        tables = await _same_shape(before, now)
-        projects, keys = await _ids(now, PROJECTS, org), await _keys(now, org)
-        teams = await _ids(before, TEAMS, org) - await _ids(now, TEAMS, org)
-        await now.commit()
-        async with now.transaction():
-            await now.execute("SET LOCAL session_replication_role = replica")
-            counts = await _replace(before, now, org, tables)
-            await _nothing_dangles(now, org, tables)
-            files = await _files(now, org, keys)
+        try:
+            await asyncio.sleep(settle)
+            projects, keys = await _ids(now, PROJECTS, org), await _keys(now, org)
+            teams = await _ids(before, TEAMS, org) - await _ids(now, TEAMS, org)
+            await now.commit()
+            async with now.transaction():
+                await now.execute("SET LOCAL session_replication_role = replica")
+                await _remember_access(now, org)
+                counts = await _replace(before, now, org, tables)
+                await _access_as_now(now, org, at)
+                await _nothing_dangles(now, org, tables)
+                files = await _files(now, org, keys)
+        except BaseException:
+            # Nothing has changed, so they can go on where they were
+            if opens:
+                await operator_view.reopen(run.db, org)
+            raise
         projects |= await _ids(now, PROJECTS, org)
         await now.commit()
 
@@ -205,8 +244,12 @@ async def restore(
             tx, "organization.restored", target=org, kind="organization", by="support",
             moment=f"{at:%Y-%m-%d %H:%M} UTC",
         )  # fmt: skip
-    if status[0] == "active":
+    if opens:
         await operator_view.reopen(run.db, org)
+        print("It is open again.", file=sys.stderr)
+    else:
+        print("It was suspended before, so it still is. The operator console opens it.",
+              file=sys.stderr)  # fmt: skip
     rows = sum(counts.values())
     log.info("organization restored", extra={"organization": str(org), "rows": rows})
     return counts, files

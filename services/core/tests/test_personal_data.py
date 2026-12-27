@@ -27,7 +27,8 @@ async def test_every_field_about_people_is_listed(relay_engine: AsyncEngine) -> 
                 " JOIN pg_class c ON c.oid = a.attrelid"
                 " JOIN pg_namespace n ON n.oid = c.relnamespace"
                 " WHERE n.nspname IN ('identity', 'work', 'time_budget', 'collaboration', 'file',"
-                "  'notification', 'platform', 'events') AND c.relkind IN ('r', 'p')"
+                "  'notification', 'platform', 'events', 'kit', 'operator')"
+                " AND c.relkind IN ('r', 'p')"
                 " AND NOT c.relispartition AND a.attnum > 0 AND NOT a.attisdropped"
             )
         ):

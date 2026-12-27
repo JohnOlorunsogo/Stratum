@@ -32,7 +32,9 @@ def send(mail: Mail, message_id: str) -> None:
     message.set_content(mail.text)
     message.add_alternative(mail.html, subtype="html")
     kind = smtplib.SMTP_SSL if server.scheme == "smtps" else smtplib.SMTP
-    with kind(server.hostname or "", server.port or 0, timeout=10) as smtp:
+    with kind(
+        server.hostname or "", server.port or (465 if server.scheme == "smtps" else 587), timeout=10
+    ) as smtp:
         if s.env in ("staging", "production") and server.scheme != "smtps":
             smtp.starttls()
         if server.username:

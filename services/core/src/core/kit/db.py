@@ -56,7 +56,7 @@ class Tx:
         return await self.conn.scalar(text(sql), values)
 
     @asynccontextmanager
-    async def within(self, org_id: UUID) -> AsyncIterator[None]:
+    async def within(self, org_id: UUID | None) -> AsyncIterator[None]:
         """Act inside an organization for a moment, for a change that touches several."""
         before = self.org_id
         await self._set_org(org_id)

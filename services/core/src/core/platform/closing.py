@@ -33,17 +33,23 @@ async def _erase(engine: AsyncEngine, run: Runtime, org_id: UUID) -> None:
     ):
         for i in ids:
             await run.authz.replace_grants(f"{kind}:{i}", ())
+    await identity.forget_sso(run, org_id)
     files = await run.storage.erase_below(f"{org_id}/")
-    await identity.say_goodbye(run, org_id)
-    rows = await erase_rows(engine, org_id)
-    async with run.db.transaction(Module.PLATFORM, org_id=org_id) as tx:
-        await tx.run(
-            "INSERT INTO platform.closure (organization, rows, files, audit_until)"
-            " VALUES (:org, CAST(:rows AS jsonb), :files, now() + :stays)"
-            " ON CONFLICT (organization) DO NOTHING",
-            org=org_id, rows=json.dumps(rows), files=files,
-            stays=_AUDIT_STAYS.get(plan, _AUDIT_STAYS_ELSE),
-        )  # fmt: skip
+
+    async def last(so_far: dict[str, int]) -> None:
+        # Once the organization itself is gone, nothing leads here again. So this comes before,
+        # or its audit log would stay for ever
+        async with run.db.transaction(Module.PLATFORM, org_id=org_id) as tx:
+            await tx.run(
+                "INSERT INTO platform.closure (organization, rows, files, audit_until)"
+                " VALUES (:org, CAST(:rows AS jsonb), :files, now() + :stays)"
+                " ON CONFLICT (organization) DO NOTHING",
+                org=org_id, rows=json.dumps(so_far), files=files,
+                stays=_AUDIT_STAYS.get(plan, _AUDIT_STAYS_ELSE),
+            )  # fmt: skip
+        await identity.say_goodbye(run, org_id)
+
+    rows = await erase_rows(engine, org_id, last)
     log.info(
         "an organization was deleted",
         extra={"organization": str(org_id), "rows": sum(rows.values()), "files": files},

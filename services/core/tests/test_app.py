@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from core.app import _without_codes, create_app
 from core.kit import guard, measures
 from core.kit.config import settings
-from core.kit.logs import log
+from core.kit.logs import log, without_values
 from core.kit.pulse import Pulse
 from tests.world import World
 
@@ -96,11 +96,13 @@ async def test_background_says_how_it_is(world: World, relay_engine: AsyncEngine
 
 
 async def test_a_full_core_asks_to_come_again_and_still_says_it_lives() -> None:
-    go, full, inside = asyncio.Event(), asyncio.Event(), 0
+    go, some, full, inside = asyncio.Event(), asyncio.Event(), asyncio.Event(), 0
 
     async def slow(scope: Any, receive: Any, send: Any) -> None:
         nonlocal inside
         inside += 1
+        if inside == guard.MOST_OF_ONE_NETWORK:
+            some.set()
         if inside == guard.MOST_AT_ONCE:
             full.set()
         if not scope["path"].startswith("/health"):
@@ -109,10 +111,18 @@ async def test_a_full_core_asks_to_come_again_and_still_says_it_lives() -> None:
         await send({"type": "http.response.body", "body": b""})
 
     app = guard.Guard(slow, frozenset())
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://core.test"
-    ) as http:
-        waiting = [asyncio.create_task(http.get("/v1/me")) for _ in range(guard.MOST_AT_ONCE)]
+
+    def caller(ip: str) -> httpx.AsyncClient:
+        transport = httpx.ASGITransport(app=app, client=(ip, 1))
+        return httpx.AsyncClient(transport=transport, base_url="http://core.test")
+
+    async with caller("192.0.2.1") as one, caller("192.0.2.2") as two, caller("192.0.2.3") as http:
+        waiting = [asyncio.create_task(one.get("/v1/me")) for _ in range(guard.MOST_OF_ONE_NETWORK)]
+        await some.wait()
+        # Nobody gets every place, so others still can
+        assert (await one.get("/v1/me")).status_code == 503
+        left = guard.MOST_AT_ONCE - guard.MOST_OF_ONE_NETWORK
+        waiting += [asyncio.create_task(two.get("/v1/me")) for _ in range(left)]
         await full.wait()
         refused = await http.get("/v1/me")
         assert (refused.status_code, refused.json()["code"]) == (503, "busy")
@@ -121,4 +131,40 @@ async def test_a_full_core_asks_to_come_again_and_still_says_it_lives() -> None:
         go.set()
         assert {r.status_code for r in await asyncio.gather(*waiting)} == {200}
         # Every place is free again
-        assert (await http.get("/v1/me")).status_code == 200
+        assert (await one.get("/v1/me")).status_code == 200
+
+
+async def test_a_request_that_never_arrives_takes_no_place(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(guard, "LONGEST_SENDING", 0.2)
+
+    async def fine(scope: Any, receive: Any, send: Any) -> None:
+        body = (await receive())["body"]
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": body})
+
+    app = guard.Guard(fine, frozenset())
+
+    async def silent() -> Any:
+        yield b"{"
+        await asyncio.sleep(1)
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://core.test"
+    ) as http:
+        slow = [
+            asyncio.create_task(http.post("/v1/x", content=silent()))
+            for _ in range(guard.MOST_AT_ONCE * 2)
+        ]
+        await asyncio.sleep(0.05)
+        r = await http.post("/v1/x", content=b"hello")
+        assert (r.status_code, r.content) == (200, b"hello")
+        assert {r.status_code for r in await asyncio.gather(*slow)} == {408}
+
+
+def test_logs_keep_values_of_the_database_out() -> None:
+    error = (
+        'UniqueViolation: duplicate key value violates "a"\n'
+        "DETAIL:  Key (email)=(ada@example.com) already exists.\n[SQL: INSERT INTO x]"
+    )
+    assert "ada@" not in without_values(error)
+    assert "INSERT INTO x" in without_values(error)

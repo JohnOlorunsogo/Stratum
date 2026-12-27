@@ -1,5 +1,6 @@
 """Closing an organization, and what is left of it 30 days later (CMP-3)."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
@@ -9,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from core.identity import closing as identity_closing
+from core.kit import erasing
 from core.kit.config import settings
 from core.kit.db import Database, Module
 from core.kit.erasing import AUDIT, erase_audit, erase_rows
@@ -151,7 +153,6 @@ async def test_everything_goes_and_nothing_of_others(
     assert report is not None
     assert report.files >= 1
     assert report.rows["work.task"] == before["work.task"]
-    assert report.rows["identity.organization"] == 1
     said = (await letters(world, org.owner.email))[-1]
     assert said.kind == "organization_deleted"
     assert "Finished" in said.text
@@ -254,6 +255,58 @@ async def test_a_failure_is_tried_again_and_keeps_nobody_waiting(
     monkeypatch.undo()
     await closing.erase_closed(relay_engine, world.run)
     assert set(await counted(world, relay_engine, stuck)) <= AUDIT
+
+
+async def test_a_failure_at_the_very_end(
+    world: World, relay_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The last step takes the organization itself. What only that leads to must be safe before."""
+    org = await world.org("Nearly gone")
+    async with relay_engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO events.held (reader, event_id, envelope, error) VALUES"
+                " ('a reader', :id, CAST(:envelope AS jsonb), 'x')"
+            ),
+            {"id": uuid7(), "envelope": json.dumps({"orgid": str(org.id)})},
+        )
+    await close(org)
+    await catch_up(world, relay_engine)
+    await pass_time(world, org, 30)
+    real = erasing._delete
+
+    async def fails(engine: AsyncEngine, org_id: UUID, tables: dict[str, str]) -> dict[str, int]:
+        if "identity.organization" in tables:
+            raise RuntimeError("the connection broke")
+        return await real(engine, org_id, tables)
+
+    monkeypatch.setattr(erasing, "_delete", fails)
+    for _ in range(3):
+        with pytest.raises(RuntimeError, match="broke"):
+            await closing.erase_closed(relay_engine, world.run)
+    monkeypatch.undo()
+    await closing.erase_closed(relay_engine, world.run)
+    assert set(await counted(world, relay_engine, org)) <= AUDIT
+    async with relay_engine.connect() as conn:
+        assert await conn.scalar(
+            text("SELECT count(*) FROM platform.closure WHERE organization = :o"), {"o": org.id}
+        )
+        assert not await conn.scalar(
+            text("SELECT count(*) FROM events.held WHERE envelope->>'orgid' = :o"),
+            {"o": str(org.id)},
+        )
+    # Its owner hears of it once, although all other events of it are gone
+    async with world.run.db.transaction(Module.IDENTITY, org_id=None) as tx:
+        mails = await tx.all(
+            "SELECT id FROM identity.mail WHERE recipient = :to AND kind = 'organization_deleted'",
+            to=org.owner.email,
+        )
+    assert len(mails) == 1
+    async with relay_engine.connect() as conn:
+        assert await conn.scalar(
+            text("SELECT count(*) FROM events.outbox WHERE payload->>'subject' = :id"),
+            {"id": str(mails[0].id)},
+        )
 
 
 async def test_every_table_can_be_erased(relay_engine: AsyncEngine) -> None:

@@ -67,7 +67,8 @@ class Mail(BaseModel):
     html: str
 
 
-async def queue(tx: Tx, kind: Kind, to: str, **params: str) -> None:
+async def queue(tx: Tx, kind: Kind, to: str, *, outlives: bool = False, **params: str) -> None:
+    """`outlives`: it must arrive although everything of the organization is being deleted."""
     mail_id = uuid7()
     await tx.conn.execute(
         text(
@@ -76,12 +77,14 @@ async def queue(tx: Tx, kind: Kind, to: str, **params: str) -> None:
         ),
         {"id": mail_id, "kind": kind, "to": to, "params": json.dumps(params)},
     )
-    await events.emit(
-        tx, MAIL_REQUESTED, subject=mail_id, key=tx.org_id or NO_ORG, data=EventData(version=1)
-    )
+    where = None if outlives else tx.org_id
+    async with tx.within(where):
+        await events.emit(
+            tx, MAIL_REQUESTED, subject=mail_id, key=where or NO_ORG, data=EventData(version=1)
+        )
 
 
-async def to_owners(tx: Tx, kind: Kind, **params: str) -> None:
+async def to_owners(tx: Tx, kind: Kind, *, outlives: bool = False, **params: str) -> None:
     for r in await tx.all(
         "SELECT u.email, o.name FROM identity.membership m"
         " JOIN identity.user_account u ON u.id = m.user_id"
@@ -89,7 +92,9 @@ async def to_owners(tx: Tx, kind: Kind, **params: str) -> None:
         " WHERE m.org_id = :org AND m.ended_at IS NULL AND m.role = 'owner'",
         org=tx.org_id,
     ):
-        await queue(tx, kind, r.email, org=r.name, org_id=str(tx.org_id), **params)
+        await queue(
+            tx, kind, r.email, outlives=outlives, org=r.name, org_id=str(tx.org_id), **params
+        )
 
 
 async def find(db: Database, mail_id: UUID) -> Mail | None:

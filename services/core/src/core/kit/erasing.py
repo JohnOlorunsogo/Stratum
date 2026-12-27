@@ -4,6 +4,7 @@ A role of its own does it, and the database lets that role delete only what belo
 organization whose time has run out. The tables come from the catalog, so none is forgotten.
 """
 
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from sqlalchemy import text
@@ -58,14 +59,36 @@ async def _tables(engine: AsyncEngine, schema: str) -> dict[str, str]:
     return found | ({"identity.organization": "id"} if schema == "identity" else {})
 
 
-async def erase_rows(engine: AsyncEngine, org_id: UUID) -> dict[str, int]:
-    """How many there were in each table."""
+async def erase_rows(
+    engine: AsyncEngine,
+    org_id: UUID,
+    before_last: Callable[[dict[str, int]], Awaitable[None]] | None = None,
+) -> dict[str, int]:
+    """How many there were in each table. `before_last` is for what needs to know who its people
+    were, once all else is gone. It hears what went so far."""
     done: dict[str, int] = {}
     for schema in _SCHEMAS[:-1] * 2 + _SCHEMAS[-1:]:
         # Twice, for what a job wrote that had begun just before
+        if schema == "identity":
+            await _let_go(engine, org_id)
+            if before_last:
+                await before_last(done)
         for table, n in (await _delete(engine, org_id, await _tables(engine, schema))).items():
             done[table] = done.get(table, 0) + n
     return done
+
+
+async def _let_go(engine: AsyncEngine, org_id: UUID) -> None:
+    """Events that a reader failed at are tried again for ever, and could write something new."""
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "DELETE FROM events.held WHERE envelope->>'orgid' = CAST(:org AS text)"
+                " AND EXISTS (SELECT FROM identity.organization WHERE id = CAST(:org AS uuid)"
+                "  AND status = 'closed' AND closes_at <= now())"
+            ),
+            {"org": str(org_id)},
+        )
 
 
 async def erase_audit(engine: AsyncEngine, org_id: UUID) -> None:

@@ -24,7 +24,7 @@ class Runtime:
         s = settings()
         runtime = cls(
             Database(s.database_url),
-            Authz(s.openfga_url, s.openfga_store),
+            Authz(s.openfga_url, s.openfga_store, s.openfga_key),
             Limits(s.valkey_url),
             Storage(s),
         )

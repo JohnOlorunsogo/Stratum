@@ -132,8 +132,11 @@ async def shut(tx: Tx, org_id: UUID) -> str | None:
 
 
 async def say_goodbye(tx: Tx, org_id: UUID) -> None:
-    """Written while we still know who its owners are. Those we refused were never told of it."""
+    """Written while we still know who its owners are, and once, however often the rest is tried.
+    Those we refused were never told of it."""
     if await tx.value(
-        "SELECT closing_by IS NOT NULL FROM identity.organization WHERE id = :org", org=org_id
+        "UPDATE identity.organization SET closing_by = NULL"
+        " WHERE id = :org AND closing_by IS NOT NULL RETURNING true",
+        org=org_id,
     ):
-        await mails.to_owners(tx, "organization_deleted")
+        await mails.to_owners(tx, "organization_deleted", outlives=True)

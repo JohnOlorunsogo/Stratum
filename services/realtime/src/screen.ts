@@ -84,6 +84,7 @@ export class Screen {
       waiting: [],
       listener: (change) => {
         if (item.confirmedAt === null) item.waiting.push(change);
+        else if (this.#tooLongAgo(item.confirmedAt)) this.#cutOff();
         else this.#deliver(project, change);
       },
     };
@@ -159,11 +160,21 @@ export class Screen {
     await this.check();
   }
 
+  #tooLongAgo(confirmedAt: number): boolean {
+    return Date.now() - confirmedAt > this.#config.unconfirmedMs;
+  }
+
+  #cutOff(): void {
+    this.#socket.close(1013, "access could not be confirmed");
+  }
+
   /** Access can end while a screen is open, so ask again for as long as it is. */
   async check(): Promise<void> {
     await Promise.all(
       [...this.#projects.values()].map(async (item) => {
         if (item.confirmedAt === null) return;
+        // Core may be so slow that the last question still waits
+        if (this.#tooLongAgo(item.confirmedAt)) return this.#cutOff();
         const answer = await this.#ask(item.org, item.project);
         if (this.#projects.get(item.project) !== item) return;
         if (answer.ok === true) item.confirmedAt = Date.now();
@@ -173,9 +184,7 @@ export class Screen {
         } else if (answer.ok === "signed out") {
           this.#end();
           this.#socket.close(SIGNED_OUT, "sign in");
-        } else if (Date.now() - item.confirmedAt > this.#config.unconfirmedMs) {
-          this.#socket.close(1013, "access could not be confirmed");
-        }
+        } else if (this.#tooLongAgo(item.confirmedAt)) this.#cutOff();
       }),
     );
   }

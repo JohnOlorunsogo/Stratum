@@ -18,6 +18,10 @@ export type Answer =
 const MOST_AT_ONCE = 10;
 let open = 0;
 const line: (() => void)[] = [];
+/** How many of these one session has. More than 50 projects on a few tabs is no person, and nobody
+ * else should have to wait for them. */
+const MOST_OF_ONE_SESSION = 100;
+const waiting = new Map<string, number>();
 /** Questions nobody has sent yet. One that is on its way may be from before the latest news. */
 const unsent = new Map<string, Promise<Answer>>();
 
@@ -32,9 +36,17 @@ export function mayListen(
   const same = unsent.get(key);
   if (same) return same;
   const full = open >= MOST_AT_ONCE;
+  const whose = JSON.stringify(session);
+  const theirs = waiting.get(whose) ?? 0;
+  if (full && theirs >= MOST_OF_ONE_SESSION) return Promise.resolve({ ok: "unknown" });
   const answer = (async () => {
-    if (full) await new Promise<void>((go) => line.push(go));
-    else open += 1;
+    if (full) {
+      waiting.set(whose, theirs + 1);
+      await new Promise<void>((go) => line.push(go));
+      const left = (waiting.get(whose) ?? 1) - 1;
+      if (left > 0) waiting.set(whose, left);
+      else waiting.delete(whose);
+    } else open += 1;
     unsent.delete(key);
     try {
       return await ask(config, session, org, project);
