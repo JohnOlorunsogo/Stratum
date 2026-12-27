@@ -63,6 +63,7 @@ const NEEDS: Record<NonNullable<Organization["need"]>, string> = {
   single_sign_on:
     "This organization asks you to come in through its own sign-in. The next page leads there.",
   held: "Your access is on hold. Ask an administrator of the organization.",
+  suspended: "This organization is closed for now. We wrote to its owners about why.",
   locked: "This organization is closed at the moment. Ask one of its owners.",
 };
 

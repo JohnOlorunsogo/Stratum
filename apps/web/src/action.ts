@@ -1,6 +1,6 @@
 import { ApiError } from "@stratum/api-client";
+import { NoPasskey } from "@stratum/ui/passkey";
 import { useState } from "react";
-import { NoPasskey } from "./passkey.ts";
 
 /** The person decided against it. Nothing to report. */
 export class Cancelled extends Error {}

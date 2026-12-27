@@ -28,6 +28,7 @@ from core.kit.config import settings
 from core.kit.db import engine
 from core.kit.events import Reader, Relay, clean_up
 from core.kit.logs import log
+from core.kit.pulse import Pulse
 from core.kit.runtime import Runtime
 from core.notification.following import NoticeWriter
 from core.notification.jobs import forget_old as forget_notices
@@ -84,6 +85,7 @@ async def _forever(
     step: Callable[[], Awaitable[int]],
     *,
     idle: float,
+    pulse: Pulse,
     wake: asyncio.Event | None = None,
 ) -> None:
     """Run a step again at once while it finds work. Back off while it fails."""
@@ -95,6 +97,7 @@ async def _forever(
                 wake.clear()
             found = await step()
             wait = 1.0
+            await pulse.ran(name, idle)
             if found:
                 continue
             if wake is None:
@@ -102,8 +105,9 @@ async def _forever(
             else:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(wake.wait(), idle)
-        except Exception:
+        except Exception as e:
             log.exception("background step failed", extra={"step": name, "retry_in": wait})
+            await pulse.failed(name, idle, e)
             await asyncio.sleep(wait)
             wait = min(wait * 2, 30.0)
 
@@ -240,7 +244,8 @@ async def main(argv: list[str]) -> None:
 
     await run.storage.prepare()
     log.info("background started")
-    relay = Relay(relay_engine)
+    relay, pulse = Relay(relay_engine), Pulse(relay_engine)
+    await pulse.begin()
     wakes = {r.name: asyncio.Event() for r in readers}
 
     async def publish() -> int:
@@ -250,13 +255,15 @@ async def main(argv: list[str]) -> None:
                 wake.set()
         return found
 
-    tasks = [asyncio.create_task(_forever("relay", publish, idle=RELAY_IDLE))]
+    tasks = [asyncio.create_task(_forever("relay", publish, idle=RELAY_IDLE, pulse=pulse))]
     tasks += [
-        asyncio.create_task(_forever(r.name, r.run_once, idle=READER_IDLE, wake=wakes[r.name]))
+        asyncio.create_task(
+            _forever(r.name, r.run_once, idle=READER_IDLE, pulse=pulse, wake=wakes[r.name])
+        )
         for r in readers
     ]
     tasks += [
-        asyncio.create_task(_forever(name, job, idle=idle))
+        asyncio.create_task(_forever(name, job, idle=idle, pulse=pulse))
         for name, job, idle in (
             ("clean up", clean, 3600),
             ("trash", empty_trash, 24 * 3600),
@@ -284,11 +291,9 @@ async def main(argv: list[str]) -> None:
             ("ends of plans", tell_of_ends, 3600),
         )
     ]
-    # Not the live feed: screens have long since loaded what an old message would tell them
     tasks += [
-        asyncio.create_task(_forever(f"{r.name} retry", r.retry, idle=300))
+        asyncio.create_task(_forever(f"{r.name} retry", r.retry, idle=300, pulse=pulse))
         for r in readers
-        if r is not feed
     ]
     stop = asyncio.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):

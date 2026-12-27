@@ -2,9 +2,12 @@
   "name": "@stratum/api-client",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./console": "./src/console.ts"
+  },
   "scripts": {
-    "generate": "openapi-typescript openapi.json -o src/schema.ts --root-types --root-types-no-schema-prefix --default-non-nullable=false",
+    "generate": "openapi-typescript openapi.json -o src/schema.ts --root-types --root-types-no-schema-prefix --default-non-nullable=false && openapi-typescript console.json -o src/console.ts --root-types --root-types-no-schema-prefix --default-non-nullable=false",
     "types": "tsc -p ."
   },
   "dependencies": {

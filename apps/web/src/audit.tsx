@@ -20,6 +20,11 @@ const ACTIONS: Record<string, string> = {
   "organization.created": "Organization created",
   "organization.approved": "Organization approved",
   "organization.refused": "Organization refused",
+  "organization.suspended": "Organization closed for now",
+  "organization.reopened": "Organization opened again",
+  "support.allowed": "Support allowed to look",
+  "support.ended": "Support no longer allowed to look",
+  "support.looked": "Support looked",
   "organization.changed": "Organization settings changed",
   "plan.changed": "Plan changed",
   "ownership.transferred": "Ownership handed over",
@@ -121,7 +126,7 @@ function detailOf(r: AuditRecord, nameOf: (id: string) => string): string {
   return (
     Object.entries(r.detail)
       // An id of a project says nothing here. The exported file has it
-      .filter(([key, value]) => value && key !== "how" && key !== "project")
+      .filter(([key, value]) => value && key !== "how" && key !== "project" && value !== "support")
       .map(([key, value]) => {
         if (PEOPLE.has(key)) return `${say(key)}: ${value.split(",").map(nameOf).join(", ")}`;
         const parts = value.split(key === "method" ? "+" : ",").map(say);
@@ -242,6 +247,21 @@ export function AuditLog({ org }: { org: string }) {
   );
 }
 
+/** What only our own people do. */
+const OURS = new Set([
+  "organization.approved",
+  "organization.refused",
+  "organization.suspended",
+  "organization.reopened",
+  "support.looked",
+]);
+
+function who(r: AuditRecord): string {
+  if (r.actor_name) return r.actor_name;
+  if (r.actor_id) return "Someone who left";
+  return OURS.has(r.action) || r.detail.by === "support" ? "Stratum support" : "Nobody signed in";
+}
+
 function Line({ record: r, nameOf }: { record: AuditRecord; nameOf: (id: string) => string }) {
   const about = r.target_kind === "user" && r.target_id !== r.actor_id && r.target_name;
   const detail = detailOf(r, nameOf);
@@ -253,7 +273,7 @@ function Line({ record: r, nameOf }: { record: AuditRecord; nameOf: (id: string)
         {about && `: ${about}`}
         {detail && <span className="quiet under">{detail}</span>}
       </td>
-      <td>{r.actor_name ?? (r.actor_id ? "Someone who left" : "Nobody signed in")}</td>
+      <td>{who(r)}</td>
       <td className="col-from">
         {r.device ?? "Stratum"}
         {r.ip && <span className="quiet under code">{r.ip}</span>}

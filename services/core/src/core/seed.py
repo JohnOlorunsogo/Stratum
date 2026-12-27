@@ -64,6 +64,11 @@ async def main() -> None:
             ).id
             async with run.db.transaction(Module.IDENTITY, org_id=org) as tx:
                 await buying.put(tx, "business", None, failing=False)
+                # The journeys invite a client each time they run
+                await tx.run(
+                    "UPDATE identity.organization SET agreed = :room WHERE id = :org",
+                    room='{"guests": 100000, "people": 100000}', org=org,
+                )  # fmt: skip
             people: list[tuple[UUID, str]] = []
             for e, n, role in others:
                 user = await person(run, e, n)

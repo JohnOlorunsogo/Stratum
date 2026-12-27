@@ -222,6 +222,7 @@ def _context(org_id: UUID, entry: sessions.Entry) -> OrgContext:
 
 
 _NEEDS: dict[Need, str] = {
+    "suspended": "This organization is closed for now. Its owners have been told why",
     "held": "We are still checking this organization",
     "locked": "An administrator must let you back in after your account was reset",
     "second_factor": "This organization asks for a second factor",
@@ -345,6 +346,13 @@ async def export_asked(run: Runtime, org_id: UUID, by: UUID) -> None:
         await exporting.asked(tx, by)
 
 
+async def support_allowed(run: Runtime, org_id: UUID, by: UUID, hours: int) -> None:
+    """All owners hear of it, and how to end it."""
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        who = await tx.value("SELECT name FROM identity.user_account WHERE id = :id", id=by)
+        await mails.to_owners(tx, "support_allowed", by=who, hours=str(hours))
+
+
 async def export_finished(run: Runtime, org_id: UUID, to: UUID, *, good: bool) -> None:
     async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         await exporting.finished(tx, to, good=good)
@@ -355,11 +363,13 @@ async def find_mail(run: Runtime, mail_id: UUID) -> Mail | None:
 
 
 async def mail_address(run: Runtime, org_id: UUID, user_id: UUID) -> str | None:
-    """Where to write to someone about their work here. None once they left."""
+    """Where to write to someone about their work here. None once they left, or while the
+    organization is closed."""
     async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         found: str | None = await tx.value(
             "SELECT u.email FROM identity.membership m"
             " JOIN identity.user_account u ON u.id = m.user_id"
+            " JOIN identity.organization o ON o.id = m.org_id AND o.status <> 'suspended'"
             " WHERE m.org_id = :org AND m.user_id = :who AND m.ended_at IS NULL",
             org=org_id, who=user_id,
         )  # fmt: skip

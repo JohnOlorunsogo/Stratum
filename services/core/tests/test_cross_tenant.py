@@ -123,6 +123,9 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "PATCH /single-sign-on": None,
     "DELETE /single-sign-on": None,
     "POST /single-sign-on/test": None,
+    "GET /support-access": None,
+    "POST /support-access": None,
+    "DELETE /support-access": None,
     "GET /exports": None,
     "POST /exports": None,
     "POST /exports/{export_id}/link": lambda o: on(f"/exports/{o.whole}/link"),
@@ -519,6 +522,7 @@ PLAIN: dict[str, Call] = {
         "json": {"zone": "Europe/Oslo"},
         "headers": {"If-Match": '"0"'},
     },
+    "POST /support-access": {"json": {"hours": 1}},
     "POST /job-roles": {"json": {"name": "Intruder"}},
     "GET /billing": {"params": {"through_on": "2026-03-31"}},
     "PATCH /timer": {"json": {"billable": False}, "headers": VERSION},
@@ -547,6 +551,7 @@ PLAIN: dict[str, Call] = {
 # Refused for the owner too, but for a reason that shows they reached the record
 REACHED = {
     "POST /approvals": "already_asked",
+    "POST /support-access": "already_allowed",
     # Only clients act in the portal
     "POST /portal/approvals/{approval_id}/decide": "not_allowed",
     "POST /portal/projects/{project_id}/comments": "not_allowed",
@@ -579,7 +584,7 @@ ORG = "/v1/orgs/{org_id}"
 THROWN = (
     "restore", "undo", "dependencies", "repeat", "{role_id}", "{card_id}", "{expense_id}",
     "{export_id}", "{approval_id}", "/approvals", "{invitation_id}", "/portal/", "{key_id}",
-    "/single-sign-on",
+    "/single-sign-on", "/support-access",
 )  # fmt: skip
 
 

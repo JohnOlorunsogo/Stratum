@@ -17,6 +17,7 @@ import { WholeExports } from "./exports.tsx";
 import { Page, Problem, Section, Sure } from "./parts.tsx";
 import { surely } from "./prove.tsx";
 import { SsoSettings } from "./sso.tsx";
+import { SupportAccess } from "./support.tsx";
 
 const domainsQuery = (org_id: string) =>
   queryOptions({
@@ -35,6 +36,7 @@ export function Settings({ org }: { org: string }) {
       <Calendars org={org} />
       <Domains org={org} />
       <SsoSettings org={org} />
+      <SupportAccess org={detail} />
       <WholeExports org={org} />
     </Page>
   );

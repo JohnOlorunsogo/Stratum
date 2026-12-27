@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 from core.app import create_app
+from core.console.app import create_app as create_console
 from core.kit.events import REGISTRY, Envelope
 from core.kit.money import DIGITS
 
@@ -23,6 +24,7 @@ def _write(path: Path, content: object) -> None:
 
 def main() -> None:
     _write(PACKAGES / "api-client/openapi.json", create_app().openapi())
+    _write(PACKAGES / "api-client/console.json", create_console().openapi())
     _write(PACKAGES / "api-client/src/currency-digits.json", DIGITS)
     folder = PACKAGES / "event-schemas"
     for old in folder.glob("*.json"):

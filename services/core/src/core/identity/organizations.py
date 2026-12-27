@@ -99,7 +99,7 @@ async def of_person(db: Database, signed_in: SignedIn) -> list[Organization]:
             "       o.sso_since, o.require_sso, o.max_session_secs, o.members_create_projects,"
             "       o.plan, o.ends_at, o.agreed"
             " FROM identity.membership m JOIN identity.organization o ON o.id = m.org_id"
-            " WHERE m.user_id = :user AND m.ended_at IS NULL AND o.status IN ('active', 'held')"
+            " WHERE m.user_id = :user AND m.ended_at IS NULL AND o.status <> 'closed'"
             " ORDER BY o.name, o.id",
             user=signed_in.user.id,
         )

@@ -14,4 +14,7 @@ trap 'trap - EXIT; kill 0' EXIT INT TERM
 (cd services/core && exec uv run watchfiles --filter python 'python -m core.background' src) &
 (cd services/realtime && exec node --watch --watch-preserve-output src/main.ts) &
 (cd apps/web && exec pnpm exec vite) &
+# The operator console, a program of its own. Here it takes a passkey of this computer too
+(cd services/core && CORE_CONSOLE_TAKES_SYNCED_KEYS=true exec uv run uvicorn --factory core.console.app:create_app --port 58002 --no-access-log --reload --reload-dir src) &
+(cd apps/operator && exec pnpm exec vite) &
 wait

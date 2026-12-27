@@ -377,6 +377,7 @@ async def clean_up(engine: AsyncEngine) -> None:
             "DELETE FROM events.event_log WHERE published_at < now() - interval '14 days'"
             " AND position <= (SELECT coalesce(min(position), 0) FROM events.reader_position)",
             "DELETE FROM events.outbox WHERE published_at < now() - interval '1 day'",
+            "DELETE FROM events.held WHERE replayed_at < now() - interval '30 days'",
             "DELETE FROM events.handled WHERE handled_at < now() - interval '30 days'",
             "DELETE FROM kit.idempotency WHERE created_at < now() - interval '24 hours'",
         ):

@@ -45,6 +45,10 @@ Kind = Literal[
     "plan_over",
     "payment_failed",
     "export_asked",
+    "support_asked",
+    "support_allowed",
+    "organization_suspended",
+    "organization_reopened",
     "export_ready",
     "export_failed",
 ]
@@ -70,6 +74,17 @@ async def queue(tx: Tx, kind: Kind, to: str, **params: str) -> None:
     await events.emit(
         tx, MAIL_REQUESTED, subject=mail_id, key=tx.org_id or NO_ORG, data=EventData(version=1)
     )
+
+
+async def to_owners(tx: Tx, kind: Kind, **params: str) -> None:
+    for r in await tx.all(
+        "SELECT u.email, o.name FROM identity.membership m"
+        " JOIN identity.user_account u ON u.id = m.user_id"
+        " JOIN identity.organization o ON o.id = m.org_id"
+        " WHERE m.org_id = :org AND m.ended_at IS NULL AND m.role = 'owner'",
+        org=tx.org_id,
+    ):
+        await queue(tx, kind, r.email, org=r.name, org_id=str(tx.org_id), **params)
 
 
 async def find(db: Database, mail_id: UUID) -> Mail | None:
@@ -227,6 +242,34 @@ _WORDS: dict[Kind, Callable[[dict[str, Any]], Words]] = {
          "Owners and administrators can fetch it for 7 days. If you did not expect this, open the"
          " settings to remove it."],
         ("Open settings", f"{settings().web_url}/o/{p['org_id']}/settings"),
+    ),
+    "support_asked": lambda p: (
+        f"Stratum support asks to look into {p['org']}",
+        [f"To help you, we would like to look at what is in {p['org']}: {p['why']}",
+         "We cannot see it unless you allow it, for as long as you choose, at most 24 hours. You"
+         " can end it at any moment, and your audit log shows each time we looked."],
+        ("Open settings", f"{settings().web_url}/o/{p['org_id']}/settings"),
+    ),
+    "support_allowed": lambda p: (
+        f"Stratum support may look into {p['org']}",
+        [f"{p['by']} allowed Stratum support to look at what is in {p['org']}, for"
+         f" {p['hours']} {'hour' if p['hours'] == '1' else 'hours'}. We can read, and change"
+         " nothing.",
+         "Your audit log shows each time we looked. If you did not expect this, end it in the"
+         " settings."],
+        ("Open settings", f"{settings().web_url}/o/{p['org_id']}/settings"),
+    ),
+    "organization_suspended": lambda p: (
+        f"{p['org']} is closed for now",
+        [f"We closed {p['org']} on Stratum. Nobody can open it, and nothing was deleted.",
+         p["why"],
+         f"Write to {settings().support_email} to have it opened again."],
+        None,
+    ),
+    "organization_reopened": lambda p: (
+        f"{p['org']} is open again",
+        [f"Everyone can open {p['org']} on Stratum again. Everything is as it was."],
+        ("Open Stratum", f"{settings().web_url}/o/{p['org_id']}"),
     ),
     "export_ready": lambda p: (
         f"The export of {p['org']} is ready",

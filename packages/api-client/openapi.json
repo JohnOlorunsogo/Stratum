@@ -51,6 +51,22 @@
         "title": "AllowPhone",
         "type": "object"
       },
+      "AllowSupport": {
+        "additionalProperties": false,
+        "properties": {
+          "hours": {
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hours"
+        ],
+        "title": "AllowSupport",
+        "type": "object"
+      },
       "Answer": {
         "additionalProperties": false,
         "properties": {
@@ -6385,6 +6401,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "suspended",
                   "held",
                   "locked",
                   "second_factor",
@@ -11812,6 +11829,49 @@
           "email"
         ],
         "title": "Suggested",
+        "type": "object"
+      },
+      "SupportAccess": {
+        "properties": {
+          "allowed_at": {
+            "format": "date-time",
+            "title": "Allowed At",
+            "type": "string"
+          },
+          "allowed_by": {
+            "format": "uuid",
+            "title": "Allowed By",
+            "type": "string"
+          },
+          "allowed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed By Name"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "allowed_by",
+          "allowed_at",
+          "ends_at"
+        ],
+        "title": "SupportAccess",
         "type": "object"
       },
       "Switch": {
@@ -28154,6 +28214,154 @@
         "tags": [
           "work"
         ]
+      }
+    },
+    "/v1/orgs/{org_id}/support-access": {
+      "delete": {
+        "operationId": "endSupport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "End",
+        "tags": [
+          "organization"
+        ]
+      },
+      "get": {
+        "operationId": "getSupportAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SupportAccess"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Getsupportaccess"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "organization"
+        ]
+      },
+      "post": {
+        "description": "For owners. Support can then read what is here, and change nothing. All owners are told.",
+        "operationId": "allowSupport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowSupport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAccess"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Allow",
+        "tags": [
+          "organization"
+        ],
+        "x-person-only": true
       }
     },
     "/v1/orgs/{org_id}/tasks": {

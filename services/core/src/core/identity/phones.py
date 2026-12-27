@@ -181,7 +181,7 @@ async def addresses(tx: Tx, user_id: UUID) -> list[PushAddress]:
         " FROM identity.push_address p JOIN identity.live_session s ON s.id = p.session_id"
         " JOIN identity.membership m ON m.org_id = :org AND m.user_id = p.user_id"
         "   AND m.ended_at IS NULL"
-        " JOIN identity.organization o ON o.id = m.org_id AND o.status IN ('active', 'held')"
+        " JOIN identity.organization o ON o.id = m.org_id AND o.status <> 'closed'"
         " WHERE p.user_id = :who",
         org=org, who=user_id,
     )  # fmt: skip

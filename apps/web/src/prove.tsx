@@ -1,12 +1,12 @@
 /** Proving who you are: to sign in, and again before a sensitive change. */
 import { ApiError, data } from "@stratum/api-client";
 import { Button, Dialog, Field } from "@stratum/ui";
+import { askPasskey, passkeysWork } from "@stratum/ui/passkey";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { Cancelled, useAction } from "./action.ts";
 import { api, meQuery, queries } from "./data.ts";
 import { Problem } from "./parts.tsx";
-import { askPasskey, passkeysWork } from "./passkey.ts";
 
 export const PROVIDERS = { google: "Google", microsoft: "Microsoft" } as const;
 export type Provider = keyof typeof PROVIDERS;

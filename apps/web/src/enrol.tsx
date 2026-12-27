@@ -1,6 +1,7 @@
 /** Setting up a way to sign in: for a new account, and after losing the old way. */
 import { ApiError, data } from "@stratum/api-client";
 import { Button, Check, Field } from "@stratum/ui";
+import { createPasskey, passkeysWork } from "@stratum/ui/passkey";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -8,7 +9,6 @@ import { useAction } from "./action.ts";
 import { api, forget } from "./data.ts";
 import { tokenFor } from "./emailed.ts";
 import { Plate, Problem } from "./parts.tsx";
-import { createPasskey, passkeysWork } from "./passkey.ts";
 import { PROVIDERS } from "./prove.tsx";
 
 export function Expired() {

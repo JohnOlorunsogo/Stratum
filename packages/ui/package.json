@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./board": "./src/board.tsx",
     "./editor": "./src/editor.tsx",
+    "./passkey": "./src/passkey.ts",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {

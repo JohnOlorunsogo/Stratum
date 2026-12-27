@@ -457,7 +457,7 @@ async def test_a_reset_dies_with_the_membership(world: World) -> None:
 
 async def test_the_operator_helps_a_sole_owner(world: World) -> None:
     org = await world.org("Sole")
-    await operator_view.reset(world.run.db, org.id, org.owner.email)
+    await operator_view.reset(world.run.db, org.id, org.owner.id)
     token = (await newest(world, org.owner.email, "account_reset")).token
     http = world.browser()
     assert (await passkey_for(http, token)).status_code == 200
@@ -468,7 +468,7 @@ async def test_the_operator_lets_a_sole_owner_back_in(world: World) -> None:
     org = await world.org("Shut out")
     await lock(world, org, org.owner)
     assert (await org.owner.http.get(f"{org.path}/people")).status_code == 403
-    await operator_view.unlock(world.run.db, org.id, org.owner.email)
+    await operator_view.unlock(world.run.db, org.id, org.owner.id)
     assert (await org.owner.http.get(f"{org.path}/people")).status_code == 200
     action, event = (await audited(world, org))[-1]
     assert (action, event["actorid"]) == ("member.unlocked", None)

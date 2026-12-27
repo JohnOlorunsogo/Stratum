@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     database_url: str = f"postgresql+psycopg://core_app:dev_app@{LOCAL_DB}"
     relay_database_url: str = f"postgresql+psycopg://core_relay:dev_relay@{LOCAL_DB}"
     owner_database_url: str = f"postgresql+psycopg://core_owner:dev_owner@{LOCAL_DB}"
+    # Only the operator console has this one
+    operator_database_url: str = f"postgresql+psycopg://core_operator:dev_operator@{LOCAL_DB}"
     valkey_url: str = "valkey://127.0.0.1:56380/0"
     openfga_url: str = "http://127.0.0.1:58080"
     openfga_store: str = "stratum"
@@ -33,6 +35,13 @@ class Settings(BaseSettings):
     secret_keys: list[str] = ["dev-secret-key"]
     # Where people open the app. Links in emails and passkeys are tied to it.
     web_url: str = "http://localhost:55173"
+    # Where operators open their console: an address of its own, on a network of its own
+    console_url: str = "http://localhost:55175"
+    # The console built for browsers, when the console serves it itself
+    console_files: str = ""
+    # Keys that leave the device through someone's cloud account are not hardware keys
+    console_takes_synced_keys: bool = False
+    support_email: str = "support@stratum.test"
     smtp_url: str = "smtp://127.0.0.1:51025"
     # Sign-in with a provider is offered once its id and secret are set
     google_client_id: str = ""
@@ -106,6 +115,9 @@ class Settings(BaseSettings):
                 raise ValueError("SAML needs an https address of its own, apart from the app's")
             if self.sells and not self.stripe_url.startswith("https://"):
                 raise ValueError("CORE_STRIPE_URL must use https outside local and test")
+            console = urlsplit(self.console_url)
+            if console.hostname == urlsplit(self.web_url).hostname:
+                raise ValueError("The operator console needs an address apart from the app's")
             if not self.web_url.startswith("https://"):
                 raise ValueError("CORE_WEB_URL must use https outside local and test")
         return self

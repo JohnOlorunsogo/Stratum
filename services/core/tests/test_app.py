@@ -5,8 +5,8 @@ from collections import Counter
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
 
-import core.app as app_module
 from core.app import _without_codes, create_app
+from core.kit import guard
 from core.kit.config import settings
 from core.kit.logs import log
 from tests.world import World
@@ -43,7 +43,7 @@ def test_every_endpoint_has_a_name_of_its_own() -> None:
 async def test_a_slow_request_is_named_without_what_was_asked(
     world: World, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr(app_module, "SLOW", 0)
+    monkeypatch.setattr(guard, "SLOW", 0)
     monkeypatch.setattr(log, "propagate", True)
     r = await world.a.owner.http.get(f"{world.a.path}/search/tasks?q=secret")
     assert r.status_code == 200

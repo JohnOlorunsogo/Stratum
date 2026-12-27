@@ -1,7 +1,6 @@
 """The Core API."""
 
 import os
-import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -11,8 +10,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.trace import Span
 from sqlalchemy import text
-from starlette.datastructures import Headers, MutableHeaders
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.types import Scope
 
 from core import realtime
 from core.collaboration import api as collaboration_api
@@ -20,14 +18,12 @@ from core.file import api as file_api
 from core.identity import api as identity_api
 from core.identity.public import needs_session
 from core.kit import errors, logs, tracing
-from core.kit.caller import Caller, current_caller
 from core.kit.config import settings
-from core.kit.errors import problem_response
-from core.kit.logs import log
+from core.kit.guard import Guard
 from core.kit.runtime import Runtime
 from core.notification import api as notification_api
 from core.platform import api as platform_api
-from core.platform import exports_api, plan_api
+from core.platform import exports_api, plan_api, support_api
 from core.time_budget import api as time_api
 from core.work import api as work_api
 
@@ -37,52 +33,6 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.runtime = await Runtime.start()
     yield
     await app.state.runtime.close()
-
-
-# Far beyond what anyone should wait. Whoever looks into a complaint starts here
-SLOW = 2.0
-
-
-class Guard:
-    """Refuses changes sent from other sites, and sets the headers every reply needs."""
-
-    def __init__(self, app: ASGIApp, origins: frozenset[str]) -> None:
-        self._app, self._origins = app, origins
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            return await self._app(scope, receive, send)
-        sent = Headers(scope=scope)
-        client = scope.get("client")
-        current_caller.set(Caller(client[0] if client else None, sent.get("user-agent")))
-        # The session travels in a cookie, so changes must come from our own pages
-        origin = sent.get("origin")
-        if (
-            scope["method"] not in ("GET", "HEAD", "OPTIONS")
-            and origin is not None
-            and origin not in self._origins
-        ):
-            refusal = problem_response(403, "wrong_origin", "Changes must come from the app")
-            return await refusal(scope, receive, send)
-
-        began = time.perf_counter()
-
-        async def with_headers(message: Message) -> None:
-            if message["type"] == "http.response.start":
-                headers = MutableHeaders(scope=message)
-                headers.setdefault("Cache-Control", "no-store")
-                headers["X-Content-Type-Options"] = "nosniff"
-            await send(message)
-
-        await self._app(scope, receive, with_headers)
-        took = time.perf_counter() - began
-        if took > SLOW:
-            # The kind of address, not the address, which can hold what someone searched for
-            route = getattr(scope.get("route"), "path", "unknown")
-            log.warning(
-                "slow request",
-                extra={"method": scope["method"], "route": route, "ms": round(took * 1000)},
-            )
 
 
 def _without_codes(span: Span, scope: Scope) -> None:
@@ -135,7 +85,7 @@ def create_app() -> FastAPI:
     errors.install(app)
     for module in (
         identity_api, work_api, time_api, collaboration_api, file_api, notification_api,
-        platform_api, exports_api, plan_api,
+        platform_api, exports_api, plan_api, support_api,
         realtime,
     ):  # fmt: skip
         app.include_router(module.router)

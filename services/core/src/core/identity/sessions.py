@@ -39,7 +39,7 @@ OrgRole = Literal["owner", "administrator", "member", "guest"]
 Method = Literal["password", "totp", "recovery_code", "passkey", "google", "microsoft", "sso"]
 EndReason = Literal["sign_out", "ended_by_user", "reused", "reset", "changed"]
 # What stands between a member and their organization. None: nothing
-Need = Literal["held", "locked", "second_factor", "sign_in_again", "single_sign_on"]
+Need = Literal["suspended", "held", "locked", "second_factor", "sign_in_again", "single_sign_on"]
 
 
 class User(BaseModel):
@@ -319,6 +319,8 @@ def _came_through(org_id: UUID, org: Any, session: Any) -> bool:
 def need_of(org_id: UUID, org: Any, session: Any | None) -> Need | None:
     """The organization's own rules, checked against how this session signed in. `org` is a row
     with its settings and the membership, `session` a row or a `SignedIn`. None: an API key."""
+    if org.status == "suspended":
+        return "suspended"
     if org.status == "held":
         return "held"
     if org.locked_at is not None:
@@ -351,7 +353,7 @@ async def enter(db: Database, session_id: UUID, org_id: UUID) -> Entry | None:
             " LEFT JOIN identity.membership m"
             "   ON m.org_id = :org AND m.user_id = s.user_id AND m.ended_at IS NULL"
             " LEFT JOIN identity.organization o"
-            "   ON o.id = m.org_id AND o.status IN ('active', 'held')"
+            "   ON o.id = m.org_id AND o.status <> 'closed'"
             " WHERE s.id = :id",
             org=org_id, id=session_id,
         )  # fmt: skip

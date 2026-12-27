@@ -3271,6 +3271,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/support-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["getSupportAccess"];
+        put?: never;
+        /**
+         * Allow
+         * @description For owners. Support can then read what is here, and change nothing. All owners are told.
+         */
+        post: operations["allowSupport"];
+        /** End */
+        delete: operations["endSupport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/tasks": {
         parameters: {
             query?: never;
@@ -3826,6 +3848,11 @@ export interface components {
              * @default false
              */
             only_for_app?: boolean;
+        };
+        /** AllowSupport */
+        AllowSupport: {
+            /** Hours */
+            hours: number;
         };
         /** Answer */
         Answer: {
@@ -6338,7 +6365,7 @@ export interface components {
             /** Name */
             name: string;
             /** Need */
-            need?: ("held" | "locked" | "second_factor" | "sign_in_again" | "single_sign_on") | null;
+            need?: ("suspended" | "held" | "locked" | "second_factor" | "sign_in_again" | "single_sign_on") | null;
             /**
              * Read Only
              * @default false
@@ -8172,6 +8199,31 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** SupportAccess */
+        SupportAccess: {
+            /**
+             * Allowed At
+             * Format: date-time
+             */
+            allowed_at: string;
+            /**
+             * Allowed By
+             * Format: uuid
+             */
+            allowed_by: string;
+            /** Allowed By Name */
+            allowed_by_name?: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** Switch */
         Switch: {
             /**
@@ -9213,6 +9265,7 @@ export interface components {
 }
 export type AddPasskey = components['schemas']['AddPasskey'];
 export type AllowPhone = components['schemas']['AllowPhone'];
+export type AllowSupport = components['schemas']['AllowSupport'];
 export type Answer = components['schemas']['Answer'];
 export type ApiKey = components['schemas']['ApiKey'];
 export type AppCode = components['schemas']['AppCode'];
@@ -9481,6 +9534,7 @@ export type Stopped = components['schemas']['Stopped'];
 export type Stopping = components['schemas']['Stopping'];
 export type Subject = components['schemas']['Subject'];
 export type Suggested = components['schemas']['Suggested'];
+export type SupportAccess = components['schemas']['SupportAccess'];
 export type Switch = components['schemas']['Switch'];
 export type Target = components['schemas']['Target'];
 export type Task = components['schemas']['Task'];
@@ -16652,6 +16706,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Starter"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSupportAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccess"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    allowSupport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllowSupport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccess"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    endSupport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

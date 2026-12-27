@@ -1,8 +1,9 @@
 -- Cluster-level setup. Development passwords only; hosted environments supply their own.
--- core_owner runs migrations. core_app serves requests and can only act by taking a module role.
+-- core_operator belongs to the operator console alone. core_owner runs migrations. core_app serves requests and can only act by taking a module role.
 CREATE ROLE core_owner LOGIN PASSWORD 'dev_owner';
 CREATE ROLE core_app   LOGIN PASSWORD 'dev_app' NOINHERIT;
 CREATE ROLE core_relay LOGIN PASSWORD 'dev_relay' NOINHERIT;
+CREATE ROLE core_operator LOGIN PASSWORD 'dev_operator';
 CREATE ROLE openfga    LOGIN PASSWORD 'dev_openfga';
 CREATE ROLE polis      LOGIN PASSWORD 'dev_polis';
 

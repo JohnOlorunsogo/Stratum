@@ -1,6 +1,7 @@
 /** A person's own account: their name, how they sign in, where they are signed in. */
 import { type AppSetup, data, type MethodInfo } from "@stratum/api-client";
 import { Button, Dialog, Field, Notice, Pick } from "@stratum/ui";
+import { createPasskey, passkeysWork } from "@stratum/ui/passkey";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -9,7 +10,6 @@ import { TimeOff } from "./calendars.tsx";
 import { api, meQuery, queries } from "./data.ts";
 import { AppCode, NewPassword, RecoveryCodes } from "./enrol.tsx";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
-import { createPasskey, passkeysWork } from "./passkey.ts";
 import { methodsQuery, PROVIDERS, ProviderButtons, surely } from "./prove.tsx";
 
 const sessionsQuery = queryOptions({

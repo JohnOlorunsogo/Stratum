@@ -9,6 +9,7 @@ from uuid import UUID
 import valkey.asyncio as valkey
 from fastapi import APIRouter, Header
 from pydantic import BaseModel
+from sqlalchemy import text
 
 from core.identity.public import ends_access, org_for_access
 from core.kit.api import Body
@@ -74,6 +75,19 @@ class RealtimeFeed(Reader):
     )  # fmt: skip
     module = Module.PLATFORM
     bus: valkey.Valkey
+
+    async def retry(self) -> int:
+        """Screens have long since loaded what an old message would tell them. What could not be
+        sent stays for a day, so that operators see it."""
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "UPDATE events.held SET replayed_at = now() WHERE reader = :r"
+                    " AND replayed_at IS NULL AND held_at < now() - interval '1 day'"
+                ),
+                {"r": self.name},
+            )
+        return 0
 
     async def handle(self, tx: Tx, event: Envelope) -> None:
         about = dict(event.data)

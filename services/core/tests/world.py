@@ -19,6 +19,7 @@ from core.kit.db import Module
 from core.kit.events import Relay
 from core.kit.keys import keys
 from core.kit.runtime import Runtime
+from core.platform import support
 from core.work import members
 
 PASSWORD = "violet kettle marches past nine"
@@ -322,7 +323,10 @@ class World:
         )
         assert r.status_code == 200, r.text
         org.guest = r.json()["invitations"][0]
-        async with self.run.db.transaction(Module.PLATFORM, org_id=org.id) as tx:
+        async with self.run.db.transaction(
+            Module.PLATFORM, org_id=org.id, user_id=org.owner.id
+        ) as tx:
+            await support.allow(tx, 1)
             org.whole = uuid7()
             await tx.run(
                 "INSERT INTO platform.whole_export (org_id, id, asked_by, state, expires_at)"

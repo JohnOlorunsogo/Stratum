@@ -139,7 +139,7 @@ async def enter(db: Database, token: str, org_id: UUID) -> tuple[Entry, str, boo
             " FROM identity.api_key k"
             " JOIN identity.membership m ON m.org_id = k.org_id AND m.user_id = k.user_id"
             "   AND m.ended_at IS NULL AND m.role <> 'guest'"
-            " JOIN identity.organization o ON o.id = k.org_id AND o.status IN ('active', 'held')"
+            " JOIN identity.organization o ON o.id = k.org_id AND o.status <> 'closed'"
             " WHERE k.org_id = :org AND k.hash = :hash AND k.ended_at IS NULL"
             "   AND k.expires_at > now()",
             org=org_id, hash=_hash(token),

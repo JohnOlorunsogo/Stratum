@@ -34,6 +34,7 @@ export type ProjectStatus = Project["status"];
 /** What an organization may still ask for before it opens. */
 export const NEEDS = new Set([
   "held",
+  "suspended",
   "locked",
   "second_factor",
   "sign_in_again",

@@ -1,10 +1,10 @@
 import { Button, Field } from "@stratum/ui";
+import { passkeysWork } from "@stratum/ui/passkey";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { problemIn, useAction } from "./action.ts";
 import { api, forget } from "./data.ts";
 import { Plate, Problem } from "./parts.tsx";
-import { passkeysWork } from "./passkey.ts";
 import { PasskeyButton, PasswordForm, ProviderButtons } from "./prove.tsx";
 import { ownPage } from "./session.ts";
 

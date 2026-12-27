@@ -154,6 +154,24 @@ function NewOrganization() {
 
 // --- what an organization asks for before it opens ---------------------------
 
+const CLOSED: Record<string, { title: (name: string) => string; why: (name: string) => string }> = {
+  held: {
+    title: () => "Almost there",
+    why: (name) =>
+      `We check some new organizations by hand. ${name} opens as soon as that is done.`,
+  },
+  suspended: {
+    title: (name) => `${name} is closed for now`,
+    why: () => "Nothing was deleted. We wrote to its owners about why, and what they can do.",
+  },
+  locked: {
+    title: (name) => `${name} is closed to you for now`,
+    why: () =>
+      "Your sign-in was reset from another organization. An administrator here has to let you" +
+      " back in.",
+  },
+};
+
 export function Needs({ org }: { org: Organization }) {
   const router = useRouter();
   const again = async () => {
@@ -192,13 +210,8 @@ export function Needs({ org }: { org: Organization }) {
     );
   }
   return (
-    <Plate title={org.need === "held" ? "Almost there" : `${org.name} is closed to you for now`}>
-      <p>
-        {org.need === "held"
-          ? `We check some new organizations by hand. ${org.name} opens as soon as that is done.`
-          : "Your sign-in was reset from another organization. An administrator here has to let" +
-            " you back in."}
-      </p>
+    <Plate title={CLOSED[org.need ?? ""]?.title(org.name) ?? `${org.name} is closed to you`}>
+      <p>{CLOSED[org.need ?? ""]?.why(org.name) ?? "Try again later."}</p>
       <Button onPress={() => void again()}>Check again</Button>
       {elsewhere}
     </Plate>

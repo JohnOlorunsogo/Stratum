@@ -114,6 +114,10 @@ ELSE: dict[str, tuple[int, int, int]] = {
         ),
         (404, 403, 403),
     ),
+    # Only an owner opens the door. An administrator can close it
+    "GET /support-access": (404, 403, 200),
+    "POST /support-access": (404, 403, 403),
+    "DELETE /support-access": (404, 403, 204),
     "GET /job-roles": (404, 200, 200),
     "POST /job-roles": (404, 403, 201),
     "PUT /job-roles/{role_id}": (404, 403, 200),

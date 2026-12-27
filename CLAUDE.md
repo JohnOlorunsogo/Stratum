@@ -7,6 +7,7 @@ Read `docs/plan.md` for the current phase and `docs/blueprint/blueprint.md` for 
 - `services/core`: Python, FastAPI. Two entry points: the API and Background (relay, event readers, jobs)
 - `services/realtime`: TypeScript, WebSocket fan-out only. Holds no lasting data
 - `apps/web`: React. `packages/ui`: design system. `packages/api-client`: generated, never edited by hand
+- `apps/operator`: the console for those who run the platform. Its server is `core.console`, a program of its own with a database role of its own; the public API never routes to it
 - `apps/mobile`: React Native with Expo. `packages/shared`: words, dates and rules that web and phone share
 - `infra/compose`: local stack
 

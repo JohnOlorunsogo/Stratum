@@ -12,7 +12,7 @@ from uuid import UUID
 from psycopg import postgres
 from sqlalchemy import text
 
-from core.kit.db import Database, Module
+from core.kit.db import Database, Module, Tx
 
 PAGE = 1000
 # How we keep things, and nothing that someone put in
@@ -63,31 +63,39 @@ class Rows:
     rows: Sequence[Sequence[Any]]
 
 
-async def pages(db: Database, org_id: UUID, module: Module, table: Table) -> AsyncIterator[Rows]:
-    """At least one page, which can be empty. Each is read by itself, because all of it can take
-    longer than a transaction should last."""
+async def page(
+    tx: Tx, table: Table, after: Sequence[Any] | None = None, size: int = PAGE
+) -> tuple[Rows, Sequence[Any] | None]:
+    """The rows after this key, and the key to go on from. None: that was all."""
     columns = table.columns
-    last: Sequence[Any] | None = None
     order = ", ".join(f"t.{k}" for k in table.key)
     marks = ", ".join(f":k{i}" for i in range(len(table.key)))
     names = ", ".join(c.sql for c in columns)
+    beyond = f" AND ({order}) > ({marks})" if after else ""
+    found = await tx.conn.execute(
+        text(
+            f"SELECT {names}, {order} FROM {table.source}"  # noqa: S608
+            f" WHERE {table.org} = :org AND {table.where}{beyond} ORDER BY {order} LIMIT :n"
+        ),
+        {"org": tx.org_id, "n": size, **{f"k{i}": v for i, v in enumerate(after or ())}},
+    )
+    about = found.cursor.description
+    rows = [tuple(r) for r in found.all()]
+    last = rows[-1][len(columns) :] if len(rows) == size else None
+    types = [_type(d[1]) for d in about[: len(columns)]]
+    return Rows(types, [r[: len(columns)] for r in rows]), last
+
+
+async def pages(db: Database, org_id: UUID, module: Module, table: Table) -> AsyncIterator[Rows]:
+    """At least one page, which can be empty. Each is read by itself, because all of it can take
+    longer than a transaction should last."""
+    last: Sequence[Any] | None = None
     while True:
-        after = f" AND ({order}) > ({marks})" if last else ""
         async with db.transaction(module, org_id=org_id) as tx:
-            found = await tx.conn.execute(
-                text(
-                    f"SELECT {names}, {order} FROM {table.source}"  # noqa: S608
-                    f" WHERE {table.org} = :org AND {table.where}{after} ORDER BY {order} LIMIT :n"
-                ),
-                {"org": org_id, "n": PAGE, **{f"k{i}": v for i, v in enumerate(last or ())}},
-            )
-            about = found.cursor.description
-            types = [_type(d[1]) for d in about[: len(columns)]]
-            rows = [tuple(r) for r in found.all()]
-        yield Rows(types, [r[: len(columns)] for r in rows])
-        if len(rows) < PAGE:
+            rows, last = await page(tx, table, last)
+        yield rows
+        if last is None:
             return
-        last = rows[-1][len(columns) :]
 
 
 def _type(oid: Any) -> str:

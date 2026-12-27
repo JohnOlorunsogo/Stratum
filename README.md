@@ -32,6 +32,6 @@ It signs in through the web app. `STRATUM_URL` names another server when the app
 
 - Core refuses to start outside local use without its own `CORE_SECRET_KEYS`
 - Core counts sign-in attempts by address. Behind a proxy, `FORWARDED_ALLOW_IPS` must name that proxy, and Core refuses to start without it
-- `make operator` lists what an operator can do: review new organizations, reset or let back in a sole owner, check the audit log
+- `make operator do="add you@example.test Your Name"` prints a link that sets up a key for the operator console, at http://localhost:55175. `make operator` lists the other commands
 
 The local stack uses ports in the 5xxxx range so it does not collide with a Postgres or Redis you already run.

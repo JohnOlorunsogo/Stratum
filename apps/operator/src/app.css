@@ -1,0 +1,265 @@
+/* The same drawing sheet as the app. The line along the top is the red pencil's: whoever sees it
+   knows that this is not a customer's screen */
+body {
+  border-top: 3px solid var(--redline);
+}
+a:not([class]) {
+  color: var(--blueprint);
+  text-underline-offset: 3px;
+}
+.code {
+  font-family: var(--code);
+  font-variant-numeric: tabular-nums;
+}
+.quiet {
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+}
+.under {
+  display: block;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stack {
+  display: grid;
+  gap: 16px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.trio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+/* --- before you are in --- */
+.alone {
+  width: min(400px, 100% - 32px);
+  margin: 0 auto;
+  padding: clamp(24px, 14vh, 140px) 0 48px;
+}
+.plate {
+  border: 1px solid var(--rule-strong);
+  background: var(--sheet);
+}
+.title-block {
+  padding: 9px 24px;
+  border-bottom: 1px solid var(--rule-strong);
+  color: var(--redline);
+  font-size: var(--size-note);
+  font-weight: 650;
+}
+.plate-body {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+.plate-body > .button {
+  justify-self: start;
+}
+h1 {
+  font-size: var(--size-title);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  outline: none;
+}
+
+/* --- inside --- */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.mark {
+  color: var(--redline);
+  font-weight: 650;
+}
+.head nav {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+.head nav a {
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  color: var(--graphite-2);
+  text-decoration: none;
+}
+.head nav a:hover {
+  background: var(--rule);
+}
+.head nav a[aria-current="page"] {
+  color: var(--graphite);
+  font-weight: 650;
+}
+main > .sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+}
+.sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  overflow-wrap: anywhere;
+}
+.section {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 12px 32px;
+  padding: 24px 0;
+  border-top: 1px solid var(--rule);
+}
+.section h2 {
+  font-size: var(--size-body);
+  font-weight: 650;
+}
+.section-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+:is(.section-body, .sheet, .stack) > .button {
+  justify-self: start;
+}
+.finding {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 12px;
+  align-items: end;
+}
+
+.status {
+  color: var(--graphite-2);
+  font-weight: 550;
+}
+.status::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.status[data-status="active"] {
+  color: var(--stamp);
+}
+.status[data-status="active"]::before {
+  background: currentColor;
+}
+.status[data-status="suspended"] {
+  color: var(--redline);
+}
+.status[data-status="suspended"]::before {
+  border-radius: 0;
+}
+.status[data-status="held"] {
+  color: var(--blueprint);
+}
+
+.wide {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  padding: 0 16px 8px 0;
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+  font-weight: 500;
+  text-align: left;
+}
+.table td {
+  padding: 9px 16px 9px 0;
+  border-top: 1px solid var(--rule);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.table .number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.table .col-when {
+  white-space: nowrap;
+}
+/* Rows as they are kept, so many columns side by side and long text cut into lines */
+.content {
+  max-height: 560px;
+  border: 1px solid var(--rule-strong);
+  background: var(--sheet);
+  overflow: auto;
+}
+.content .table th {
+  position: sticky;
+  top: 0;
+  padding: 8px 12px;
+  background: var(--sheet);
+  white-space: nowrap;
+}
+.content .table td {
+  min-width: 90px;
+  max-width: 320px;
+  padding: 7px 12px;
+  font-size: var(--size-note);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+}
+.facts dt {
+  color: var(--graphite-3);
+  font-size: var(--size-note);
+}
+.facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lines > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.line-title {
+  font-weight: 550;
+}
+@media (max-width: 720px) {
+  .section,
+  .finding {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .head {
+    padding: 8px 16px;
+  }
+  main > .sheet {
+    padding: 20px 16px 48px;
+  }
+}

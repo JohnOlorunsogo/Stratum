@@ -27,6 +27,7 @@ def test_committed_contracts_are_up_to_date(
         p.relative_to(committed): p.read_text()
         for p in [
             committed / "api-client/openapi.json",
+            committed / "api-client/console.json",
             committed / "api-client/src/currency-digits.json",
             *(committed / "event-schemas").glob("*.json"),
         ]

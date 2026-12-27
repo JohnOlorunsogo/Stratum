@@ -12,6 +12,7 @@ from typing import Any
 from uuid import uuid7
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.kit.authz import Grant
@@ -212,6 +213,39 @@ async def test_someone_off_the_project_hears_no_more_than_that_something_changed
     assert sent
     for secret in (task["id"], str(org.owner.id), "title", org.project["id"]):
         assert not [m for m in sent if secret in m]
+
+
+async def test_a_live_message_that_failed_is_let_go_after_a_day(
+    db: Database, relay_engine: AsyncEngine
+) -> None:
+    while await Relay(relay_engine).run_once():
+        pass
+    feed = RealtimeFeed(relay_engine, db)
+
+    class Bus:
+        async def publish(self, channel: str, message: str) -> None:
+            raise AssertionError("an old message must not be sent again")
+
+    feed.bus = Bus()  # type: ignore[assignment]
+    old, new = uuid7(), uuid7()
+    async with relay_engine.begin() as conn:
+        for event, age in ((old, "25 hours"), (new, "1 hour")):
+            await conn.execute(
+                text(
+                    "INSERT INTO events.held (reader, event_id, envelope, error, held_at)"
+                    " VALUES (:r, :e, '{}', 'not sent', now() - CAST(:age AS interval))"
+                ),
+                {"r": feed.name, "e": event, "age": age},
+            )
+    assert await feed.retry() == 0
+    async with relay_engine.connect() as conn:
+        rows = await conn.execute(
+            text(
+                "SELECT event_id FROM events.held WHERE event_id = ANY(:e) AND replayed_at IS NULL"
+            ),
+            {"e": [old, new]},
+        )
+        assert [r.event_id for r in rows] == [new]
 
 
 async def test_a_conflict_does_not_show_a_task_that_just_left(

@@ -90,9 +90,9 @@ export async function passkeyDevice(page: Page): Promise<void> {
 
 const MAIL = "http://localhost:58025/api/v1";
 
-/** The link in the newest letter to someone, about something. */
-export async function letter(to: string, about: string): Promise<string> {
-  let link = "";
+/** What the newest letter to someone says, about something. */
+export async function written(to: string, about: string): Promise<string> {
+  let says = "";
   await expect(async () => {
     const query = encodeURIComponent(`to:"${to}" subject:"${about}"`);
     const found = (await (await fetch(`${MAIL}/search?query=${query}`)).json()) as {
@@ -102,9 +102,15 @@ export async function letter(to: string, about: string): Promise<string> {
     const letter = (await (await fetch(`${MAIL}/message/${found.messages[0]?.ID}`)).json()) as {
       Text: string;
     };
-    link = /https?:\/\/\S+/.exec(letter.Text)?.[0] ?? "";
-    expect(link).toContain("http");
+    says = letter.Text;
   }).toPass({ timeout: 15_000 });
+  return says;
+}
+
+/** The link in it. */
+export async function letter(to: string, about: string): Promise<string> {
+  const link = /https?:\/\/\S+/.exec(await written(to, about))?.[0] ?? "";
+  expect(link).toContain("http");
   return link;
 }
 

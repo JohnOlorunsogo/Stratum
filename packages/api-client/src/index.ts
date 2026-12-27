@@ -58,7 +58,8 @@ function sendAgain(refresh: Refresh, access?: Access): (request: Request) => Pro
   };
 }
 
-const conventions: Middleware = {
+/** What every request says, and errors in their one shape. */
+export const conventions: Middleware = {
   onRequest({ request }) {
     // Starts the trace that Core, the relay and Realtime continue
     request.headers.set("traceparent", `00-${hex(16)}-${hex(8)}-01`);
