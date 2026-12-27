@@ -142,10 +142,8 @@ async function walk(page: Page): Promise<string[]> {
       }
       return { again: false, what, bad };
     });
-    if (!stop) {
-      if (stops > 0) break;
-      continue;
-    }
+    // The end. A page that puts the cursor somewhere began in its middle, so on from the top
+    if (!stop) continue;
     // Around once
     if (stop.again) break;
     stops += 1;

@@ -55,6 +55,8 @@ class Firm:
         self.path, self.org = f"/v1/orgs/{org}", str(org)
         self.project, self.tasks = project["id"], ids
         self.people: list[str] = []
+        # Each in an office of its own: one network gets only a part of Core
+        self.network = {"X-Forwarded-For": f"10.{random.randrange(256)}.{random.randrange(256)}.9"}
 
 
 async def grow(run: Runtime, http: httpx.AsyncClient, n: int) -> Firm:
@@ -103,7 +105,8 @@ class Load:
         self.asked: dict[str, float] = {}
 
     async def ask(self, kind: str, who: str, method: str, path: str, **kw: Any) -> httpx.Response:
-        headers = {"Cookie": f"access={who}"} | kw.pop("headers", {})
+        [firm] = [f for f in self.firms if path.startswith(f.path)]
+        headers = {"Cookie": f"access={who}"} | firm.network | kw.pop("headers", {})
         began = time.perf_counter()
         r = await self.http.request(method, path, headers=headers, **kw)
         self.took[kind].append(time.perf_counter() - began)
