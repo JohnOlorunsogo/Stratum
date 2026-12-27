@@ -1530,6 +1530,19 @@
             "title": "Adds People",
             "type": "boolean"
           },
+          "certificate_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a SAML system, when it said so",
+            "title": "Certificate Until"
+          },
           "client_id": {
             "title": "Client Id",
             "type": "string"
@@ -1586,6 +1599,7 @@
           "required",
           "tested_at",
           "tested_as",
+          "certificate_until",
           "version"
         ],
         "title": "Connection",
@@ -10657,6 +10671,64 @@
         "title": "RoundView",
         "type": "object"
       },
+      "SamlAddresses": {
+        "description": "What the other system has to be told.",
+        "properties": {
+          "acs_url": {
+            "title": "Acs Url",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "metadata_url": {
+            "title": "Metadata Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "acs_url",
+          "entity_id",
+          "metadata_url"
+        ],
+        "title": "SamlAddresses",
+        "type": "object"
+      },
+      "SaveSaml": {
+        "additionalProperties": false,
+        "description": "One of the two. An address is read once, now.",
+        "properties": {
+          "metadata": {
+            "anyOf": [
+              {
+                "maxLength": 300000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As XML",
+            "title": "Metadata"
+          },
+          "metadata_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata Url"
+          }
+        },
+        "title": "SaveSaml",
+        "type": "object"
+      },
       "SaveSso": {
         "additionalProperties": false,
         "properties": {
@@ -11373,11 +11445,23 @@
           "redirect_url": {
             "title": "Redirect Url",
             "type": "string"
+          },
+          "saml": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SamlAddresses"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for SAML, where it is on offer"
           }
         },
         "required": [
           "connection",
           "redirect_url",
+          "saml",
           "domains"
         ],
         "title": "SingleSignOn",
@@ -14604,6 +14688,16 @@
             "schema": {
               "default": "",
               "title": "Error",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error_description",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Error Description",
               "type": "string"
             }
           }
@@ -27887,6 +27981,77 @@
           }
         },
         "summary": "Save",
+        "tags": [
+          "organization"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/single-sign-on/saml": {
+      "put": {
+        "description": "For owners. If-Match holds 0 the first time. The same system again takes on its new\ncertificate; another one starts untested.",
+        "operationId": "saveSamlSignOn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSaml"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SingleSignOn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Saml",
         "tags": [
           "organization"
         ],

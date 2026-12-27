@@ -3210,6 +3210,27 @@ export interface paths {
         patch: operations["changeSingleSignOn"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/single-sign-on/saml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Saml
+         * @description For owners. If-Match holds 0 the first time. The same system again takes on its new
+         *     certificate; another one starts untested.
+         */
+        put: operations["saveSamlSignOn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/single-sign-on/test": {
         parameters: {
             query?: never;
@@ -4397,6 +4418,11 @@ export interface components {
         Connection: {
             /** Adds People */
             adds_people: boolean;
+            /**
+             * Certificate Until
+             * @description Of a SAML system, when it said so
+             */
+            certificate_until: string | null;
             /** Client Id */
             client_id: string;
             /** Issuer */
@@ -7686,6 +7712,31 @@ export interface components {
             /** Wanted By */
             wanted_by: string | null;
         };
+        /**
+         * SamlAddresses
+         * @description What the other system has to be told.
+         */
+        SamlAddresses: {
+            /** Acs Url */
+            acs_url: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Metadata Url */
+            metadata_url: string;
+        };
+        /**
+         * SaveSaml
+         * @description One of the two. An address is read once, now.
+         */
+        SaveSaml: {
+            /**
+             * Metadata
+             * @description As XML
+             */
+            metadata?: string | null;
+            /** Metadata Url */
+            metadata_url?: string | null;
+        };
         /** SaveSso */
         SaveSso: {
             /** Client Id */
@@ -7983,6 +8034,8 @@ export interface components {
             domains: string[];
             /** Redirect Url */
             redirect_url: string;
+            /** @description The same for SAML, where it is on offer */
+            saml: components["schemas"]["SamlAddresses"] | null;
         };
         /**
          * Skipped
@@ -9401,6 +9454,8 @@ export type RolePerson = components['schemas']['RolePerson'];
 export type RoleSince = components['schemas']['RoleSince'];
 export type RolesHeld = components['schemas']['RolesHeld'];
 export type RoundView = components['schemas']['RoundView'];
+export type SamlAddresses = components['schemas']['SamlAddresses'];
+export type SaveSaml = components['schemas']['SaveSaml'];
 export type SaveSso = components['schemas']['SaveSso'];
 export type SavedMoves = components['schemas']['SavedMoves'];
 export type SavedView = components['schemas']['SavedView'];
@@ -9489,6 +9544,7 @@ export interface operations {
                 state?: string;
                 code?: string;
                 error?: string;
+                error_description?: string;
             };
             header?: never;
             path?: never;
@@ -16486,6 +16542,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SsoChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleSignOn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveSamlSignOn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSaml"];
             };
         };
         responses: {

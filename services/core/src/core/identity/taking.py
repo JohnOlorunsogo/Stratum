@@ -40,7 +40,7 @@ TAKING = Taking(
                "ended_at", "last_used_at", "last_ip"), people=("user_id",)),
         Table("single_sign_on", "The connected sign-in system", "identity.sso t",
               ("kind", "issuer", "client_id", "adds_people", "tested_at", "tested_as",
-               "created_at"), key=("org_id",)),
+               "certificate_until", "created_at"), key=("org_id",)),
     ),
     {
         "organization.status": "Between you and us, not something you put in",

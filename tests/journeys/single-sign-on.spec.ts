@@ -12,6 +12,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { samlCompany } from "./saml.ts";
 
 test("a firm connects its own sign-in, and its people come in through it", async ({ browser }) => {
   test.slow();
@@ -82,5 +83,44 @@ test("a firm connects its own sign-in, and its people come in through it", async
   // The owner keeps their own way in
   await page.goto(`/o/${org}`);
   await expect(page.getByRole("heading", { name: "My work" })).toBeVisible();
+  system.close();
+});
+
+test("a firm whose sign-in speaks SAML", async ({ browser }) => {
+  const system = await samlCompany();
+  const domain = `${crypto.randomUUID()}.example`;
+  const page = await visitor(browser);
+  await signUp(page, address("orla", domain), "Orla Finn");
+  const org = await createOrganization(page, unique("Finn Surveys"));
+  sql(
+    `INSERT INTO identity.domain (org_id, name, verified_at, checked_at)
+     VALUES ('${org}', '${domain}', now(), now())`,
+  );
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const section = page.getByRole("region", { name: "Single sign-on" });
+  await section.getByRole("button", { name: /It works with/ }).click();
+  await page.getByRole("option", { name: "SAML" }).click();
+  await expect(section.getByText("/api/oauth/saml")).toBeVisible();
+  const metadata = section.getByLabel("Its metadata");
+  await metadata.fill("<html></html>");
+  await section.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByText(/^That is not the metadata of a SAML/)).toBeVisible();
+  await noProblems(page, "connecting a SAML system");
+  await metadata.fill(system.metadata);
+  await section.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByText(system.entity)).toBeVisible();
+  system.who = { sub: "orla", email: `orla@${domain}`, firstName: "Orla", lastName: "Finn" };
+  await section.getByRole("button", { name: "Try it" }).click();
+  await expect(section.getByText(`as orla@${domain}`)).toBeVisible();
+  await noProblems(page, "a connected SAML system");
+
+  system.who = { sub: "ned", email: `ned@${domain}`, firstName: "Ned", lastName: "Price" };
+  const ned = await visitor(browser);
+  await ned.goto("/single-sign-on");
+  await ned.getByLabel("Work email").fill(system.who.email);
+  await ned.getByRole("button", { name: "Continue" }).click();
+  await expect(ned.getByRole("heading", { name: "My work" })).toBeVisible();
+  await ned.goto("/account");
+  await expect(ned.getByText("Ned Price").first()).toBeVisible();
   system.close();
 });

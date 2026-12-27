@@ -44,7 +44,7 @@ TERMS: dict[Plan, Terms] = {
 # By the name each change has in the API. A test fails when one of them does not exist
 NEEDS: dict[str, Feature] = {
     **dict.fromkeys(("setBudget", "createRateCard", "changeRateCard"), "budgets"),
-    **dict.fromkeys(("saveSingleSignOn", "changeSingleSignOn"), "single_sign_on"),
+    **dict.fromkeys(("saveSingleSignOn", "saveSamlSignOn", "changeSingleSignOn"), "single_sign_on"),
     **dict.fromkeys(("submitWeek", "approveTimesheet", "returnTimesheet"), "time_approval"),
 }
 # What still works once the time is over, besides all reading

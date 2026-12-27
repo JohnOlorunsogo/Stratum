@@ -1,6 +1,6 @@
 /** Coming in through an organization's own sign-in system, and connecting one. */
 import { data, ifMatch, type SingleSignOn } from "@stratum/api-client";
-import { Button, Check, Field, Notice } from "@stratum/ui";
+import { Area, Button, Check, type Choice, Field, Notice, Pick } from "@stratum/ui";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -121,6 +121,9 @@ function Connected({ org, found, owner }: { org: string; found: SingleSignOn; ow
       />
     );
 
+  const endsSoon =
+    now.certificate_until !== null &&
+    Date.parse(now.certificate_until) < Date.now() + 30 * 24 * 60 * 60_000;
   const change = (body: { required?: boolean; adds_people?: boolean }) =>
     void run(async () => {
       try {
@@ -148,8 +151,20 @@ function Connected({ org, found, owner }: { org: string; found: SingleSignOn; ow
       <dl className="record">
         <dt>System</dt>
         <dd className="code">{now.issuer}</dd>
-        <dt>Client ID</dt>
-        <dd className="code">{now.client_id}</dd>
+        {now.kind === "oidc" && (
+          <>
+            <dt>Client ID</dt>
+            <dd className="code">{now.client_id}</dd>
+          </>
+        )}
+        {now.certificate_until && (
+          <>
+            <dt>Certificate</dt>
+            <dd>
+              {endsSoon ? "Ends" : "Until"} {when(now.certificate_until)}
+            </dd>
+          </>
+        )}
         <dt>For</dt>
         <dd>{domains.map((d) => `@${d}`).join(", ") || "No proven domain"}</dd>
         <dt>Tried</dt>
@@ -164,6 +179,14 @@ function Connected({ org, found, owner }: { org: string; found: SingleSignOn; ow
           )}
         </dd>
       </dl>
+      {endsSoon && (
+        <Notice tone="problem">
+          <p>
+            Its certificate ends soon. Once the system over there has a new one, load its metadata
+            again under Change system.
+          </p>
+        </Notice>
+      )}
       {!now.tested_at && (
         <Notice>
           <p>Try it once yourself. Until that works, nobody else can use it.</p>
@@ -232,8 +255,117 @@ interface SystemProps {
   onCancel: (() => void) | null;
 }
 
-function System({ org, found, onDone, onCancel }: SystemProps) {
+type Kind = "oidc" | "saml";
+const KINDS: Choice<Kind>[] = [
+  { id: "oidc", text: "OpenID Connect" },
+  { id: "saml", text: "SAML" },
+];
+
+function System(props: SystemProps) {
+  const { connection: now, saml } = props.found;
+  const [kind, setKind] = useState<Kind>(now?.kind ?? "oidc");
+  return (
+    <div className="stack">
+      {saml && (
+        <Pick label="It works with" value={kind} choices={KINDS} onChange={(k) => setKind(k)} />
+      )}
+      {kind === "saml" && saml ? <Saml {...props} to={saml} /> : <OpenId {...props} />}
+    </div>
+  );
+}
+
+function StartsOver() {
+  return (
+    <Notice tone="problem">
+      <p>
+        Another system has to be tried again. Until then members sign in their own way, also if they
+        had to use this one.
+      </p>
+    </Notice>
+  );
+}
+
+function SaveOrNot({ busy, onCancel }: { busy: boolean; onCancel: (() => void) | null }) {
+  return (
+    <div className="row">
+      <Button type="submit" kind="primary" isDisabled={busy}>
+        Save
+      </Button>
+      {onCancel && (
+        <Button kind="quiet" onPress={onCancel}>
+          Cancel
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Saml({
+  org,
+  found,
+  onDone,
+  onCancel,
+  to,
+}: SystemProps & { to: NonNullable<SingleSignOn["saml"]> }) {
   const now = found.connection;
+  const [metadata, setMetadata] = useState("");
+  const { busy, problem, run } = useAction();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      const header = { "if-match": ifMatch(now?.version ?? 0) };
+      const given = metadata.trim();
+      const body = given.startsWith("<") ? { metadata: given } : { metadata_url: given };
+      await onDone(
+        await surely(() =>
+          data(
+            api.PUT("/v1/orgs/{org_id}/single-sign-on/saml", {
+              params: { path: { org_id: org }, header },
+              body,
+            }),
+          ),
+        ),
+      );
+    });
+  };
+  return (
+    <form onSubmit={submit} className="stack">
+      <p>
+        Over there, make a SAML application with these two addresses, or give it{" "}
+        <a href={to.metadata_url} target="_blank" rel="noreferrer">
+          our metadata
+        </a>
+        . Have it send each person’s email, first name and last name.
+      </p>
+      <dl className="record">
+        <dt>Answers go to (ACS URL)</dt>
+        <dd className="code">{to.acs_url}</dd>
+        <dt>Audience (entity ID)</dt>
+        <dd className="code">{to.entity_id}</dd>
+      </dl>
+      <Area
+        label="Its metadata"
+        hint="The address it is found at, or the XML itself. An address is read once, now, so load it again when the certificate changes"
+        rows={5}
+        value={metadata}
+        onChange={setMetadata}
+        isRequired
+      />
+      {now?.tested_at && (
+        <p>
+          If it is the system you have now, only its certificate changes. Another one has to be
+          tried again, and until then members sign in their own way.
+        </p>
+      )}
+      <Problem>{problem}</Problem>
+      <SaveOrNot busy={busy} onCancel={onCancel} />
+    </form>
+  );
+}
+
+function OpenId({ org, found, onDone, onCancel }: SystemProps) {
+  const now = found.connection?.kind === "oidc" ? found.connection : null;
+  const version = found.connection?.version ?? 0;
   const [issuer, setIssuer] = useState(now?.issuer ?? "");
   const [client, setClient] = useState(now?.client_id ?? "");
   const [secret, setSecret] = useState("");
@@ -242,7 +374,7 @@ function System({ org, found, onDone, onCancel }: SystemProps) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      const header = { "if-match": ifMatch(now?.version ?? 0) };
+      const header = { "if-match": ifMatch(version) };
       const body = {
         issuer: issuer.trim(),
         client_id: client.trim(),
@@ -287,25 +419,9 @@ function System({ org, found, onDone, onCancel }: SystemProps) {
         onChange={setSecret}
         isRequired={!now || Boolean(other)}
       />
-      {other && now.tested_at && (
-        <Notice tone="problem">
-          <p>
-            Another system has to be tried again. Until then members sign in their own way, also if
-            they had to use this one.
-          </p>
-        </Notice>
-      )}
+      {(!now || other) && found.connection?.tested_at && <StartsOver />}
       <Problem>{problem}</Problem>
-      <div className="row">
-        <Button type="submit" kind="primary" isDisabled={busy}>
-          Save
-        </Button>
-        {onCancel && (
-          <Button kind="quiet" onPress={onCancel}>
-            Cancel
-          </Button>
-        )}
-      </div>
+      <SaveOrNot busy={busy} onCancel={onCancel} />
     </form>
   );
 }

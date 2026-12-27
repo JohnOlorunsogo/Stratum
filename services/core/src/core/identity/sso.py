@@ -1,4 +1,4 @@
-"""An organization's own sign-in system (OpenID Connect).
+"""An organization's own sign-in system, through OpenID Connect or SAML.
 
 What it says about someone counts in that organization only. The session it opens enters no other,
 and cannot touch the person's account. Owners never come in through it. So whoever runs the system,
@@ -11,9 +11,9 @@ from typing import Any, ClassVar, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from core.identity import accounts, joining, mails, sessions
+from core.identity import accounts, joining, mails, saml, sessions
 from core.identity.addresses import a_name, an_email
 from core.identity.organizations import (
     ORG_CHANGED,
@@ -24,6 +24,7 @@ from core.identity.organizations import (
     org_of,
 )
 from core.identity.providers import Profile, Provider
+from core.identity.saml import SamlAddresses
 from core.identity.sessions import SignedIn
 from core.kit import audit, events
 from core.kit.authz import Authz
@@ -46,6 +47,7 @@ class Connection(BaseModel):
     # It is used from the first test that worked
     tested_at: datetime | None
     tested_as: str | None
+    certificate_until: datetime | None = Field(description="Of a SAML system, when it said so")
     version: int
 
 
@@ -53,6 +55,7 @@ class SingleSignOn(BaseModel):
     connection: Connection | None
     # What the other system has to be told
     redirect_url: str
+    saml: SamlAddresses | None = Field(description="The same for SAML, where it is on offer")
     # Verified, so people at them can come through it
     domains: list[str]
 
@@ -64,7 +67,7 @@ class Known:
     org_id: UUID
     version: int
     adds_people: bool
-    provider: Company
+    provider: Provider
 
 
 class Company(Provider):
@@ -138,6 +141,7 @@ async def read(tx: Tx) -> SingleSignOn:
     return SingleSignOn(
         connection=Connection.model_validate(row, from_attributes=True) if row else None,
         redirect_url=f"{settings().web_url}/v1/auth/callback/sso",
+        saml=saml.addresses(),
         domains=[d.name for d in await joining.domains(tx) if d.verified],
     )
 
@@ -175,48 +179,81 @@ async def _owner(tx: Tx) -> None:
     only_owners(await administer(tx))
 
 
-async def save(
-    tx: Tx, version: int, *, issuer: str, client_id: str, secret: str | None
-) -> SingleSignOn | None:
-    """`version` is 0 the first time. None when someone else changed it first."""
+@dataclass(frozen=True)
+class System:
+    kind: Literal["oidc", "saml"]
+    issuer: str
+    client_id: str
+    secret: str | None
+    certificate_until: datetime | None = None
+
+
+async def may_save(tx: Tx, version: int) -> SingleSignOn | None:
+    """What there is now. `version` is 0 the first time. None when someone else was first."""
     await _owner(tx)
     was = await read(tx)
-    now = was.connection
-    if version != (now.version if now else 0):
+    if version != (was.connection.version if was.connection else 0):
         return None
     if not was.domains:
         raise Problem(409, "sso_needs_domain", "Verify a domain of your organization first")
-    same = now is not None and (now.issuer, now.client_id) == (issuer, client_id)
+    return was
+
+
+async def _forget(tx: Tx) -> None:
+    """Polis need not know the system any longer that is about to go."""
+    row = await tx.one(
+        "SELECT client_id, sealed_secret FROM identity.sso WHERE org_id = :org AND kind = 'saml'",
+        org=org_of(tx),
+    )
+    if row:
+        secret = keys().unseal("sso", row.sealed_secret, org_of(tx)).decode()
+        tx.after_commit(lambda: saml.forget(row.client_id, secret))
+
+
+async def save(tx: Tx, version: int, new: System) -> SingleSignOn | None:
+    """None when someone else changed it first."""
+    was = await may_save(tx, version)
+    if was is None:
+        return None
+    now, secret = was.connection, new.secret
+    same = now is not None and (
+        (now.kind, now.issuer, now.client_id) == (new.kind, new.issuer, new.client_id)
+    )
     if secret is None:
         if not same:
             raise Problem(422, "sso_needs_secret", "Give the client secret as well")
         return was
     sealed = keys().seal("sso", secret.encode(), org_of(tx))
     if same:
-        # Only a new secret. Everyone stays who they are
+        # Only a new secret or certificate. Everyone stays who they are
         await tx.run(
-            "UPDATE identity.sso SET sealed_secret = :sealed, version = version + 1"
-            " WHERE org_id = :org",
-            sealed=sealed, org=org_of(tx),
+            "UPDATE identity.sso SET sealed_secret = :sealed, certificate_until = :until,"
+            "   version = version + 1 WHERE org_id = :org",
+            sealed=sealed, until=new.certificate_until, org=org_of(tx),
         )  # fmt: skip
     else:
+        await _forget(tx)
         # The ids of people in one system say nothing in another
         await tx.run("DELETE FROM identity.sso_person WHERE org_id = :org", org=org_of(tx))
         await tx.run(
-            "INSERT INTO identity.sso (org_id, kind, issuer, client_id, sealed_secret)"
-            " VALUES (:org, 'oidc', :issuer, :client, :sealed)"
+            "INSERT INTO identity.sso"
+            " (org_id, kind, issuer, client_id, sealed_secret, certificate_until)"
+            " VALUES (:org, :kind, :issuer, :client, :sealed, :until)"
             " ON CONFLICT (org_id) DO UPDATE SET kind = excluded.kind, issuer = excluded.issuer,"
             "   client_id = excluded.client_id, sealed_secret = excluded.sealed_secret,"
+            "   certificate_until = excluded.certificate_until,"
             "   tested_at = NULL, tested_as = NULL, version = sso.version + 1",
-            org=org_of(tx), issuer=issuer, client=client_id, sealed=sealed,
+            org=org_of(tx), kind=new.kind, issuer=new.issuer, client=new.client_id,
+            sealed=sealed, until=new.certificate_until,
         )  # fmt: skip
         await _settings_of_everyone(tx, sso_since=None, require_sso=False)
-    host = urlsplit(issuer).hostname or ""
+    host = urlsplit(new.issuer).hostname or new.issuer[:200]
+    renewed = "secret" if new.kind == "oidc" else "certificate"
     await audit.record(
         tx, "sso.saved", target=org_of(tx), kind="organization",
-        system=host, what="secret" if same else "system",
+        system=host, what=renewed if same else "system",
     )  # fmt: skip
-    await _tell_owners(tx, f"a new secret for {host}" if same else f"it now uses {host}")
+    await _tell_owners(tx, f"a new {renewed} for {host}" if same else f"it now uses {host}")
     return await read(tx)
 
 
@@ -254,6 +291,7 @@ async def change(
 
 async def remove(tx: Tx) -> None:
     await _owner(tx)
+    await _forget(tx)
     if not await tx.run("DELETE FROM identity.sso WHERE org_id = :org", org=org_of(tx)):
         raise not_found()
     await tx.run("DELETE FROM identity.sso_person WHERE org_id = :org", org=org_of(tx))
@@ -275,9 +313,12 @@ async def known(tx: Tx) -> Known:
     if row is None:
         raise not_found()
     secret = keys().unseal("sso", row.sealed_secret, org_of(tx)).decode()
-    return Known(
-        org_of(tx), row.version, row.adds_people, Company(row.issuer, row.client_id, secret)
-    )
+    provider: Provider
+    if row.kind == "saml":
+        provider = saml.Bridge(row.client_id, secret)
+    else:
+        provider = Company(row.issuer, row.client_id, secret)
+    return Known(org_of(tx), row.version, row.adds_people, provider)
 
 
 async def passed_test(tx: Tx, profile: Profile) -> None:

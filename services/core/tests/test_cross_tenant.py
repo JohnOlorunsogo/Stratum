@@ -119,6 +119,7 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "DELETE /domains/{domain_id}": lambda o: on(f"/domains/{o.domain}"),
     "GET /single-sign-on": None,
     "PUT /single-sign-on": None,
+    "PUT /single-sign-on/saml": None,
     "PATCH /single-sign-on": None,
     "DELETE /single-sign-on": None,
     "POST /single-sign-on/test": None,
@@ -537,6 +538,7 @@ PLAIN: dict[str, Call] = {
         "json": {"issuer": "https://intruder.test", "client_id": "x", "client_secret": "x"},
         "headers": VERSION,
     },
+    "PUT /single-sign-on/saml": {"json": {"metadata": "<x/>"}, "headers": VERSION},
     "PATCH /single-sign-on": {"json": {"adds_people": False}, "headers": VERSION},
     "POST /audit-events/export": {"json": {}},
     "POST /calendars": {"json": {"name": "Intruders", "weekdays": [0]}},
@@ -555,6 +557,7 @@ REACHED = {
     # The tests that buy have a payment service: test_plans.py
     # Nobody answers at those addresses: test_sso.py
     "PUT /single-sign-on": "sso_not_found",
+    "PUT /single-sign-on/saml": "sso_needs_domain",
     "POST /single-sign-on/test": "provider_failed",
     "PUT /plan": "nothing_sold",
     "GET /plan/offers": "nothing_sold",

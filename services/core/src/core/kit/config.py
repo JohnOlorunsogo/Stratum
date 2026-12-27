@@ -6,6 +6,7 @@ from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LOCAL_STORAGE_KEY = "GK0123456789abcdef01234567"
+LOCAL_SAML_KEY = "dev-saml-key"
 PRICES = {"team_month", "team_year", "business_month", "business_year"}
 LOCAL_DB = "127.0.0.1:54329/core"
 
@@ -40,6 +41,11 @@ class Settings(BaseSettings):
     microsoft_client_id: str = ""
     microsoft_client_secret: str = ""
     microsoft_issuer: str = "https://login.microsoftonline.com/common/v2.0"
+    # Polis, which speaks SAML for us. Hosted, SAML is offered once its key is set. Browsers reach
+    # it at the public address, which must not be the app's: it shows pages of its own
+    saml_url: str = "http://127.0.0.1:55225"
+    saml_public_url: str = "http://localhost:55225"
+    saml_key: str = LOCAL_SAML_KEY
     # Files. Any storage that speaks S3; the keys below open only the local one
     storage_url: str = "http://127.0.0.1:53900"
     # If browsers reach it by another address. Never the address of the app: what people upload
@@ -93,11 +99,20 @@ class Settings(BaseSettings):
             storage = urlsplit(self.storage_public_url or self.storage_url)
             if storage.scheme != "https" or storage.hostname == urlsplit(self.web_url).hostname:
                 raise ValueError("Files need an https address of their own, apart from the app's")
+            polis = urlsplit(self.saml_public_url)
+            if self.offers_saml and (
+                polis.scheme != "https" or polis.hostname == urlsplit(self.web_url).hostname
+            ):
+                raise ValueError("SAML needs an https address of its own, apart from the app's")
             if self.sells and not self.stripe_url.startswith("https://"):
                 raise ValueError("CORE_STRIPE_URL must use https outside local and test")
             if not self.web_url.startswith("https://"):
                 raise ValueError("CORE_WEB_URL must use https outside local and test")
         return self
+
+    @property
+    def offers_saml(self) -> bool:
+        return self.env in ("local", "test") or self.saml_key not in ("", LOCAL_SAML_KEY)
 
     @property
     def sells(self) -> bool:

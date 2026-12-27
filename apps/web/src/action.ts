@@ -67,6 +67,12 @@ const PROBLEMS: Record<string, string> = {
     " account",
   sso_owner: "Owners sign in with their own passkey or password",
   sso_guest: "You are there as a client. Sign in your own way",
+  sso_audience:
+    "The answer was meant for another application. Over there, set the audience, also called entity" +
+    " ID, to the one shown here",
+  sso_clock: "The answer had run out. Check that the clock of the sign-in system is right",
+  sso_signature:
+    "The answer was not signed with the certificate we know. Load the metadata of the system again",
   too_many_people: "The organization is full. Ask an administrator",
 };
 export const problemIn = (code: string | undefined): string | null =>

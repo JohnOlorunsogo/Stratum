@@ -4,6 +4,7 @@ CREATE ROLE core_owner LOGIN PASSWORD 'dev_owner';
 CREATE ROLE core_app   LOGIN PASSWORD 'dev_app' NOINHERIT;
 CREATE ROLE core_relay LOGIN PASSWORD 'dev_relay' NOINHERIT;
 CREATE ROLE openfga    LOGIN PASSWORD 'dev_openfga';
+CREATE ROLE polis      LOGIN PASSWORD 'dev_polis';
 
 CREATE ROLE module_identity      NOLOGIN;
 CREATE ROLE module_work          NOLOGIN;
@@ -19,3 +20,4 @@ GRANT module_identity, module_work, module_time_budget, module_collaboration,
 CREATE DATABASE core      OWNER core_owner;
 CREATE DATABASE core_test OWNER core_owner;
 CREATE DATABASE openfga   OWNER openfga;
+CREATE DATABASE polis     OWNER polis;
