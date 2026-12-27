@@ -100,13 +100,17 @@ test("nothing is cut off at 400% zoom, nor with more air between letters", async
 /** Presses Tab through a screen and says what is wrong with each stop. */
 async function walk(page: Page): Promise<string[]> {
   const wrong = new Set<string>();
-  const been = new Set<string>();
+  let stops = 0;
   for (let i = 0; i < 90; i++) {
     await page.keyboard.press("Tab");
     const stop = await page.evaluate(() => {
       const e = document.activeElement as HTMLElement | null;
       if (!e || e === document.body) return null;
-      const all = [...document.querySelectorAll("*")];
+      // The element itself, because its place in the page changes while results come in
+      const kept = window as typeof window & { been?: Set<Element> };
+      kept.been ??= new Set();
+      if (kept.been.has(e)) return { again: true, what: "", bad: [] };
+      kept.been.add(e);
       const box = e.getBoundingClientRect();
       const label = e.getAttribute("aria-label") ?? e.textContent?.trim().slice(0, 40) ?? "";
       const what = `${e.tagName.toLowerCase()}.${e.getAttribute("class") ?? ""} "${label}"`;
@@ -136,18 +140,18 @@ async function walk(page: Page): Promise<string[]> {
         const near = [drawn, ...drawn.querySelectorAll("*"), drawn.parentElement];
         if (!near.some(marks)) bad.push("does not show the focus");
       }
-      return { id: String(all.indexOf(e)), what, bad };
+      return { again: false, what, bad };
     });
     if (!stop) {
-      if (been.size > 0) break;
+      if (stops > 0) break;
       continue;
     }
     // Around once
-    if (been.has(stop.id)) break;
-    been.add(stop.id);
+    if (stop.again) break;
+    stops += 1;
     for (const b of stop.bad) wrong.add(`${stop.what} ${b}`);
   }
-  if (been.size < 3) wrong.add(`only ${been.size} stops`);
+  if (stops < 3) wrong.add(`only ${stops} stops`);
   return [...wrong];
 }
 

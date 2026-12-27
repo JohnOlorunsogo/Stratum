@@ -10,6 +10,9 @@ for (const email of SEEDED) {
     const page = existsSync(kept(email))
       ? await visitor(browser, { storageState: kept(email) })
       : await visitor(browser);
+    // It is good for 10 minutes. One from the last run would end in the middle of this one
+    const { origin } = new URL(setup.info().project.use.baseURL ?? "");
+    await page.request.post("/v1/auth/refresh", { headers: { origin } });
     await page.goto("/organizations");
     const inside = page.getByRole("heading", { name: "Your organizations" });
     await expect(inside.or(page.getByRole("heading", { name: "Sign in" }))).toBeVisible();
