@@ -10,7 +10,7 @@ from core.identity.public import InOrg, OrgContext
 from core.kit.api import Body
 from core.kit.runtime import Run, Runtime
 from core.work import bulk, members, moving
-from core.work.base import Repeatable, work
+from core.work.base import MANY_AT_ONCE, Repeatable, work
 from core.work.bulk import BulkChange, Lists, Outcome
 from core.work.moving import Fit
 from core.work.tasks import Rights
@@ -95,7 +95,9 @@ async def _may_copy(run: Runtime, org: OrgContext, source: UUID, target: UUID) -
     return Rights(any_task=any_task, own_tasks=True)
 
 
-@router.post("/projects/{project_id}/bulk-edit", operation_id="editTasks")
+@router.post(
+    "/projects/{project_id}/bulk-edit", operation_id="editTasks", dependencies=MANY_AT_ONCE
+)
 async def edit_tasks(
     project_id: UUID, body: BulkEdit, org: InOrg, run: Run, once: Repeatable
 ) -> Outcome:
@@ -111,7 +113,9 @@ async def edit_tasks(
         )  # fmt: skip
 
 
-@router.post("/projects/{project_id}/bulk-trash", operation_id="trashTasks")
+@router.post(
+    "/projects/{project_id}/bulk-trash", operation_id="trashTasks", dependencies=MANY_AT_ONCE
+)
 async def trash_tasks(
     project_id: UUID, body: Many, org: InOrg, run: Run, once: Repeatable
 ) -> Outcome:
@@ -123,7 +127,7 @@ async def trash_tasks(
         )
 
 
-@router.post("/projects/{project_id}/bulk-fit", operation_id="checkFit")
+@router.post("/projects/{project_id}/bulk-fit", operation_id="checkFit", dependencies=MANY_AT_ONCE)
 async def check_fit(project_id: UUID, body: FitQuestion, org: InOrg, run: Run) -> Fit:
     """What would become of these tasks in another project. Changes nothing."""
     await _may_copy(run, org, project_id, body.to_project_id)
@@ -133,7 +137,9 @@ async def check_fit(project_id: UUID, body: FitQuestion, org: InOrg, run: Run) -
         return moving.fit(await moving.trees(tx, project_id, body.task_ids), to)
 
 
-@router.post("/projects/{project_id}/bulk-move", operation_id="moveTasks")
+@router.post(
+    "/projects/{project_id}/bulk-move", operation_id="moveTasks", dependencies=MANY_AT_ONCE
+)
 async def move_tasks(
     project_id: UUID, body: BulkMove, org: InOrg, run: Run, once: Repeatable
 ) -> Outcome:
@@ -148,7 +154,9 @@ async def move_tasks(
         )  # fmt: skip
 
 
-@router.post("/projects/{project_id}/bulk-copy", operation_id="copyTasks")
+@router.post(
+    "/projects/{project_id}/bulk-copy", operation_id="copyTasks", dependencies=MANY_AT_ONCE
+)
 async def copy_tasks(
     project_id: UUID, body: BulkMove, org: InOrg, run: Run, once: Repeatable
 ) -> Outcome:
@@ -172,7 +180,9 @@ async def list_bulk_changes(project_id: UUID, org: InOrg, run: Run) -> list[Bulk
         return await bulk.recent(tx, project_id)
 
 
-@router.post("/bulk-changes/{change_id}/undo", operation_id="undoBulkChange")
+@router.post(
+    "/bulk-changes/{change_id}/undo", operation_id="undoBulkChange", dependencies=MANY_AT_ONCE
+)
 async def undo_bulk_change(change_id: UUID, org: InOrg, run: Run) -> Outcome:
     """Your own, within 24 hours. What someone changed since stays, and the answer names it."""
     async with work(run, org) as tx:

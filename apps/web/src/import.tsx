@@ -359,9 +359,9 @@ function Ready({ seen }: { seen: Preview }) {
       <div className="section-body">
         <ul className="lines">
           {seen.projects.map((p) => (
-            <li key={p.code}>
+            <li key={p.id ?? p.name}>
               <p>
-                <span className="code">{p.code}</span> <strong>{p.name}</strong>
+                {p.code && <span className="code">{p.code}</span>} <strong>{p.name}</strong>
                 {!p.id && " (new)"}: {p.tasks} {p.tasks === 1 ? "task" : "tasks"}
                 {p.new_labels.length > 0 && `, new labels ${p.new_labels.join(", ")}`}
               </p>
@@ -418,7 +418,7 @@ function Done({ org, done }: { org: string; done: ImportedTasks }) {
         </p>
         <ul className="skipped">
           {done.projects.map((p) => (
-            <li key={p.code}>
+            <li key={p.id}>
               {p.id && (
                 <Link to="/o/$org/p/$project" params={{ org, project: p.id }}>
                   {p.name}

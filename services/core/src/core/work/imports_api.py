@@ -10,7 +10,7 @@ from core.kit.api import Body
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
 from core.work import imports, members
-from core.work.base import Repeatable, work
+from core.work.base import MANY_AT_ONCE, Repeatable, work
 from core.work.cells import Order
 from core.work.imports import Column, ImportedTasks, Known, Place, Preview, Sheet, Wanted
 from core.work.projects import ProjectDetail
@@ -91,7 +91,7 @@ async def _may_create(run: Runtime, org: OrgContext) -> bool:
     return True
 
 
-@router.post("/imports/check", operation_id="checkImport")
+@router.post("/imports/check", operation_id="checkImport", dependencies=MANY_AT_ONCE)
 async def check_import(body: ImportFile, org: InOrg, run: Run) -> Preview:
     """Says what importing the file would do, and everything to put right first. Saves nothing."""
     return (await _look(run, org, body)).preview
@@ -114,7 +114,8 @@ async def _known(
     rights = await _rights(run, org, sheet, body.wanted)
     if not may and not any(adds for adds, _, _ in rights.values()):
         raise Problem(403, "not_allowed", "Your role does not allow this")
-    people = await members_by_email(run, org.org_id, imports.people_words(sheet))
+    words = await asyncio.to_thread(imports.people_words, sheet)
+    people = await members_by_email(run, org.org_id, words)
     return sheet, rights, people, may
 
 
@@ -126,7 +127,7 @@ def _together(
     return Known(org.user_id, places, may, people, taken)
 
 
-@router.post("/imports", status_code=201, operation_id="importTasks")
+@router.post("/imports", status_code=201, operation_id="importTasks", dependencies=MANY_AT_ONCE)
 async def import_tasks(body: Import, org: InOrg, run: Run, once: Repeatable) -> ImportedTasks:
     """All of it or nothing. Refuses when anything changed since the check."""
     sheet, rights, people, may = await _known(run, org, body)

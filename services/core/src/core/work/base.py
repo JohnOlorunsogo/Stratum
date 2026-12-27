@@ -7,14 +7,23 @@ from uuid import UUID
 from fastapi import Depends
 from pydantic import BaseModel
 
-from core.identity.public import OrgContext
+from core.identity.public import InOrg, OrgContext
 from core.kit.api import Idempotency, if_match
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem, not_found
-from core.kit.runtime import Runtime
+from core.kit.limits import HEAVY
+from core.kit.runtime import Run, Runtime
 
 Repeatable = Annotated[Idempotency, Depends()]
 Version = Annotated[int, Depends(if_match)]
+
+
+async def _heavy(org: InOrg, run: Run) -> None:
+    await run.limits.hit(HEAVY, str(org.user_id))
+
+
+# For endpoints where one request does the work of hundreds
+MANY_AT_ONCE = [Depends(_heavy)]
 
 
 def org_of(tx: Tx) -> UUID:

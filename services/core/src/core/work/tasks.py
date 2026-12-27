@@ -4,6 +4,7 @@ history."""
 import json
 from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime
+from itertools import batched
 from typing import Any, Literal, NamedTuple
 from uuid import UUID
 
@@ -95,9 +96,11 @@ def _check_people(
         )
 
 
-async def fits_under(tx: Tx, project_id: UUID, parent_id: UUID, moving: UUID | None) -> None:
+async def fits_under(
+    tx: Tx, project_id: UUID, parent_id: UUID, moving: UUID | None, height: int = 1
+) -> None:
     """Hold the project first: two such changes at once could each be fine and together make a
-    circle, or a fourth level."""
+    circle, or a fourth level. Say the `height` of what is not in the project yet."""
     above = await tx.all(
         "WITH RECURSIVE up AS ("
         "   SELECT id, parent_id, 1 AS n FROM work.task"
@@ -111,7 +114,6 @@ async def fits_under(tx: Tx, project_id: UUID, parent_id: UUID, moving: UUID | N
         raise Problem(422, "unknown_parent", "The project has no such task")
     if moving in {r.id for r in above}:
         raise Problem(422, "parent_inside_task", "A task cannot go under itself or its subtasks")
-    height = 1
     if moving is not None:
         height = await tx.value(
             "WITH RECURSIVE down AS ("
@@ -183,9 +185,9 @@ async def create(
         custom_fields.changes(await custom_fields.of_project(tx, project_id), {}, custom, staff)
     if parent_id is not None:
         await fits_under(tx, project_id, parent_id, None)
+    # Those in the trash count too: they come back to where they were
     last = await tx.value(
-        "SELECT rank FROM work.task WHERE project_id = :p AND deleted_at IS NULL"
-        " ORDER BY rank DESC, id DESC LIMIT 1",
+        "SELECT rank FROM work.task WHERE project_id = :p ORDER BY rank DESC, id DESC LIMIT 1",
         p=project_id,
     )
     try:
@@ -238,9 +240,9 @@ async def create_many(tx: Tx, project_id: UUID, new: Sequence[Ready]) -> None:
         " WHERE org_id = :org AND id = :p RETURNING next_task_number - :n",
         org=org, p=project_id, n=len(new),
     )  # fmt: skip
+    # Those in the trash count too: they come back to where they were
     rank = await tx.value(
-        "SELECT rank FROM work.task WHERE project_id = :p AND deleted_at IS NULL"
-        " ORDER BY rank DESC, id DESC LIMIT 1",
+        "SELECT rank FROM work.task WHERE project_id = :p ORDER BY rank DESC, id DESC LIMIT 1",
         p=project_id,
     )
     rows = []
@@ -267,11 +269,13 @@ async def create_many(tx: Tx, project_id: UUID, new: Sequence[Ready]) -> None:
     )  # fmt: skip
     for field, (table, column) in _LINKS.items():
         pairs = [(t.id, i) for t in new for i in getattr(t, field)]
-        await tx.run(
-            f"INSERT INTO {table} (org_id, project_id, task_id, {column})"  # noqa: S608
-            " SELECT :org, :p, * FROM unnest(CAST(:tasks AS uuid[]), CAST(:ids AS uuid[]))",
-            org=org, p=project_id, tasks=[t for t, _ in pairs], ids=[i for _, i in pairs],
-        )  # fmt: skip
+        # In parts, because one statement for all of them could take longer than any may
+        for some in batched(pairs, 2_000, strict=False):
+            await tx.run(
+                f"INSERT INTO {table} (org_id, project_id, task_id, {column})"  # noqa: S608
+                " SELECT :org, :p, * FROM unnest(CAST(:tasks AS uuid[]), CAST(:ids AS uuid[]))",
+                org=org, p=project_id, tasks=[t for t, _ in some], ids=[i for _, i in some],
+            )  # fmt: skip
     await tell.tasks(tx, TASK_CREATED, project_id, [(t.id, 1) for t in new])
     await history.note_all(tx, [(project_id, t.id, Changed("created")) for t in new])
 
@@ -291,6 +295,16 @@ async def get(tx: Tx, task_id: UUID) -> TaskDetail | None:
         org=org_of(tx), id=task_id,
     )  # fmt: skip
     return read(TaskDetail, row) if row else None
+
+
+async def finished(tx: Tx, when: Mapping[UUID, datetime]) -> None:
+    """Puts back when these were completed, after they became so again."""
+    await tx.run(
+        "UPDATE work.task t SET completed_at = n.at"
+        " FROM unnest(CAST(:ids AS uuid[]), CAST(:at AS timestamptz[])) AS n(id, at)"
+        " WHERE t.org_id = :org AND t.id = n.id AND t.completed_at IS NOT NULL",
+        org=org_of(tx), ids=list(when), at=list(when.values()),
+    )  # fmt: skip
 
 
 async def _just_saved(tx: Tx, task_id: UUID) -> TaskDetail:
@@ -421,7 +435,7 @@ async def change(
     if not saved:
         # Changed between our read and our write
         current = await get(tx, task.id)
-        if current is None:
+        if current is None or current.project_id != project_id:
             raise not_found()
         raise Stale(current, current.version)
     for field, ids in links.items():

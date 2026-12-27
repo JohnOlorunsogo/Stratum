@@ -6,10 +6,11 @@ from pydantic import Field
 from core.identity import teams
 from core.identity.auth_api import Name
 from core.identity.orgs_api import ORG, Admin, Repeatable, Version, _in
-from core.identity.public import InOrg
+from core.identity.public import InOrg, OrgContext
 from core.identity.teams import Team
 from core.kit.api import Body, conflict
-from core.kit.runtime import Run
+from core.kit.errors import Problem
+from core.kit.runtime import Run, Runtime
 
 router = APIRouter(tags=["organization"])
 
@@ -50,6 +51,8 @@ async def change_team(
     async with _in(run, org) as tx:
         now = await teams.get(tx, team_id)
         sent = body.model_fields_set
+        if org.user_id in body.member_ids and org.user_id not in now.member_ids:
+            await _opens_nothing(run, org, team_id)
         after = await teams.change(
             tx, run.authz, team_id, version,
             body.name if "name" in sent else now.name,
@@ -60,6 +63,18 @@ async def change_team(
             now = await teams.get(tx, team_id)
             raise conflict(now, now.version)
         return after
+
+
+async def _opens_nothing(run: Runtime, org: OrgContext, team_id: UUID) -> None:
+    """Administrators do not enter private projects unseen. A team would be a way around it."""
+    projects = sorted(await run.authz.held_by(f"team:{team_id}#member", "project"))
+    seen = await run.authz.which(org.user_id, "can_view_internal", projects)
+    if len(seen) < len(projects):
+        raise Problem(
+            409, "team_on_private_project",
+            "This team is on a private project that you are not on. Take access to the project"
+            " first, so that its leads can see it",
+        )  # fmt: skip
 
 
 @router.delete(f"{ORG}/teams/{{team_id}}", status_code=204, operation_id="removeTeam")

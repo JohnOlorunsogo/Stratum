@@ -46,6 +46,8 @@ export const nameOfField = (field: string, names: Names): string => {
 export function inWords(field: string, value: unknown, names: Names): ReactNode {
   const own = names.fields.find((f) => f.id === ownField(field));
   if (own) return sayValue(own, value, names.nameOf);
+  // From a project that this person cannot open
+  if (field === "project_id" && !value) return "another project";
   if (value === null || value === undefined || (Array.isArray(value) && value.length === 0))
     return "nothing";
   switch (field) {

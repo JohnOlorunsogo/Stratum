@@ -282,7 +282,10 @@ async def test_move_and_undo(world: World) -> None:
     assert (a["owner_id"], b["contributor_ids"]) == (None, [])
     seen = {f: (x, y) for f, x, y in await past(org, a) if f != "custom"}
     code = target["code"]
-    assert seen["project_id"] == ({"code": "WEB", "number": 2}, {"code": code, "number": 1})
+    assert seen["project_id"] == (
+        {"id": org.project["id"], "code": "WEB", "number": 2},
+        {"id": target["id"], "code": code, "number": 1},
+    )
     assert "label_ids" not in seen, "the same label, so nothing changed"
     assert seen["owner_id"] == (str(outsider.id), None)
     # Whoever is only on the old project cannot follow it
@@ -483,4 +486,5 @@ async def test_what_is_forgotten(world: World) -> None:
             text("SELECT count(*) FROM work.project WHERE id = :id"), {"id": org.project["id"]}
         )
         assert gone == 0
-    assert ("priority", 2, 0) in await past(org, a)
+    # Of a project that is gone, no more than that something changed
+    assert ("priority", None, None) in await past(org, a)

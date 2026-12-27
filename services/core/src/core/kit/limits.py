@@ -38,6 +38,8 @@ class Left:
 
 PERSON = Rule("person", 600, 60)
 ORGANIZATION = Rule("organization", 3000, 60)
+# Requests that change or read thousands of records at once
+HEAVY = Rule("heavy", 60, 60)
 
 
 class Limits:

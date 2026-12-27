@@ -162,6 +162,26 @@ class Authz:
             if answer["result"].get(str(n), {}).get("allowed", False)
         }
 
+    async def held_by(self, user: str, kind: str) -> set[str]:
+        """Objects of one kind on which `user`, or a team as `team:1#member`, was given a role."""
+        found: set[str] = set()
+        token = ""
+        while True:
+            page = await self._call(
+                "POST",
+                f"{self._path}/read",
+                json={
+                    "tuple_key": {"user": user, "object": f"{kind}:"},
+                    "page_size": 100,
+                    "continuation_token": token,
+                    "consistency": "HIGHER_CONSISTENCY",
+                },
+            )
+            found |= {t["key"]["object"] for t in page["tuples"]}
+            token = page.get("continuation_token", "")
+            if not token:
+                return found
+
     async def set_grants(self, *, add: Iterable[Grant], remove: Iterable[Grant]) -> None:
         """Make these grants present and those absent. Safe to repeat."""
         body: dict[str, Any] = {"authorization_model_id": self._model}

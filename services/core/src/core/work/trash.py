@@ -1,5 +1,6 @@
 """Deleted tasks. A task goes with its subtasks and comes back with them, for 30 days."""
 
+from collections.abc import Mapping
 from datetime import datetime
 from uuid import UUID
 
@@ -27,7 +28,8 @@ class Trashed(BaseModel):
     deleted_by: UUID
 
 
-async def put(tx: Tx, rights: Rights, project_id: UUID, task_id: UUID) -> None:
+async def put(tx: Tx, rights: Rights, project_id: UUID, task_id: UUID) -> datetime:
+    """Returns when, which tells this time apart from any later one."""
     await hold(tx, project_id)
     going = await tx.all(
         "WITH RECURSIVE down AS ("
@@ -50,7 +52,7 @@ async def put(tx: Tx, rights: Rights, project_id: UUID, task_id: UUID) -> None:
         # in the trash later must never seem older
         "UPDATE work.task SET deleted_at = (SELECT clock_timestamp()), deleted_by = :by,"
         " trashed_with = :id, version = version + 1"
-        " WHERE org_id = :org AND id = ANY(:ids) RETURNING id, version",
+        " WHERE org_id = :org AND id = ANY(:ids) RETURNING id, version, deleted_at",
         org=org_of(tx), id=task_id, by=tx.user_id, ids=[r.id for r in going],
     )  # fmt: skip
     await tell.tasks(tx, TASK_TRASHED, project_id, [(r.id, r.version) for r in saved])
@@ -59,6 +61,8 @@ async def put(tx: Tx, rights: Rights, project_id: UUID, task_id: UUID) -> None:
         tx, "task.trashed", target=task_id, kind="task",
         project=str(project_id), subtasks=str(len(saved) - 1),
     )  # fmt: skip
+    at: datetime = saved[0].deleted_at
+    return at
 
 
 async def project_of(tx: Tx, task_id: UUID) -> UUID:
@@ -77,13 +81,19 @@ async def project_of(tx: Tx, task_id: UUID) -> UUID:
 _MINE = f"deleted_at > now() - interval '{KEPT}' AND (:any OR deleted_by = :me)"
 
 
-async def restore(tx: Tx, rights: Rights, project_id: UUID, task_id: UUID) -> TaskDetail:
+async def restore(
+    tx: Tx, rights: Rights, project_id: UUID, task_id: UUID, *, since: datetime | None = None
+) -> TaskDetail:
+    """With `since`, only if it is still in the trash from that time."""
     await hold(tx, project_id)
     saved = await tx.all(
         "UPDATE work.task SET deleted_at = NULL, deleted_by = NULL, trashed_with = NULL,"  # noqa: S608
         f" version = version + 1 WHERE org_id = :org AND project_id = :p AND {_MINE}"
-        " AND trashed_with = :id RETURNING id, version, parent_id",
+        " AND trashed_with = :id"
+        " AND (CAST(:since AS timestamptz) IS NULL OR deleted_at = CAST(:since AS timestamptz))"
+        " RETURNING id, version, parent_id",
         org=org_of(tx), p=project_id, id=task_id, any=rights.any_task, me=tx.user_id,
+        since=since,
     )  # fmt: skip
     if not saved:
         raise not_found()
@@ -106,6 +116,18 @@ async def restore(tx: Tx, rights: Rights, project_id: UUID, task_id: UUID) -> Ta
     task = await tasks.get(tx, task_id)
     assert task is not None  # noqa: S101
     return task
+
+
+async def under_again(tx: Tx, project_id: UUID, whose: Mapping[UUID, TaskDetail]) -> None:
+    """The parent of tasks in the trash left the project, and is back. `whose` names it for each."""
+    for task_id, up in whose.items():
+        if await tx.run(
+            "UPDATE work.task SET parent_id = :up WHERE org_id = :org AND project_id = :p"
+            " AND id = :id AND parent_id IS NULL AND deleted_at IS NOT NULL",
+            org=org_of(tx), p=project_id, id=task_id, up=up.id,
+        ):  # fmt: skip
+            parent = await tasks.named(tx, up.id)
+            await history.note(tx, project_id, task_id, [Changed("parent_id", None, parent)])
 
 
 async def of_project(
@@ -139,11 +161,12 @@ async def empty(engine: AsyncEngine) -> int:
             )
         ).one_or_none()
         if project:
-            # A task that moved to another project took its history along
+            # Also what its tasks did in other projects before they came here. A task that moved
+            # away took its history along
             await conn.execute(
                 text(
-                    "DELETE FROM work.change WHERE org_id = :org AND project_id = :p"
-                    " AND (task_id IS NULL OR task_id IN (SELECT id FROM work.task"
+                    "DELETE FROM work.change WHERE org_id = :org AND"
+                    " (task_id IS NULL AND project_id = :p OR task_id IN (SELECT id FROM work.task"
                     "   WHERE org_id = :org AND project_id = :p))"
                 ),
                 project._asdict(),

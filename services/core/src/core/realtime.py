@@ -82,8 +82,13 @@ class RealtimeFeed(Reader):
         }
         message = json.dumps(raw)
         await self.bus.publish(f"events:{event.orgid}:{event.partitionkey}", message)
+        # No more than that something changed: whoever still owns a task may be off its project
+        own = json.dumps(
+            {"seq": 0, "type": "own.changed", "subject": str(event.orgid), "actor": None,
+             "version": 0, "changed": [], "traceparent": event.traceparent}
+        )  # fmt: skip
         for person in people:
-            await self.bus.publish(f"mine:{event.orgid}:{person}", message)
+            await self.bus.publish(f"mine:{event.orgid}:{person}", own)
         if subject := ends_access(event) or project_ends_access(event):
             # Realtime checks the screens this may concern at once, instead of within 25 seconds
             await self.bus.publish("access", json.dumps({"subject": subject}))

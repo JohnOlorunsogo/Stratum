@@ -1,5 +1,6 @@
 """Labels of a project. Leads and managers keep the list; whoever may edit a task may use it."""
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -7,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
-from core.work import touch
+from core.work import history, touch
 from core.work.base import columns, hold, org_of, read
 from core.work.history import Changed
 
@@ -70,6 +71,27 @@ async def create(tx: Tx, project_id: UUID, name: str) -> Label:
     return read(Label, row)
 
 
+async def create_many(tx: Tx, project_id: UUID, names: Sequence[str]) -> None:
+    """New ones, checked already."""
+    if not names:
+        return
+    await hold(tx, project_id)
+    try:
+        await tx.run(
+            "INSERT INTO work.label (org_id, project_id, name)"
+            " SELECT :org, :p, unnest(CAST(:names AS text[]))",
+            org=org_of(tx), p=project_id, names=list(names),
+        )  # fmt: skip
+    except IntegrityError as e:
+        raise _taken(e) or e from e
+    if len(await of_project(tx, project_id)) > MOST:
+        raise Problem(409, "too_many_labels", f"A project holds at most {MOST} labels")
+    await _changed(tx, project_id, Changed("labels", None, names[-1]))
+    await history.note_all(
+        tx, [(project_id, None, Changed("labels", None, name)) for name in names[:-1]]
+    )
+
+
 async def rename(tx: Tx, project_id: UUID, label_id: UUID, name: str) -> Label:
     now = await _one(tx, project_id, label_id)
     if now.name == name:
@@ -86,15 +108,29 @@ async def rename(tx: Tx, project_id: UUID, label_id: UUID, name: str) -> Label:
 
 
 async def remove(tx: Tx, project_id: UUID, label_id: UUID) -> None:
-    """Also takes it off every task that has it."""
-    # First, because a change to many tasks holds the project and then its labels
-    await hold(tx, project_id)
+    """Also takes it off every task that has it. The history of each keeps that it did."""
+    # Alone, because it changes many tasks
+    await hold(tx, project_id, "UPDATE")
     now = await _one(tx, project_id, label_id)
-    # Before the event, in the order a task's change goes too: label, then event. The other way
-    # round, the two could wait for each other
+    ids = {"org": org_of(tx), "id": label_id}
     await tx.run(
-        "DELETE FROM work.label WHERE org_id = :org AND id = :id", org=org_of(tx), id=label_id
+        "INSERT INTO work.change (org_id, project_id, task_id, actor_id, field, before, after)"
+        " SELECT x.org_id, x.project_id, x.task_id, :by, 'label_ids', n.had, coalesce(n.has, '[]')"
+        " FROM work.task_label x CROSS JOIN LATERAL ("
+        "   SELECT jsonb_agg(said ORDER BY l.id) AS had,"
+        "          jsonb_agg(said ORDER BY l.id) FILTER (WHERE l.id <> :id) AS has"
+        "   FROM work.task_label y JOIN work.label l ON l.org_id = y.org_id AND l.id = y.label_id"
+        "   CROSS JOIN LATERAL (SELECT jsonb_build_object('id', l.id, 'name', l.name) AS said) s"
+        "   WHERE y.org_id = x.org_id AND y.task_id = x.task_id) n"
+        " WHERE x.org_id = :org AND x.label_id = :id",
+        **ids, by=tx.user_id,
+    )  # fmt: skip
+    await tx.run(
+        "UPDATE work.task SET version = version + 1 WHERE org_id = :org AND id IN"
+        " (SELECT task_id FROM work.task_label WHERE org_id = :org AND label_id = :id)",
+        **ids,
     )
+    await tx.run("DELETE FROM work.label WHERE org_id = :org AND id = :id", **ids)
     await _changed(tx, project_id, Changed("labels", now.name, None))
 
 

@@ -39,7 +39,7 @@ def _if_match(if_match: Annotated[str | None, Header()] = None) -> int:
     if if_match is None:
         raise Problem(428, "version_required", "Send If-Match with the version you are changing")
     value = if_match.removeprefix("W/").strip('"')
-    if not value.isascii() or not value.isdigit():
+    if not value.isascii() or not value.isdigit() or len(value) > 18:
         raise Problem(400, "invalid_version", "If-Match must hold one version number")
     return int(value)
 
@@ -73,7 +73,7 @@ def decode_cursor(cursor: str, kinds: Sequence[Callable[[Any], Any]]) -> list[An
         if not isinstance(raw, list):
             raise ValueError
         return [kind(x) for kind, x in zip(kinds, raw, strict=True)]
-    except (ValueError, TypeError, AttributeError, binascii.Error) as e:
+    except (ValueError, TypeError, AttributeError, OverflowError, binascii.Error) as e:
         raise Problem(400, "invalid_cursor", "The cursor is not valid") from e
 
 

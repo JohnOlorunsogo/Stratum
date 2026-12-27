@@ -70,8 +70,13 @@ const ONCE: Record<string, string> = {
   restored: "Restored the task",
 };
 
-function Line({ change: { field, before, after }, names }: { change: Change; names: Names }) {
+function Line({ change, names }: { change: Change; names: Names }) {
+  const { field, before, after } = change;
   if (field in ONCE) return <p>{ONCE[field]}</p>;
+  if (change.hidden) {
+    const name = field === "custom" ? "A field" : nameOfField(field, names);
+    return <p className="quiet">{name} changed, in a project you cannot open</p>;
+  }
   if (field === "custom") {
     // With the field as it was then, because it can have changed or gone since
     const [was, is] = [before, after] as unknown as { field: CustomField; value: unknown }[];

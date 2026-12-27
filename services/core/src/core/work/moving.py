@@ -115,7 +115,7 @@ class Translation(NamedTuple):
             "status_id": self.statuses[task.status_id],
             "owner_id": task.owner_id if task.owner_id in self.staff else None,
             "contributor_ids": [c for c in task.contributor_ids if c in self.staff],
-            "label_ids": sorted(self.labels[i] for i in task.label_ids if i in self.labels),
+            "label_ids": sorted({self.labels[i] for i in task.label_ids if i in self.labels}),
             "custom": self.custom(task.custom),
         }
 
@@ -221,9 +221,10 @@ class Placed(NamedTuple):
 async def relocate(
     tx: Tx, going: Sequence[TaskDetail], source: ProjectDetail, to: ProjectDetail,
     places: Sequence[Placed],
-) -> None:  # fmt: skip
+) -> dict[UUID, UUID]:  # fmt: skip
     """Hold both projects first. All in one statement each, because a task and its subtasks can only
-    go together."""
+    go together. Returns the subtasks that stayed behind in the trash, with what they were part
+    of."""
     changes = [
         (to.id, t.id, c)
         for t, p in zip(going, places, strict=True)
@@ -237,11 +238,27 @@ async def relocate(
             org=org, ids=ids,
         )  # fmt: skip
     # Subtasks in the trash stay behind, and stand on their own if they come back
+    behind = {
+        r.id: r.parent_id
+        for r in await tx.all(
+            "SELECT id, parent_id FROM work.task WHERE org_id = :org AND project_id = :p"
+            " AND parent_id = ANY(:ids) AND deleted_at IS NOT NULL",
+            org=org, p=source.id, ids=ids,
+        )
+    }  # fmt: skip
     await tx.run(
-        "UPDATE work.task SET parent_id = NULL WHERE org_id = :org AND project_id = :p"
-        " AND parent_id = ANY(:ids) AND deleted_at IS NOT NULL",
-        org=org, p=source.id, ids=ids,
-    )  # fmt: skip
+        "UPDATE work.task SET parent_id = NULL WHERE org_id = :org AND id = ANY(:ids)",
+        org=org,
+        ids=list(behind),
+    )
+    by_id = {t.id: t for t in going}
+    changes += [
+        (
+            source.id, child,
+            Changed("parent_id", {"id": up, "number": by_id[up].number, "title": by_id[up].title}),
+        )
+        for child, up in behind.items()
+    ]  # fmt: skip
     done = {s.id for s in to.statuses if s.category == "done"}
     saved = await tx.all(
         "UPDATE work.task t SET project_id = :to, parent_id = n.parent_id, number = n.number,"
@@ -282,19 +299,21 @@ async def relocate(
     await tell.tasks(tx, TASK_MOVED, source.id, out, before=people)
     await tell.tasks(tx, TASK_CHANGED, to.id, out, changed=["project_id"], before=people)
     await history.note_all(tx, changes)
+    return behind
 
 
-async def move(tx: Tx, going: Sequence[TaskDetail], to: Translation) -> None:
-    """To the end of the other project, with new numbers."""
+async def move(tx: Tx, going: Sequence[TaskDetail], to: Translation) -> dict[UUID, UUID]:
+    """To the end of the other project, with new numbers. Returns what `relocate` does."""
     ids = {"org": org_of(tx), "p": to.target.id}
     first: int = await tx.value(
         "UPDATE work.project SET next_task_number = next_task_number + :n"
         " WHERE org_id = :org AND id = :p RETURNING next_task_number - :n",
         **ids, n=len(going),
     )  # fmt: skip
+    # Those in the trash count too: they come back to where they were
     rank: str | None = await tx.value(
         "SELECT rank FROM work.task WHERE org_id = :org AND project_id = :p"
-        " AND deleted_at IS NULL ORDER BY rank DESC, id DESC LIMIT 1",
+        " ORDER BY rank DESC, id DESC LIMIT 1",
         **ids,
     )
     together = {t.id for t in going}
@@ -303,7 +322,7 @@ async def move(tx: Tx, going: Sequence[TaskDetail], to: Translation) -> None:
         rank = after_last(rank)
         parent = t.parent_id if t.parent_id in together else None
         places.append(Placed(t.id, parent, number, rank, to.values(t)))
-    await relocate(tx, going, to.source, to.target, places)
+    return await relocate(tx, going, to.source, to.target, places)
 
 
 def _differences(
@@ -315,8 +334,8 @@ def _differences(
     out = [
         Changed(
             "project_id",
-            {"code": source.code, "number": task.number},
-            {"code": to.code, "number": place.number},
+            {"id": source.id, "code": source.code, "number": task.number},
+            {"id": to.id, "code": to.code, "number": place.number},
         )
     ]
     before = next(s for s in source.statuses if s.id == task.status_id)

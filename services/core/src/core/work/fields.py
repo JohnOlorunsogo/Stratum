@@ -257,6 +257,25 @@ async def _clear(tx: Tx, project_id: UUID, field: CustomField, gone: set[UUID] |
     )
 
 
+def possible(
+    fields: Sequence[CustomField], values: Mapping[str, Any], staff: Collection[UUID]
+) -> dict[str, Any]:
+    """Without the values that these fields cannot hold any more."""
+    known = {str(f.id): f for f in fields}
+    out = {}
+    for key, value in values.items():
+        field = known.get(key)
+        if field is None:
+            continue
+        if value is not None:
+            if field.kind == "choice" and value not in {str(c.id) for c in field.choices}:
+                continue
+            if field.kind == "person" and value not in {str(s) for s in staff}:
+                continue
+        out[key] = value
+    return out
+
+
 async def _one(tx: Tx, project_id: UUID, field_id: UUID) -> CustomField:
     row = await tx.one(
         f"SELECT {_FIELD} FROM work.custom_field"  # noqa: S608

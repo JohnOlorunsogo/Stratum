@@ -1994,6 +1994,11 @@ export interface components {
             /** Field */
             field: string;
             /**
+             * Hidden
+             * @default false
+             */
+            hidden?: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -2284,7 +2289,7 @@ export interface components {
          */
         Going: {
             /** Code */
-            code: string;
+            code: string | null;
             /** Id */
             id: string | null;
             /** Name */

@@ -17,8 +17,10 @@ _MONTHS = {
         ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1
     )
 }
-_ISO = re.compile(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T ].*)?")
-_NUMBERS = re.compile(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[T ].*)?")
+# A time may follow, and nothing else: "2026-05-01 or later" is not that day
+_TIME = r"(?:[T ]+\d{1,2}:\d{2}[\d:.,+ -]*(?:[ap]\.?m\.?|Z|UTC|GMT)?)?"
+_ISO = re.compile(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})" + _TIME, re.IGNORECASE)
+_NUMBERS = re.compile(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})" + _TIME, re.IGNORECASE)
 _DAY_MONTH = re.compile(r"(\d{1,2})[-. ]+([a-z]{3,9})[-,. ]+(\d{4})", re.IGNORECASE)
 _MONTH_DAY = re.compile(r"([a-z]{3,9})[-. ]+(\d{1,2})[-,. ]+(\d{4})", re.IGNORECASE)
 
@@ -99,11 +101,15 @@ def minor(cell: str, currency: str, *, comma: bool = False) -> int | None:
     return int(exact) if exact == int(exact) and abs(exact) <= LARGEST else None
 
 
-_PART = re.compile(r"(\d+(?:[.,]\d+)?)\s*(h|m)[a-z]*\s*", re.IGNORECASE)
+_PART = re.compile(
+    r"(\d+(?:[.,]\d+)?)\s*(h(?:(?:ou)?rs?)?|m(?:in(?:ute)?s?)?)(?![a-z])\s*", re.IGNORECASE
+)
 
 
 def seconds(cell: str) -> int | None:
     """ "2h 30m", "1.5h", "90m" or "1:30". A bare number is hours."""
+    if len(cell) > 40:
+        return None
     if m := re.fullmatch(r"(\d{1,6}):([0-5]\d)(?::[0-5]\d)?", cell):
         total = Decimal(int(m[1]) * 3600 + int(m[2]) * 60)
     elif re.fullmatch(r"\d{1,9}([.,]\d+)?", cell):
@@ -111,7 +117,7 @@ def seconds(cell: str) -> int | None:
     elif cell and not _PART.sub("", cell):
         total = sum(
             (
-                Decimal(n.replace(",", ".")) * (3600 if unit.lower() == "h" else 60)
+                Decimal(n.replace(",", ".")) * (3600 if unit[0] in "hH" else 60)
                 for n, unit in _PART.findall(cell)
             ),
             Decimal(0),
@@ -138,10 +144,16 @@ def emails(cell: str) -> list[str]:
     """From "ben@example.com, Cleo <cleo@example.com>". Anything else stays as it is written."""
     out = []
     for part in re.split(r"[,;|\n]", cell):
-        inside = re.search(r"<([^<>]+@[^<>]+)>", part)
+        inside = re.search(r"<([^<>@]+@[^<>@]+)>", part)
         if word := (inside[1] if inside else part).strip().lower():
             out.append(word)
     return list(dict.fromkeys(out))
+
+
+def fold(text: str) -> str:
+    """The same for words that only capitals tell apart, both to a person and to the database: that
+    lowers letter by letter, so to it "İ" is "i"."""
+    return "".join(c.lower()[:1] for c in text).casefold()
 
 
 def words(cell: str) -> list[str]:
@@ -149,7 +161,7 @@ def words(cell: str) -> list[str]:
     found: dict[str, str] = {}
     for part in re.split(r"[,;|\n]", cell):
         if word := part.strip():
-            found.setdefault(word.casefold(), word)
+            found.setdefault(fold(word), word)
     return list(found.values())
 
 

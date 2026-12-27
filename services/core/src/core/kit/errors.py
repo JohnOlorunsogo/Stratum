@@ -6,7 +6,8 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import DataError
+from psycopg.errors import DeadlockDetected, LockNotAvailable
+from sqlalchemy.exc import DataError, OperationalError
 from starlette.exceptions import HTTPException
 
 from core.kit.logs import current_trace_id, log
@@ -72,6 +73,17 @@ def install(app: FastAPI) -> None:
             return problem_response(
                 422, "invalid_character", "The text holds a character that cannot be saved"
             )
+        return await _crash(request, e)
+
+    @app.exception_handler(OperationalError)
+    async def _busy(request: Request, e: OperationalError) -> JSONResponse:
+        # Someone else's long change holds what this one needs. Nothing was saved, so try again
+        if isinstance(e.orig, (LockNotAvailable, DeadlockDetected)):
+            log.warning("gave up waiting for a lock", extra={"path": request.url.path})
+            return problem_response(
+                503, "busy", "Someone is changing a lot here. Try again in a moment",
+                {"Retry-After": "2"},
+            )  # fmt: skip
         return await _crash(request, e)
 
     @app.exception_handler(Exception)

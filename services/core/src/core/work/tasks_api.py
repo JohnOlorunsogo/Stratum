@@ -169,14 +169,18 @@ async def list_task_history(
     task_id: UUID, org: InOrg, run: Run, limit: Limit = 50, cursor: str | None = None
 ) -> Page[Change]:
     """Newest first."""
-    await readable(run, org, task_id)
+    task = await readable(run, org, task_id)
     before = decode_cursor(cursor, (datetime.fromisoformat, UUID)) if cursor else None
     async with work(run, org) as tx:
         found = await history.of_task(
             tx, task_id, before=(before[0], before[1]) if before else None, limit=limit + 1
         )
-    items = found[:limit]
     more = len(found) > limit
+    others = [f"project:{p}" for p in history.elsewhere(found, task.project_id)]
+    seen = await run.authz.which(org.user_id, "can_view_internal", others)
+    items = history.veiled(
+        found[:limit], {task.project_id} | {UUID(o.partition(":")[2]) for o in seen}
+    )
     return Page(
         items=items, next_cursor=encode_cursor(items[-1].at, items[-1].id) if more else None
     )

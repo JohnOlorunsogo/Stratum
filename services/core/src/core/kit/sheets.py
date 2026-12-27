@@ -7,19 +7,22 @@ from collections.abc import Iterable, Sequence
 
 from core.kit.errors import Problem
 
+# Blanks after a separator. A line break is one itself, so a run of them is not read again and again
+_AFTER = r"([;,|\t\r\n][^\S\t\r\n]*)"
+
 
 def safe(value: object) -> str:
     """A spreadsheet runs a cell that starts like a formula, so it is made plain text. Some split
     cells at other signs than a comma, so what follows those is made plain too."""
     cell = "" if value is None else str(value)
-    cell = re.sub(r"([;,|\t\r\n]\s*)(?=[=+@-])", r"\1'", cell)
+    cell = re.sub(_AFTER + r"(?=[=+@-])", r"\1'", cell)
     return f"'{cell}" if cell[:1] in ("=", "+", "-", "@", "\t", "\r") else cell
 
 
 def unsafe(cell: str) -> str:
     """What `safe` was given, so a file that came from here reads as it was."""
     cell = cell[1:] if re.match(r"'[=+@\t\r-]", cell) else cell
-    return re.sub(r"([;,|\t\r\n]\s*)'(?=[=+@-])", r"\1", cell)
+    return re.sub(_AFTER + r"'(?=[=+@-])", r"\1", cell)
 
 
 def rows(cells: Iterable[Sequence[object]]) -> str:

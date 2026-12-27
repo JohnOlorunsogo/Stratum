@@ -25,7 +25,7 @@ async def list_my_work(
 ) -> Page[WorkItem]:
     """Open tasks the caller owns or helps with, the most urgent first. With `needs_owner`, those
     nobody owns in the projects they lead or manage."""
-    start = decode_cursor(cursor, (my_work.due, int, UUID)) if cursor else None
+    start = decode_cursor(cursor, (my_work.due, my_work.priority, UUID)) if cursor else None
     after: Place | None = (start[0], start[1], start[2]) if start else None
     teams = await teams_of(run, org.org_id, org.user_id)
     action = "can_edit_any_task" if needs_owner else "can_view_internal"

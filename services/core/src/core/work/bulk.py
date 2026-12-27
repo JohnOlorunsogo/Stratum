@@ -5,7 +5,7 @@ import json
 from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any, Literal, NamedTuple
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from pydantic import BaseModel, TypeAdapter
 from sqlalchemy import text
@@ -15,10 +15,13 @@ from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.work import moving, projects, tasks, trash
 from core.work.base import Stale, columns, hold, org_of, read
+from core.work.fields import possible
 from core.work.moving import Placed
 from core.work.tasks import EDITABLE, Rights, Task, TaskDetail
 
 MOST = 200
+# Labels or contributors of one task
+MOST_EACH = 50
 UNDO_FOR = timedelta(hours=24)
 
 type Kind = Literal["edit", "move", "copy", "trash"]
@@ -64,6 +67,7 @@ type Wanted = Mapping[UUID, int]
 
 _GONE = ("gone", "This task is no longer in the project")
 _NEWER = ("changed", "Someone else changed this task first")
+_PARTLY = ("partly", "Some of what this task had is gone from the project")
 _NOT_YOURS = ("not_allowed", "Your role does not allow this")
 
 
@@ -156,19 +160,31 @@ async def edit(
             skipped.append(_left(task, _NEWER))
             continue
         new = dict(values)
+        full = None
         for field, add, remove in (
             ("contributor_ids", lists.add_contributor_ids, lists.remove_contributor_ids),
             ("label_ids", lists.add_label_ids, lists.remove_label_ids),
         ):
             if add or remove:
-                new[field] = sorted((set(getattr(task, field)) | set(add)) - set(remove))
+                had = getattr(task, field)
+                new[field] = sorted((set(had) | set(add)) - set(remove))
+                if len(new[field]) > max(MOST_EACH, len(had)):
+                    full = field
+        if full:
+            what = "labels" if full == "label_ids" else "contributors"
+            skipped.append(
+                _left(task, (f"too_many_{what}", f"A task has at most {MOST_EACH} {what}"))
+            )
+            continue
         after = await _change(tx, rights, task, new, staff)
         if isinstance(after, Skipped):
             skipped.append(after)
             continue
         count += 1
         if after.version != task.version:
-            steps.append({"task": str(task.id), "fields": _differences(task, after)})
+            steps.append(
+                {"task": str(task.id), "fields": _differences(task, after), "done": _done(task)}
+            )
     return await _keep(tx, "edit", project_id, count, steps, skipped)
 
 
@@ -190,12 +206,12 @@ async def put_in_trash(tx: Tx, rights: Rights, project_id: UUID, wanted: Wanted)
             skipped.append(_left(task, _NEWER))
             continue
         try:
-            await trash.put(tx, rights, project_id, task.id)
+            at = await trash.put(tx, rights, project_id, task.id)
         except Problem as e:
             skipped.append(_left(task, (e.code, e.title)))
             continue
         going.add(task.id)
-        steps.append({"task": str(task.id)})
+        steps.append({"task": str(task.id), "at": at.isoformat()})
     count = sum(i in going for i in found)
     return await _keep(tx, "trash", project_id, count, steps, skipped)
 
@@ -219,7 +235,7 @@ async def move(
     if not going:
         return await _keep(tx, "move", project_id, 0, [], skipped)
     to = await moving.translation(tx, project_id, target_id, staff, statuses)
-    await moving.move(tx, going, to)
+    behind = await moving.move(tx, going, to)
     steps = [
         {
             "task": str(t.id),
@@ -229,10 +245,15 @@ async def move(
                 include={"parent_id", "number", "rank", "status_id", "owner_id",
                          "contributor_ids", "label_ids", "custom"},
             ),
+            "done": _done(t),
+            "behind": [str(child) for child, up in behind.items() if up == t.id],
         }
         for t in going
     ]  # fmt: skip
     return await _keep(tx, "move", project_id, len(going), steps, skipped, target_id)
+
+
+_AS_IT_IS = ("description", "priority", "start_on", "due_on", "estimate_secs")
 
 
 async def copy(
@@ -245,21 +266,27 @@ async def copy(
         await hold(tx, p, archived_too=p != target_id)
     found, skipped = await _pick(tx, project_id, wanted)
     to = await moving.translation(tx, project_id, target_id, staff, statuses)
+    known = {s.id: s for s in to.target.statuses}
     copies: dict[UUID, UUID] = {}
+    ready = []
     for task in await moving.trees(tx, project_id, found):
-        values = to.values(task) | {
-            f: getattr(task, f)
-            for f in ("title", "description", "priority", "start_on", "due_on", "estimate_secs")
-        }
+        values = to.values(task)
         if not rights.any_task:
             values |= {"owner_id": tx.user_id, "contributor_ids": []}
-        beside = copies.get(task.parent_id) if task.parent_id else None
-        if target_id == project_id and beside is None:
+        title, parent = task.title, copies.get(task.parent_id) if task.parent_id else None
+        if target_id == project_id and parent is None:
             # On its own next to the first one, so it says what it is
-            values |= {"title": f"Copy of {task.title}"[:500], "parent_id": task.parent_id}
-        else:
-            values["parent_id"] = beside
-        copies[task.id] = (await tasks.create(tx, target_id, values, staff)).id
+            title, parent = f"Copy of {task.title}"[:500], task.parent_id
+        copies[task.id] = uuid7()
+        ready.append(
+            tasks.Ready(
+                id=copies[task.id], parent_id=parent, title=title,
+                status=known[values.pop("status_id")], **values,
+                **{f: getattr(task, f) for f in _AS_IT_IS},
+            )
+        )  # fmt: skip
+    if ready:
+        await tasks.create_many(tx, target_id, ready)
     steps = [{"task": str(i), "version": 1} for i in copies.values()]
     return await _keep(tx, "copy", project_id, len(copies), steps, skipped, target_id)
 
@@ -308,31 +335,77 @@ async def _claim(tx: Tx, change_id: UUID) -> list[dict[str, Any]]:
 async def undo_edit(tx: Tx, rights: Rights, change: BulkChange, staff: Collection[UUID]) -> Outcome:
     """Puts back each value that nobody has changed since."""
     await hold(tx, change.project_id)
-    steps = await _claim(tx, change.id)
-    fields = {UUID(s["task"]): s["fields"] for s in steps}
-    found, skipped = await _pick(tx, change.project_id, fields)
+    steps = {UUID(s["task"]): s for s in await _claim(tx, change.id)}
+    project = await projects.get(tx, change.project_id)
+    assert project is not None  # noqa: S101
+    found, skipped = await _pick(tx, change.project_id, steps)
     count = 0
+    again: list[dict[str, Any]] = []
     for task in found.values():
         now = task.model_dump(mode="json")
         values: dict[str, Any] = {}
         newer = False
-        for field, (before, after) in fields[task.id].items():
+        for field, (before, after) in steps[task.id]["fields"].items():
             kind, _, key = field.partition(".")
             if (now["custom"].get(key) if key else now[field]) != after:
                 newer = True
             elif key:
-                values.setdefault(kind, {})[UUID(key)] = before
+                values.setdefault(kind, {})[key] = before
             else:
-                values[field] = _typed(field, before)
+                values[field] = before
+        wanted = {f: _typed(f, v) for f, v in values.items()}
+        values = _possible(wanted, project, staff)
         if newer:
             skipped.append(_left(task, _NEWER))
-        if values:
+        elif values != wanted:
+            skipped.append(_left(task, _PARTLY))
+        if custom := values.pop("custom", None):
+            values["custom"] = {UUID(k): v for k, v in custom.items()}
+        if not values:
+            continue
+        result = await _change(tx, rights, task, values, staff)
+        if isinstance(result, Skipped) and result.code == "dates_out_of_order":
+            # Someone changed the other date. All but the dates can still go back
+            skipped.append(result)
+            values = {f: v for f, v in values.items() if f not in ("start_on", "due_on")}
+            if not values:
+                continue
             result = await _change(tx, rights, task, values, staff)
-            if isinstance(result, Skipped):
-                skipped.append(result)
-            else:
-                count += 1
+        if isinstance(result, Skipped):
+            skipped.append(result)
+        else:
+            count += 1
+            if "status_id" in values:
+                again.append(steps[task.id])
+    await tasks.finished(tx, _finished(again))
     return Outcome(id=None, tasks=count, skipped=skipped)
+
+
+def _done(task: TaskDetail) -> str | None:
+    return task.completed_at.isoformat() if task.completed_at else None
+
+
+def _finished(steps: Sequence[Mapping[str, Any]]) -> dict[UUID, datetime]:
+    """When tasks were completed, before the change that is undone."""
+    return {UUID(s["task"]): datetime.fromisoformat(s["done"]) for s in steps if s.get("done")}
+
+
+def _possible(
+    values: Mapping[str, Any], project: projects.ProjectDetail, staff: Collection[UUID]
+) -> dict[str, Any]:
+    """Without what the project does not have any more: a status, a person, a label, a field."""
+    out = dict(values)
+    if "status_id" in out and out["status_id"] not in {s.id for s in project.statuses}:
+        del out["status_id"]
+    if out.get("owner_id") and out["owner_id"] not in staff:
+        del out["owner_id"]
+    if "contributor_ids" in out:
+        out["contributor_ids"] = [c for c in out["contributor_ids"] if c in staff]
+    if "label_ids" in out:
+        out["label_ids"] = [i for i in out["label_ids"] if i in {x.id for x in project.labels}]
+    if "custom" in out:
+        out["custom"] = possible(project.fields, out["custom"], staff)
+    return out
 
 
 _TYPES = {
@@ -352,10 +425,15 @@ async def undo_trash(tx: Tx, rights: Rights, change: BulkChange) -> Outcome:
     for step in await _claim(tx, change.id):
         task_id = UUID(step["task"])
         try:
-            await trash.restore(tx, rights, change.project_id, task_id)
+            # Not when somebody took it out since and put it back in: that was their decision
+            await trash.restore(
+                tx, rights, change.project_id, task_id, since=datetime.fromisoformat(step["at"])
+            )
             count += 1
         except Problem:
-            skipped.append(_left(task_id, ("gone", "This task is no longer in the trash")))
+            skipped.append(
+                _left(task_id, ("gone", "This task has left the trash, or was deleted again"))
+            )
     return Outcome(id=None, tasks=count, skipped=skipped)
 
 
@@ -420,12 +498,18 @@ async def undo_move(tx: Tx, change: BulkChange, staff: Collection[UUID]) -> Outc
         if place.parent_id and place.parent_id not in ids:
             # It was under a task that never left
             try:
-                await tasks.fits_under(tx, back.id, place.parent_id, None)
+                await tasks.fits_under(
+                    tx, back.id, place.parent_id, None, height=_height(place.id, places)
+                )
             except Problem:
                 places[n] = place._replace(parent_id=None)
     there = await projects.get(tx, change.to_project_id)
     assert there is not None  # noqa: S101
     await moving.relocate(tx, going, there, back, places)
+    await tasks.finished(tx, _finished([steps[t.id] for t in going]))
+    await trash.under_again(
+        tx, back.id, {UUID(c): t for t in going for c in steps[t.id].get("behind", ())}
+    )
     return Outcome(id=None, tasks=len(going), skipped=skipped)
 
 
@@ -435,30 +519,18 @@ def _back(
 ) -> Placed:  # fmt: skip
     """What it had, as far as the project still has it."""
     old = {f: _typed(f, before[f]) for f in before}
-    statuses = {s.id for s in project.statuses}
-    fields = {str(f.id): f for f in project.fields}
-    custom = {}
-    for key, value in old["custom"].items():
-        field = fields.get(key)
-        if field is None:
-            continue
-        if field.kind == "choice" and value not in {str(c.id) for c in field.choices}:
-            continue
-        custom[key] = value
     first = next(s for s in project.statuses if s.category in ("backlog", "ready", "active"))
+    values = {f: v for f, v in old.items() if f not in ("parent_id", "number", "rank")}
     return Placed(
-        task.id,
-        old["parent_id"],
-        old["number"],
-        old["rank"],
-        {
-            "status_id": old["status_id"] if old["status_id"] in statuses else first.id,
-            "owner_id": old["owner_id"] if old["owner_id"] in staff else None,
-            "contributor_ids": [c for c in old["contributor_ids"] if c in staff],
-            "label_ids": [i for i in old["label_ids"] if i in {x.id for x in project.labels}],
-            "custom": custom,
-        },
-    )
+        task.id, old["parent_id"], old["number"], old["rank"],
+        {"status_id": first.id, "owner_id": None} | _possible(values, project, staff),
+    )  # fmt: skip
+
+
+def _height(top: UUID, places: Sequence[Placed]) -> int:
+    """How many levels these make from `top` down."""
+    under = [_height(p.id, places) for p in places if p.parent_id == top]
+    return 1 + max(under, default=0)
 
 
 async def forget_old(engine: AsyncEngine) -> int:

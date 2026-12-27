@@ -1,6 +1,7 @@
 """One project as files that other programs can open: JSON for all of it, CSV for its tasks and
 their history."""
 
+import asyncio
 import json
 import zipfile
 from collections.abc import AsyncIterator, Mapping, Sequence
@@ -76,19 +77,36 @@ async def write(tx: Tx, project_id: UUID, names: Mapping[UUID, str]) -> IO[bytes
         with z.open("project.json", "w") as f:
             f.write(_json(head)[:-1] + b',"tasks":[')
             between = b""
-            async for t in _tasks(tx, project_id):
-                f.write(between + _json(t))
+
+            def add(page: Sequence[dict[str, Any]], first: bytes) -> None:
+                f.write(first + b",\n".join(_json(t) for t in page))
+
+            async for page in _tasks(tx, project_id):
+                # Here and below in a thread: a page can take a moment, and others are waiting
+                await asyncio.to_thread(add, page, between)
                 between = b",\n"
             f.write(b"]}\n")
         with z.open("tasks.csv", "w") as f:
             f.write(sheets.write([*TASK_HEAD, *_heads(project.fields)], []).encode())
-            async for t in _tasks(tx, project_id):
-                cells = [*_cells(project.code, t, names), *_custom(project.fields, t, names)]
-                f.write(sheets.rows([cells]).encode())
+
+            def tasks(page: Sequence[dict[str, Any]]) -> None:
+                f.write(
+                    sheets.rows(
+                        [*_cells(project.code, t, names), *_custom(project.fields, t, names)]
+                        for t in page
+                    ).encode()
+                )
+
+            async for page in _tasks(tx, project_id):
+                await asyncio.to_thread(tasks, page)
         with z.open("history.csv", "w") as f:
             f.write(sheets.write(HISTORY_HEAD, []).encode())
-            async for c in _history(tx, project_id):
-                f.write(sheets.rows([_line(project.code, c, names)]).encode())
+
+            def changes(page: Sequence[Any]) -> None:
+                f.write(sheets.rows(_line(project.code, c, names) for c in page).encode())
+
+            async for entries in _history(tx, project_id):
+                await asyncio.to_thread(changes, entries)
     out.seek(0)
     return out
 
@@ -97,7 +115,7 @@ def _json(value: Any) -> bytes:
     return json.dumps(value, default=str, ensure_ascii=False).encode()
 
 
-async def _tasks(tx: Tx, project_id: UUID) -> AsyncIterator[dict[str, Any]]:
+async def _tasks(tx: Tx, project_id: UUID) -> AsyncIterator[list[dict[str, Any]]]:
     after = 0
     while True:
         rows = await tx.all(
@@ -117,8 +135,8 @@ async def _tasks(tx: Tx, project_id: UUID) -> AsyncIterator[dict[str, Any]]:
             "   AND t.number > :after ORDER BY t.number LIMIT :n",
             org=org_of(tx), p=project_id, after=after, n=PAGE,
         )  # fmt: skip
-        for r in rows:
-            yield dict(r._mapping)
+        if rows:
+            yield [dict(r._mapping) for r in rows]
         if len(rows) < PAGE:
             return
         after = rows[-1].number
@@ -161,20 +179,22 @@ def _plain(kind: str, currency: str | None, value: Any, names: Mapping[UUID, str
     return names.get(UUID(value), value) if kind == "person" else value
 
 
-async def _history(tx: Tx, project_id: UUID) -> AsyncIterator[Any]:
+async def _history(tx: Tx, project_id: UUID) -> AsyncIterator[Sequence[Any]]:
     at, last = None, None
     while True:
         rows = await tx.all(
             "SELECT c.at, c.id, c.actor_id, t.number, c.field, c.before, c.after FROM work.change c"
-            " LEFT JOIN work.task t ON t.org_id = c.org_id AND t.id = c.task_id"
+            # A task that moved away has another number now, which says nothing here
+            " LEFT JOIN work.task t ON t.org_id = c.org_id AND t.project_id = c.project_id"
+            "   AND t.id = c.task_id"
             " WHERE c.org_id = :org AND c.project_id = :p AND t.deleted_at IS NULL"
             " AND (CAST(:at AS timestamptz) IS NULL"
             "      OR (c.at, c.id) > (CAST(:at AS timestamptz), CAST(:id AS uuid)))"
             " ORDER BY c.at, c.id LIMIT :n",
             org=org_of(tx), p=project_id, at=at, id=last, n=PAGE,
         )  # fmt: skip
-        for r in rows:
-            yield r
+        if rows:
+            yield rows
         if len(rows) < PAGE:
             return
         at, last = rows[-1].at, rows[-1].id

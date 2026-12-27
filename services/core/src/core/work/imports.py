@@ -14,7 +14,7 @@ from datetime import date
 from typing import Any, Literal, NamedTuple
 from uuid import UUID, uuid7
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from core.kit import sheets
 from core.kit.authz import Authz
@@ -83,6 +83,13 @@ class Column(BaseModel):
     to: Target | None = None
     field: str | None = None
 
+    @field_validator("field")
+    @classmethod
+    def _savable(cls, name: str | None) -> str | None:
+        if name and ("\0" in name or not name.isprintable()):
+            raise ValueError("holds a character that cannot be saved")
+        return name
+
 
 class Wanted(NamedTuple):
     """How to read the file."""
@@ -127,7 +134,8 @@ class Going(BaseModel):
     """A project that gets tasks. Without an id it will be made."""
 
     id: UUID | None
-    code: str
+    # None for a new project: it gets one when it is saved
+    code: str | None
     name: str
     tasks: int
     new_labels: list[str]
@@ -203,7 +211,7 @@ def read(raw: str) -> Sheet:
 
 
 def _head(text: str) -> str:
-    return re.sub(r"\s+", " ", text.replace("_", " ")).strip().casefold()
+    return cells.fold(re.sub(r"\s+", " ", text.replace("_", " ")).strip())
 
 
 def guess(sheet: Sheet, own: Collection[CustomField]) -> list[Column]:
@@ -223,12 +231,12 @@ def guess(sheet: Sheet, own: Collection[CustomField]) -> list[Column]:
 
 
 def project_words(sheet: Sheet, wanted: Wanted) -> set[str]:
-    """Names or codes of projects in the file, in small letters."""
+    """Names or codes of projects in the file, as they are written."""
     columns = wanted.columns or guess(sheet, ())
     at = next((i for i, c in enumerate(columns) if c.to == "project"), None)
     if at is None or at >= len(sheet.heads):
         return set()
-    return {row[at].casefold() for _, row in sheet.rows if row[at]}
+    return {row[at] for _, row in sheet.rows if row[at]}
 
 
 def people_words(sheet: Sheet) -> set[str]:
@@ -320,6 +328,7 @@ class _Planner:
     def __init__(self, sheet: Sheet, wanted: Wanted, known: Known) -> None:
         self.sheet, self.wanted, self.known = sheet, wanted, known
         self.troubles: list[Trouble] = []
+        self.trouble_count = 0
         self.said: set[tuple[str | None, str]] = set()
         self.words: Counter[str] = Counter()
         self.means: dict[str, str | None] = {}
@@ -340,7 +349,7 @@ class _Planner:
             or cells.day_order([row[i] for _, row in sheet.rows for i in dated])
             or wanted.usual_dates
         )
-        self.meant = {k.casefold(): v for k, v in wanted.statuses.items()}
+        self.meant = {cells.fold(k): v for k, v in wanted.statuses.items()}
 
     def _place_columns(self) -> None:
         for i, c in enumerate(self.columns):
@@ -348,7 +357,9 @@ class _Planner:
                 continue
             if c.to == "field":
                 name = (c.field or self.sheet.heads[i]).strip()[:LONGEST_FIELD]
-                if name.casefold() in {n.casefold() for _, n in self.own}:
+                if not name:
+                    self.whole("A column that becomes a field needs a name")
+                if cells.fold(name) in {cells.fold(n) for _, n in self.own}:
                     self.whole(f"Two columns both fill in {name}")
                 self.own.append((i, name))
             elif c.to in self.at:
@@ -364,12 +375,18 @@ class _Planner:
         """About the file, said once."""
         if (None, says) not in self.said:
             self.said.add((None, says))
-            self.troubles.append(Trouble(row=None, column=None, says=says))
+            self._add(Trouble(row=None, column=None, says=says))
 
     def trouble(self, row: int, column: Target | int, says: str) -> None:
         i = column if isinstance(column, int) else self.at.get(column)
         name = None if i is None else self.sheet.heads[i]
-        self.troubles.append(Trouble(row=row, column=name, says=says))
+        self._add(Trouble(row=row, column=name, says=says))
+
+    def _add(self, trouble: Trouble) -> None:
+        # A bad file can have a million. More are counted, not kept
+        self.trouble_count += 1
+        if len(self.troubles) < 5000 or trouble.row is None:
+            self.troubles.append(trouble)
 
     # --- projects
 
@@ -385,12 +402,12 @@ class _Planner:
                     self.trouble(n, "project", "No project is named here")
                 return None
             return self._existing(place)
-        key = word.casefold()
+        key = cells.fold(word)
         if f"new {key}" in self.targets:
             return self.targets[f"new {key}"]
         places = self.known.places.values()
-        found = [p for p in places if p.detail.code.casefold() == key]
-        found = found or [p for p in places if p.detail.name.casefold() == key]
+        found = [p for p in places if cells.fold(p.detail.code) == key]
+        found = found or [p for p in places if cells.fold(p.detail.name) == key]
         if len(found) > 1:
             self.trouble(n, "project", f"You have {len(found)} projects called {word}. Use a code")
             return None
@@ -409,8 +426,8 @@ class _Planner:
             self.targets[key] = _Target(
                 at=place, name=p.name, code=p.code,
                 statuses=[(s.name, s.category) for s in p.statuses],
-                fields={f.name.casefold(): f for f in p.fields},
-                labels={x.name.casefold(): x.name for x in p.labels},
+                fields={cells.fold(f.name): f for f in p.fields},
+                labels={cells.fold(x.name): x.name for x in p.labels},
             )  # fmt: skip
         return self.targets[key]
 
@@ -432,7 +449,7 @@ class _Planner:
         made = _Target(
             at=None, name=name, code=code, statuses=list(DEFAULT_WORKFLOW), labels={},
             fields={
-                f.casefold(): CustomField(
+                cells.fold(f): CustomField(
                     id=uuid7(), name=f, kind="text", currency=None, choices=[], version=1
                 )
                 for _, f in self.own
@@ -444,14 +461,14 @@ class _Planner:
     # --- cells
 
     def status(self, to: _Target, word: str) -> str:
-        names = {n.casefold(): n for n, _ in to.statuses}
+        names = {cells.fold(n): n for n, _ in to.statuses}
         if not word:
             return next(n for n, c in to.statuses if c in OPEN)
-        key = word.casefold()
+        key = cells.fold(word)
         if key in names:
             return names[key]
         self.words[word] += 1
-        means = names.get(self.meant.get(key, "").casefold())
+        means = names.get(cells.fold(self.meant.get(key, "")))
         if means is None and key not in self.meant and (category := _CATEGORY.get(key)):
             by_kind = {c: n for n, c in reversed(to.statuses)}
             means = next((by_kind[c] for c in _NEXT_BEST[category] if c in by_kind), None)
@@ -496,10 +513,13 @@ class _Planner:
                 on = cells.day(cell, self.dates)
                 value, wants = on.isoformat() if on else None, "a date"
             case "person":
-                who = self.person(n, i, to, (cells.emails(cell) or [""])[0])
+                named = cells.emails(cell)
+                if len(named) > 1:
+                    self.trouble(n, i, f"{own.name} takes one person")
+                who = self.person(n, i, to, (named or [""])[0])
                 return str(who) if who else None
             case "choice":
-                same = [c for c in own.choices if c.name.casefold() == cell.casefold()]
+                same = [c for c in own.choices if cells.fold(c.name) == cells.fold(cell)]
                 value = str(same[0].id) if same else None
                 wants = f"one of its choices, not “{cell[:60]}”"
             case "link":
@@ -557,12 +577,12 @@ class _Planner:
         for i, name in self.own:
             if not row[i]:
                 continue
-            own = to.fields.get(name.casefold())
+            own = to.fields.get(cells.fold(name))
             if own is None:
                 self.whole(f"{to.name} has no field called {name}. Add it there first, or leave"
                            " the column out")  # fmt: skip
             elif (value := self.custom(n, i, to, own, row[i])) is not None:
-                custom[name.casefold()] = value
+                custom[cells.fold(name)] = value
         to.tasks.append(
             Planned(
                 n, title, about, self.status(to, cell("status")), priority or 0, owner,
@@ -574,7 +594,7 @@ class _Planner:
     def _labels(self, n: int, to: _Target, cell: str) -> list[str]:
         out = []
         for word in cells.words(cell):
-            key = word.casefold()
+            key = cells.fold(word)
             if key not in to.labels and key not in to.new_labels:
                 if not to.leads:
                     self.trouble(n, "labels", f"{to.name} has no label called {word[:60]}")
@@ -601,14 +621,14 @@ class _Planner:
             named: dict[str, list[int]] = defaultdict(list)
             keyed: dict[str, list[int]] = defaultdict(list)
             for i, t in enumerate(to.tasks):
-                named[t.title.casefold()].append(i)
+                named[cells.fold(t.title)].append(i)
                 if key_at is not None and by_number[t.row][key_at]:
-                    keyed[by_number[t.row][key_at].casefold()].append(i)
+                    keyed[cells.fold(by_number[t.row][key_at])].append(i)
             for i, t in enumerate(to.tasks):
                 word = by_number[t.row][parent_at]
                 if not word:
                     continue
-                found = keyed.get(word.casefold()) or named.get(word.casefold()) or []
+                found = keyed.get(cells.fold(word)) or named.get(cells.fold(word)) or []
                 if len(found) == 1:
                     to.parents[i] = found[0]
                 elif found:
@@ -640,8 +660,8 @@ class _Planner:
         targets = [t for t in self.targets.values() if t.tasks]
         going = [
             Going(
-                id=t.at.detail.id if t.at else None, code=t.code, name=t.name, tasks=len(t.tasks),
-                new_labels=list(t.new_labels.values()),
+                id=t.at.detail.id if t.at else None, code=t.code if t.at else None, name=t.name,
+                tasks=len(t.tasks), new_labels=list(t.new_labels.values()),
             )
             for t in targets
         ]  # fmt: skip
@@ -658,7 +678,7 @@ class _Planner:
                 Word(word=w[:200], tasks=n, means=self.means[w])
                 for w, n in self.words.most_common(SHOWN)
             ],
-            troubles=self.troubles[:SHOWN], trouble_count=len(self.troubles),
+            troubles=self.troubles[:SHOWN], trouble_count=self.trouble_count,
             people_left_out=dict(self.left_out.most_common(SHOWN)),
             tasks=sum(g.tasks for g in going), projects=going,
             rows=[
@@ -685,7 +705,7 @@ def _print(targets: Sequence[_Target]) -> str:
     """Two plans have the same one only when they would save the same."""
     all_ = [
         [
-            str(t.at.detail.id) if t.at else None, t.code, t.name, list(t.new_labels),
+            str(t.at.detail.id) if t.at else None, t.name, list(t.new_labels),
             [f.name for f in t.fields.values()] if t.at is None else None,
             sorted(t.parents.items()), t.tasks,
         ]
@@ -705,7 +725,8 @@ async def matching(tx: Tx, words: Collection[str], project_id: UUID | None) -> l
     """Projects the file could mean. Ask the permission engine before saying so."""
     rows = await tx.all(
         "SELECT id FROM work.project WHERE org_id = :org AND deleted_at IS NULL"
-        " AND (id = :id OR lower(name) = ANY(:words) OR lower(code) = ANY(:words)) LIMIT 1000",
+        " AND (id = :id OR lower(name) IN (SELECT lower(w) FROM unnest(CAST(:words AS text[])) w)"
+        "   OR lower(code) IN (SELECT lower(w) FROM unnest(CAST(:words AS text[])) w)) LIMIT 1000",
         org=org_of(tx), id=project_id, words=list(words),
     )  # fmt: skip
     return [r.id for r in rows]
@@ -743,13 +764,12 @@ async def save(tx: Tx, authz: Authz, targets: Sequence[_Target]) -> ImportedTask
             project_id = made.id
             for own in t.fields.values():
                 await fields.add(tx, project_id, own.name, own.kind, own.currency, [])
-        for name in t.new_labels.values():
-            await labels.create(tx, project_id, name)
+        await labels.create_many(tx, project_id, list(t.new_labels.values()))
         now = await projects.get(tx, project_id)
         assert now is not None  # noqa: S101
         statuses = {s.name: s for s in now.statuses}
-        by_label = {x.name.casefold(): x.id for x in now.labels}
-        by_field = {f.name.casefold(): f.id for f in now.fields}
+        by_label = {cells.fold(x.name): x.id for x in now.labels}
+        by_field = {cells.fold(f.name): f.id for f in now.fields}
         ids = [uuid7() for _ in t.tasks]
         await tasks.create_many(
             tx, project_id,
