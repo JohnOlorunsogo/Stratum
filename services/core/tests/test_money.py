@@ -221,10 +221,7 @@ async def bill(org: Org, want: int = 201, through: str = "2026-04-30") -> Any:
 async def rows(org: Org, export: Any, **params: Any) -> list[dict[str, str]]:
     path = f"{org.path}/exports/billing/{export['id']}/csv"
     raw = await send(org.owner, "GET", path, params=params)
-    # A minus sign is made harmless for spreadsheets with a quote in front
-    return [
-        {k: v.removeprefix("'") for k, v in r.items()} for r in csv.DictReader(io.StringIO(raw))
-    ]
+    return list(csv.DictReader(io.StringIO(raw)))
 
 
 async def test_nothing_is_billed_twice(world: World) -> None:
@@ -391,3 +388,244 @@ async def test_an_export_is_for_who_looks_after_every_project_in_it(world: World
     await send(boss, "GET", f"{org.path}/exports/billing/{both['id']}/csv", 404)
     seen = (await send(boss, "GET", f"{org.path}/exports/billing"))["items"]
     assert [e["id"] for e in seen] == [export["id"]]
+
+
+async def correct(org: Org, who: Person, entry: Any, want: int = 201, **more: Any) -> Any:
+    body = {"seconds": 0, "billable": True, "note": "Wrong"} | more
+    path = f"{org.path}/time-entries/{entry['id']}/correct"
+    return await send(who, "POST", path, want, json=body)
+
+
+async def approve_waiting(org: Org) -> None:
+    for sheet in (await send(org.owner, "GET", f"{org.path}/timesheets"))["items"]:
+        await decide(org, org.owner, sheet)
+
+
+async def client_currency(org: Org, currency: str) -> None:
+    path = f"{org.path}/clients/{org.client['id']}"
+    now = await send(org.owner, "GET", path)
+    await send(org.owner, "PATCH", path, 200, now["version"], json={"currency": currency})
+
+
+async def give_client(org: Org) -> None:
+    path = f"{org.path}/projects/{org.project['id']}"
+    now = await send(org.owner, "GET", path)
+    client = {"client_id": org.client["id"]}
+    await send(org.owner, "PATCH", path, 200, now["version"], json=client)
+
+
+async def test_recorded_money_keeps_its_currency(world: World) -> None:
+    """Approved in euros, a client that moves to yen does not turn 100.00 into 10000."""
+    org, ann = await empty(world, "Moved")
+    await client_currency(org, "EUR")
+    await give_client(org)
+    await card(org, hourly(10000))
+    await card(org, hourly(500), currency="JPY")
+    await approved(org, ann)
+    await client_currency(org, "JPY")
+    path = f"{org.path}/projects/{org.project['id']}/budget"
+    assert (await send(org.owner, "GET", path))["currency"] == "EUR"
+    assert (await used(org))["time_minor"] == 10000
+    [row] = await rows(org, await bill(org))
+    assert (row["Amount"], row["Currency"]) == ("100.00", "EUR")
+    assert (await budget(org, currency="JPY", want=409))["code"] == "currency_in_use"
+
+
+async def test_credits_are_numbers_in_the_file(world: World) -> None:
+    org, ann = await empty(world, "Credit")
+    await card(org, hourly(10000))
+    entry = await approved(org, ann, seconds=7200)
+    first = await bill(org)
+    await correct(org, ann, entry, seconds=3600, note="-1 hour")
+    await submit(org, ann)
+    await approve_waiting(org)
+    second = await bill(org)
+    path = f"{org.path}/exports/billing/{second['id']}/csv"
+    raw = await send(org.owner, "GET", path, params={"detail": True})
+    [row] = csv.DictReader(io.StringIO(raw))
+    assert (row["Hours"], row["Rate"], row["Amount"]) == ("-1.0000", "100.00", "-100.00")
+    # Text that starts like a formula is still made harmless
+    assert row["Note"] == "'-1 hour"
+    # Freed, what was corrected could be billed at another rate than its credit was
+    cancel = f"{org.path}/exports/billing/{first['id']}/cancel"
+    assert (await send(org.owner, "POST", cancel, 409))["code"] == "corrected_since"
+    await send(org.owner, "POST", f"{org.path}/exports/billing/{second['id']}/cancel", 204)
+    await send(org.owner, "POST", cancel, 204)
+
+
+async def test_hours_billed_at_nothing_give_nothing_back(world: World) -> None:
+    org, ann = await empty(world, "Nothing")
+    await budget(org, kind="fixed_price", amount_minor=500000)
+    entry = await approved(org, ann)
+    await bill(org)
+    await card(org, hourly(10000))
+    await budget(org, 1, kind="time_and_materials")
+    await correct(org, ann, entry)
+    await submit(org, ann)
+    await approve_waiting(org)
+    [row] = await rows(org, await bill(org))
+    assert (row["Hours"], row["Amount"]) == ("-1.0000", "0.00")
+
+
+async def test_a_credit_is_given_when_nobody_pays_any_more(world: World) -> None:
+    org, ann = await empty(world, "Stopped")
+    await budget(org)
+    await card(org, hourly(10000))
+    entry = await approved(org, ann)
+    await bill(org)
+    await budget(org, 1, kind="non_billable")
+    await approved(org, ann)
+    assert (await bill(org, 409))["code"] == "nothing_to_bill"
+    await correct(org, ann, entry)
+    await submit(org, ann)
+    await approve_waiting(org)
+    [row] = await rows(org, await bill(org))
+    assert (row["Hours"], row["Amount"]) == ("-1.0000", "-100.00")
+
+
+async def test_time_approved_without_a_rate_is_fixed_once_billed(world: World) -> None:
+    org, ann = await empty(world, "Later")
+    entry = await approved(org, ann)
+    # Neither has a rate yet, so both follow whatever comes
+    await correct(org, ann, entry, seconds=1800)
+    await submit(org, ann)
+    await approve_waiting(org)
+    made = await card(org, hourly(10000))
+    assert (await used(org))["time_minor"] == 5000
+    path = f"{org.path}/rate-cards/{made['id']}"
+    await send(org.owner, "PUT", path, 200, 1, json={"rates": [hourly(8000)]})
+    assert (await used(org))["time_minor"] == 4000
+    await bill(org)
+    await send(org.owner, "PUT", path, 200, 2, json={"rates": [hourly(20000)]})
+    assert (await used(org))["time_minor"] == 4000
+
+
+async def test_an_expense_is_not_reopened_while_it_is_billed(world: World) -> None:
+    org, _ = await empty(world, "Race")
+    await budget(org)
+    body = {
+        "project_id": org.project["id"], "spent_on": TUE, "description": "Train",
+        "amount_minor": 4250, "currency": "EUR",
+    }  # fmt: skip
+    for _ in range(6):
+        made = await send(org.owner, "POST", f"{org.path}/expenses", 201, json=body)
+        one = f"{org.path}/expenses/{made['id']}"
+        await send(org.owner, "POST", f"{one}/approve", 200, 1)
+        billed, reopened = await asyncio.gather(
+            org.owner.http.post(
+                f"{org.path}/exports/billing",
+                json={"project_ids": [org.project["id"]], "through_on": TUE},
+            ),
+            org.owner.http.post(f"{one}/reopen", headers={"If-Match": '"2"'}),
+        )
+        # One of the two, never both
+        assert sorted((billed.status_code, reopened.status_code)) in ([200, 409], [201, 409])
+        listed = await send(
+            org.owner, "GET", f"{org.path}/expenses", params={"project_id": org.project["id"]}
+        )
+        assert all(x["approved_at"] for x in listed["items"] if x["billed"])
+
+
+async def test_corrections_are_taken_back_from_the_newest_on(world: World) -> None:
+    org, ann = await empty(world, "Undo")
+    entry = await approved(org, ann, seconds=7200)
+    [first] = (await correct(org, ann, entry, seconds=3600))["entries"]
+    second = (await correct(org, ann, entry, seconds=1800, billable=False))["entries"]
+    assert len(second) == 2
+    path = f"{org.path}/time-entries"
+    assert (await send(ann, "DELETE", f"{path}/{first['id']}", 409))["code"] == "corrected_since"
+
+    async def total() -> int:
+        found = (await send(ann, "GET", f"{org.path}/weeks/{MON}"))["entries"]
+        return sum(e["seconds"] for e in found)
+
+    # Its two halves go together, or one would stand without the other
+    assert await total() == 1800
+    await send(ann, "DELETE", f"{path}/{second[0]['id']}", 204)
+    assert await total() == 3600
+    await send(ann, "DELETE", f"{path}/{first['id']}", 204)
+    assert await total() == 7200
+
+
+async def test_an_approvers_correction_is_theirs(world: World) -> None:
+    org, ann = await empty(world, "Theirs")
+    entry = await approved(org, ann, seconds=7200)
+    await correct(org, org.owner, entry, seconds=3600)
+    week = f"{org.path}/weeks/{MON}"
+    assert (await send(ann, "POST", f"{week}/withdraw", 409))["code"] == "nothing_to_withdraw"
+    await log(org, ann, seconds=600)
+    await submit(org, ann)
+    [sheet] = (await send(org.owner, "GET", f"{org.path}/timesheets"))["items"]
+    assert sheet["seconds"] == -3000
+    await send(ann, "POST", f"{week}/withdraw")
+    [left] = (await send(org.owner, "GET", f"{org.path}/timesheets"))["items"]
+    assert (left["seconds"], left["version"] > sheet["version"]) == (-3600, True)
+    # Returned, it is open, and still not hers to delete
+    await decide(org, org.owner, left, back="I was wrong")
+    [mine] = [e for e in (await send(ann, "GET", week))["entries"] if e["seconds"] < 0]
+    one = f"{org.path}/time-entries/{mine['id']}"
+    assert (await send(ann, "DELETE", one, 403))["code"] == "not_yours"
+    await send(org.owner, "DELETE", one, 204)
+    assert "time.corrected" in [a for a, _ in await audited(world, org)]
+
+
+async def test_what_a_manager_from_outside_learns(world: World) -> None:
+    """Rates of people on the project, and of nobody else by name."""
+    org, ann = await empty(world, "Outside")
+    bo = await world.join(org)
+    guest = await world.join(org, "guest", "manager")
+    await card(
+        org, hourly(5000), hourly(6000, user_id=str(ann.id)), hourly(9900, user_id=str(bo.id))
+    )
+    path = f"{org.path}/projects/{org.project['id']}/rates"
+    [seen] = (await send(guest, "GET", path))["cards"]
+    assert {r["user_id"] for r in seen["rates"]} == {None, str(ann.id)}
+    assert str(bo.id) not in str(seen)
+    [all_] = (await send(org.owner, "GET", path))["cards"]
+    assert len(all_["rates"]) == 3
+
+
+async def test_an_export_with_a_deleted_project_is_for_administrators(world: World) -> None:
+    org, ann = await empty(world, "Gone")
+    await card(org, hourly(100))
+    await approved(org, ann)
+    boss = await world.join(org, project_role="manager")
+    body = {"project_ids": [org.project["id"]], "through_on": TUE}
+    export = await send(boss, "POST", f"{org.path}/exports/billing", 201, json=body)
+    project = f"{org.path}/projects/{org.project['id']}"
+    await send(org.owner, "DELETE", f"{project}/members/{boss.id}", 204, 1)
+    csv_path = f"{org.path}/exports/billing/{export['id']}/csv"
+    await send(boss, "GET", csv_path, 404)
+    await send(org.owner, "DELETE", project, 204)
+    await send(boss, "GET", csv_path, 404)
+    await send(org.owner, "GET", csv_path)
+
+
+async def test_a_restored_project_is_looked_at_again(
+    world: World, db: Database, relay_engine: AsyncEngine
+) -> None:
+    org, ann = await empty(world, "Back")
+    made = await card(org, hourly(1000))
+    await budget(org, amount_minor=10000, thresholds=[80])
+    await log(org, ann)
+    project = f"{org.path}/projects/{org.project['id']}"
+    await send(org.owner, "DELETE", project, 204)
+    path = f"{org.path}/rate-cards/{made['id']}"
+    await send(org.owner, "PUT", path, 200, 1, json={"rates": [hourly(9000)]})
+    reader = BudgetWatch(relay_engine, db)
+    reader.runtime = world.run
+
+    async def reached() -> bool:
+        while await Relay(relay_engine).run_once():
+            pass
+        while await reader.run_once():
+            pass
+        [level] = (await send(org.owner, "GET", f"{project}/budget"))["thresholds"]
+        return level["reached_at"] is not None
+
+    while await Relay(relay_engine).run_once():
+        pass
+    while await reader.run_once():
+        pass
+    await send(org.owner, "POST", f"{project}/restore", 204)
+    assert await reached()

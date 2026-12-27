@@ -72,9 +72,20 @@ async def a_project(run: Runtime, org_id: UUID, project_id: UUID) -> ProjectFact
     return found
 
 
+def _archived() -> Problem:
+    return Problem(409, "project_archived", "This project is archived, so it cannot be changed")
+
+
+async def not_archived(run: Runtime, org_id: UUID, project_id: UUID) -> None:
+    """For taking something away, which a deleted project does not stop."""
+    found = (await project_facts(run, org_id, [project_id])).get(project_id)
+    if found and found.archived:
+        raise _archived()
+
+
 async def open_project(run: Runtime, org_id: UUID, project_id: UUID) -> ProjectFacts:
     """Refuses a project that is deleted or archived."""
     found = await a_project(run, org_id, project_id)
     if found.archived:
-        raise Problem(409, "project_archived", "This project is archived, so it cannot be changed")
+        raise _archived()
     return found

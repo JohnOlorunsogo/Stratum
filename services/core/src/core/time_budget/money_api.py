@@ -21,13 +21,14 @@ from core.time_budget.base import (
     Worked,
     a_project,
     books,
+    not_archived,
     open_project,
     require,
 )
 from core.time_budget.budgets import Budget, Use
 from core.time_budget.expenses import Expense
 from core.time_budget.rates import JobRole, Kind, PersonRole, Rate, RateCard
-from core.work.public import approvers, client_names
+from core.work.public import approvers, client_names, project_people
 
 router = APIRouter()
 
@@ -291,6 +292,12 @@ async def get_project_rates(project_id: UUID, org: InOrg, run: Run) -> ProjectRa
     async with books(run, org) as tx:
         terms = await rates.terms(tx, project)
         found = await rates.cards(tx, terms.cards)
+    if org.role not in ("owner", "administrator"):
+        # What others earn elsewhere is not for whoever runs this one project
+        here = await project_people(run, org.org_id, project_id)
+        for c in found:
+            if c.project_id is None:
+                c.rates = [r for r in c.rates if r.user_id is None or r.user_id in here]
     return ProjectRates(
         currency=terms.currency,
         cards=await _card_views(run, org, found),
@@ -358,7 +365,7 @@ async def set_budget(
     try:
         async with books(run, org) as tx:
             await budgets.put(
-                tx, await rates.terms(tx, project), version, kind=body.kind,
+                tx, await rates.settle(tx, project), version, kind=body.kind,
                 currency=body.currency, amount_minor=body.amount_minor, seconds=body.seconds,
                 thresholds=set(body.thresholds),
             )  # fmt: skip
@@ -435,7 +442,7 @@ async def add_expense(body: NewExpense, org: InOrg, run: Run, repeat: Repeatable
     await require(run, org, "can_log_time", body.project_id)
     project = await open_project(run, org.org_id, body.project_id)
     async with books(run, org) as tx:
-        currency = (await rates.terms(tx, project)).currency
+        currency = (await rates.settle(tx, project)).currency
         if currency is None:
             raise Problem(409, "no_currency", "Give the project a client or a budget first")
         if currency != body.currency:
@@ -472,7 +479,9 @@ async def change_expense(
 
 @router.delete("/expenses/{expense_id}", status_code=204, operation_id="removeExpense")
 async def remove_expense(expense_id: UUID, org: InOrg, run: Run) -> None:
-    await _expense(run, org, expense_id)
+    now = await _expense(run, org, expense_id)
+    await require(run, org, "can_log_time", now.project_id)
+    await not_archived(run, org.org_id, now.project_id)
     async with books(run, org) as tx:
         await expenses.remove(tx, expense_id)
 

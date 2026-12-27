@@ -1,14 +1,14 @@
 """Time entries, the timer and timesheets."""
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field, model_validator
 
-from core.identity.public import InOrg, OrgContext
+from core.identity.public import InOrg, OrgContext, roles_of
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
@@ -22,6 +22,7 @@ from core.time_budget.base import (
     Worked,
     a_project,
     books,
+    not_archived,
     open_project,
     require,
 )
@@ -108,9 +109,24 @@ class EntryView(Entry):
     task: TaskName | None
 
 
-class TimerView(Timer):
-    project: ProjectName | None
-    task: TaskName | None
+class Stopped(BaseModel):
+    seconds: int
+    # Null when it ran in another organization
+    entry: Entry | None
+
+
+class TimerView(BaseModel):
+    org_id: UUID
+    started_at: datetime
+    started_on: date
+    version: int
+    # All of these are null for a timer that runs in another organization
+    project_id: UUID | None = None
+    task_id: UUID | None = None
+    billable: bool | None = None
+    note: str | None = None
+    project: ProjectName | None = None
+    task: TaskName | None = None
 
 
 class TimerState(BaseModel):
@@ -150,15 +166,15 @@ async def _entry_views(run: Runtime, org: OrgContext, found: Sequence[Entry]) ->
 async def _timer_state(run: Runtime, org: OrgContext, found: Timer | None) -> TimerState:
     if found is None:
         return TimerState(timer=None)
-    # One that runs in another organization is not named here
-    here = found.org_id == org.org_id
-    n = await look_up(run, org, [found.project_id] if here else [], [found.task_id] if here else [])
+    seen = found.model_dump(include=set(Timer.model_fields))
+    if found.org_id != org.org_id:
+        # That one runs is all this organization may tell. The other can ask for more to sign in
+        kept = ("org_id", "started_at", "started_on", "version")
+        return TimerState(timer=TimerView(**{f: seen[f] for f in kept}))
+    n = await look_up(run, org, [found.project_id], [found.task_id])
     return TimerState(
-        timer=TimerView(
-            **{f: getattr(found, f) for f in Timer.model_fields},
-            project=n.project(found.project_id), task=n.task(found.task_id),
-        )
-    )  # fmt: skip
+        timer=TimerView(**seen, project=n.project(found.project_id), task=n.task(found.task_id))
+    )
 
 
 async def _may_decide(run: Runtime, org: OrgContext, found: Sequence[Sheet]) -> set[UUID]:
@@ -222,6 +238,13 @@ async def _own(run: Runtime, org: OrgContext, entry_id: UUID) -> Entry:
     return entry
 
 
+async def _approves(run: Runtime, org: OrgContext, project_id: UUID) -> None:
+    """Others learn nothing of someone's time, not even that it is there."""
+    await run.authz.require_change(
+        org.user_id, "can_approve_time", f"project:{project_id}", visible="can_approve_time"
+    )
+
+
 # --- time entries -----------------------------------------------------------
 
 
@@ -276,12 +299,13 @@ async def change_time(
 ) -> Entry:
     now = await _own(run, org, entry_id)
     values: dict[str, Any] = body.model_dump(exclude_unset=True)
-    if values.get("project_id", now.project_id) != now.project_id:
+    project_id = values.get("project_id", now.project_id)
+    if project_id != now.project_id:
         values.setdefault("task_id", None)
-    await _may_log(
-        run, org, values.get("project_id", now.project_id),
-        values["task_id"] if values.get("task_id") != now.task_id and "task_id" in values else None,
-    )  # fmt: skip
+    # The task it has may be gone from the project since. Only a new pair has to fit
+    task_id = values.get("task_id", now.task_id)
+    same = (project_id, task_id) == (now.project_id, now.task_id)
+    await _may_log(run, org, project_id, None if same else task_id)
     try:
         async with books(run, org) as tx:
             entry = await entries.change(tx, entry_id, version, values)
@@ -293,7 +317,16 @@ async def change_time(
 
 @router.delete("/time-entries/{entry_id}", status_code=204, operation_id="removeTime")
 async def remove_time(entry_id: UUID, org: InOrg, run: Run) -> None:
-    await _own(run, org, entry_id)
+    async with books(run, org) as tx:
+        entry = await entries.get(tx, entry_id)
+    if entry.user_id == org.user_id or entry.created_by != org.user_id:
+        await _own(run, org, entry_id)
+        if entry.created_by != org.user_id:
+            raise Problem(403, "not_yours", "An approver made this correction")
+    else:
+        # Their own correction of someone else's time, which was returned
+        await _approves(run, org, entry.project_id)
+    await not_archived(run, org.org_id, entry.project_id)
     async with books(run, org) as tx:
         await entries.remove(tx, entry_id)
 
@@ -308,7 +341,7 @@ async def correct_time(
     if mine:
         await require(run, org, "can_log_time", entry.project_id)
     else:
-        await run.authz.require_read(org.user_id, "can_approve_time", f"project:{entry.project_id}")
+        await _approves(run, org, entry.project_id)
     await open_project(run, org.org_id, entry.project_id)
 
     async def put_right() -> Corrected:
@@ -361,11 +394,17 @@ async def change_timer(body: TimerChange, org: InOrg, run: Run, version: Version
 
 
 @router.post("/timer/stop", operation_id="stopTimer")
-async def stop_timer(body: Stopping, org: InOrg, run: Run, repeat: Repeatable) -> Entry:
+async def stop_timer(body: Stopping, org: InOrg, run: Run, repeat: Repeatable) -> Stopped:
+    async def stop() -> Stopped:
+        entry = await timer.stop(tx, org.user_id, seconds=body.seconds)
+        there = await tx.value(
+            "SELECT EXISTS (SELECT FROM time_budget.time_entry WHERE org_id = :org AND id = :id)",
+            org=org.org_id, id=entry.id,
+        )  # fmt: skip
+        return Stopped(seconds=entry.seconds, entry=entry if there else None)
+
     async with books(run, org) as tx:
-        return await repeat.run(
-            tx, body, Entry, lambda: timer.stop(tx, org.user_id, seconds=body.seconds)
-        )
+        return await repeat.run(tx, body, Stopped, stop)
 
 
 @router.delete("/timer", status_code=204, operation_id="discardTimer")
@@ -450,10 +489,13 @@ async def _decide(
     await require(run, org, "can_approve_time", sheet.project_id)
     if sheet.user_id == org.user_id and not await _may_decide(run, org, [sheet]):
         raise Problem(403, "own_timesheet", "Someone else has to approve your own time")
+    if not approve and not await roles_of(run, org.org_id, [sheet.user_id]):
+        # Returned, it would be on nobody's list
+        raise Problem(409, "person_left", "This person has left. Approve the time, then correct it")
     project = await a_project(run, org.org_id, sheet.project_id)
     try:
         async with books(run, org) as tx:
-            terms = await rates.terms(tx, project)
+            terms = await rates.settle(tx, project)
             sheet = await sheets.decide(
                 tx, sheet_id, version, terms, approve=approve, reason=reason
             )

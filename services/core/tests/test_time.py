@@ -228,11 +228,12 @@ async def test_one_timer_runs_over_all_organizations(world: World, db: Database)
     # From the other organization it is seen to run, and no more than that
     seen = (await ann.http.get(f"{two.path}/timer")).json()["timer"]
     assert (seen["org_id"], seen["project"]) == (str(one.id), None)
+    assert not any(seen[f] for f in ("project_id", "task_id", "note", "billable"))
     await asyncio.gather(timer(two, ann), timer(two, ann))
     r = await ann.http.get(f"{one.path}/time-entries")
     assert [(e["seconds"], e["note"]) for e in r.json()["items"]] == [(5400, "Hidden here")]
-    r = await ann.http.post(f"{two.path}/timer/stop", json={})
-    assert (r.status_code, r.json()["seconds"]) == (200, 60)
+    r = await ann.http.post(f"{one.path}/timer/stop", json={})
+    assert (r.status_code, r.json()) == (200, {"seconds": 60, "entry": None})
     r = await ann.http.post(f"{two.path}/timer/stop", json={})
     assert r.json()["code"] == "no_timer"
 
@@ -246,6 +247,8 @@ async def test_a_forgotten_timer_asks_how_long(world: World, db: Database) -> No
     r = await ann.http.post(stop, json={})
     assert (r.status_code, r.json()["code"]) == (409, "timer_long")
     assert (await timer(org, ann, 409))["code"] == "timer_long"
+    r = await ann.http.post(stop, json={"seconds": 12 * 3600})
+    assert (r.status_code, r.json()["code"]) == (422, "longer_than_ran")
     r = await ann.http.post(stop, json={"seconds": 27000})
     assert (r.status_code, r.json()["seconds"]) == (200, 27000)
 
@@ -275,3 +278,46 @@ async def test_leaving_saves_and_submits(
     # The timer had run for 30 hours. Nobody can say now, so the lead sees 10 at most
     assert {(s["week_on"], s["seconds"]) for s in mine} == {(MON, 3600), (this_week, 36000)}
     assert mine[0]["person"]
+    # Returned, it would wait for someone who never comes back
+    assert (await decide(org, org.owner, mine[0], 409, back="Why?"))["code"] == "person_left"
+    await decide(org, org.owner, mine[0])
+
+
+async def test_a_task_fits_the_project_after_a_change(world: World) -> None:
+    org = await world.org("Fits")
+    task = await new_task(org)
+    r = await org.owner.http.post(f"{org.path}/projects", json={"name": "Else", "code": "ELSE"})
+    other = r.json()["id"]
+    entry = await log(org, org.owner, task_id=task["id"])
+    path = f"{org.path}/time-entries/{entry['id']}"
+
+    async def change(version: int, **values: Any) -> Any:
+        r = await org.owner.http.patch(path, json=values, headers={"If-Match": f'"{version}"'})
+        return r.status_code, r.json()
+
+    code, body = await change(1, project_id=other, task_id=task["id"])
+    assert (code, body["code"]) == (422, "unknown_task")
+    code, body = await change(1, project_id=other)
+    assert (code, body["task_id"]) == (200, None)
+
+
+async def test_nothing_is_taken_out_of_an_archived_project(world: World) -> None:
+    org = await world.org("Shut")
+    entry = await log(org, org.owner)
+    r = await org.owner.http.post(f"{org.path}/projects/{org.project['id']}/archive")
+    assert r.status_code in (200, 204), r.text
+    r = await org.owner.http.delete(f"{org.path}/time-entries/{entry['id']}")
+    assert (r.status_code, r.json()["code"]) == (409, "project_archived")
+
+
+async def test_a_day_is_full_before_an_approver_misses_any(world: World, db: Database) -> None:
+    org = await world.org("Full")
+    async with db.transaction(Module.TIME_BUDGET, org_id=org.id, user_id=org.owner.id) as tx:
+        await tx.run(
+            "INSERT INTO time_budget.time_entry"
+            " (org_id, user_id, project_id, worked_on, seconds, billable, created_by)"
+            " SELECT :org, :me, :p, CAST(:day AS date), 60, true, :me FROM generate_series(1, 199)",
+            org=org.id, me=org.owner.id, p=UUID(org.project["id"]), day=TUE,
+        )  # fmt: skip
+    await log(org, org.owner)
+    assert (await log(org, org.owner, 409))["code"] == "day_full"

@@ -114,6 +114,7 @@ class ProjectView(ProjectDetail):
 SCREEN_ACTIONS = (
     "can_create_task", "can_edit_any_task", "can_edit_own_task", "can_trash_any_task",
     "can_trash_own_task", "can_manage", "can_log_time", "can_approve_time", "can_view_budget",
+    "can_comment_internal",
 )  # fmt: skip
 # An archived project can only be looked after, not worked on
 ARCHIVED_ACTIONS = ("can_manage", "can_view_budget")

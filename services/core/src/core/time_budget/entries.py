@@ -6,7 +6,7 @@ from uuid import UUID, uuid7
 
 from pydantic import BaseModel
 
-from core.kit import events
+from core.kit import audit, events
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.time_budget.base import Stale, org_of, read
@@ -36,6 +36,10 @@ class Entry(BaseModel):
 _ENTRY = ", ".join(Entry.model_fields)
 # Column names come from this list, never from the request
 EDITABLE = ("project_id", "task_id", "worked_on", "seconds", "billable", "note")
+
+
+def _hours(seconds: int) -> str:
+    return f"{seconds / 3600:.2f} h"
 
 
 def locked() -> Problem:
@@ -84,11 +88,30 @@ async def get(tx: Tx, entry_id: UUID, *, lock: bool = False) -> Entry:
     return read(Entry, row)
 
 
+# More than anyone notes down in a day, and few enough that an approver is shown every one
+MOST_A_DAY = 200
+
+
+async def _room(tx: Tx, user_id: UUID, day: date) -> None:
+    if (
+        await tx.value(
+            "SELECT count(*) FROM time_budget.time_entry"
+            " WHERE org_id = :org AND user_id = :who AND worked_on = :day",
+            org=org_of(tx), who=user_id, day=day,
+        )
+        >= MOST_A_DAY
+    ):  # fmt: skip
+        raise Problem(409, "day_full", f"A day holds at most {MOST_A_DAY} entries")
+
+
 async def add(
     tx: Tx, *, user_id: UUID, project_id: UUID, task_id: UUID | None, worked_on: date,
     seconds: int, billable: bool, note: str | None, corrects_id: UUID | None = None,
+    forced: bool = False,
 ) -> Entry:  # fmt: skip
     entry_id = uuid7()
+    if not forced:
+        await _room(tx, user_id, worked_on)
     await tx.run(
         "INSERT INTO time_budget.time_entry (org_id, id, user_id, project_id, task_id, worked_on,"
         "   seconds, billable, note, corrects_id, created_by)"
@@ -114,6 +137,8 @@ async def change(tx: Tx, entry_id: UUID, version: int, values: dict[str, Any]) -
     new = {f: v for f, v in values.items() if f in EDITABLE and getattr(now, f) != v}
     if not new:
         return now
+    if "worked_on" in new:
+        await _room(tx, now.user_id, new["worked_on"])
     sets = ", ".join(f"{f} = :{f}" for f in new)
     await tx.run(
         f"UPDATE time_budget.time_entry SET {sets}, version = version + 1"  # noqa: S608
@@ -128,14 +153,33 @@ async def change(tx: Tx, entry_id: UUID, version: int, values: dict[str, Any]) -
 
 
 async def remove(tx: Tx, entry_id: UUID) -> None:
-    now = await get(tx, entry_id, lock=True)
-    if now.state != "open":
+    """A correction goes as a whole, and only the newest one: each starts where the one before it
+    ended."""
+    now = await get(tx, entry_id)
+    if now.corrects_id is None:
+        gone = [await get(tx, entry_id, lock=True)]
+    else:
+        # The same lock as `correct` takes, so nobody corrects again meanwhile
+        await get(tx, now.corrects_id, lock=True)
+        rows = await tx.all(
+            f"SELECT {_ENTRY} FROM time_budget.time_entry"  # noqa: S608
+            " WHERE org_id = :org AND corrects_id = :id AND created_at >= :at"
+            " ORDER BY id FOR UPDATE",
+            org=org_of(tx), id=now.corrects_id, at=now.created_at,
+        )  # fmt: skip
+        gone = [read(Entry, r) for r in rows]
+        if entry_id not in {e.id for e in gone}:
+            raise not_found()
+        if any(e.created_at > now.created_at for e in gone):
+            raise Problem(409, "corrected_since", "Delete the newer correction first")
+    if any(e.state != "open" for e in gone):
         raise locked()
     await tx.run(
-        "DELETE FROM time_budget.time_entry WHERE org_id = :org AND id = :id",
-        org=org_of(tx), id=entry_id,
+        "DELETE FROM time_budget.time_entry WHERE org_id = :org AND id = ANY(:ids)",
+        org=org_of(tx), ids=[e.id for e in gone],
     )  # fmt: skip
-    await told(tx, now.model_copy(update={"version": now.version + 1}), ["removed"])
+    for e in gone:
+        await told(tx, e.model_copy(update={"version": e.version + 1}), ["removed"])
 
 
 async def correct(
@@ -169,4 +213,10 @@ async def correct(
     ]  # fmt: skip
     if not made:
         raise Problem(409, "nothing_to_correct", "The time already says this")
+    if tx.user_id != was.user_id:
+        await audit.record(
+            tx, "time.corrected", target=entry_id, kind="time_entry", project=str(was.project_id),
+            person=str(was.user_id), before=_hours(sum(net.values())),
+            after=_hours(seconds),
+        )  # fmt: skip
     return made

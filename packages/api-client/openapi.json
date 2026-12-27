@@ -7955,6 +7955,30 @@
         "title": "StatusOrder",
         "type": "object"
       },
+      "Stopped": {
+        "properties": {
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Entry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seconds",
+          "entry"
+        ],
+        "title": "Stopped",
+        "type": "object"
+      },
       "Stopping": {
         "additionalProperties": false,
         "properties": {
@@ -9221,8 +9245,15 @@
       "TimerView": {
         "properties": {
           "billable": {
-            "title": "Billable",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billable"
           },
           "note": {
             "anyOf": [
@@ -9251,9 +9282,16 @@
             ]
           },
           "project_id": {
-            "format": "uuid",
-            "title": "Project Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
           },
           "started_at": {
             "format": "date-time",
@@ -9294,15 +9332,9 @@
         },
         "required": [
           "org_id",
-          "project_id",
-          "task_id",
-          "billable",
-          "note",
           "started_at",
           "started_on",
-          "version",
-          "project",
-          "task"
+          "version"
         ],
         "title": "TimerView",
         "type": "object"
@@ -21163,7 +21195,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Entry"
+                  "$ref": "#/components/schemas/Stopped"
                 }
               }
             },

@@ -14,7 +14,7 @@ from core.work.happenings import PROJECT_CHANGED
 
 __all__ = [
     "PROJECT_CHANGED", "ProjectFacts", "TaskFacts", "approvers", "client_names",
-    "last_event_number", "project_ends_access", "project_facts", "task_facts",
+    "last_event_number", "project_ends_access", "project_facts", "project_people", "task_facts",
 ]  # fmt: skip
 
 
@@ -77,6 +77,19 @@ async def task_facts(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.id: TaskFacts.model_validate(r, from_attributes=True) for r in rows}
+
+
+async def project_people(run: Runtime, org_id: UUID, project_id: UUID) -> set[UUID]:
+    """Everyone on it, through a team or not."""
+    async with run.db.transaction(Module.WORK, org_id=org_id) as tx:
+        rows = await tx.all(
+            "SELECT principal_kind, principal_id FROM work.project_member"
+            " WHERE org_id = :org AND project_id = :p",
+            org=org_id, p=project_id,
+        )  # fmt: skip
+    teams = {r.principal_id for r in rows if r.principal_kind == "team"}
+    in_teams = (await team_people(run, org_id, teams)).values()
+    return {r.principal_id for r in rows if r.principal_kind == "user"}.union(*in_teams)
 
 
 async def client_names(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, str]:

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from core.kit import audit, events
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
+from core.kit.money import major
 from core.time_budget.base import Stale, org_of, read
 from core.time_budget.happenings import EXPENSE_CHANGED, TimeData
 
@@ -52,10 +53,13 @@ async def find(
 
 
 async def get(tx: Tx, expense_id: UUID, *, lock: bool = False) -> Expense:
-    row = await tx.one(
-        f"{_EXPENSE} AND x.id = :id{' FOR UPDATE OF x' if lock else ''}",
-        org=org_of(tx), id=expense_id,
-    )  # fmt: skip
+    if lock:
+        # By itself: what is read together with a lock can be from before the wait for it
+        await tx.run(
+            "SELECT FROM time_budget.expense WHERE org_id = :org AND id = :id FOR UPDATE",
+            org=org_of(tx), id=expense_id,
+        )  # fmt: skip
+    row = await tx.one(f"{_EXPENSE} AND x.id = :id", org=org_of(tx), id=expense_id)
     if row is None:
         raise not_found()
     return read(Expense, row)
@@ -104,6 +108,13 @@ async def change(tx: Tx, expense_id: UUID, version: int, values: dict[str, Any])
         org=org_of(tx), id=expense_id, **new,
     )  # fmt: skip
     after = await get(tx, expense_id)
+    if tx.user_id != now.user_id:
+        await audit.record(
+            tx, "expense.changed", target=expense_id, kind="expense", project=str(now.project_id),
+            person=str(now.user_id), fields=", ".join(new),
+            before=f"{major(now.amount_minor, now.currency)} {now.currency}",
+            after=f"{major(after.amount_minor, now.currency)} {now.currency}",
+        )  # fmt: skip
     await _told(tx, after, list(new))
     return after
 

@@ -80,6 +80,12 @@ class RealtimeFeed(Reader):
             "traceparent": event.traceparent,
             **about,
         }
+        if event.type.startswith("time."):
+            # Viewers listen here too, and hours and money are only for some: each screen asks again
+            raw = {
+                "seq": event.sequence, "type": "time.changed", "subject": event.partitionkey,
+                "actor": None, "version": 0, "changed": [], "traceparent": event.traceparent,
+            }  # fmt: skip
         message = json.dumps(raw)
         await self.bus.publish(f"events:{event.orgid}:{event.partitionkey}", message)
         # No more than that something changed: whoever still owns a task may be off its project

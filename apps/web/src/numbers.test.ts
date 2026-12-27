@@ -1,7 +1,7 @@
 import type { Task } from "@stratum/api-client";
 import { expect, test } from "vitest";
 import { clashes } from "./changed.ts";
-import { readMoney, readNumber, sayAmount } from "./numbers.ts";
+import { readMoney, readNumber, sayAmount, sayMoney } from "./numbers.ts";
 
 test("numbers are read the way people write them", () => {
   const good: Record<string, number> = {
@@ -34,6 +34,12 @@ test("money is kept in minor units, and never rounded away", () => {
   expect(readMoney("0.29", "EUR", ".")).toBe(29);
   expect(readMoney("1050", "JPY", ".")).toBe(1050);
   expect(readMoney("1.5", "KWD", ".")).toBe(1500);
+  // Browsers show these without decimals, but the server counts in hundredths
+  for (const currency of ["HUF", "IDR", "COP", "PKR"]) {
+    expect(readMoney("10,000", currency, "."), currency).toBe(1_000_000);
+    expect(readMoney(sayAmount(1_000_050, currency), currency), currency).toBe(1_000_050);
+    expect(sayMoney(1_000_050, currency), currency).toMatch(/50/);
+  }
   for (const [typed, currency] of [
     ["1.555", "EUR"],
     ["1.5", "JPY"],

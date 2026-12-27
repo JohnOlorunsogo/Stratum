@@ -4,6 +4,7 @@ import csv
 import io
 import re
 from collections.abc import Iterable, Sequence
+from decimal import Decimal
 
 from core.kit.errors import Problem
 
@@ -13,7 +14,10 @@ _AFTER = r"([;,|\t\r\n][^\S\t\r\n]*)"
 
 def safe(value: object) -> str:
     """A spreadsheet runs a cell that starts like a formula, so it is made plain text. Some split
-    cells at other signs than a comma, so what follows those is made plain too."""
+    cells at other signs than a comma, so what follows those is made plain too. Numbers stay
+    numbers: as text, one below zero would be left out of a sum."""
+    if isinstance(value, int | float | Decimal):
+        return str(value)
     cell = "" if value is None else str(value)
     cell = re.sub(_AFTER + r"(?=[=+@-])", r"\1'", cell)
     return f"'{cell}" if cell[:1] in ("=", "+", "-", "@", "\t", "\r") else cell

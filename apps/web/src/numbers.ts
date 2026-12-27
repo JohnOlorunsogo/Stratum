@@ -1,6 +1,8 @@
 /** Numbers and money as people write them. The API keeps numbers as they are, and money in minor
  * units of its currency. */
 
+import { CURRENCY_DIGITS } from "@stratum/api-client";
+
 /** The largest amount the API takes, and exact in a browser. */
 const LARGEST = 1e15;
 const MOST_DECIMALS = 10;
@@ -44,9 +46,13 @@ export const readNumber = (typed: string, point = POINT) => read(typed, MOST_DEC
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: MOST_DECIMALS });
 export const sayNumber = (n: number) => NUMBER.format(n);
 
-const digits = (currency: string) =>
-  new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-    .maximumFractionDigits ?? 2;
+/** From the server, and never from the browser: that shows a forint or a rupiah without the minor
+ * units in which the server counts, so an amount would be a hundred times off. */
+const digits = (currency: string) => CURRENCY_DIGITS[currency] ?? 2;
+const fraction = (currency: string) => ({
+  minimumFractionDigits: digits(currency),
+  maximumFractionDigits: digits(currency),
+});
 
 export function readMoney(typed: string, currency: string, point = POINT) {
   const major = read(typed, digits(currency), point);
@@ -57,13 +63,10 @@ export function readMoney(typed: string, currency: string, point = POINT) {
 
 /** Without the currency, for a box that says it beside. */
 export const sayAmount = (minor: number, currency: string) =>
-  new Intl.NumberFormat(undefined, {
-    minimumFractionDigits: digits(currency),
-    maximumFractionDigits: digits(currency),
-  }).format(minor / 10 ** digits(currency));
+  new Intl.NumberFormat(undefined, fraction(currency)).format(minor / 10 ** digits(currency));
 
 export const sayMoney = (minor: number, currency: string) =>
-  new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
+  new Intl.NumberFormat(undefined, { style: "currency", currency, ...fraction(currency) }).format(
     minor / 10 ** digits(currency),
   );
 

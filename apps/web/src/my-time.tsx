@@ -129,6 +129,8 @@ function Standing({ org, week }: { org: string; week: Week }) {
   const path = { org_id: org, week_on: week.week_on };
   const open = week.entries.filter((e) => e.state === "open");
   const sent = week.timesheets.filter((s) => s.state === "submitted");
+  // What an approver put right stays with the approvers
+  const mine = week.entries.some((e) => e.state === "submitted" && e.created_by === e.user_id);
   const back = week.timesheets.filter((s) => s.state === "returned");
   const approved = week.timesheets.filter((s) => s.state === "approved");
   const act = (what: "submit" | "withdraw") =>
@@ -164,7 +166,7 @@ function Standing({ org, week }: { org: string; week: Week }) {
             Submit week
           </Button>
         )}
-        {sent.length > 0 && (
+        {mine && (
           <Button isDisabled={busy} onPress={() => void act("withdraw")}>
             Withdraw to change it
           </Button>

@@ -3,7 +3,7 @@ import type { EntryView } from "@stratum/api-client";
 import { Button, Dialog } from "@stratum/ui";
 import { useState } from "react";
 import { sayDuration } from "./duration.ts";
-import { ChangeTime, CorrectTime } from "./time-form.tsx";
+import { ChangeTime, CorrectTime, RemoveTime } from "./time-form.tsx";
 
 /** Less than nothing takes away time that was approved before. */
 export const sayTime = (secs: number) => (secs < 0 ? `−${sayDuration(-secs)}` : sayDuration(secs));
@@ -36,7 +36,10 @@ interface LinesProps {
 
 export function TimeLines(props: LinesProps) {
   const { org, me, entries, label, named, about = true, approves, dated } = props;
-  const [open, setOpen] = useState<{ entry: EntryView; how: "change" | "correct" } | null>(null);
+  const [open, setOpen] = useState<{
+    entry: EntryView;
+    how: "change" | "correct" | "remove";
+  } | null>(null);
   const close = () => setOpen(null);
   return (
     <>
@@ -73,6 +76,15 @@ export function TimeLines(props: LinesProps) {
                   Change
                 </Button>
               )}
+              {e.corrects_id && e.created_by === me && e.state === "open" && (
+                <Button
+                  kind="quiet"
+                  aria-label={`Delete the correction ${words}`}
+                  onPress={() => setOpen({ entry: e, how: "remove" })}
+                >
+                  Delete
+                </Button>
+              )}
               {(mine || approves) && e.state === "approved" && !e.corrects_id && e.project && (
                 <Button
                   kind="quiet"
@@ -89,6 +101,7 @@ export function TimeLines(props: LinesProps) {
       <Dialog title="Change time" isOpen={open?.how === "change"} onClose={close}>
         {open && <ChangeTime org={org} entry={open.entry} onDone={close} />}
       </Dialog>
+      <RemoveTime org={org} entry={open?.how === "remove" ? open.entry : null} onClose={close} />
       <Dialog title="Correct approved time" isOpen={open?.how === "correct"} onClose={close}>
         {open && <CorrectTime org={org} entry={open.entry} onDone={close} />}
       </Dialog>

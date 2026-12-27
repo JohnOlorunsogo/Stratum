@@ -6,11 +6,12 @@ from decimal import Decimal
 _NONE = "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF"
 _THREE = "BHD IQD JOD KWD LYD OMR TND"
 _FOUR = "CLF UYW"
-_DIGITS = {c: n for n, all_ in ((0, _NONE), (3, _THREE), (4, _FOUR)) for c in all_.split()}
+# Published for the web app: browsers count some currencies the way shops do, not the way banks do
+DIGITS = {c: n for n, all_ in ((0, _NONE), (3, _THREE), (4, _FOUR)) for c in all_.split()}
 
 
 def digits(currency: str) -> int:
-    return _DIGITS.get(currency, 2)
+    return DIGITS.get(currency, 2)
 
 
 def major(minor: int, currency: str) -> Decimal:

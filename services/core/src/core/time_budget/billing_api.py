@@ -54,8 +54,6 @@ async def list_to_bill(org: InOrg, run: Run, through_on: Worked) -> ToBillList:
     async with books(run, org) as tx:
         for p in sorted(facts.values(), key=lambda p: (p.client_name or "", p.name, p.id)):
             t = await rates.terms(tx, p)
-            if t.kind == "non_billable":
-                continue
             found = await billing.waiting(tx, t, through_on)
             if any(found.model_dump().values()):
                 items.append(
@@ -79,7 +77,7 @@ async def export_billing(body: NewExport, org: InOrg, run: Run, repeat: Repeatab
         raise not_found()
 
     async def make() -> Export:
-        chosen = [await rates.terms(tx, p) for p in facts.values()]
+        chosen = [await rates.settle(tx, facts[i]) for i in sorted(facts)]
         return await billing.create(tx, chosen, body.through_on)
 
     async with books(run, org) as tx:
@@ -89,8 +87,8 @@ async def export_billing(body: NewExport, org: InOrg, run: Run, repeat: Repeatab
 async def _open_to(
     run: Runtime, org: OrgContext, found: Collection[Export], inside: dict[UUID, set[UUID]]
 ) -> list[Export]:
-    """Those whose every project the caller looks after. One with a project that was deleted since
-    stays open to whoever made it."""
+    """Those whose every project the caller looks after. Nobody has a role on a deleted project any
+    more, so then it is for administrators."""
     ids = {p for e in found for p in inside[e.id]}
     facts, seen = await asyncio.gather(
         project_facts(run, org.org_id, ids),
@@ -100,7 +98,7 @@ async def _open_to(
         e
         for e in found
         if all(
-            f"project:{p}" in seen if p in facts else e.created_by == org.user_id
+            f"project:{p}" in seen if p in facts else org.role in ("owner", "administrator")
             for p in inside[e.id]
         )
     ]

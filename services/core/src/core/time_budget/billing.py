@@ -4,6 +4,7 @@ from collections.abc import Collection, Iterable, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from itertools import groupby
+from typing import Any
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel
@@ -12,7 +13,7 @@ from core.kit import audit, events, sheets
 from core.kit.db import Tx
 from core.kit.errors import Problem, not_found
 from core.kit.events import EventData
-from core.kit.money import digits, major
+from core.kit.money import major
 from core.time_budget.base import org_of, read
 from core.time_budget.happenings import BILLED
 from core.time_budget.names import Names
@@ -58,19 +59,33 @@ class Total(BaseModel):
     seconds: int
 
 
-# Entries of one project that nobody was billed for, each with its rate
+# Entries of one project that nobody was billed for, each with its rate. A correction of what was
+# billed is billed the same way, even if the project is paid for in another way since: hours that
+# cost nothing give nothing back, and on a project nobody pays for now only credits are left
+_BEFORE = (
+    " FROM time_budget.billing_line l"
+    " WHERE l.org_id = e.org_id AND l.entry_id = e.corrects_id AND l.live"
+)
 _TIME = (
-    f"SELECT e.id, e.user_id, e.worked_on, e.seconds, e.state, {PRICE} AS price"  # noqa: S608
+    f"SELECT e.id, e.user_id, e.worked_on, e.seconds, e.state, {PRICE} AS price,"  # noqa: S608
+    f"  coalesce((SELECT l.rate_minor IS NULL{_BEFORE}), CAST(:fixed AS boolean)) AS free"
     " FROM time_budget.time_entry e WHERE e.org_id = :org AND e.project_id = :p AND e.billable"
     " AND e.worked_on <= :through AND NOT EXISTS (SELECT FROM time_budget.billing_line l"
     "   WHERE l.org_id = e.org_id AND l.entry_id = e.id AND l.live)"
+    f" AND (NOT CAST(:unpaid AS boolean) OR EXISTS (SELECT{_BEFORE}))"
 )
+_WORTH = f"CASE WHEN free THEN 0 ELSE {amount('price')} END"
 _EXPENSES = (
     "SELECT x.id, x.user_id, x.spent_on, x.amount_minor, x.currency FROM time_budget.expense x"
     " WHERE x.org_id = :org AND x.project_id = :p AND x.billable AND x.approved_at IS NOT NULL"
     " AND x.spent_on <= :through AND NOT EXISTS (SELECT FROM time_budget.billing_line l"
     "   WHERE l.org_id = x.org_id AND l.expense_id = x.id AND l.live)"
+    " AND NOT CAST(:unpaid AS boolean)"
 )
+
+
+def _how(t: Terms) -> dict[str, Any]:
+    return pricing(t) | {"fixed": t.kind == "fixed_price", "unpaid": t.kind == "non_billable"}
 
 
 async def projects(tx: Tx) -> list[UUID]:
@@ -88,17 +103,15 @@ async def projects(tx: Tx) -> list[UUID]:
 
 
 async def waiting(tx: Tx, t: Terms, through: date) -> Waiting:
-    # Hours are not what is paid for on a fixed price, so they need no rate
-    price = "0" if t.kind == "fixed_price" else "price"
     row = await tx.one(
         f"WITH e AS ({_TIME}), x AS ({_EXPENSES})"  # noqa: S608
         " SELECT coalesce(sum(seconds) FILTER (WHERE state = 'approved'), 0) AS seconds,"
-        f"  coalesce(sum({amount(price)}) FILTER (WHERE state = 'approved'), 0) AS time_minor,"
-        f"  coalesce(sum(seconds) FILTER (WHERE state = 'approved' AND {price} IS NULL), 0)"
-        "     AS unpriced_seconds,"
+        f"  coalesce(sum({_WORTH}) FILTER (WHERE state = 'approved'), 0) AS time_minor,"
+        "   coalesce(sum(seconds) FILTER"
+        "     (WHERE state = 'approved' AND NOT free AND price IS NULL), 0) AS unpriced_seconds,"
         "   coalesce(sum(seconds) FILTER (WHERE state <> 'approved'), 0) AS unapproved_seconds,"
         "   (SELECT coalesce(sum(amount_minor), 0) FROM x) AS expense_minor FROM e",
-        org=org_of(tx), p=t.project.id, through=through, **pricing(t),
+        org=org_of(tx), p=t.project.id, through=through, **_how(t),
     )  # fmt: skip
     assert row is not None  # noqa: S101
     return Waiting(**{f: int(getattr(row, f)) for f in Waiting.model_fields})
@@ -110,9 +123,7 @@ async def create(tx: Tx, chosen: Sequence[Terms], through: date) -> Export:
     # Two at once wait here for each other, and the second finds nothing left
     await tx.run("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))", k=f"billing:{org}")
     lacking = [
-        str(t.project.id)
-        for t in chosen
-        if t.kind != "non_billable" and (await waiting(tx, t, through)).unpriced_seconds
+        str(t.project.id) for t in chosen if (await waiting(tx, t, through)).unpriced_seconds
     ]
     if lacking:
         raise Problem(
@@ -125,24 +136,21 @@ async def create(tx: Tx, chosen: Sequence[Terms], through: date) -> Export:
     )  # fmt: skip
     lines = 0
     for t in sorted(chosen, key=lambda t: t.project.id):
-        if t.kind == "non_billable":
-            continue
-        fixed = t.kind == "fixed_price"
         values = {
             "org": org, "p": t.project.id, "through": through, "export": export_id,
-            "client": t.project.client_id,
+            "client": t.project.client_id, "unpaid": t.kind == "non_billable",
         }  # fmt: skip
         found = await tx.run(
             f"WITH e AS ({_TIME} AND e.state = 'approved')"  # noqa: S608
             " INSERT INTO time_budget.billing_line (org_id, export_id, project_id, client_id,"
             "   entry_id, user_id, on_day, seconds, rate_minor, amount_minor, currency)"
             " SELECT :org, :export, :p, :client, id, user_id, worked_on, seconds,"
-            f"  {'NULL' if fixed else 'price'}, {'0' if fixed else amount('price')},"
-            "   :currency FROM e",
-            currency=t.currency or "XXX", **values, **pricing(t),
+            f"  CASE WHEN NOT free THEN price END, {_WORTH}, :currency FROM e",
+            currency=t.currency, **(values | _how(t)),
         )  # fmt: skip
         found += await tx.run(
-            f"WITH x AS ({_EXPENSES})"  # noqa: S608
+            # Locked, so an approval cannot be taken back while it is being billed
+            f"WITH x AS ({_EXPENSES} FOR UPDATE OF x)"  # noqa: S608
             " INSERT INTO time_budget.billing_line (org_id, export_id, project_id, client_id,"
             "   expense_id, user_id, on_day, amount_minor, currency)"
             " SELECT :org, :export, :p, :client, id, user_id, spent_on, amount_minor, currency"
@@ -237,6 +245,18 @@ async def cancel(tx: Tx, export_id: UUID) -> None:
     """Frees everything on it for the next export. The record of it stays."""
     if (await get(tx, export_id, lock=True)).cancelled_at is not None:
         return
+    # What puts something on it right went out at the same rate. Freed, it could cost another
+    if await tx.value(
+        "SELECT EXISTS (SELECT FROM time_budget.billing_line l"
+        " JOIN time_budget.time_entry c ON c.org_id = l.org_id AND c.corrects_id = l.entry_id"
+        " JOIN time_budget.billing_line later"
+        "   ON later.org_id = c.org_id AND later.entry_id = c.id AND later.live"
+        " WHERE l.org_id = :org AND l.export_id = :id AND later.export_id <> :id)",
+        org=org_of(tx), id=export_id,
+    ):  # fmt: skip
+        raise Problem(
+            409, "corrected_since", "A later export corrects this one, so cancel that one first"
+        )
     await tx.run(
         "UPDATE time_budget.billing_line SET live = false WHERE org_id = :org AND export_id = :id",
         org=org_of(tx), id=export_id,
@@ -258,8 +278,8 @@ def _hours(seconds: int) -> Decimal:
     return (Decimal(seconds) / 3600).quantize(Decimal("0.0001"))
 
 
-def _money(minor: int | None, currency: str) -> str:
-    return "" if minor is None else f"{major(minor, currency):.{digits(currency)}f}"
+def _money(minor: int | None, currency: str) -> Decimal | None:
+    return None if minor is None else major(minor, currency)
 
 
 def as_csv(found: Iterable[Line], names: Names, clients: dict[UUID, str], *, detail: bool) -> str:
@@ -275,7 +295,9 @@ def as_csv(found: Iterable[Line], names: Names, clients: dict[UUID, str], *, det
         ]  # fmt: skip
 
     def group(line: Line) -> tuple[object, ...]:
-        return (*about(line), line.rate_minor, line.currency)
+        # By id too: two deleted projects have one name
+        ids = (str(line.client_id or ""), str(line.project_id))
+        return (*about(line), *ids, line.rate_minor, line.currency)
 
     head = ["Client", "Project code", "Project", "Kind"]
     if detail:

@@ -5752,6 +5752,12 @@ export interface components {
             /** Ids */
             ids: string[];
         };
+        /** Stopped */
+        Stopped: {
+            entry: components["schemas"]["Entry"] | null;
+            /** Seconds */
+            seconds: number;
+        };
         /** Stopping */
         Stopping: {
             /**
@@ -6206,20 +6212,17 @@ export interface components {
         /** TimerView */
         TimerView: {
             /** Billable */
-            billable: boolean;
+            billable?: boolean | null;
             /** Note */
-            note: string | null;
+            note?: string | null;
             /**
              * Org Id
              * Format: uuid
              */
             org_id: string;
-            project: components["schemas"]["ProjectName"] | null;
-            /**
-             * Project Id
-             * Format: uuid
-             */
-            project_id: string;
+            project?: components["schemas"]["ProjectName"] | null;
+            /** Project Id */
+            project_id?: string | null;
             /**
              * Started At
              * Format: date-time
@@ -6230,9 +6233,9 @@ export interface components {
              * Format: date
              */
             started_on: string;
-            task: components["schemas"]["TaskName"] | null;
+            task?: components["schemas"]["TaskName"] | null;
             /** Task Id */
-            task_id: string | null;
+            task_id?: string | null;
             /** Version */
             version: number;
         };
@@ -6746,6 +6749,7 @@ export type Status = components['schemas']['Status'];
 export type StatusMatch = components['schemas']['StatusMatch'];
 export type StatusName = components['schemas']['StatusName'];
 export type StatusOrder = components['schemas']['StatusOrder'];
+export type Stopped = components['schemas']['Stopped'];
 export type Stopping = components['schemas']['Stopping'];
 export type Target = components['schemas']['Target'];
 export type Task = components['schemas']['Task'];
@@ -12860,7 +12864,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Entry"];
+                    "application/json": components["schemas"]["Stopped"];
                 };
             };
             /** @description Validation Error */

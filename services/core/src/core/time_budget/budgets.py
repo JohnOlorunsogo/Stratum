@@ -20,7 +20,15 @@ from core.time_budget.happenings import (
     TIME_CHANGED,
     ThresholdData,
 )
-from core.time_budget.rates import PRICE, Kind, Terms, amount, pricing, terms
+from core.time_budget.rates import (
+    PRICE,
+    Kind,
+    Terms,
+    amount,
+    currency_in_use,
+    pricing,
+    terms,
+)
 from core.work.public import PROJECT_CHANGED, project_facts
 
 USUAL = (80, 100)
@@ -98,19 +106,12 @@ async def put(
     tx: Tx, t: Terms, version: int, *, kind: Kind, currency: str, amount_minor: int | None,
     seconds: int | None, thresholds: Collection[int],
 ) -> None:  # fmt: skip
+    """`t` comes from `settle`, so two people who both save the first one wait for each other."""
     org, p = org_of(tx), t.project.id
-    # Two people who both save the first one wait here for each other
-    await tx.run("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))", k=f"budget:{org}:{p}")
     now = await get(tx, t)
     if now.version != version:
         raise Stale(now, now.version)
-    if await tx.value(
-        "SELECT EXISTS (SELECT FROM time_budget.time_entry WHERE org_id = :org"
-        "   AND project_id = :p AND currency <> :currency)"
-        " OR EXISTS (SELECT FROM time_budget.expense WHERE org_id = :org AND project_id = :p"
-        "   AND currency <> :currency)",
-        org=org, p=p, currency=currency,
-    ):  # fmt: skip
+    if await currency_in_use(tx, p) not in (None, currency):
         raise Problem(
             409, "currency_in_use", "Approved time or expenses are in another currency already"
         )
@@ -200,7 +201,9 @@ class BudgetWatch(Reader):
             )  # fmt: skip
             ids = [r.project_id for r in rows]
         elif event.type in _MATTERS or (
-            event.type == PROJECT_CHANGED.name and "client_id" in event.data["changed"]
+            # Nobody looked while it was deleted
+            event.type == PROJECT_CHANGED.name
+            and not {"client_id", "deleted"}.isdisjoint(event.data["changed"])
         ):
             ids = [UUID(event.partitionkey)]
         else:

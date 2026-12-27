@@ -32,13 +32,39 @@ class Terms:
     cards: tuple[UUID, ...]
 
 
+async def settle(tx: Tx, project: ProjectFacts) -> Terms:
+    """For whatever may be the first to fix the currency of a project: two at once would not see
+    each other."""
+    key = f"budget:{org_of(tx)}:{project.id}"
+    await tx.run("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))", k=key)
+    return await terms(tx, project)
+
+
+# Of money that is already recorded. A client that changes currency later does not change that
+_RECORDED = (
+    "(SELECT currency FROM time_budget.time_entry"
+    "   WHERE org_id = :org AND project_id = :p AND currency IS NOT NULL LIMIT 1)"
+    " UNION ALL (SELECT currency FROM time_budget.expense"
+    "   WHERE org_id = :org AND project_id = :p LIMIT 1)"
+    " UNION ALL (SELECT currency FROM time_budget.billing_line"
+    "   WHERE org_id = :org AND project_id = :p AND live LIMIT 1)"
+)
+
+
+async def currency_in_use(tx: Tx, project_id: UUID) -> str | None:
+    found: str | None = await tx.value(f"{_RECORDED} LIMIT 1", org=org_of(tx), p=project_id)
+    return found
+
+
 async def terms(tx: Tx, project: ProjectFacts) -> Terms:
     org = org_of(tx)
     row = await tx.one(
         "SELECT kind, currency FROM time_budget.budget WHERE org_id = :org AND project_id = :p",
         org=org, p=project.id,
     )  # fmt: skip
-    currency = row.currency if row else project.client_currency
+    currency = (
+        row.currency if row else await currency_in_use(tx, project.id) or project.client_currency
+    )
     if currency is None:
         # Nothing says it, except where there is only one it could be
         only = await tx.all(
@@ -59,15 +85,26 @@ async def terms(tx: Tx, project: ProjectFacts) -> Terms:
     return Terms(project, kind, currency, tuple(c.id for c in cards))
 
 
-# The rate of entry `e`. A correction follows what it corrects, so the two always cancel out
-PRICE = (
-    "coalesce(e.rate_minor,"
-    " (SELECT coalesce(o.rate_minor, l.rate_minor) FROM time_budget.time_entry o"
+# The rate of entry `e`: the one it was approved or billed at, and else what the cards say now.
+# A correction follows what it corrects, so the two always cancel out
+_ORIGINAL = (
+    "(SELECT coalesce(o.rate_minor, l.rate_minor) FROM time_budget.time_entry o"
     "   LEFT JOIN time_budget.billing_line l"
     "     ON l.org_id = o.org_id AND l.entry_id = o.id AND l.live"
-    "   WHERE o.org_id = e.org_id AND o.id = e.corrects_id),"
+    "   WHERE o.org_id = e.org_id AND o.id = e.corrects_id)"
+)
+PRICE = (
+    "coalesce(e.rate_minor,"  # noqa: S608
+    " (SELECT l.rate_minor FROM time_budget.billing_line l"
+    "   WHERE l.org_id = e.org_id AND l.entry_id = e.id AND l.live),"
+    f" {_ORIGINAL},"
     " time_budget.rate_for(e.org_id, CAST(:cards AS uuid[]), e.user_id, e.worked_on))"
 )
+
+
+# What entry `e` keeps from its approval on. A correction of time that has no fixed rate gets none
+# either, so whatever rate comes to fit later is the same for both
+KEPT = f"CASE WHEN e.corrects_id IS NULL THEN {PRICE} ELSE {_ORIGINAL} END"
 
 
 def pricing(t: Terms) -> dict[str, Any]:
@@ -130,6 +167,7 @@ async def add_role(tx: Tx, name: str) -> JobRole:
         tx, "INSERT INTO time_budget.job_role (org_id, id, name) VALUES (:org, :id, :name)",
         role_id, name,
     )  # fmt: skip
+    await audit.record(tx, "job_role.created", target=role_id, kind="job_role")
     return await _role(tx, role_id)
 
 
@@ -143,6 +181,7 @@ async def rename_role(tx: Tx, role_id: UUID, version: int, name: str) -> JobRole
             " WHERE org_id = :org AND id = :id",
             role_id, name,
         )  # fmt: skip
+        await audit.record(tx, "job_role.renamed", target=role_id, kind="job_role")
     return await _role(tx, role_id)
 
 
@@ -162,6 +201,7 @@ async def remove_role(tx: Tx, role_id: UUID) -> None:
         )  # fmt: skip
     except IntegrityError as e:
         raise Problem(409, "role_in_use", "People or rate cards still use this job role") from e
+    await audit.record(tx, "job_role.removed", target=role_id, kind="job_role")
 
 
 async def put_person_roles(

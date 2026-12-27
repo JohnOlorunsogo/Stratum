@@ -19,7 +19,7 @@ from core.time_budget.happenings import (
     SHEET_WITHDRAWN,
     TimeData,
 )
-from core.time_budget.rates import PRICE, Terms, pricing
+from core.time_budget.rates import KEPT, Terms, pricing
 
 SheetState = Literal["submitted", "approved", "returned"]
 
@@ -100,15 +100,16 @@ async def submit(
 ) -> list[Sheet]:
     """Every open entry of the week, or `only` these, goes to the approvers of its project. It
     joins what already waits there."""
-    projects = await tx.all(
-        "SELECT DISTINCT project_id FROM time_budget.time_entry WHERE org_id = :org"
+    # Locked, so none of them moves to another project before it is sent
+    found = await tx.all(
+        "SELECT project_id FROM time_budget.time_entry WHERE org_id = :org"
         " AND user_id = :who AND state = 'open' AND worked_on BETWEEN :first AND :last"
-        " AND (CAST(:only AS uuid[]) IS NULL OR id = ANY(:only)) ORDER BY project_id",
+        " AND (CAST(:only AS uuid[]) IS NULL OR id = ANY(:only)) ORDER BY id FOR UPDATE",
         org=org_of(tx), who=user_id, first=week_on, last=week_on + timedelta(days=6),
         only=None if only is None else list(only),
     )  # fmt: skip
     sent = []
-    for r in projects:
+    for project_id in sorted({r.project_id for r in found}):
         sheet_id = await tx.value(
             "INSERT INTO time_budget.timesheet (org_id, user_id, project_id, week_on)"
             " VALUES (:org, :who, :p, :week)"
@@ -116,14 +117,14 @@ async def submit(
             " DO UPDATE SET state = 'submitted', submitted_at = now(), decided_by = NULL,"
             "   decided_at = NULL, reason = NULL, version = timesheet.version + 1"
             " RETURNING id",
-            org=org_of(tx), who=user_id, p=r.project_id, week=week_on,
+            org=org_of(tx), who=user_id, p=project_id, week=week_on,
         )  # fmt: skip
         await tx.run(
             "UPDATE time_budget.time_entry SET state = 'submitted', timesheet_id = :sheet,"
             " version = version + 1 WHERE org_id = :org AND user_id = :who AND project_id = :p"
             " AND state = 'open' AND worked_on BETWEEN :first AND :last"
             " AND (CAST(:only AS uuid[]) IS NULL OR id = ANY(:only))",
-            org=org_of(tx), who=user_id, p=r.project_id, sheet=sheet_id, first=week_on,
+            org=org_of(tx), who=user_id, p=project_id, sheet=sheet_id, first=week_on,
             last=week_on + timedelta(days=6), only=None if only is None else list(only),
         )  # fmt: skip
         sheet = await get(tx, sheet_id)
@@ -132,31 +133,44 @@ async def submit(
     return sent
 
 
-async def _reopen(tx: Tx, sheet_id: UUID) -> None:
-    await tx.run(
+async def _reopen(tx: Tx, sheet_id: UUID, *, made_by: UUID | None = None) -> int:
+    return await tx.run(
         "UPDATE time_budget.time_entry SET state = 'open', timesheet_id = NULL,"
-        " version = version + 1 WHERE org_id = :org AND timesheet_id = :sheet",
-        org=org_of(tx), sheet=sheet_id,
+        " version = version + 1 WHERE org_id = :org AND timesheet_id = :sheet"
+        " AND (CAST(:by AS uuid) IS NULL OR created_by = :by)",
+        org=org_of(tx), sheet=sheet_id, by=made_by,
     )  # fmt: skip
 
 
 async def withdraw(tx: Tx, user_id: UUID, week_on: date) -> None:
-    """Take back what nobody has decided on yet."""
+    """Take back what nobody has decided on yet. What an approver put right stays with them."""
     rows = await tx.all(
         "SELECT id FROM time_budget.timesheet WHERE org_id = :org AND user_id = :who"
         " AND week_on = :week AND state = 'submitted' ORDER BY project_id FOR UPDATE",
         org=org_of(tx), who=user_id, week=week_on,
     )  # fmt: skip
-    if not rows:
-        raise Problem(409, "nothing_to_withdraw", "Nothing of this week waits for approval")
+    taken = 0
     for r in rows:
         sheet = await get(tx, r.id)
-        await _reopen(tx, r.id)
+        back = await _reopen(tx, r.id, made_by=user_id)
+        if not back:
+            continue
+        taken += back
+        # Its version moves on even if it stays, because an approver has seen another one
         await tx.run(
-            "DELETE FROM time_budget.timesheet WHERE org_id = :org AND id = :id",
+            "UPDATE time_budget.timesheet SET version = version + 1"
+            " WHERE org_id = :org AND id = :id",
+            org=org_of(tx), id=r.id,
+        )  # fmt: skip
+        await tx.run(
+            "DELETE FROM time_budget.timesheet s WHERE org_id = :org AND id = :id"
+            " AND NOT EXISTS (SELECT FROM time_budget.time_entry e"
+            "   WHERE e.org_id = s.org_id AND e.timesheet_id = s.id)",
             org=org_of(tx), id=r.id,
         )  # fmt: skip
         await _told(tx, SHEET_WITHDRAWN, sheet.model_copy(update={"version": sheet.version + 1}))
+    if not taken:
+        raise Problem(409, "nothing_to_withdraw", "Nothing of this week waits for approval")
 
 
 async def decide(
@@ -180,7 +194,7 @@ async def decide(
         await tx.run(
             "UPDATE time_budget.time_entry t SET state = 'approved', version = t.version + 1,"  # noqa: S608
             "   rate_minor = p.price, currency = CASE WHEN p.price IS NOT NULL THEN :currency END"
-            f" FROM (SELECT e.id, {PRICE} AS price FROM time_budget.time_entry e"
+            f" FROM (SELECT e.id, {KEPT} AS price FROM time_budget.time_entry e"
             "        WHERE e.org_id = :org AND e.timesheet_id = :sheet) p"
             " WHERE t.org_id = :org AND t.id = p.id",
             org=org_of(tx), sheet=sheet_id, currency=terms.currency, **pricing(terms),

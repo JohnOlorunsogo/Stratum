@@ -265,6 +265,32 @@ export function ChangeTime({ org, entry, onDone }: ChangeProps) {
   );
 }
 
+/** Taking back time that nobody approved yet. */
+export function RemoveTime(p: { org: string; entry: EntryView | null; onClose: () => void }) {
+  const { org, entry, onClose } = p;
+  return (
+    <Sure
+      title={entry?.corrects_id ? "Delete this correction?" : "Delete this time?"}
+      button={entry?.corrects_id ? "Delete correction" : "Delete time"}
+      isOpen={entry !== null}
+      onClose={onClose}
+      onSure={async () => {
+        if (!entry) return;
+        await api.DELETE("/v1/orgs/{org_id}/time-entries/{entry_id}", {
+          params: { path: { org_id: org, entry_id: entry.id } },
+        });
+        await reloadTime(org);
+      }}
+    >
+      <p>
+        {entry?.corrects_id
+          ? "The approved time counts as it was before this correction."
+          : "It cannot be brought back."}
+      </p>
+    </Sure>
+  );
+}
+
 /** Time that was approved. It stays as it is, and new time holds the difference. */
 export function CorrectTime({ org, entry, onDone }: ChangeProps) {
   const [time, setTime] = useState(sayDuration(entry.seconds));

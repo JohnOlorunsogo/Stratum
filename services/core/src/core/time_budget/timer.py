@@ -98,11 +98,13 @@ async def stop(tx: Tx, user_id: UUID, *, seconds: int | None, forced: bool = Fal
                 started_at=now.started_at, elapsed=now.elapsed,
             )  # fmt: skip
         seconds = min(max(MINUTE, round(now.elapsed / MINUTE) * MINUTE), LONG)
+    elif seconds > now.elapsed + MINUTE:
+        raise Problem(422, "longer_than_ran", "The timer has not run for that long")
     async with tx.within(now.org_id):
         entry = await entries.add(
             tx, user_id=user_id, project_id=now.project_id, task_id=now.task_id,
             worked_on=now.started_on, seconds=min(seconds, DAY), billable=now.billable,
-            note=now.note,
+            note=now.note, forced=forced,
         )  # fmt: skip
     await discard(tx, user_id)
     return entry

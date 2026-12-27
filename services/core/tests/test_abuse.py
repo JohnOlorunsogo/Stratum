@@ -205,7 +205,8 @@ async def test_someone_off_the_project_hears_no_more_than_that_something_changed
 
     feed = RealtimeFeed(relay_engine, db)
     feed.bus = Bus()  # type: ignore[assignment]
-    async with asyncio.timeout(10):
+    # It first goes through the events of every test before this one
+    async with asyncio.timeout(60):
         while await feed.run_once():
             pass
     assert sent

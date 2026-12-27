@@ -26,7 +26,7 @@ export function Billing({ org }: { org: string }) {
 /** Approved, with a rate, and not handed over before. */
 const ready = (p: ToBill) =>
   p.unpriced_seconds === 0 && (p.seconds !== 0 || p.time_minor !== 0 || p.expense_minor !== 0);
-const worth = (p: ToBill) => (p.kind === "fixed_price" ? 0 : p.time_minor) + p.expense_minor;
+const worth = (p: ToBill) => p.time_minor + p.expense_minor;
 
 function ToBeBilled({ org }: { org: string }) {
   const [through, setThrough] = useState<string | null>(today());

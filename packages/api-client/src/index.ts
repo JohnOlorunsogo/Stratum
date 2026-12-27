@@ -1,7 +1,11 @@
 import createClient, { type Middleware } from "openapi-fetch";
+import digits from "./currency-digits.json" with { type: "json" };
 import type { paths } from "./schema.ts";
 
 export type * from "./schema.ts";
+
+/** How many digits the API keeps after the point, where that is not two. */
+export const CURRENCY_DIGITS: Readonly<Record<string, number>> = digits;
 
 /** An error in the API's one shape (RFC 9457). */
 export class ApiError extends Error {
