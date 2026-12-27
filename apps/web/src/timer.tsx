@@ -1,16 +1,16 @@
 /** The timer in the rail: always in sight while it runs, on whichever page. */
 import { data, newKey, type TimerView } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
+import { readDuration, sayDuration } from "@stratum/shared/duration";
+import { LONG, ranFor } from "@stratum/shared/weeks";
 import { Button, Dialog, Field } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useAction } from "./action.ts";
 import { api, queries } from "./data.ts";
-import { today } from "./day.ts";
-import { readDuration, sayDuration } from "./duration.ts";
 import { Problem, Sure } from "./parts.tsx";
 import { reloadTime, timerQuery } from "./time.ts";
-import { LONG, ranFor } from "./weeks.ts";
 
 /** Starts one, which stops and saves the one that runs. */
 export async function startTimer(

@@ -1,12 +1,12 @@
 /** Starting a project: blank, from a template, or as another one again. */
 import { data, newKey, type Outline } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
 import { Button, DateInput, Field, Find, Pick } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import { api, clientsQuery, everyProjectQuery, membersQuery, meQuery, queries } from "./data.ts";
-import { today } from "./day.ts";
 import { Page, Problem } from "./parts.tsx";
 import { nameIn } from "./project.tsx";
 import {

@@ -1,12 +1,12 @@
 /** How someone wants to hear of things: where, for which projects, and when. */
 import type { PreferencesView } from "@stratum/api-client";
+import { CLIENT_KINDS, NOTICE_KINDS } from "@stratum/shared/notice-words";
 import { Button, Check, Find, TimeInput } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAction } from "./action.ts";
 import { everyProjectQuery, meQuery } from "./data.ts";
-import { CLIENT_KINDS, NOTICE_KINDS } from "./notice-words.ts";
 import { forgetForProject, preferencesQuery, saveForProject, savePreferences } from "./notices.ts";
 import { Page, Problem, Section } from "./parts.tsx";
 

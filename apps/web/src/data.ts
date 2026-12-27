@@ -12,6 +12,7 @@ import {
   type TaskDetail,
   type WorkItem,
 } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
 import {
   infiniteQueryOptions,
   keepPreviousData,
@@ -22,7 +23,6 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { clashes } from "./changed.ts";
-import { today } from "./day.ts";
 import { tokenUsed } from "./emailed.ts";
 import { type Change, live, MINE } from "./live.ts";
 import type { Look } from "./look.ts";

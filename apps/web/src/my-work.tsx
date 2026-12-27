@@ -1,19 +1,19 @@
 /** The first screen: what someone has to do, in all their projects, the most urgent first. */
 import { ApiError, type WorkItem } from "@stratum/api-client";
+import { day, today } from "@stratum/shared/day";
+import { type Horizon, horizon, readyFirst } from "@stratum/shared/horizon";
+import { mondayOf } from "@stratum/shared/weeks";
 import { Button, StatusMark } from "@stratum/ui";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Happenings } from "./activity.tsx";
 import { meQuery, myWorkQuery, needsOwnerQuery, projectsQuery, useLiveWork } from "./data.ts";
-import { day, today } from "./day.ts";
-import { type Horizon, horizon, readyFirst } from "./horizon.ts";
 import { LiveNote, Loading } from "./project.tsx";
 import { recentQuery } from "./talk-data.ts";
 import { PRIORITY } from "./task-words.tsx";
 import { weekQuery } from "./time.ts";
 import { Ruler } from "./week-ruler.tsx";
-import { mondayOf } from "./weeks.ts";
 
 const HORIZONS: [Horizon, string][] = [
   ["overdue", "Overdue"],

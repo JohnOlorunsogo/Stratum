@@ -1,11 +1,11 @@
 /** What an hour costs, for one person, for a job role, or for everyone else, each from a day on. */
 import { data, ifMatch, newKey, type RateCardView } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
 import { Button, DateInput, Dialog, Field, Find } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useAction, useVersion } from "./action.ts";
 import { api, membersQuery } from "./data.ts";
-import { today } from "./day.ts";
 import { readMoney, sayAmount, sayMoney } from "./numbers.ts";
 import { Problem, Sure } from "./parts.tsx";
 import { onDay } from "./projects.tsx";

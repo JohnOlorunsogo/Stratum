@@ -10,6 +10,7 @@ import {
   type Task,
   type TaskChange,
 } from "@stratum/api-client";
+import { readDuration, sayDuration } from "@stratum/shared/duration";
 import { Button, DateInput, Dialog, Find, Notice, Pick, PickSome, StatusMark } from "@stratum/ui";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -17,7 +18,6 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { useAction, words } from "./action.ts";
 import { CustomFields } from "./custom-fields.tsx";
 import { api, everyProjectQuery, projectQuery, reloadTasks } from "./data.ts";
-import { readDuration, sayDuration } from "./duration.ts";
 import { Problem, Sure, when } from "./parts.tsx";
 import { type Save, Typed } from "./task-inputs.tsx";
 import { FIELDS, PRIORITY } from "./task-words.tsx";

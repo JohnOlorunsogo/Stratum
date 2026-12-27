@@ -1,4 +1,6 @@
 import type { ProjectView, Task } from "@stratum/api-client";
+import { day, today } from "@stratum/shared/day";
+import { sayDuration } from "@stratum/shared/duration";
 import { Revision, StatusMark, Tick } from "@stratum/ui";
 import {
   createContext,
@@ -22,8 +24,6 @@ import {
   Virtualizer,
 } from "react-aria-components";
 import { sayValue } from "./custom-fields.tsx";
-import { day, today } from "./day.ts";
-import { sayDuration } from "./duration.ts";
 import type { Group } from "./look.ts";
 import { PRIORITY } from "./task-words.tsx";
 

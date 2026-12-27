@@ -7,12 +7,12 @@ import {
   newKey,
   type WorkingCalendar,
 } from "@stratum/api-client";
+import { day } from "@stratum/shared/day";
 import { Button, Check, DateInput, Dialog, Field, Find, Pick } from "@stratum/ui";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useMemo, useRef, useState } from "react";
 import { useAction, useVersion } from "./action.ts";
 import { api, queries } from "./data.ts";
-import { day } from "./day.ts";
 import { Problem, Section, Sure } from "./parts.tsx";
 
 export const calendarsQuery = (org_id: string) =>

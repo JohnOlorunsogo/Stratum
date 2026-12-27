@@ -1,9 +1,9 @@
 /** Time worked on one task, against what was estimated. */
 import type { ProjectView, Task } from "@stratum/api-client";
+import { day } from "@stratum/shared/day";
+import { sayDuration } from "@stratum/shared/duration";
 import { Button } from "@stratum/ui";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { day } from "./day.ts";
-import { sayDuration } from "./duration.ts";
 import { taskTimeQuery } from "./time.ts";
 import { LogTime } from "./time-form.tsx";
 import { sayTime, TimeLines, total } from "./time-lines.tsx";

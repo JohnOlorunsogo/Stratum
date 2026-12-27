@@ -6,12 +6,12 @@ import {
   type Organization,
   type PersonRole,
 } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
 import { Button, DateInput, Dialog, Field, Find } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { useAction, useVersion } from "./action.ts";
 import { api, clientsQuery, membersQuery } from "./data.ts";
-import { today } from "./day.ts";
 import { CURRENCIES } from "./numbers.ts";
 import { Page, Problem, Section, Sure } from "./parts.tsx";
 import { Loading } from "./project.tsx";

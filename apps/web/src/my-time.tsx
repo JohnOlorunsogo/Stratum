@@ -1,19 +1,19 @@
 /** What someone worked in a week, and sending it off for approval. */
 import { data, type Week } from "@stratum/api-client";
+import { day, today } from "@stratum/shared/day";
+import { mondayOf, plusDays } from "@stratum/shared/weeks";
 import { Button, Dialog, Notice } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAction } from "./action.ts";
 import { api, meQuery, queries } from "./data.ts";
-import { day, today } from "./day.ts";
 import { Page, Problem } from "./parts.tsx";
 import { Loading } from "./project.tsx";
 import { reloadTime, weekQuery } from "./time.ts";
 import { LogTime } from "./time-form.tsx";
 import { sayTime, TimeLines, total } from "./time-lines.tsx";
 import { Ruler, spoken } from "./week-ruler.tsx";
-import { mondayOf, plusDays } from "./weeks.ts";
 
 const short = (d: string) => day.format(new Date(d));
 

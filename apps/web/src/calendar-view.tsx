@@ -1,9 +1,9 @@
 /** Tasks on the days they are due, a month at a time. */
 import type { ProjectView, Task } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
 import { Button, Dialog, StatusMark } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
-import { today } from "./day.ts";
 import { planQuery } from "./plan.ts";
 import { DAY_MS, type Day, dateOf, dayOf, monthFrom, weeksOf, worksOn } from "./timeline.ts";
 

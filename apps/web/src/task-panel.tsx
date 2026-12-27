@@ -7,6 +7,7 @@ import {
   type TaskChange,
   type TaskDetail,
 } from "@stratum/api-client";
+import { readDuration, sayDuration } from "@stratum/shared/duration";
 import {
   Button,
   Check,
@@ -31,7 +32,6 @@ import { ClientTask } from "./client-task.tsx";
 import { CustomFields } from "./custom-fields.tsx";
 import { api, Clash, changeTask, createTask, dropTask, taskQuery } from "./data.ts";
 import { Dependencies } from "./dependencies.tsx";
-import { readDuration, sayDuration } from "./duration.ts";
 import { mayChange } from "./may.ts";
 import { useSeen } from "./notices.ts";
 import { Problem, Sure } from "./parts.tsx";

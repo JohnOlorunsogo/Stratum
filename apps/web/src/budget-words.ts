@@ -1,5 +1,5 @@
 import type { BudgetView } from "@stratum/api-client";
-import { sayDuration } from "./duration.ts";
+import { sayDuration } from "@stratum/shared/duration";
 import { sayMoney } from "./numbers.ts";
 
 export const KINDS = {

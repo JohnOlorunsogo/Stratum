@@ -47,7 +47,11 @@ jobs:
       - uses: actions/setup-node@v6
         with: { node-version: 24, cache: pnpm }
       - run: make setup
-      - run: make journeys
+      - run: make journeys 2>&1 | tee journeys.log
+        shell: bash
+      - name: Name what was slow
+        if: failure() && hashFiles('journeys.log') != ''
+        run: grep -E "slow request|background step failed|Traceback" journeys.log | cut -c1-300 | tail -25 | paste -sd '~' - | sed 's/~/%0A/g; s/^/::error::/'
       - uses: actions/upload-artifact@v5
         if: failure()
         with: { name: journeys, path: tests/journeys/playwright-report }

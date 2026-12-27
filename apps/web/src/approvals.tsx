@@ -1,16 +1,16 @@
 /** Weeks that wait for someone who leads or manages the project. */
 import { data, ifMatch, type SheetView } from "@stratum/api-client";
+import { day } from "@stratum/shared/day";
+import { plusDays } from "@stratum/shared/weeks";
 import { Button, Dialog, Field } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAction } from "./action.ts";
 import { api, meQuery } from "./data.ts";
-import { day } from "./day.ts";
 import { Page, Problem } from "./parts.tsx";
 import { Loading } from "./project.tsx";
 import { reloadTime, sheetQuery, waitingSheetsQuery } from "./time.ts";
 import { sayTime, TimeLines } from "./time-lines.tsx";
-import { plusDays } from "./weeks.ts";
 
 const span = (week: string) =>
   `${day.format(new Date(week))} to ${day.format(new Date(plusDays(week, 6)))}`;

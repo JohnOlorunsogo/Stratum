@@ -6,6 +6,7 @@ import {
   type ProjectView,
   type Suggested,
 } from "@stratum/api-client";
+import { teamRound } from "@stratum/shared/client-words";
 import { Button, Field } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -18,7 +19,6 @@ import {
   projectClientsQuery,
   reloadClientSide,
 } from "./client-data.ts";
-import { teamRound } from "./client-words.ts";
 import { api, meQuery, projectQuery, useLiveProject } from "./data.ts";
 import { Problem, Section, Sure, when } from "./parts.tsx";
 import { Loading, ProjectHead } from "./project.tsx";

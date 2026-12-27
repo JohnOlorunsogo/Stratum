@@ -44,5 +44,7 @@ export default defineConfig({
     command: start,
     url: "http://localhost:55173/v1/auth/providers",
     reuseExistingServer: true,
+    // To see on the hosted machine what kept a page waiting
+    stdout: process.env.CI ? "pipe" : "ignore",
   },
 });

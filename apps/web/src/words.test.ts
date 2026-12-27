@@ -1,7 +1,7 @@
 import type { Task } from "@stratum/api-client";
+import { readDuration, sayDuration } from "@stratum/shared/duration";
 import { tidy } from "@stratum/ui/editor";
 import { expect, test } from "vitest";
-import { readDuration, sayDuration } from "./duration.ts";
 import { outline } from "./outline.ts";
 import { sayRule, weekdayOf } from "./repeat-words.ts";
 

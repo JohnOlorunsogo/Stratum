@@ -1,6 +1,6 @@
 /** Where days lie on a drawing of time. Days are numbers here, counted from 1 January 1970, so no
  * time zone can move them. */
-import { day } from "./day.ts";
+import { day } from "@stratum/shared/day";
 
 export interface Dates {
   start_on: string | null;

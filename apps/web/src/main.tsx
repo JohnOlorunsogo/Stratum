@@ -1,6 +1,8 @@
 import "@stratum/ui/styles.css";
 import "./app.css";
 import { ApiError } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
+import { isMonday, mondayOf } from "@stratum/shared/weeks";
 import { Button, Notice } from "@stratum/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -16,7 +18,6 @@ import { lazy, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Account } from "./account.tsx";
 import { forget, loadProject, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
-import { today } from "./day.ts";
 import { tokenFor } from "./emailed.ts";
 import { Invitation, Recover, Start } from "./enrol.tsx";
 import { isShow, type Look, readLook, type Show } from "./look.ts";
@@ -30,7 +31,6 @@ import { Search } from "./search.tsx";
 import { whenSessionEnds } from "./session.ts";
 import { Gate, Inside } from "./shell.tsx";
 import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
-import { isMonday, mondayOf } from "./weeks.ts";
 
 // Screens that are opened now and then come when they are, so the first one opens sooner
 const Files = lazy(() => import("./files.tsx").then((m) => ({ default: m.Files })));

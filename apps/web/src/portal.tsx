@@ -1,6 +1,7 @@
 /** What a client sees: whose turn it is, the plan, the files and the conversation. The team opens
  * the same page to see what its client sees, with every button off. */
 import type { PortalApproval, PortalProject, PortalView, SharedFile } from "@stratum/api-client";
+import { clientRound } from "@stratum/shared/client-words";
 import { Area, Button, Dialog, Notice, Progress, StatusMark } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
@@ -14,7 +15,6 @@ import {
   savePortalFile,
   useLivePortal,
 } from "./client-data.ts";
-import { clientRound } from "./client-words.ts";
 import { api } from "./data.ts";
 import { saySize } from "./file-words.ts";
 import { useSeen } from "./notices.ts";

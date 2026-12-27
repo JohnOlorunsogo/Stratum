@@ -1,6 +1,6 @@
 /** The revision block of something that needs approval: every time it was asked, and the answer. */
-import type { Reader, Round, Standing } from "./client-words.ts";
-import { sayStanding } from "./client-words.ts";
+import type { Reader, Round, Standing } from "@stratum/shared/client-words";
+import { sayStanding } from "@stratum/shared/client-words";
 import { when } from "./parts.tsx";
 import { onDay } from "./projects.tsx";
 

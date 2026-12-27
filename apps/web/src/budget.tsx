@@ -7,14 +7,14 @@ import {
   newKey,
   type ProjectView,
 } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
+import { readDuration, sayDuration } from "@stratum/shared/duration";
 import { Button, Check, DateInput, Dialog, Field, Find, Notice, Pick } from "@stratum/ui";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { useAction, useVersion } from "./action.ts";
 import { KINDS, readPercents, standing } from "./budget-words.ts";
 import { api, meQuery, projectQuery, useLiveProject } from "./data.ts";
-import { today } from "./day.ts";
-import { readDuration, sayDuration } from "./duration.ts";
 import { save } from "./files-data.ts";
 import { CURRENCIES, readMoney, sayAmount, sayMoney } from "./numbers.ts";
 import { Problem, Section, Sure } from "./parts.tsx";

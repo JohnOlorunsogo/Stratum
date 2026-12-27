@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@stratum/api-client": "workspace:*",
+    "@stratum/shared": "workspace:*",
     "@stratum/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.172.1",

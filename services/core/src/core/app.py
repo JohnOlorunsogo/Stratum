@@ -1,6 +1,7 @@
 """The Core API."""
 
 import os
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -19,6 +20,7 @@ from core.kit import errors, logs, tracing
 from core.kit.caller import Caller, current_caller
 from core.kit.config import settings
 from core.kit.errors import problem_response
+from core.kit.logs import log
 from core.kit.runtime import Runtime
 from core.notification import api as notification_api
 from core.platform import api as platform_api
@@ -31,6 +33,10 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.runtime = await Runtime.start()
     yield
     await app.state.runtime.close()
+
+
+# Far beyond what anyone should wait. Whoever looks into a complaint starts here
+SLOW = 2.0
 
 
 class Guard:
@@ -55,6 +61,8 @@ class Guard:
             refusal = problem_response(403, "wrong_origin", "Changes must come from the app")
             return await refusal(scope, receive, send)
 
+        began = time.perf_counter()
+
         async def with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
@@ -63,6 +71,14 @@ class Guard:
             await send(message)
 
         await self._app(scope, receive, with_headers)
+        took = time.perf_counter() - began
+        if took > SLOW:
+            # The kind of address, not the address, which can hold what someone searched for
+            route = getattr(scope.get("route"), "path", "unknown")
+            log.warning(
+                "slow request",
+                extra={"method": scope["method"], "route": route, "ms": round(took * 1000)},
+            )
 
 
 def _without_codes(span: Span, scope: Scope) -> None:

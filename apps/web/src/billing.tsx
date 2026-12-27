@@ -1,11 +1,11 @@
 /** What clients can be billed for, and what was handed over for billing before. */
 import { data, type ExportView, newKey, type ToBill } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
 import { Button, Check, DateInput } from "@stratum/ui";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import { api } from "./data.ts";
-import { today } from "./day.ts";
 import { download } from "./download.ts";
 import { sayMoney } from "./numbers.ts";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";

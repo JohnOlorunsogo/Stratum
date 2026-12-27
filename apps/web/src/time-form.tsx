@@ -1,12 +1,12 @@
 /** Time somebody worked: writing it down, changing it, and putting right what was approved. */
 import { data, type EntryView, ifMatch, newKey, type Task } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
+import { readDuration, sayDuration } from "@stratum/shared/duration";
 import { Button, Check, DateInput, Dialog, Field, Find } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { useAction, useVersion } from "./action.ts";
 import { api, everyProjectQuery, tasksQuery } from "./data.ts";
-import { today } from "./day.ts";
-import { readDuration, sayDuration } from "./duration.ts";
 import { Problem, Sure } from "./parts.tsx";
 import { reloadTime } from "./time.ts";
 import { HowLong, startTimer } from "./timer.tsx";

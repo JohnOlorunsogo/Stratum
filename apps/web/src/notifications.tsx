@@ -1,12 +1,12 @@
 /** What happened that concerns someone, the newest first. */
 import type { NoticeView } from "@stratum/api-client";
+import { day } from "@stratum/shared/day";
+import { sayNotice } from "@stratum/shared/notice-words";
 import { Button, Pick } from "@stratum/ui";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useAction } from "./action.ts";
-import { day } from "./day.ts";
-import { sayNotice } from "./notice-words.ts";
 import { noticesQuery, readNotices, unreadQuery } from "./notices.ts";
 import { Page, Problem, when } from "./parts.tsx";
 import { Loading } from "./project.tsx";

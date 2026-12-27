@@ -1,8 +1,8 @@
 /** Time entries as lines, wherever they are listed. */
 import type { EntryView } from "@stratum/api-client";
+import { sayDuration } from "@stratum/shared/duration";
 import { Button, Dialog } from "@stratum/ui";
 import { useState } from "react";
-import { sayDuration } from "./duration.ts";
 import { ChangeTime, CorrectTime, RemoveTime } from "./time-form.tsx";
 
 /** Less than nothing takes away time that was approved before. */

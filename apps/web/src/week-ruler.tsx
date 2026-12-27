@@ -1,6 +1,6 @@
 import type { Week } from "@stratum/api-client";
+import { plusDays } from "@stratum/shared/weeks";
 import { sayTime, total } from "./time-lines.tsx";
-import { plusDays } from "./weeks.ts";
 
 const weekday = new Intl.DateTimeFormat(undefined, {
   weekday: "long",

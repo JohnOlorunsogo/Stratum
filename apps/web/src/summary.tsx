@@ -1,6 +1,7 @@
 /** How a project stands: what is done, what is late, what comes next and what waits for the client.
  * Someone opens this between two meetings, so the four answers come first and the names after. */
 import { data, type Part, type ProjectView } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
 import { Progress } from "@stratum/ui";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -8,7 +9,6 @@ import type { ReactNode } from "react";
 import { standing } from "./budget-words.ts";
 import { approvalsQuery } from "./client-data.ts";
 import { api } from "./data.ts";
-import { today } from "./day.ts";
 import { onDay } from "./projects.tsx";
 import { Stamp } from "./rounds.tsx";
 import { budgetQuery } from "./time.ts";

@@ -203,6 +203,9 @@ importers:
       '@stratum/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@stratum/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@stratum/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -259,6 +262,12 @@ importers:
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
+
+  packages/shared:
+    dependencies:
+      '@stratum/api-client':
+        specifier: workspace:*
+        version: link:../api-client
 
   packages/ui:
     dependencies:

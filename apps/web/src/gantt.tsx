@@ -1,4 +1,5 @@
 import type { Dependency, ProjectView, Task } from "@stratum/api-client";
+import { today } from "@stratum/shared/day";
 import { Button, Pick } from "@stratum/ui";
 import { type MouseEvent, type ReactNode, useMemo, useRef, useState } from "react";
 import { useMove } from "react-aria";
@@ -13,7 +14,6 @@ import {
   TableLayout,
   Virtualizer,
 } from "react-aria-components";
-import { today } from "./day.ts";
 import type { Group } from "./look.ts";
 import { Title, useRoom } from "./task-table.tsx";
 import {

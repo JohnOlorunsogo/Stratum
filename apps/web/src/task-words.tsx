@@ -1,12 +1,12 @@
 /** Task fields in words, for the history and for choosing between two versions. */
 import type { CustomField, Dependency, Task } from "@stratum/api-client";
+import { type Standing, sayStanding } from "@stratum/shared/client-words";
+import { sayDuration } from "@stratum/shared/duration";
 import { type Category, RichText, StatusMark } from "@stratum/ui";
 import type { ReactNode } from "react";
 import { ownField } from "./changed.ts";
-import { type Standing, sayStanding } from "./client-words.ts";
 import { sayValue } from "./custom-fields.tsx";
 import { sayLink } from "./dependency-words.ts";
-import { sayDuration } from "./duration.ts";
 import { onDay } from "./projects.tsx";
 import { type Rule, sayRule } from "./repeat-words.ts";
 
