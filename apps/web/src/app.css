@@ -1969,12 +1969,12 @@ main:focus {
 }
 .notice-ways > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   gap: 16px;
 }
 @media (max-width: 760px) {
   .notice-ways > li {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto auto minmax(0, 1fr);
   }
   .notice-ways > li > span:first-child {
     grid-column: 1 / -1;

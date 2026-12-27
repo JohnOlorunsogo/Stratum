@@ -79,6 +79,14 @@ function Ways({ kinds, rows = NOTICE_KINDS, onSave }: WaysProps) {
               >
                 Email
               </Check>
+              <Check
+                isSelected={ways.push}
+                isDisabled={busy}
+                onChange={(push) => set({ push })}
+                aria-label={`Phone: ${text}`}
+              >
+                Phone
+              </Check>
             </li>
           );
         })}
@@ -152,19 +160,17 @@ function Times({ org, now }: { org: string; now: PreferencesView }) {
   const zones = ZONES.includes(now.zone) ? ZONES : [now.zone, ...ZONES];
   return (
     <Section
-      title="When email comes"
-      about="Notifications in the app always appear at once. Email waits five minutes, and is left out for what you have read by then."
+      title="When email and phone notifications come"
+      about="Notifications in the app always appear at once. Your phone hears within seconds, if you signed in to the Stratum app there. Email waits five minutes. Both leave out what you have read by then."
     >
       <Check isSelected={daily} onChange={setDaily}>
         One email a day, with everything in it
       </Check>
       {daily && <TimeInput label="Send it at" value={at} onChange={setAt} />}
-      {!daily && (
-        <Check isSelected={quiet} onChange={setQuiet}>
-          Quiet hours. Email waits until they are over
-        </Check>
-      )}
-      {!daily && quiet && (
+      <Check isSelected={quiet} onChange={setQuiet}>
+        Quiet hours. {daily ? "Your phone waits" : "Email and your phone wait"} until they are over
+      </Check>
+      {quiet && (
         <div className="pair">
           <TimeInput label="From" value={from} onChange={setFrom} />
           <TimeInput label="Until" value={to} onChange={setTo} />
@@ -177,21 +183,13 @@ function Times({ org, now }: { org: string; now: PreferencesView }) {
         onChange={setZone}
         hint="Also for reminders of what is due, which come at 8 in the morning"
       />
-      {quiet && !daily && from === to && (
+      {quiet && from === to && (
         <p className="field-error">Quiet hours need a beginning and an end that differ.</p>
       )}
       <Problem>{problem}</Problem>
       <Button
-        isDisabled={busy || same || !zone || (quiet && !daily && from === to)}
-        onPress={() =>
-          void run(() =>
-            savePreferences(org, now, {
-              ...wanted,
-              // Kept out of sight while there is one email a day
-              ...(daily ? { quiet_from: null, quiet_to: null } : {}),
-            }),
-          )
-        }
+        isDisabled={busy || same || !zone || (quiet && from === to)}
+        onPress={() => void run(() => savePreferences(org, now, wanted))}
       >
         Save times
       </Button>

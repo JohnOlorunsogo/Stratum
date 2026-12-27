@@ -52,6 +52,7 @@ const Notifications = lazy(() =>
 );
 const Overview = lazy(() => import("./overview.tsx").then((m) => ({ default: m.Overview })));
 const People = lazy(() => import("./people.tsx").then((m) => ({ default: m.People })));
+const Phone = lazy(() => import("./phone.tsx").then((m) => ({ default: m.Phone })));
 const ProjectMembers = lazy(() =>
   import("./project-members.tsx").then((m) => ({ default: m.ProjectMembers })),
 );
@@ -126,6 +127,17 @@ const home = createRoute({
     }
     throw redirect({ to: "/organizations" });
   },
+});
+
+const phone = createRoute({
+  getParentRoute: () => root,
+  path: "/phone",
+  validateSearch: (s: Record<string, unknown>): { challenge?: string; state?: string } => ({
+    ...text(s, "challenge"),
+    ...text(s, "state"),
+  }),
+  beforeLoad: ({ location }) => signedIn(location.href),
+  component: Phone,
 });
 
 const inside = createRoute({
@@ -499,6 +511,7 @@ const router = createRouter({
     start,
     invitation,
     home,
+    phone,
     inside.addChildren([organizations, account]),
     org.addChildren([
       orgHome,
