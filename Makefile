@@ -42,11 +42,12 @@ types:
 	cd services/core && uv run mypy
 	pnpm types
 
+# CORE_TESTS_PART=2/3 runs the second third, which is how the pipeline shares them out
 unit: ## Core tests run in 4 processes, each with a test database of its own
 	$(MAKE) -j2 unit-core unit-js
 
 unit-core: test-databases
-	cd services/core && uv run pytest -q -n 4 --dist loadfile
+	cd services/core && uv run pytest -q -n 4 --dist worksteal
 
 unit-js:
 	pnpm test

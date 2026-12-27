@@ -20,21 +20,53 @@ jobs:
       - run: corepack enable pnpm
       - uses: actions/setup-node@v6
         with: { node-version: 24, cache: pnpm }
-      - run: pnpm install --frozen-lockfile && make up
+      - run: pnpm install --frozen-lockfile
       - run: make lint types
-      - run: make unit 2>&1 | tee unit.log
+      - run: make unit-js 2>&1 | tee unit.log
         shell: bash
       - name: Name the failed tests
         if: failure() && hashFiles('unit.log') != ''
-        run: grep -E "^(FAILED|E  )|FAIL |AssertionError" unit.log | head -9 | sed 's/^/::error::/'
+        run: grep -E "FAIL |AssertionError" unit.log | head -9 | sed 's/^/::error::/'
+      - name: Contracts are up to date
+        run: make generate && git diff --exit-code packages
+
+  core:
+    name: core (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: ["1/3", "2/3", "3/3"] }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with: { enable-cache: true }
+      - run: make up && cd services/core && uv sync --frozen
+      - run: make unit-core 2>&1 | tee unit.log
+        shell: bash
+        env: { CORE_TESTS_PART: "${{ matrix.part }}" }
+      - name: Name the failed tests
+        if: failure() && hashFiles('unit.log') != ''
+        run: grep -E "^(FAILED|E  )" unit.log | head -9 | sed 's/^/::error::/'
+
+  faults:
+    name: faults and size
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with: { enable-cache: true }
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile && make up
       - run: make faults
       - run: make size 2>&1 | tee size.log
         shell: bash
       - name: Name what was too slow
         if: failure() && hashFiles('size.log') != ''
         run: grep -E "median|^E  " size.log | tail -20 | paste -sd '~' - | sed 's/~/%0A/g; s/^/::error::/'
-      - name: Contracts are up to date
-        run: make generate && git diff --exit-code packages
 
   journeys:
     name: journeys (${{ matrix.part.name }})
@@ -78,7 +110,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      matrix: { image: [core, realtime, web] }
+      matrix: { image: [core, realtime, web, operator] }
     steps:
       - uses: actions/checkout@v6
       - run: docker build -f infra/images/${{ matrix.image }}.Dockerfile -t ${{ matrix.image }} .

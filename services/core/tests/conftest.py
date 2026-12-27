@@ -8,6 +8,7 @@ os.environ |= {
     "CORE_ENV": "test",
     "CORE_DATABASE_URL": f"postgresql+psycopg://core_app:dev_app@{HOST}",
     "CORE_RELAY_DATABASE_URL": f"postgresql+psycopg://core_relay:dev_relay@{HOST}",
+    "CORE_OPERATOR_DATABASE_URL": f"postgresql+psycopg://core_operator:dev_operator@{HOST}",
     "CORE_OWNER_DATABASE_URL": f"postgresql+psycopg://core_owner:dev_owner@{HOST}",
     "CORE_VALKEY_URL": f"valkey://127.0.0.1:56380/{int(WORKER) + 1}",
     "CORE_OPENFGA_STORE": f"stratum-test-{WORKER}",
@@ -36,6 +37,13 @@ from core.notification import service  # noqa: E402
 from core.notification.following import NoticeWriter  # noqa: E402
 from core.work.approved import ApprovedMilestones  # noqa: E402
 from tests.world import World  # noqa: E402
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """The pipeline shares the tests out over machines. All parts together are all tests."""
+    if part := os.environ.get("CORE_TESTS_PART"):
+        nth, of = map(int, part.split("/"))
+        items[:] = items[nth - 1 :: of]
 
 
 @pytest.fixture(scope="session", autouse=True)
