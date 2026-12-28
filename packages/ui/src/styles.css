@@ -963,6 +963,32 @@ textarea.input {
   border-radius: var(--radius-card);
   font-size: 15px;
 }
+.face[data-size="72"] {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-panel);
+  font-size: 24px;
+}
+.face img {
+  display: block;
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+/* The edge lies over the picture, so it stays visible on any */
+.face:has(img) {
+  box-shadow: none;
+}
+.face:has(img)::after {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+  content: "";
+}
 
 /* --- artwork: one picture for each theme, and only the one that shows is loaded --- */
 .scene {

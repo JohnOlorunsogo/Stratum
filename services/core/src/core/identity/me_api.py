@@ -7,7 +7,16 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from core.identity import accounts, flows, joining, organizations, passkeys, passwords, totp
+from core.identity import (
+    accounts,
+    flows,
+    joining,
+    organizations,
+    passkeys,
+    passwords,
+    pictures,
+    totp,
+)
 from core.identity import sessions as session_service
 from core.identity.accounts import Methods, New
 from core.identity.auth_api import (
@@ -45,6 +54,8 @@ def acting(run: Runtime, me: SignedIn) -> AbstractAsyncContextManager[Tx]:
 
 class Me(BaseModel):
     user: User
+    # A data address. Null: only their initials
+    picture: str | None
     organizations: list[Organization]
     offers: list[Offer]
     # False: only an organization's system said who this is, so the rest of the account stays closed
@@ -56,6 +67,14 @@ class Me(BaseModel):
 
 class NewName(Body):
     name: Name
+
+
+class NewPicture(Body):
+    picture: str = Field(max_length=pictures.LARGEST, description="The file, in base64")
+
+
+class MyPicture(BaseModel):
+    picture: str
 
 
 class AddPasskey(Body):
@@ -81,14 +100,15 @@ class OneCode(Body):
 async def get_me(me: Session, run: Run) -> Me:
     belongs = await organizations.of_person(run.db, me)
     offers: list[Offer] = []
-    if me.own:
-        async with acting(run, me) as tx:
+    async with acting(run, me) as tx:
+        picture = await pictures.own(tx, me.user.id)
+        if me.own:
             offers = await joining.offers(tx)
-    else:
+    if not me.own:
         # Where else they are is not for whoever runs this organization's system to know
         belongs = [o for o in belongs if str(o.id) in me.through]
     return Me(
-        user=me.user, organizations=belongs, offers=offers,
+        user=me.user, picture=picture, organizations=belongs, offers=offers,
         own=me.own, strong=me.strong, recent=me.recent,
     )  # fmt: skip
 
@@ -102,6 +122,21 @@ async def change_my_name(body: NewName, me: Session, run: Run) -> User:
             name=body.name, id=me.user.id,
         )  # fmt: skip
     return me.user.model_copy(update={"name": body.name})
+
+
+@router.put("/picture", operation_id="setMyPicture")
+async def set_my_picture(body: NewPicture, me: Session, run: Run) -> MyPicture:
+    """Everyone in their organizations sees it, and clients where the person writes to them."""
+    await run.limits.hit(pictures.CHANGES, str(me.user.id))
+    image = await pictures.make(body.picture)
+    async with acting(run, me) as tx:
+        return MyPicture(picture=await pictures.put(tx, me.user.id, image))
+
+
+@router.delete("/picture", status_code=204, operation_id="removeMyPicture")
+async def remove_my_picture(me: Session, run: Run) -> None:
+    async with acting(run, me) as tx:
+        await pictures.remove(tx, me.user.id)
 
 
 @router.post("/join/{org_id}", operation_id="joinOrganization")

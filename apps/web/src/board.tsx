@@ -1,12 +1,13 @@
 import { ApiError, type ProjectView, type Task, type TaskChange } from "@stratum/api-client";
 import { day, today } from "@stratum/shared/day";
 import { Clash } from "@stratum/shared/merge";
-import { Button, Face, Notice, Revision, StatusMark } from "@stratum/ui";
+import { Button, Notice, Revision, StatusMark } from "@stratum/ui";
 import { Board } from "@stratum/ui/board";
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
 import { moveTask } from "./data.ts";
 import { mayChange } from "./may.ts";
 import { Problem } from "./parts.tsx";
+import { PersonFace } from "./person-face.tsx";
 import { Difference } from "./task-panel.tsx";
 import { BesideRows } from "./task-table.tsx";
 import { PRIORITY } from "./task-words.tsx";
@@ -156,7 +157,7 @@ function Card({
         <span className="card-owner">
           {owner ? (
             <>
-              <Face name={faceName ?? owner} size={24} />
+              <PersonFace id={task.owner_id} name={faceName ?? owner} size={24} />
               <span>{owner}</span>
             </>
           ) : (

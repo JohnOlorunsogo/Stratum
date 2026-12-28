@@ -12,6 +12,7 @@ import { download } from "./download.ts";
 import { AppCode, NewPassword, RecoveryCodes } from "./enrol.tsx";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
 import { methodsQuery, PROVIDERS, Prove, ProviderButtons, surely } from "./prove.tsx";
+import { YourPicture } from "./your-picture.tsx";
 
 const sessionsQuery = queryOptions({
   queryKey: ["sessions"],
@@ -100,6 +101,7 @@ function YourName() {
   };
   return (
     <Section title="You" about={me.user.email}>
+      <YourPicture />
       <form onSubmit={submit} className="stack">
         <Field label="Name" autoComplete="name" value={name} onChange={setName} maxLength={200} />
         <Problem>{problem}</Problem>

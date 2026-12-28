@@ -10,13 +10,13 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useAction } from "../../../../action.ts";
 import { queries } from "../../../../api.ts";
-import { Face } from "../../../../art.tsx";
 import { DateField } from "../../../../date-field.tsx";
 import { spoken } from "../../../../days.ts";
 import { useHere } from "../../../../here.ts";
 import { LogTime } from "../../../../log-time.tsx";
 import { SPACE, useColors } from "../../../../look.ts";
 import { StatusMark } from "../../../../marks.tsx";
+import { PersonFace } from "../../../../person-face.tsx";
 import {
   changeTask,
   meQuery,
@@ -127,7 +127,9 @@ function OneTask({ org, view, task, me, comment }: OneTaskProps) {
       <Group tight>
         <Heading size="title">{task.title}</Heading>
         <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
-          {task.owner_id && <Face name={nameOf(task.owner_id)} size={24} />}
+          {task.owner_id && (
+            <PersonFace id={task.owner_id} name={nameOf(task.owner_id)} size={24} />
+          )}
           <Note style={{ flex: 1 }}>
             {view.name}. Owner: {nameOf(task.owner_id)}
             {task.contributor_ids.length > 0 &&

@@ -101,7 +101,7 @@ async def test_what_a_key_reaches_of_the_organization_itself(world: World) -> No
     }
     assert open_ones == {
         "getOrganization", "listMembers", "listPeople", "listInvitations", "listDomains",
-        "listJoinRequests", "listTeams", "createTeam", "changeTeam", "removeTeam",
+        "listJoinRequests", "listTeams", "createTeam", "changeTeam", "removeTeam", "listPictures",
     }  # fmt: skip
 
 

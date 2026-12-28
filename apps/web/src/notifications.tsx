@@ -2,7 +2,7 @@
 import type { NoticeView } from "@stratum/api-client";
 import { day } from "@stratum/shared/day";
 import { sayNotice } from "@stratum/shared/notice-words";
-import { Button, Face, Pick } from "@stratum/ui";
+import { Button, Pick } from "@stratum/ui";
 import { Mark } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -10,6 +10,7 @@ import { type ReactNode, useState } from "react";
 import { useAction } from "./action.ts";
 import { noticesQuery, readNotices, unreadQuery } from "./notices.ts";
 import { Empty, Page, Problem, when } from "./parts.tsx";
+import { PersonFace } from "./person-face.tsx";
 import { Loading } from "./project.tsx";
 
 /** Of a notice about several things, so many are named. */
@@ -84,7 +85,7 @@ function Item({ org, notice: n }: { org: string; notice: NoticeView }) {
       <div className="notice-lead">
         <span className="notice-dot" aria-hidden="true" />
         {who ? (
-          <Face name={who} size={30} />
+          <PersonFace id={n.actor_ids[0]} name={n.actors[0] || who} />
         ) : (
           <span className="member-team-tile" aria-hidden="true">
             <Mark size={20} />

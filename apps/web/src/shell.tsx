@@ -23,6 +23,7 @@ import { portalsQuery, useLivePortal } from "./client-data.ts";
 import { meQuery, projectQuery, projectsQuery } from "./data.ts";
 import { unreadQuery, useLiveNotices, useZone } from "./notices.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
+import { PeopleOf } from "./person-face.tsx";
 import { sayDay } from "./plan-words.ts";
 import { Loading } from "./project.tsx";
 import { ConfirmDialog } from "./prove.tsx";
@@ -131,7 +132,7 @@ function Frame({ top, nav, foot, say }: FrameProps) {
         {foot && <div className="rail-extra">{foot}</div>}
         <div className="rail-foot">
           <Link to="/account" className="rail-me">
-            <Face name={me.user.name} size={30} />
+            <Face name={me.user.name} size={30} picture={me.picture} />
             <span className="rail-name">{me.user.name}</span>
           </Link>
           <div className="rail-actions">
@@ -214,7 +215,13 @@ export function Gate() {
       </>
     );
   }
-  return here?.role === "guest" ? <ClientShell org={org} name={here.name} /> : <Shell org={org} />;
+  return here?.role === "guest" ? (
+    <ClientShell org={org} name={here.name} />
+  ) : (
+    <PeopleOf value={org}>
+      <Shell org={org} />
+    </PeopleOf>
+  );
 }
 
 /** For clients: their projects, and what is new. Nothing of how the firm works. */

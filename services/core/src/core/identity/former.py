@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
-from core.identity import accounts, closing, mails, sessions
+from core.identity import accounts, closing, mails, pictures, sessions
 from core.identity.accounts import email_of
 from core.identity.organizations import (
     count_other_owners,
@@ -87,6 +87,7 @@ async def delete_account(tx: Tx, authz: Authz) -> None:
             )
     await sessions.end_all(tx, who, "changed")
     await accounts.forget_methods(tx, who)
+    await pictures.remove(tx, who)
     # Their addresses on phones go with the sessions
     await tx.run("DELETE FROM identity.session WHERE user_id = :who", who=who)
     await tx.run("DELETE FROM identity.mail WHERE recipient = :email", email=email)

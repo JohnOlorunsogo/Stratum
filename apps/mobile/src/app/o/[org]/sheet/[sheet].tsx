@@ -6,11 +6,11 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useAction } from "../../../../action.ts";
 import { api } from "../../../../api.ts";
-import { Face } from "../../../../art.tsx";
 import { span, spoken } from "../../../../days.ts";
 import { Entries, sayTime } from "../../../../entries.tsx";
 import { useHere } from "../../../../here.ts";
 import { SPACE } from "../../../../look.ts";
+import { PersonFace } from "../../../../person-face.tsx";
 import { reloadTime, sheetQuery, useSeen } from "../../../../queries.ts";
 import {
   Button,
@@ -67,7 +67,7 @@ export default function SheetScreen() {
     <Screen onRefresh={() => found.refetch()}>
       <Sheet padded>
         <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.base }}>
-          <Face name={s.person} size={40} />
+          <PersonFace id={s.user_id} name={s.person} size={40} />
           <View style={{ flex: 1, gap: 2 }}>
             <Heading size="title">{s.person}</Heading>
             <Note>

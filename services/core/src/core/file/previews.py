@@ -1,9 +1,6 @@
 """Pictures of what is in a file, so nobody has to open an unknown document to see it."""
 
-import asyncio
 import io
-import json
-import sys
 from uuid import UUID
 
 import httpx
@@ -15,45 +12,13 @@ from core.file.kinds import drawn_as, ending
 from core.file.scan import at_work, put_off, take
 from core.kit.config import settings
 from core.kit.db import Module
+from core.kit.drawing import Undrawable, draw
 from core.kit.logs import log
 from core.kit.runtime import Runtime
 
 _SECONDS = 90
 # After that it goes without. The file itself can be opened all along
 _TRIES = 3
-
-
-class Undrawable(Exception):
-    pass
-
-
-async def draw(how: str, raw: bytes) -> list[tuple[bytes, PageSize]]:
-    process = await asyncio.create_subprocess_exec(
-        sys.executable, "-I", "-m", "core.file.draw", how,
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL, env={},
-    )  # fmt: skip
-    try:
-        async with asyncio.timeout(_SECONDS):
-            out, _ = await process.communicate(raw)
-    except TimeoutError as e:
-        raise Undrawable("it took too long") from e
-    finally:
-        if process.returncode is None:
-            process.kill()
-            await process.wait()
-    if process.returncode:
-        raise Undrawable(f"the drawing ended with {process.returncode}")
-    first, _, rest = out.partition(b"\n")
-    pages, at = [], 0
-    for size in json.loads(first):
-        pages.append(
-            (rest[at : at + size["bytes"]], PageSize(width=size["width"], height=size["height"]))
-        )
-        at += size["bytes"]
-    if not pages:
-        raise Undrawable("it has no pages")
-    return pages
 
 
 async def _as_pdf(name: str, raw: bytes) -> bytes:
@@ -106,7 +71,8 @@ async def _draw(run: Runtime, org_id: UUID, version_id: UUID) -> None:
     raw = b"".join([p async for p in run.storage.read(key_of(org_id, version_id))])
     if how == "office":
         raw = await _as_pdf(v.name, raw)
-    pages = await draw("picture" if how == "picture" else "pdf", raw)
+    drawn = await draw("picture" if how == "picture" else "pdf", raw, seconds=_SECONDS)
+    pages = [(picture, PageSize(width=w, height=h)) for picture, w, h in drawn]
     keys = [key_of(org_id, version_id, i) for i in range(len(pages))]
     for key, (picture, _) in zip(keys, pages, strict=True):
         await run.storage.put(key, picture, "image/webp")

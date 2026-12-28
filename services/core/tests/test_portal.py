@@ -25,7 +25,8 @@ FIELDS = {
                          "decided_at", "reason"},
 }  # fmt: skip
 COMMENT = {
-    "id", "author", "by_client", "body", "named", "created_at", "edited_at", "version", "may_edit",
+    "id", "author", "author_id", "by_client", "body", "named", "created_at", "edited_at", "version",
+    "may_edit",
 }  # fmt: skip
 
 

@@ -477,6 +477,9 @@ function PortalTalk({ org, view, about, at }: PortalTalkProps) {
   const list = useInfiniteQuery(portalTalkQuery(org, view.id, about));
   const writes = view.acting && !view.archived;
   const threads = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const pictures = new Map(
+    list.data?.pages.flatMap((p) => p.pictures.map((one) => [one.user_id, one.picture])),
+  );
   const send =
     (to: { task_id?: string; file_id?: string; reply_to?: string }) =>
     async (body: RichTextDoc, key: string) => {
@@ -510,6 +513,7 @@ function PortalTalk({ org, view, about, at }: PortalTalkProps) {
           thread={t}
           at={at}
           writes={writes}
+          pictures={pictures}
           onReply={send({ reply_to: t.id })}
         />
       ))}
@@ -526,17 +530,19 @@ interface PortalOneProps {
   thread: PortalThread;
   at: string | undefined;
   writes: boolean;
+  /** Of those who wrote something, by their id. */
+  pictures: Map<string, string>;
   onReply: (body: RichTextDoc, key: string) => Promise<unknown>;
 }
 
-function PortalOne({ thread, at, writes, onReply }: PortalOneProps) {
+function PortalOne({ thread, at, writes, pictures, onReply }: PortalOneProps) {
   const [replying, setReplying] = useState(false);
   return (
     <View style={{ gap: SPACE.small }}>
-      <Message message={thread} here={thread.id === at} />
+      <Message message={thread} here={thread.id === at} picture={pictures.get(thread.author_id)} />
       {thread.replies.map((r) => (
         <View key={r.id} style={{ marginLeft: 20 }}>
-          <Message message={r} here={r.id === at} />
+          <Message message={r} here={r.id === at} picture={pictures.get(r.author_id)} />
         </View>
       ))}
       {writes && thread.body && (
@@ -567,7 +573,13 @@ function PortalOne({ thread, at, writes, onReply }: PortalOneProps) {
   );
 }
 
-function Message({ message: m, here }: { message: PortalComment; here: boolean }) {
+interface MessageProps {
+  message: PortalComment;
+  here: boolean;
+  picture: string | undefined;
+}
+
+function Message({ message: m, here, picture }: MessageProps) {
   const colors = useColors();
   if (!m.body)
     return (
@@ -596,7 +608,7 @@ function Message({ message: m, here }: { message: PortalComment; here: boolean }
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
-        <Face name={m.author || "Someone"} size={30} />
+        <Face name={m.author || "Someone"} size={30} picture={picture} />
         <Note style={{ flex: 1 }}>
           <Note strong tone={here ? "accent" : "ink"}>
             {m.author}

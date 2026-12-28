@@ -11,7 +11,6 @@ import {
 import {
   Button,
   Dialog,
-  Face,
   type Named,
   Notice,
   Pick,
@@ -25,6 +24,7 @@ import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from "rea
 import { useAction, useVersion } from "./action.ts";
 import { api, queries } from "./data.ts";
 import { Problem, Sure, when } from "./parts.tsx";
+import { PersonFace } from "./person-face.tsx";
 import { commentsQuery, keyOf, type Place, reloadComments, useNameable } from "./talk-data.ts";
 
 const Editor = lazy(() => import("@stratum/ui/editor").then((m) => ({ default: m.Editor })));
@@ -193,7 +193,7 @@ function One({ org, view, me, people, comment, isTarget, readers }: OneProps) {
   return (
     <div className="comment" ref={box} tabIndex={-1} data-target={isTarget || undefined}>
       <div className="comment-head">
-        <Face name={author || who} size={30} />
+        <PersonFace id={comment.author_id} name={author || who} />
         <p className="comment-by">
           <strong>{who}</strong> <span className="quiet">{when(comment.created_at)}</span>{" "}
           {readers && <Readers audience={comment.audience} />}

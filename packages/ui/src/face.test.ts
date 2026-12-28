@@ -29,4 +29,11 @@ describe("Face", () => {
     expect(small).toContain('data-size="24"');
     expect(small).toContain(">B<");
   });
+  it("shows a picture in place of the initials", () => {
+    const picture = "data:image/webp;base64,AAAA";
+    const html = renderToStaticMarkup(createElement(Face, { name: "Ada Lindqvist", picture }));
+    expect(html).toContain(`src="${picture}"`);
+    expect(html).toContain('alt=""');
+    expect(html).not.toContain("AL");
+  });
 });

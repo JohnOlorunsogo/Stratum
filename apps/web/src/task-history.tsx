@@ -1,11 +1,12 @@
 /** Who changed what on a task, newest first. */
 import { type Change, type CustomField, data } from "@stratum/api-client";
-import { Button, Face } from "@stratum/ui";
+import { Button } from "@stratum/ui";
 import { Mark } from "@stratum/ui/art";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { sayValue } from "./custom-fields.tsx";
 import { api } from "./data.ts";
 import { when } from "./parts.tsx";
+import { PersonFace } from "./person-face.tsx";
 import { inWords, type Names, nameOfField } from "./task-words.tsx";
 
 interface Props {
@@ -49,7 +50,11 @@ export function TaskHistory({ org, task, names }: Props) {
           return (
             <li key={changes[0]?.id}>
               <span className="history-node" aria-hidden="true">
-                {actorId ? <Face name={faceName} size={24} /> : <Mark size={24} />}
+                {actorId ? (
+                  <PersonFace id={actorId} name={faceName} size={24} />
+                ) : (
+                  <Mark size={24} />
+                )}
               </span>
               <div className="history-body">
                 <p className="quiet">

@@ -4564,6 +4564,17 @@
             "title": "Own",
             "type": "boolean"
           },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
           "recent": {
             "title": "Recent",
             "type": "boolean"
@@ -4578,6 +4589,7 @@
         },
         "required": [
           "user",
+          "picture",
           "organizations",
           "offers",
           "own",
@@ -4868,6 +4880,19 @@
           "moves"
         ],
         "title": "Moves",
+        "type": "object"
+      },
+      "MyPicture": {
+        "properties": {
+          "picture": {
+            "title": "Picture",
+            "type": "string"
+          }
+        },
+        "required": [
+          "picture"
+        ],
+        "title": "MyPicture",
         "type": "object"
       },
       "Named": {
@@ -5415,6 +5440,22 @@
           "password"
         ],
         "title": "NewPassword",
+        "type": "object"
+      },
+      "NewPicture": {
+        "additionalProperties": false,
+        "properties": {
+          "picture": {
+            "description": "The file, in base64",
+            "maxLength": 2000000,
+            "title": "Picture",
+            "type": "string"
+          }
+        },
+        "required": [
+          "picture"
+        ],
+        "title": "NewPicture",
         "type": "object"
       },
       "NewProject": {
@@ -7063,34 +7104,6 @@
         "title": "Page[NoticeView]",
         "type": "object"
       },
-      "Page_PortalThread_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/PortalThread"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "title": "Page[PortalThread]",
-        "type": "object"
-      },
       "Page_Project_": {
         "properties": {
           "items": {
@@ -7424,6 +7437,25 @@
           "name"
         ],
         "title": "Person",
+        "type": "object"
+      },
+      "PersonPicture": {
+        "properties": {
+          "picture": {
+            "title": "Picture",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "picture"
+        ],
+        "title": "PersonPicture",
         "type": "object"
       },
       "PersonRole": {
@@ -7952,6 +7984,11 @@
             "title": "Author",
             "type": "string"
           },
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
           "body": {
             "anyOf": [
               {
@@ -8009,6 +8046,7 @@
         "required": [
           "id",
           "author",
+          "author_id",
           "by_client",
           "body",
           "named",
@@ -8377,10 +8415,51 @@
         "title": "PortalSay",
         "type": "object"
       },
+      "PortalTalk": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalThread"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "pictures": {
+            "items": {
+              "$ref": "#/components/schemas/PersonPicture"
+            },
+            "title": "Pictures",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "pictures"
+        ],
+        "title": "PortalTalk",
+        "type": "object"
+      },
       "PortalThread": {
         "properties": {
           "author": {
             "title": "Author",
+            "type": "string"
+          },
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
             "type": "string"
           },
           "body": {
@@ -8447,6 +8526,7 @@
         "required": [
           "id",
           "author",
+          "author_id",
           "by_client",
           "body",
           "named",
@@ -16237,6 +16317,62 @@
         "x-person-only": true
       }
     },
+    "/v1/me/picture": {
+      "delete": {
+        "operationId": "removeMyPicture",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Remove My Picture",
+        "tags": [
+          "account"
+        ],
+        "x-person-only": true
+      },
+      "put": {
+        "description": "Everyone in their organizations sees it, and clients where the person writes to them.",
+        "operationId": "setMyPicture",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPicture"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPicture"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set My Picture",
+        "tags": [
+          "account"
+        ],
+        "x-person-only": true
+      }
+    },
     "/v1/me/push-address": {
       "delete": {
         "operationId": "removePushAddress",
@@ -22520,6 +22656,74 @@
         ]
       }
     },
+    "/v1/orgs/{org_id}/pictures": {
+      "get": {
+        "description": "Of these people, those who are here and have one.",
+        "operationId": "listPictures",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "title": "Ids",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonPicture"
+                  },
+                  "title": "Response Listpictures",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "List Pictures",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
     "/v1/orgs/{org_id}/plan": {
       "get": {
         "operationId": "getOurPlan",
@@ -23135,7 +23339,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_PortalThread_"
+                  "$ref": "#/components/schemas/PortalTalk"
                 }
               }
             },

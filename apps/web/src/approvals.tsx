@@ -2,12 +2,13 @@
 import { data, ifMatch, type SheetView } from "@stratum/api-client";
 import { day } from "@stratum/shared/day";
 import { plusDays } from "@stratum/shared/weeks";
-import { Button, Dialog, Face, Field } from "@stratum/ui";
+import { Button, Dialog, Field } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAction } from "./action.ts";
 import { api, meQuery } from "./data.ts";
 import { Empty, Page, Problem } from "./parts.tsx";
+import { PersonFace } from "./person-face.tsx";
 import { Loading } from "./project.tsx";
 import { reloadTime, sheetQuery, waitingSheetsQuery } from "./time.ts";
 import { sayTime, TimeLines } from "./time-lines.tsx";
@@ -37,7 +38,7 @@ export function Approvals({ org }: { org: string }) {
             {sheets.map((s) => (
               <li key={s.id} className="approval-card">
                 <div className="member-lead">
-                  <Face name={s.person} size={30} />
+                  <PersonFace id={s.user_id} name={s.person} />
                   <div>
                     <p className="line-title">
                       {s.person}, {s.project?.name}

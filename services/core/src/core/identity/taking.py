@@ -58,6 +58,7 @@ TAKING = Taking(
         "sso.sealed_secret": "A secret",
         "sso_person": "Only pairs ids of two systems",
         "user_account": _ACCOUNT,
+        "picture": _ACCOUNT,
         "credential": _ACCOUNT,
         "recovery_code": _ACCOUNT,
         "session": _ACCOUNT,
