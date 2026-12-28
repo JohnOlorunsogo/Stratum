@@ -207,6 +207,13 @@ main > .sheet {
 :is(.section-body, .sheet, .stack) > .button {
   justify-self: start;
 }
+/* These space their own parts, so a notice in them adds nothing */
+:is(.section-body, .stack, .plate-body) > .notice {
+  margin-bottom: 0;
+}
+[role="status"]:empty {
+  position: absolute;
+}
 .finding {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 220px;

@@ -19,6 +19,7 @@ import {
   useLiveState,
   viewsQuery,
 } from "./data.ts";
+import { useOpenInSight } from "./in-sight.ts";
 import {
   groupsOf,
   isShow,
@@ -343,6 +344,8 @@ function Ways({ org, project }: { org: string; project: string }) {
 /** The title block on each page of a project, and the way between them. */
 export function ProjectHead({ org, view, page }: { org: string; view: ProjectView; page: string }) {
   const params = { org, project: view.id };
+  const places = useRef<HTMLElement>(null);
+  useOpenInSight(places);
   return (
     <>
       <title>{`${page} · ${view.name} · Stratum`}</title>
@@ -351,7 +354,7 @@ export function ProjectHead({ org, view, page }: { org: string; view: ProjectVie
         <h1 id="project-name">{view.name}</h1>
         <LiveNote />
       </header>
-      <nav aria-label="Project" className="leaves">
+      <nav aria-label="Project" className="leaves" ref={places}>
         <Link
           to="/o/$org/p/$project"
           params={params}

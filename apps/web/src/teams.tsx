@@ -32,7 +32,7 @@ export function Teams({ org }: { org: Organization }) {
         </Empty>
       )}
       {teams.data && teams.data.length > 0 && (
-        <table className="list" aria-label="Teams">
+        <table className="list teams-list" aria-label="Teams">
           <thead>
             <tr>
               <th scope="col">Team</th>

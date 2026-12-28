@@ -12,6 +12,7 @@ import { download } from "./download.ts";
 import { AppCode, NewPassword, RecoveryCodes } from "./enrol.tsx";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
 import { methodsQuery, PROVIDERS, Prove, ProviderButtons, surely } from "./prove.tsx";
+import { chooseTheme, type Theme, useTheme } from "./theme.ts";
 import { YourPicture } from "./your-picture.tsx";
 
 const sessionsQuery = queryOptions({
@@ -34,6 +35,7 @@ export function Account() {
         <MethodList />
         <AddMethods />
       </Section>
+      <Appearance />
       <Away />
       <RecoverySection />
       <Sessions />
@@ -56,8 +58,24 @@ function ThroughCompany() {
       <Section title="Open the rest" about="Show once that it is you, in a way of your own.">
         <Prove onDone={changed} />
       </Section>
+      <Appearance />
       <Away />
     </Page>
+  );
+}
+
+const LOOKS: { id: Theme; text: string }[] = [
+  { id: "system", text: "Same as this device" },
+  { id: "light", text: "Light" },
+  { id: "dark", text: "Dark" },
+];
+
+function Appearance() {
+  const { theme } = useTheme();
+  return (
+    <Section title="Appearance" about="Only for this browser.">
+      <Pick label="Theme" value={theme} choices={LOOKS} onChange={chooseTheme} />
+    </Section>
   );
 }
 

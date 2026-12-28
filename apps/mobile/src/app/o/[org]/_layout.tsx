@@ -89,7 +89,7 @@ function Missing({ org }: { org: Organization }) {
             justifyContent: "center",
           }}
         >
-          <Glyph name="lock" size={24} color={colors.accent} plateColor={colors.accent} />
+          <Glyph name="lock" size={24} color={colors.accent} />
         </View>
         <Heading size="title">{org.name}</Heading>
         <Words tone="ink2">{need && NEEDS[need]}</Words>

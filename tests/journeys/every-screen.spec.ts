@@ -89,6 +89,16 @@ test("nothing is cut off at 400% zoom, nor with more air between letters", async
           if (cut && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1)
             seen.push(`cut: ${name(e)}`);
         }
+        // A cell too narrow for its words writes them one letter under the other
+        for (const e of document.querySelectorAll("main :is(td, th)")) {
+          const { width, height } = e.getBoundingClientRect();
+          const box = getComputedStyle(e);
+          const room =
+            width - Number.parseFloat(box.paddingLeft) - Number.parseFloat(box.paddingRight);
+          const says = e.textContent?.trim() ?? "";
+          if (width > 1 && says.length > 3 && room < 24 && height > 60)
+            seen.push(`squeezed: ${name(e)}`);
+        }
         return seen;
       });
       wrong.push(...found.map((f) => `${short(address)}${air ? " (more air)" : ""}: ${f}`));

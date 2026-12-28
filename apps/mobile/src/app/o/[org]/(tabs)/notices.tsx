@@ -134,7 +134,7 @@ function Item({ org, notice: n, first }: { org: string; notice: NoticeView; firs
             justifyContent: "center",
           }}
         >
-          <Glyph name={glyphOf(n)} size={20} color={colors.accent} plateColor={colors.accent} />
+          <Glyph name={glyphOf(n)} size={20} color={colors.accent} />
         </View>
         <View style={{ flex: 1, gap: SPACE.hair }}>
           {unread && (

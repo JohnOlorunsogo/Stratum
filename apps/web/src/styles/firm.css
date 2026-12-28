@@ -501,3 +501,20 @@
     transition: none !important;
   }
 }
+/* Last, so it holds for every pane, whichever file draws it */
+@media (max-width: 480px) {
+  .section,
+  .lines-pane,
+  .history-pane,
+  .summary-pane,
+  .file-head,
+  .new-project-pane,
+  .client-head-pane,
+  .week-pane,
+  .time-day,
+  .found,
+  .turns,
+  .portal-thing-pane {
+    padding: 18px 16px;
+  }
+}
