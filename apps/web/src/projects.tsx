@@ -1,6 +1,7 @@
 /** Every project someone may open, and for administrators the ones closed to them. */
 import type { ClosedProject, Organization } from "@stratum/api-client";
-import { Button, Field, HealthMark, Pick } from "@stratum/ui";
+import { Button, Face, Field, HealthMark, Pick } from "@stratum/ui";
+import { Glyph } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
@@ -15,7 +16,7 @@ import {
   projectListQuery,
   queries,
 } from "./data.ts";
-import { Page, Problem, Section, Sure, when } from "./parts.tsx";
+import { Empty, Page, Problem, Section, Sure, when } from "./parts.tsx";
 import { nameIn } from "./project.tsx";
 import { surely } from "./prove.tsx";
 
@@ -53,7 +54,7 @@ export function Projects({ org }: { org: Organization }) {
   return (
     <Page title="Projects">
       <div className="filters">
-        <Field label="Find a project" value={typed} onChange={setTyped} maxLength={200} />
+        <Field label="Find a project" value={typed} onChange={setTyped} maxLength={200} isSearch />
         <Pick
           label="Status"
           value={status}
@@ -66,23 +67,26 @@ export function Projects({ org }: { org: Organization }) {
         />
       </div>
       <p className="more">
-        <Link to="/o/$org/import" params={{ org: org.id }}>
+        <Link to="/o/$org/import" params={{ org: org.id }} className="icon-link">
+          <Glyph name="upload" size={16} />
           Import tasks from a spreadsheet
         </Link>
       </p>
       {!projects && <p role="status">Loading projects</p>}
       {projects?.length === 0 && (
-        <div className="empty">
-          <h2>{narrowed ? "Nothing found" : "No projects yet"}</h2>
+        <Empty
+          scene={narrowed ? "nothing-found" : "projects-none"}
+          title={narrowed ? "Nothing found" : "No projects yet"}
+        >
           <p>
             {narrowed
               ? "No project you can open matches this."
               : "Projects you create or are added to appear here."}
           </p>
-        </div>
+        </Empty>
       )}
       {projects && projects.length > 0 && (
-        <table className="list" aria-label="Projects">
+        <table className="list projects-list" aria-label="Projects">
           <thead>
             <tr>
               <th scope="col" className="col-code">
@@ -100,25 +104,41 @@ export function Projects({ org }: { org: Organization }) {
             </tr>
           </thead>
           <tbody>
-            {projects.map((p) => (
-              <tr key={p.id}>
-                <td className="col-code code">{p.code}</td>
-                <th scope="row">
-                  <Link to="/o/$org/p/$project" params={{ org: org.id, project: p.id }}>
-                    {p.name}
-                  </Link>
-                  {p.client_id && clients && (
-                    <span className="quiet under">
-                      {clients.find((c) => c.id === p.client_id)?.name}
-                    </span>
-                  )}
-                </th>
-                <td>{p.archived_at ? "Archived" : STATUSES[p.status]}</td>
-                <td>{p.health ? <HealthMark health={p.health} /> : "No update"}</td>
-                <td className="col-from">{p.lead_id ? nameIn(p.lead_id, members) : "No lead"}</td>
-                <td className="col-from">{p.due_on && onDay(p.due_on)}</td>
-              </tr>
-            ))}
+            {projects.map((p) => {
+              const lead = p.lead_id ? nameIn(p.lead_id, members) : null;
+              return (
+                <tr key={p.id}>
+                  <td className="col-code">
+                    <span className="code code-chip">{p.code}</span>
+                  </td>
+                  <th scope="row" className="col-name">
+                    <Link to="/o/$org/p/$project" params={{ org: org.id, project: p.id }}>
+                      {p.name}
+                    </Link>
+                    {p.client_id && clients && (
+                      <span className="quiet under">
+                        {clients.find((c) => c.id === p.client_id)?.name}
+                      </span>
+                    )}
+                  </th>
+                  <td className="col-status">{p.archived_at ? "Archived" : STATUSES[p.status]}</td>
+                  <td className="col-health">
+                    {p.health ? <HealthMark health={p.health} /> : "No update"}
+                  </td>
+                  <td className="col-from col-lead">
+                    {lead ? (
+                      <span className="cell-person">
+                        <Face name={lead} size={24} />
+                        <span>{lead}</span>
+                      </span>
+                    ) : (
+                      "No lead"
+                    )}
+                  </td>
+                  <td className="col-from col-due">{p.due_on && onDay(p.due_on)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

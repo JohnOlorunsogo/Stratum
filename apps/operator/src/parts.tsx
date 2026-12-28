@@ -1,5 +1,6 @@
 import { ApiError } from "@stratum/api-client";
 import { Area, Button, Dialog, Notice } from "@stratum/ui";
+import { Glyph } from "@stratum/ui/art";
 import { NoPasskey } from "@stratum/ui/passkey";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { leave } from "./data.ts";
@@ -45,6 +46,9 @@ export function Plate({ title, children }: { title: string; children: ReactNode 
       <div className="plate">
         <p className="title-block">Stratum operators</p>
         <div className="plate-body">
+          <span className="plate-tile" aria-hidden="true">
+            <Glyph name="api-keys" size={20} />
+          </span>
           <h1 ref={heading} tabIndex={-1}>
             {title}
           </h1>
@@ -75,9 +79,17 @@ export function Page({ title, mark, children }: PageProps) {
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({
+  title,
+  tone,
+  children,
+}: {
+  title: string;
+  tone?: "danger" | undefined;
+  children: ReactNode;
+}) {
   return (
-    <section className="section" aria-label={title}>
+    <section className="section pane" data-tone={tone} aria-label={title}>
       <h2>{title}</h2>
       <div className="section-body">{children}</div>
     </section>

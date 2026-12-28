@@ -1,6 +1,7 @@
 export { Button, type ButtonProps, FileButton } from "./button.tsx";
 export { Find, PickMany, PickSome } from "./choose.tsx";
 export { Dialog } from "./dialog.tsx";
+export { Face, initialsOf } from "./face.tsx";
 export {
   Area,
   Check,
@@ -21,6 +22,7 @@ export {
   healthName,
   Notice,
   Revision,
+  StatusIcon,
   StatusMark,
 } from "./marks.tsx";
 export {

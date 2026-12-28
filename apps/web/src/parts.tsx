@@ -1,4 +1,5 @@
 import { Button, Dialog, Notice } from "@stratum/ui";
+import { Core, hasScene, Mark, Scene, type SceneName } from "@stratum/ui/art";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useAction } from "./action.ts";
 
@@ -12,18 +13,53 @@ export function Problem({ children }: { children: string | null }) {
   );
 }
 
+interface EmptyProps {
+  scene?: SceneName;
+  title: string;
+  children?: ReactNode;
+}
+
+/** A finished resting place when a list or search holds nothing yet. */
+export function Empty({ scene, title, children }: EmptyProps) {
+  const shown = scene && hasScene(scene) ? scene : undefined;
+  return (
+    <div className="empty-state">
+      {shown && (
+        <div className="empty-art" aria-hidden="true">
+          <Scene name={shown} />
+        </div>
+      )}
+      <h2>{title}</h2>
+      {children && <div className="empty-words">{children}</div>}
+    </div>
+  );
+}
+
+export type PlateStage = "core" | "build" | "key" | "welcome";
+
 interface PlateProps {
   title: string;
   /** Which sheet of how many, when there are several. */
   sheet?: [number, number];
   /** Off where the first field should take the focus instead. */
   announce?: boolean;
+  stage?: PlateStage;
+  scene?: SceneName;
   children: ReactNode;
 }
 
-/** A page of its own, before you are inside: one drawing sheet with its title block. */
-export function Plate({ title, sheet, announce = true, children }: PlateProps) {
+/** A page of its own, before you are inside: form on the left, glass stage on the right. */
+export function Plate({
+  title,
+  sheet,
+  announce = true,
+  stage = "core",
+  scene,
+  children,
+}: PlateProps) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const stageScene = `door-${stage}` as SceneName;
+  const spotShown = scene && hasScene(scene) ? scene : undefined;
   // A new step is a new page to someone who cannot see it change
   useEffect(() => {
     if (announce) heading.current?.focus();
@@ -31,21 +67,34 @@ export function Plate({ title, sheet, announce = true, children }: PlateProps) {
   return (
     <main className="alone">
       <title>{`${title} · Stratum`}</title>
-      <div className="plate">
-        <p className="title-block">
-          <span>Stratum</span>
-          {sheet && (
-            <span className="code">
-              Sheet {sheet[0]} of {sheet[1]}
+      <div className="alone-form">
+        <div className="plate" data-solid={scene ? "" : undefined}>
+          <p className="title-block">
+            <span className="title-brand">
+              <Mark size={26} />
+              <span>Stratum</span>
             </span>
-          )}
-        </p>
-        <div className="plate-body">
-          <h1 ref={heading} tabIndex={-1}>
-            {title}
-          </h1>
-          {children}
+            {sheet && (
+              <span className="code">
+                Sheet {sheet[0]} of {sheet[1]}
+              </span>
+            )}
+          </p>
+          <div className="plate-body">
+            {spotShown && (
+              <div className="plate-scene" aria-hidden="true">
+                <Scene name={spotShown} />
+              </div>
+            )}
+            <h1 ref={heading} tabIndex={-1}>
+              {title}
+            </h1>
+            {children}
+          </div>
         </div>
+      </div>
+      <div className="plate-stage" aria-hidden="true">
+        {hasScene(stageScene) ? <Scene name={stageScene} /> : <Core size={440} settle="sign-in" />}
       </div>
     </main>
   );
@@ -67,12 +116,14 @@ export function Page({ title, children }: { title: string; children: ReactNode }
 interface SectionProps {
   title: string;
   about?: ReactNode;
+  /** Solid ground when a spot illustration stands inside this section. */
+  solid?: boolean;
   children: ReactNode;
 }
 
-export function Section({ title, about, children }: SectionProps) {
+export function Section({ title, about, solid, children }: SectionProps) {
   return (
-    <section className="section" aria-label={title}>
+    <section className="section" aria-label={title} data-solid={solid ? "" : undefined}>
       <div className="section-about">
         <h2>{title}</h2>
         {about && <p>{about}</p>}

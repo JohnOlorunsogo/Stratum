@@ -3,15 +3,17 @@ import { today } from "@stratum/shared/day";
 import { isMonday, mondayOf, plusDays } from "@stratum/shared/weeks";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { Alert, useWindowDimensions, View } from "react-native";
+import { useId, useState } from "react";
+import { Alert, Pressable, View } from "react-native";
+import Svg, { Defs, LinearGradient, Path, Rect, Stop, Line as SvgLine } from "react-native-svg";
 import { useAction } from "../../../../action.ts";
 import { api, queries } from "../../../../api.ts";
 import { span, spoken } from "../../../../days.ts";
 import { aboutOf, Entries, sayTime, total } from "../../../../entries.tsx";
 import { useHere } from "../../../../here.ts";
 import { LogTime } from "../../../../log-time.tsx";
-import { SPACE, useColors } from "../../../../look.ts";
+import { EDGE, SPACE, useColors } from "../../../../look.ts";
+import { StatusMark } from "../../../../marks.tsx";
 import { reloadTime, weekQuery } from "../../../../queries.ts";
 import {
   Below,
@@ -24,9 +26,56 @@ import {
   Row,
   Screen,
   Section,
+  Sheet,
   Waiting,
   Words,
 } from "../../../../ui.tsx";
+
+function RoundChevron({
+  direction,
+  label,
+  onPress,
+}: {
+  direction: "left" | "right";
+  label: string;
+  onPress: () => void;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: colors.raised,
+        borderWidth: 1,
+        borderColor: colors.lineControl,
+        boxShadow: EDGE.raised(colors),
+        alignItems: "center",
+        justifyContent: "center",
+        opacity: pressed ? 0.78 : 1,
+      })}
+    >
+      <Svg
+        width={18}
+        height={18}
+        viewBox="0 0 18 18"
+        fill="none"
+        stroke={colors.ink}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+        accessible={false}
+      >
+        <Path d={direction === "left" ? "M11 4.5 6.5 9l4.5 4.5" : "M7 4.5 11.5 9 7 13.5"} />
+      </Svg>
+    </Pressable>
+  );
+}
 
 export default function Time() {
   const org = useHere();
@@ -43,30 +92,40 @@ export default function Time() {
   return (
     <Screen onRefresh={() => found.refetch()}>
       <View style={{ gap: SPACE.small }}>
-        <Heading>{span(week)}</Heading>
-        <Row>
-          <Button label="Week before" onPress={() => show(plusDays(week, -7))}>
-            Before
-          </Button>
-          <Button label="Week after" onPress={() => show(plusDays(week, 7))}>
-            After
-          </Button>
-          {week !== thisWeek && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
+          <RoundChevron
+            direction="left"
+            label="Week before"
+            onPress={() => show(plusDays(week, -7))}
+          />
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <Heading>{span(week)}</Heading>
+          </View>
+          <RoundChevron
+            direction="right"
+            label="Week after"
+            onPress={() => show(plusDays(week, 7))}
+          />
+        </View>
+        {week !== thisWeek && (
+          <Row>
             <Button kind="quiet" onPress={() => show(thisWeek)}>
               This week
             </Button>
-          )}
-        </Row>
+          </Row>
+        )}
       </View>
       {found.data ? (
         <>
-          <Ruler week={found.data} days={days} now={now} />
-          <Standing org={org} week={found.data} />
+          <Sheet padded>
+            <Ruler week={found.data} days={days} now={now} />
+            <Standing org={org} week={found.data} />
+          </Sheet>
           <Button kind="primary" onPress={() => setAdding(true)}>
             Log time
           </Button>
           {found.data.entries.length === 0 && (
-            <Empty title="No time this week yet">
+            <Empty scene="time-none" title="No time this week yet">
               Log what you worked, or start a timer on a task.
             </Empty>
           )}
@@ -135,88 +194,102 @@ function Remove({ org, entry, onDone }: { org: string; entry: EntryView; onDone:
   );
 }
 
-/** The week as a ruler: a bar for each day, against an eight-hour mark. */
+/** The week as a ruler: seven tracks in well, filled from below with cobalt glass. */
 function Ruler({ week, days, now }: { week: Week; days: string[]; now: string }) {
   const colors = useColors();
+  const uid = useId().replace(/:/g, "");
   const by = days.map((d) => total(week.entries.filter((e) => e.worked_on === d)));
   const most = Math.max(10 * 3600, ...by);
-  const HIGH = 88;
-  // Seven names side by side. The days with their time are below in full size
+  const HIGH = 92;
   const GROWS = 1.4;
-  const { fontScale } = useWindowDimensions();
   const high = (secs: number) => (HIGH * Math.max(0, secs)) / most;
+  const markY = HIGH - high(8 * 3600);
   const billable = total(week.entries.filter((e) => e.billable));
   return (
     <View style={{ gap: SPACE.base }}>
-      <View style={{ flexDirection: "row" }}>
-        <Note
-          aria-hidden
-          style={{
-            position: "absolute",
-            left: 0,
-            top: HIGH - high(8 * 3600) - 20 * Math.min(fontScale, GROWS),
-          }}
-          maxFontSizeMultiplier={GROWS}
-        >
-          8h
-        </Note>
-        {days.map((d, i) => (
-          <View
-            key={d}
-            accessible
-            accessibilityLabel={`${spoken(d)}: ${sayTime(by[i] as number)}`}
-            style={{ flex: 1, alignItems: "center", gap: SPACE.hair }}
-          >
-            <View
-              style={{
-                width: "100%",
-                height: HIGH,
-                justifyContent: "flex-end",
-                alignItems: "center",
-                borderBottomWidth: 1,
-                borderColor: colors.ruleStrong,
-              }}
-            >
+      <View style={{ position: "relative" }}>
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          {days.map((d, i) => {
+            const barH = high(by[i] as number);
+            return (
               <View
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  bottom: high(8 * 3600),
-                  height: 1,
-                  backgroundColor: colors.ruleStrong,
-                }}
-              />
-              <View
-                style={{
-                  width: "50%",
-                  height: high(by[i] as number),
-                  backgroundColor: colors.blueprint,
-                }}
-              />
-            </View>
-            <Note
-              maxFontSizeMultiplier={GROWS}
-              strong={d === now}
-              tone={d === now ? "graphite" : "graphite3"}
-            >
-              {spoken(d).slice(0, 3)}
-            </Note>
-          </View>
-        ))}
+                key={d}
+                accessible
+                accessibilityLabel={`${spoken(d)}: ${sayTime(by[i] as number)}`}
+                style={{ flex: 1, alignItems: "center", gap: SPACE.hair }}
+              >
+                <View
+                  style={{
+                    width: "100%",
+                    height: HIGH,
+                    borderRadius: 8,
+                    backgroundColor: colors.well,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    overflow: "hidden",
+                    justifyContent: "flex-end",
+                  }}
+                >
+                  <Svg
+                    width="100%"
+                    height={HIGH}
+                    viewBox={`0 0 40 ${HIGH}`}
+                    preserveAspectRatio="none"
+                    aria-hidden
+                    accessible={false}
+                  >
+                    <Defs>
+                      <LinearGradient id={`${uid}-${i}`} x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0%" stopColor={colors.accentLit} />
+                        <Stop offset="100%" stopColor={colors.accent} />
+                      </LinearGradient>
+                    </Defs>
+                    <SvgLine
+                      x1="0"
+                      y1={markY}
+                      x2="40"
+                      y2={markY}
+                      stroke={colors.lineControl}
+                      strokeWidth={1}
+                      strokeDasharray="3 3"
+                    />
+                    {barH > 0 && (
+                      <Rect
+                        x="0"
+                        y={HIGH - barH}
+                        width="40"
+                        height={barH}
+                        rx="6"
+                        fill={`url(#${uid}-${i})`}
+                      />
+                    )}
+                  </Svg>
+                </View>
+                <Note
+                  maxFontSizeMultiplier={GROWS}
+                  strong={d === now}
+                  tone={d === now ? "ink" : "ink3"}
+                >
+                  {spoken(d).slice(0, 3)}
+                </Note>
+              </View>
+            );
+          })}
+        </View>
       </View>
-      <Words>
-        <Words strong size="lead">
+      <View style={{ gap: 2 }}>
+        <Words size="title" strong style={{ fontVariant: ["tabular-nums"] }}>
           {sayTime(total(week.entries))}
         </Words>
-        , {sayTime(billable)} of it billable
-      </Words>
+        <Note>{sayTime(billable)} of it billable</Note>
+      </View>
     </View>
   );
 }
 
 /** Where the week stands with the people who approve it. */
 function Standing({ org, week }: { org: string; week: Week }) {
+  const colors = useColors();
   const { busy, problem, run } = useAction();
   const path = { org_id: org, week_on: week.week_on };
   const open = week.entries.filter((e) => e.state === "open");
@@ -238,34 +311,65 @@ function Standing({ org, week }: { org: string; week: Week }) {
       await reloadTime(org);
     });
   if (week.entries.length === 0 && sheets("returned").length === 0) return null;
+  const markCategory =
+    open.length > 0
+      ? "ready"
+      : sheets("submitted").length > 0
+        ? "active"
+        : sheets("approved").length > 0
+          ? "done"
+          : "backlog";
   return (
-    <View style={{ gap: SPACE.small }}>
+    <View
+      style={{
+        gap: SPACE.small,
+        paddingTop: SPACE.base,
+        borderTopWidth: 1,
+        borderColor: colors.line,
+      }}
+    >
       {sheets("returned").map((s) => (
         <Notice key={s.id} problem>
           <Words strong>{s.project?.name ?? "A project"} came back</Words>
           <Words>{s.reason}</Words>
         </Notice>
       ))}
-      <View accessibilityLiveRegion="polite">
-        {open.length > 0 && <Words>{sayTime(total(open))} not submitted</Words>}
-        {sheets("submitted").length > 0 && (
-          <Words>Waiting for approval: {names("submitted")}</Words>
-        )}
-        {sheets("approved").length > 0 && <Words>Approved: {names("approved")}</Words>}
+      <View
+        style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: SPACE.small }}
+      >
+        <View style={{ flex: 1, gap: SPACE.hair }} accessibilityLiveRegion="polite">
+          {open.length > 0 && (
+            <StatusMark
+              category={markCategory}
+              name={`${sayTime(total(open))} not submitted`}
+              size="body"
+            />
+          )}
+          {sheets("submitted").length > 0 && (
+            <StatusMark
+              category="active"
+              name={`Waiting for approval: ${names("submitted")}`}
+              size="body"
+            />
+          )}
+          {sheets("approved").length > 0 && (
+            <StatusMark category="done" name={`Approved: ${names("approved")}`} size="body" />
+          )}
+        </View>
+        <Row>
+          {open.length > 0 && (
+            <Button disabled={busy} onPress={() => act("submit")}>
+              Submit week
+            </Button>
+          )}
+          {mine && (
+            <Button kind="quiet" disabled={busy} onPress={() => act("withdraw")}>
+              Withdraw to change it
+            </Button>
+          )}
+        </Row>
       </View>
       <Problem>{problem}</Problem>
-      <Row>
-        {open.length > 0 && (
-          <Button disabled={busy} onPress={() => act("submit")}>
-            Submit week
-          </Button>
-        )}
-        {mine && (
-          <Button kind="quiet" disabled={busy} onPress={() => act("withdraw")}>
-            Withdraw to change it
-          </Button>
-        )}
-      </Row>
     </View>
   );
 }

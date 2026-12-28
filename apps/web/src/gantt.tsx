@@ -189,8 +189,10 @@ export function TaskGantt(props: Props) {
                     ) : (
                       <Row className="react-aria-Row group-row" textValue={line.group.text}>
                         <Cell colSpan={2}>
-                          <strong>{line.group.text}</strong>&nbsp;
-                          <span className="quiet">{line.group.tasks.length}</span>
+                          <span className="group-head">
+                            <strong>{line.group.text}</strong>{" "}
+                            <span className="count-pill">{line.group.tasks.length}</span>
+                          </span>
                         </Cell>
                       </Row>
                     )

@@ -24,7 +24,7 @@ export function FindSso() {
     });
   };
   return (
-    <Plate title="Sign in through your company" announce={false}>
+    <Plate title="Sign in through your company" stage="key" announce={false}>
       <p>If your organization connected its own sign-in, your work email leads there.</p>
       <form onSubmit={submit} className="stack">
         <Field

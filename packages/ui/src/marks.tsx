@@ -1,20 +1,14 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 export type Category = "backlog" | "ready" | "active" | "done" | "cancelled";
 
-const SHAPES: Record<Category, ReactNode> = {
+const SHAPES: Record<Exclude<Category, "done">, ReactNode> = {
   backlog: <circle cx="7" cy="7" r="5.25" strokeDasharray="2 2.1" />,
   ready: <circle cx="7" cy="7" r="5.25" />,
   active: (
     <>
       <circle cx="7" cy="7" r="5.25" />
       <path d="M7 3.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" stroke="none" />
-    </>
-  ),
-  done: (
-    <>
-      <circle cx="7" cy="7" r="6" fill="currentColor" stroke="none" />
-      <path d="M4.3 7.2 6.2 9l3.5-3.8" stroke="var(--sheet)" />
     </>
   ),
   cancelled: (
@@ -25,20 +19,60 @@ const SHAPES: Record<Category, ReactNode> = {
   ),
 };
 
+export function StatusIcon({
+  category,
+  size = 14,
+  solid,
+}: {
+  category: Category;
+  size?: number;
+  /** Fills open circles so a line behind the icon does not show through. */
+  solid?: boolean;
+}) {
+  const prev = useRef(category);
+  const [justDone, setJustDone] = useState(false);
+  useEffect(() => {
+    if (prev.current !== "done" && category === "done") setJustDone(true);
+    else if (category !== "done") setJustDone(false);
+    prev.current = category;
+  }, [category]);
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 14 14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+    >
+      {solid && category !== "done" && (
+        <circle cx="7" cy="7" r="5.25" fill="var(--pane-solid)" stroke="none" />
+      )}
+      {category === "done" ? (
+        <>
+          <circle cx="7" cy="7" r="6" fill="currentColor" stroke="none" />
+          <path
+            className="status-tick"
+            data-just-done={justDone ? "" : undefined}
+            pathLength={1}
+            d="M4.3 7.2 6.2 9l3.5-3.8"
+            stroke="var(--raised)"
+            onAnimationEnd={() => setJustDone(false)}
+          />
+        </>
+      ) : (
+        SHAPES[category]
+      )}
+    </svg>
+  );
+}
+
 export function StatusMark({ category, name }: { category: Category; name: string }) {
   return (
     <span className="status" data-category={category}>
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 14 14"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        aria-hidden="true"
-      >
-        {SHAPES[category]}
-      </svg>
+      <StatusIcon category={category} />
       {name}
     </span>
   );
@@ -70,7 +104,7 @@ const HEALTH: Record<Health, { name: string; shape: ReactNode }> = {
     shape: (
       <>
         <path d="M4.3 1h5.4L13 4.3v5.4L9.7 13H4.3L1 9.7V4.3z" fill="currentColor" stroke="none" />
-        <path d="M4.8 4.8l4.4 4.4M9.2 4.8 4.8 9.2" stroke="var(--sheet)" />
+        <path d="M4.8 4.8l4.4 4.4M9.2 4.8 4.8 9.2" stroke="var(--raised)" />
       </>
     ),
   },

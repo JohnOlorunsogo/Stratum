@@ -4,15 +4,17 @@ import { useQuery } from "@tanstack/react-query";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { useEffect } from "react";
+import { View } from "react-native";
 import { useAction } from "../../../action.ts";
 import { queries, signOut } from "../../../api.ts";
+import { Glyph } from "../../../art.tsx";
 import { Here } from "../../../here.ts";
 import { write } from "../../../keep.ts";
-import { STRONG, useColors } from "../../../look.ts";
+import { RADIUS, SPACE, STRONG, useColors } from "../../../look.ts";
 import { meQuery } from "../../../queries.ts";
 import { SERVER } from "../../../server.ts";
 import { signIn } from "../../../session.ts";
-import { Button, Heading, Problem, Screen, Waiting, Words } from "../../../ui.tsx";
+import { Button, Heading, Problem, Screen, Sheet, Waiting, Words } from "../../../ui.tsx";
 
 /** What lies underneath when a link or a push leads straight to another page. */
 export const unstable_settings = { anchor: "(tabs)" };
@@ -38,11 +40,11 @@ export default function OrgLayout() {
     <Here value={here.id}>
       <Stack
         screenOptions={{
-          headerTintColor: colors.blueprint,
-          headerTitleStyle: { fontFamily: STRONG, color: colors.graphite },
-          headerStyle: { backgroundColor: colors.sheet },
+          headerTintColor: colors.accent,
+          headerTitleStyle: { fontFamily: STRONG, color: colors.ink },
+          headerStyle: { backgroundColor: colors.paneSolid },
           headerBackButtonDisplayMode: "minimal",
-          contentStyle: { backgroundColor: colors.vellum },
+          contentStyle: { backgroundColor: colors.canvas },
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -69,30 +71,51 @@ const NEEDS: Record<NonNullable<Organization["need"]>, string> = {
 };
 
 function Missing({ org }: { org: Organization }) {
+  const colors = useColors();
   const { busy, problem, run } = useAction();
   const { need } = org;
   return (
     <Screen onRefresh={() => queries.invalidateQueries()}>
-      <Heading size="title">{org.name}</Heading>
-      <Words>{need && NEEDS[need]}</Words>
-      <Problem>{problem}</Problem>
-      {need === "second_factor" && (
-        <Button onPress={() => void openBrowserAsync(`${SERVER}/account`)}>Open my account</Button>
-      )}
-      {need && ["second_factor", "sign_in_again", "single_sign_on"].includes(need) && (
-        <Button
-          kind="primary"
-          disabled={busy}
-          onPress={() =>
-            void run(async () => (await signIn()) && (await queries.invalidateQueries()))
-          }
+      <Sheet padded>
+        <View
+          aria-hidden
+          accessible={false}
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: RADIUS.card,
+            backgroundColor: colors.accentWash,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
-          Sign in again
-        </Button>
-      )}
-      <Button kind="quiet" onPress={() => void signOut()}>
-        Sign out
-      </Button>
+          <Glyph name="lock" size={24} color={colors.accent} plateColor={colors.accent} />
+        </View>
+        <Heading size="title">{org.name}</Heading>
+        <Words tone="ink2">{need && NEEDS[need]}</Words>
+        <Problem>{problem}</Problem>
+        <View style={{ gap: SPACE.small }}>
+          {need === "second_factor" && (
+            <Button onPress={() => void openBrowserAsync(`${SERVER}/account`)}>
+              Open my account
+            </Button>
+          )}
+          {need && ["second_factor", "sign_in_again", "single_sign_on"].includes(need) && (
+            <Button
+              kind="primary"
+              disabled={busy}
+              onPress={() =>
+                void run(async () => (await signIn()) && (await queries.invalidateQueries()))
+              }
+            >
+              Sign in again
+            </Button>
+          )}
+          <Button kind="quiet" onPress={() => void signOut()}>
+            Sign out
+          </Button>
+        </View>
+      </Sheet>
     </Screen>
   );
 }

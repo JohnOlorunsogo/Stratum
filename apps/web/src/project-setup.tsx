@@ -280,7 +280,7 @@ function Labels({ org, project, labels }: { org: string; project: string; labels
       <ul className="lines" aria-label="Labels">
         {labels.map((l) => (
           <li key={l.id}>
-            <span className="line-title">{l.name}</span>
+            <span className="tag">{l.name}</span>
             <div className="row">
               <Button kind="quiet" aria-label={`Rename ${l.name}`} onPress={() => setRenaming(l)}>
                 Rename

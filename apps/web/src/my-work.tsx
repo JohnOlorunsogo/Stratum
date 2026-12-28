@@ -1,18 +1,21 @@
 /** The first screen: what someone has to do, in all their projects, the most urgent first. */
-import { ApiError, type WorkItem } from "@stratum/api-client";
+import { ApiError, type Week, type WorkItem } from "@stratum/api-client";
 import { day, today } from "@stratum/shared/day";
 import { type Horizon, horizon, readyFirst } from "@stratum/shared/horizon";
 import { mondayOf } from "@stratum/shared/weeks";
 import { Button, StatusMark } from "@stratum/ui";
+import { Core } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Happenings } from "./activity.tsx";
 import { meQuery, myWorkQuery, needsOwnerQuery, projectsQuery, useLiveWork } from "./data.ts";
+import { Empty } from "./parts.tsx";
 import { LiveNote, Loading } from "./project.tsx";
 import { recentQuery } from "./talk-data.ts";
 import { PRIORITY } from "./task-words.tsx";
 import { weekQuery } from "./time.ts";
+import { sayTime, total } from "./time-lines.tsx";
 import { Ruler } from "./week-ruler.tsx";
 
 const HORIZONS: [Horizon, string][] = [
@@ -30,12 +33,16 @@ export function MyWork({ org }: { org: string }) {
   const { data: me } = useSuspenseQuery(meQuery);
   const { data: projects } = useSuspenseQuery(projectsQuery(org));
   const work = useQuery(myWorkQuery(org));
+  const now = today();
+  const { data: week } = useQuery(weekQuery(org, mondayOf(now)));
   // Access can end while the page is open. Then what is on screen must go too.
   const ended = work.error instanceof ApiError && work.error.status === 404;
   if (work.error && (ended || !work.data)) throw work.error;
   if (!work.data) return <Loading what="your work" />;
-  const now = today();
   const groups = Map.groupBy(work.data, (t) => horizon(t.due_on, now));
+  const overdueCount = groups.get("overdue")?.length ?? 0;
+  const dueWeekCount = (groups.get("today")?.length ?? 0) + (groups.get("week")?.length ?? 0);
+
   return (
     <section className="sheet" aria-labelledby="page-title">
       <title>My Work · Stratum</title>
@@ -43,16 +50,36 @@ export function MyWork({ org }: { org: string }) {
         <h1 id="page-title">My Work</h1>
         <LiveNote />
       </header>
+      {work.data.length > 0 && (
+        <div className="work-hero">
+          <dl className="work-figures">
+            <div data-danger={overdueCount > 0 || undefined}>
+              <dt>Overdue</dt>
+              <dd>{overdueCount}</dd>
+            </div>
+            <div>
+              <dt>Due this week</dt>
+              <dd>{dueWeekCount}</dd>
+            </div>
+            <div>
+              <dt>Worked this week</dt>
+              <dd className="work-hours-value">{week ? sayTime(total(week.entries)) : "\u00a0"}</dd>
+            </div>
+          </dl>
+          <div className="work-hero-core" aria-hidden="true">
+            <Core size={200} settle="my-work" />
+          </div>
+        </div>
+      )}
       <div className="my-work">
-        <div>
+        <div className="work-main">
           {work.data.length === 0 &&
             (projects.length === 0 ? (
               <NoProjects org={org} />
             ) : (
-              <div className="empty">
-                <h2>Nothing to do</h2>
+              <Empty scene="work-clear" title="Nothing to do">
                 <p>Open tasks you own or help with appear here.</p>
-              </div>
+              </Empty>
             ))}
           {HORIZONS.map(([id, title]) => {
             const tasks = groups.get(id);
@@ -65,7 +92,7 @@ export function MyWork({ org }: { org: string }) {
           <NeedsOwner org={org} />
         </div>
         <aside aria-label="Your week">
-          <ThisWeek org={org} now={now} />
+          <ThisWeek org={org} now={now} week={week} />
           <Recent org={org} me={me.user.id} />
         </aside>
       </div>
@@ -74,10 +101,9 @@ export function MyWork({ org }: { org: string }) {
 }
 
 /** Their hours of this week. */
-function ThisWeek({ org, now }: { org: string; now: string }) {
-  const { data: week } = useQuery(weekQuery(org, mondayOf(now)));
+function ThisWeek({ org, now, week }: { org: string; now: string; week: Week | undefined }) {
   return (
-    <section className="work-group" aria-labelledby="work-hours">
+    <section className="work-side-pane" aria-labelledby="work-hours">
       <h2 id="work-hours">Hours this week</h2>
       {week && <Ruler week={week} now={now} />}
       <Link to="/o/$org/time" params={{ org }}>
@@ -91,7 +117,7 @@ function Recent({ org, me }: { org: string; me: string }) {
   const { data: found } = useQuery(recentQuery(org));
   const places = new Map(found?.map((h) => [h.project_id, h]));
   return (
-    <section className="work-group" aria-labelledby="work-recent">
+    <section className="work-side-pane" aria-labelledby="work-recent">
       <h2 id="work-recent">Recent activity</h2>
       {found?.length === 0 && (
         <p className="quiet">What happens in the projects you are on appears here.</p>
@@ -111,15 +137,14 @@ function Recent({ org, me }: { org: string; me: string }) {
 
 function NoProjects({ org }: { org: string }) {
   return (
-    <div className="empty">
-      <h2>No projects yet</h2>
+    <Empty scene="projects-none" title="No projects yet">
       <p>Projects you create or are added to appear here.</p>
       <p>
         <Link to="/o/$org/projects" params={{ org }}>
           See all projects
         </Link>
       </p>
-    </div>
+    </Empty>
   );
 }
 
@@ -157,7 +182,9 @@ function NeedsOwner({ org }: { org: string }) {
   return (
     <section className="work-group" aria-labelledby="work-unowned">
       <h2 id="work-unowned">Needs an owner</h2>
-      <p className="quiet">Open tasks nobody has, in projects you lead or manage.</p>
+      <p className="quiet work-group-note">
+        Open tasks nobody has, in projects you lead or manage.
+      </p>
       <Work org={org} tasks={tasks} title="Needs an owner" me={null} />
       {list.hasNextPage && (
         <Button

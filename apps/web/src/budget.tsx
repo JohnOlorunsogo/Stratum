@@ -10,6 +10,7 @@ import {
 import { today } from "@stratum/shared/day";
 import { readDuration, sayDuration } from "@stratum/shared/duration";
 import { Button, Check, DateInput, Dialog, Field, Find, Notice, Pick } from "@stratum/ui";
+import { hasScene, Scene } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { useAction, useVersion } from "./action.ts";
@@ -52,15 +53,24 @@ function Use({ org, view }: { org: string; view: ProjectView }) {
   const now = standing(budget);
   const { used } = budget;
   const changes = budget.may_change && !view.archived_at;
+  const noBudgetArt = !now && hasScene("budget-none");
   return (
     <Section
       title="Budget"
       about={`${KINDS[budget.kind]}. Everything logged counts, approved or not.`}
+      solid={noBudgetArt}
     >
       {now ? (
         <Meter budget={budget} />
       ) : (
-        <p>No budget is agreed yet. {sayTime(used.seconds)} worked so far.</p>
+        <>
+          {noBudgetArt && (
+            <div className="spot-art" aria-hidden="true">
+              <Scene name="budget-none" />
+            </div>
+          )}
+          <p>No budget is agreed yet. {sayTime(used.seconds)} worked so far.</p>
+        </>
       )}
       <dl className="record">
         <dt>Time</dt>
@@ -108,7 +118,9 @@ function Meter({ budget }: { budget: BudgetView }) {
         {now.over ? `${now.left} over.` : `${now.left} left.`}
       </p>
       <div className="budget-scale" aria-hidden="true">
-        <span className="budget-fill" style={{ width: at(Math.max(0, now.percent)) }} />
+        <span className="budget-track">
+          <span className="budget-fill" style={{ width: at(Math.max(0, now.percent)) }} />
+        </span>
         {budget.thresholds.map((t) => (
           <span
             key={t.percent}
@@ -317,7 +329,7 @@ function Expenses({ org, view, me }: { org: string; view: ProjectView; me: strin
     >
       {all.length === 0 && <p>None yet.</p>}
       {all.length > 0 && (
-        <ul className="lines lines-tools" aria-label="Expenses">
+        <ul className="lines lines-tools expenses-list" aria-label="Expenses">
           {all.map((x) => (
             <li key={x.id}>
               <div>

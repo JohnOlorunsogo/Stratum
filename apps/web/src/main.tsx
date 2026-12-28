@@ -4,6 +4,7 @@ import { ApiError } from "@stratum/api-client";
 import { today } from "@stratum/shared/day";
 import { isMonday, mondayOf } from "@stratum/shared/weeks";
 import { Button, Notice } from "@stratum/ui";
+import { hasScene, Scene, type SceneName } from "@stratum/ui/art";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createRootRoute,
@@ -540,19 +541,29 @@ async function signedIn(back: string) {
 
 function Failed({ error, reset }: ErrorComponentProps) {
   const missing = error instanceof ApiError && error.status === 404;
+  const scene: SceneName = missing ? "gone" : "problem";
   return (
-    <main className="alone">
-      <h1>{missing ? "Nothing here" : "This page did not load"}</h1>
-      {missing ? (
-        <p>It may have been removed, or you may not have access to it.</p>
-      ) : (
-        <Notice tone="problem">
-          <p>The server did not answer as expected. What you saved before is safe.</p>
-        </Notice>
-      )}
-      <Button onPress={missing ? () => location.assign("/") : reset}>
-        {missing ? "Go to your projects" : "Try again"}
-      </Button>
+    <main className="failed-page">
+      <div className="empty-state">
+        {hasScene(scene) && (
+          <div className="empty-art" aria-hidden="true">
+            <Scene name={scene} />
+          </div>
+        )}
+        <h1>{missing ? "Nothing here" : "This page did not load"}</h1>
+        <div className="empty-words">
+          {missing ? (
+            <p>It may have been removed, or you may not have access to it.</p>
+          ) : (
+            <Notice tone="problem">
+              <p>The server did not answer as expected. What you saved before is safe.</p>
+            </Notice>
+          )}
+        </div>
+        <Button onPress={missing ? () => location.assign("/") : reset}>
+          {missing ? "Go to your projects" : "Try again"}
+        </Button>
+      </div>
     </main>
   );
 }

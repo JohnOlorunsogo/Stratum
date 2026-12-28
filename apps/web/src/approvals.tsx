@@ -2,12 +2,12 @@
 import { data, ifMatch, type SheetView } from "@stratum/api-client";
 import { day } from "@stratum/shared/day";
 import { plusDays } from "@stratum/shared/weeks";
-import { Button, Dialog, Field } from "@stratum/ui";
+import { Button, Dialog, Face, Field } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAction } from "./action.ts";
 import { api, meQuery } from "./data.ts";
-import { Page, Problem } from "./parts.tsx";
+import { Empty, Page, Problem } from "./parts.tsx";
 import { Loading } from "./project.tsx";
 import { reloadTime, sheetQuery, waitingSheetsQuery } from "./time.ts";
 import { sayTime, TimeLines } from "./time-lines.tsx";
@@ -27,33 +27,39 @@ export function Approvals({ org }: { org: string }) {
       </p>
       {!sheets && <Loading what="what waits for you" />}
       {sheets?.length === 0 && (
-        <div className="empty">
-          <h2>Nothing waits for you</h2>
+        <Empty scene="approvals-none" title="Nothing waits for you">
           <p>Weeks people submit on projects you lead or manage appear here.</p>
-        </div>
+        </Empty>
       )}
       {sheets && sheets.length > 0 && (
-        <ul className="lines" aria-label="Weeks to approve">
-          {sheets.map((s) => (
-            <li key={s.id}>
-              <div>
-                <p className="line-title">
-                  {s.person}, {s.project?.name}
-                </p>
-                <p className="quiet">
-                  {span(s.week_on)}. {sayTime(s.seconds)}, {sayTime(s.billable_seconds)} billable
-                  {!s.may_decide && ". Someone else has to approve your own"}
-                </p>
-              </div>
-              <Button
-                aria-label={`Review ${s.person}, ${s.project?.name}, ${span(s.week_on)}`}
-                onPress={() => setOpen(s)}
-              >
-                Review
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <div className="lines-pane">
+          <ul className="approval-cards" aria-label="Weeks to approve">
+            {sheets.map((s) => (
+              <li key={s.id} className="approval-card">
+                <div className="member-lead">
+                  <Face name={s.person} size={30} />
+                  <div>
+                    <p className="line-title">
+                      {s.person}, {s.project?.name}
+                    </p>
+                    <p className="quiet">
+                      {span(s.week_on)}. {sayTime(s.seconds)}, {sayTime(s.billable_seconds)}{" "}
+                      billable
+                      {!s.may_decide && ". Someone else has to approve your own"}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  kind={s.may_decide ? "primary" : "plain"}
+                  aria-label={`Review ${s.person}, ${s.project?.name}, ${span(s.week_on)}`}
+                  onPress={() => setOpen(s)}
+                >
+                  Review
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <Dialog
         title={open ? `${open.person}, ${span(open.week_on)}` : ""}

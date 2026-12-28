@@ -68,6 +68,8 @@ interface Props {
   chosen: string[];
   sort: string | null;
   onSort: (sort: string) => void;
+  /** Currently open task in the side panel, if any. */
+  openId?: string | undefined;
   /** Ticked, by id. Null for people who can do nothing with them. */
   picked: Set<string> | null;
   onPick: (tasks: string[]) => void;
@@ -212,7 +214,7 @@ function fitting(all: TaskColumn[], room: number, wide: (c: TaskColumn) => numbe
 }
 
 /** Narrower columns for a narrow list, so the title keeps most of the room. */
-const TIGHT: Record<string, number> = { status: 116, due_on: 76 };
+const TIGHT: Record<string, number> = { status: 116 };
 
 /** A project's code has up to ten letters, all equally wide. */
 const forNumbers = (view: ProjectView, tasks: Task[]) => {
@@ -223,7 +225,8 @@ const forNumbers = (view: ProjectView, tasks: Task[]) => {
 type Line = { id: string; task: Task } | { id: string; task: null; group: Group };
 
 export function TaskTable(props: Props) {
-  const { view, groups, chosen, sort, onSort, picked, onPick, empty, nameOf, onOpen } = props;
+  const { view, groups, chosen, sort, onSort, openId, picked, onPick, empty, nameOf, onOpen } =
+    props;
   const frame = useRef<HTMLDivElement>(null);
   const room = useRoom(frame);
   const tight = room < 720;
@@ -256,92 +259,97 @@ export function TaskTable(props: Props) {
         </p>
       )}
       {room > 0 && lines.length > 0 && (
-        <Virtualizer layout={TableLayout} layoutOptions={LAYOUT} shouldObserveItemSize>
-          <Table
-            aria-label="Tasks"
-            className="tasks"
-            {...(picked
-              ? {
-                  selectionMode: "multiple" as const,
-                  selectedKeys: picked,
-                  // The names of groups can be reached, but not ticked
-                  disabledBehavior: "selection" as const,
-                  disabledKeys: named ? groups.map((g) => `group:${g.id}`) : [],
-                  onSelectionChange: (keys: "all" | Set<Key>) =>
-                    onPick(
-                      lines.flatMap((l) =>
-                        l.task && (keys === "all" || keys.has(l.id)) ? l.id : [],
+        <div className="tasks-pane">
+          <Virtualizer layout={TableLayout} layoutOptions={LAYOUT} shouldObserveItemSize>
+            <Table
+              aria-label="Tasks"
+              className="tasks"
+              {...(picked
+                ? {
+                    selectionMode: "multiple" as const,
+                    selectedKeys: picked,
+                    // The names of groups can be reached, but not ticked
+                    disabledBehavior: "selection" as const,
+                    disabledKeys: named ? groups.map((g) => `group:${g.id}`) : [],
+                    onSelectionChange: (keys: "all" | Set<Key>) =>
+                      onPick(
+                        lines.flatMap((l) =>
+                          l.task && (keys === "all" || keys.has(l.id)) ? l.id : [],
+                        ),
                       ),
-                    ),
-                }
-              : {})}
-            onRowAction={(id) => String(id).startsWith("group:") || onOpen(String(id))}
-            {...(sort
-              ? {
-                  sortDescriptor: {
-                    column: sort.replace(/^-/, ""),
-                    direction: sort.startsWith("-") ? "descending" : "ascending",
-                  } as const,
-                }
-              : {})}
-            onSortChange={(by) =>
-              onSort(`${by.direction === "descending" ? "-" : ""}${String(by.column)}`)
-            }
-          >
-            <TableHeader dependencies={[tight, numbers, heads]}>
-              {picked && (
-                <Column width={TICKS} minWidth={TICKS}>
-                  <Tick />
-                </Column>
-              )}
-              <Collection items={columns} dependencies={[tight, numbers, heads]}>
-                {(c) => (
-                  <Column
-                    isRowHeader={c.id === "title"}
-                    allowsSorting={c.sorts}
-                    width={c.id === "title" ? "1fr" : wide(c)}
-                  >
-                    {({ sortDirection }) => (
-                      <>
-                        <span className="col-name">{c.name}</span>
-                        {sortDirection && (
-                          <span aria-hidden="true">
-                            {sortDirection === "ascending" ? "↑" : "↓"}
-                          </span>
-                        )}
-                      </>
-                    )}
+                  }
+                : {})}
+              onRowAction={(id) => String(id).startsWith("group:") || onOpen(String(id))}
+              {...(sort
+                ? {
+                    sortDescriptor: {
+                      column: sort.replace(/^-/, ""),
+                      direction: sort.startsWith("-") ? "descending" : "ascending",
+                    } as const,
+                  }
+                : {})}
+              onSortChange={(by) =>
+                onSort(`${by.direction === "descending" ? "-" : ""}${String(by.column)}`)
+              }
+            >
+              <TableHeader dependencies={[tight, numbers, heads]}>
+                {picked && (
+                  <Column width={TICKS} minWidth={TICKS}>
+                    <Tick />
                   </Column>
                 )}
-              </Collection>
-            </TableHeader>
-            <TableBody items={lines} dependencies={[view, nameOf, heads]}>
-              {(line) =>
-                line.task ? (
-                  <Row data-closed={closed(view, line.task) || undefined}>
-                    {picked && (
-                      <Cell className="col-tick">
-                        <Tick />
+                <Collection items={columns} dependencies={[tight, numbers, heads]}>
+                  {(c) => (
+                    <Column
+                      isRowHeader={c.id === "title"}
+                      allowsSorting={c.sorts}
+                      width={c.id === "title" ? "1fr" : wide(c)}
+                    >
+                      {({ sortDirection }) => (
+                        <>
+                          <span className="col-name">{c.name}</span>
+                          {sortDirection && (
+                            <span aria-hidden="true">
+                              {sortDirection === "ascending" ? "↑" : "↓"}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </Column>
+                  )}
+                </Collection>
+              </TableHeader>
+              <TableBody items={lines} dependencies={[view, nameOf, heads, openId]}>
+                {(line) =>
+                  line.task ? (
+                    <Row
+                      data-closed={closed(view, line.task) || undefined}
+                      data-open={line.task.id === openId || undefined}
+                    >
+                      {picked && (
+                        <Cell className="col-tick">
+                          <Tick />
+                        </Cell>
+                      )}
+                      <Collection items={columns}>
+                        {(c) => <Cell className={`col-${c.id}`}>{c.cell(line.task, props)}</Cell>}
+                      </Collection>
+                    </Row>
+                  ) : (
+                    <Row className="react-aria-Row group-row" textValue={line.group.text}>
+                      <Cell colSpan={columns.length + (picked ? 1 : 0)}>
+                        <span className="group-head">
+                          <strong>{line.group.text}</strong>{" "}
+                          <span className="count-pill">{line.group.tasks.length}</span>
+                        </span>
                       </Cell>
-                    )}
-                    <Collection items={columns}>
-                      {(c) => <Cell className={`col-${c.id}`}>{c.cell(line.task, props)}</Cell>}
-                    </Collection>
-                  </Row>
-                ) : (
-                  <Row className="react-aria-Row group-row" textValue={line.group.text}>
-                    <Cell colSpan={columns.length + (picked ? 1 : 0)}>
-                      <span>
-                        <strong>{line.group.text}</strong>{" "}
-                        <span className="quiet">{line.group.tasks.length}</span>
-                      </span>
-                    </Cell>
-                  </Row>
-                )
-              }
-            </TableBody>
-          </Table>
-        </Virtualizer>
+                    </Row>
+                  )
+                }
+              </TableBody>
+            </Table>
+          </Virtualizer>
+        </div>
       )}
       {/* In place of the table: inside it, a link could be reached neither by mouse nor by Tab */}
       {lines.length === 0 && empty}
@@ -349,7 +357,7 @@ export function TaskTable(props: Props) {
   );
 }
 const TICKS = 40;
-const LAYOUT = { estimatedRowHeight: 41, headingHeight: 28 };
+const LAYOUT = { estimatedRowHeight: 44, headingHeight: 36 };
 
 /** How wide something is, kept up to date. */
 export function useRoom(of: { current: HTMLElement | null }): number {

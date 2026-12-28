@@ -364,26 +364,83 @@ def _short(name: str) -> str:
     return name if len(name) <= 60 else f"{name[:59]}…"
 
 
+def button(label: str, url: str) -> str:
+    return (
+        '<p style="margin:24px 0 0"><a class="btn" href="'
+        f'{escape(url)}" style="display:inline-block;padding:12px 20px;border-radius:10px;'
+        'background:#1853c6;color:#ffffff;font-weight:600;text-decoration:none">'
+        f"{escape(label)}</a></p>"
+    )
+
+
 def render(kind: Kind, to: str, params: dict[str, Any]) -> Mail:
     # Names are chosen by whoever sends the mail. Kept short, so they cannot carry a message
     names = {k: _short(params[k]) for k in ("org", "by") if k in params}
-    subject, lines, button = _WORDS[kind](params | names)
+    subject, lines, action = _WORDS[kind](params | names)
     subject = " ".join(subject.split())  # A line break here could add headers
     body = "\n\n".join(lines)
-    html = "".join(f"<p>{escape(line)}</p>" for line in lines)
-    if button:
-        label, url = button
+    html = "".join(f'<p style="margin:0 0 16px">{escape(line)}</p>' for line in lines)
+    if action:
+        label, url = action
         body += f"\n\n{label}: {url}"
-        html += (
-            f'<p><a href="{escape(url)}" style="display:inline-block;padding:10px 16px;'
-            f'background:#1f4e8c;color:#fff;text-decoration:none">{escape(label)}</a></p>'
-        )
+        html += button(label, url)
     return Mail(kind=kind, to=to, subject=subject, text=body + "\n", html=letter(html))
+
+
+_STRATA = (
+    '<table role="presentation" aria-hidden="true" cellpadding="0" cellspacing="0" border="0"'
+    ' style="margin:0 0 24px"><tr>'
+    '<td style="vertical-align:middle;padding-right:12px">'
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0">'
+    '<tr><td width="40" height="5" bgcolor="#f3b35e"'
+    ' style="font-size:0;line-height:0">&nbsp;</td></tr>'
+    '<tr><td height="2" style="font-size:0;line-height:0">&nbsp;</td></tr>'
+    '<tr><td width="40" height="5" bgcolor="#5cc9c4"'
+    ' style="font-size:0;line-height:0">&nbsp;</td></tr>'
+    '<tr><td height="2" style="font-size:0;line-height:0">&nbsp;</td></tr>'
+    '<tr><td width="40" height="5" bgcolor="#b3cfee"'
+    ' style="font-size:0;line-height:0">&nbsp;</td></tr>'
+    '<tr><td height="2" style="font-size:0;line-height:0">&nbsp;</td></tr>'
+    '<tr><td width="40" height="5" bgcolor="#3f78ea"'
+    ' style="font-size:0;line-height:0">&nbsp;</td></tr>'
+    "</table></td>"
+    '<td class="ink" style="vertical-align:middle;font-size:18px;font-weight:700;'
+    'letter-spacing:-0.01em;color:#161f30">Stratum</td>'
+    "</tr></table>"
+)
+
+_MAIL_STYLE = (
+    "<style>"
+    "@media (prefers-color-scheme:dark){"
+    ".ground{background-color:#0a0f19!important}"
+    ".card{background-color:#151b25!important;border-color:#2a3444!important}"
+    ".ink,.card{color:#eef2f7!important}"
+    ".quiet{color:#a2acb9!important}"
+    ".lnk{color:#84b7f9!important}"
+    ".btn{background-color:#84b7f9!important;color:#060f21!important}"
+    ".hairline{border-color:#2a3444!important}"
+    "}"
+    "</style>"
+)
 
 
 def letter(html: str) -> str:
     """The look of every mail, around what it says."""
+    font = "-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
     return (
-        '<!doctype html><html lang="en"><body style="font:16px/1.5 sans-serif;color:#22262b;'
-        f'max-width:34em;margin:24px auto;padding:0 16px">{html}</body></html>'
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<meta name="color-scheme" content="light dark">'
+        f"{_MAIL_STYLE}</head>"
+        f'<body class="ground" bgcolor="#e9f1f8" style="margin:0;padding:24px 16px;'
+        f'background:#e9f1f8;font:16px/1.55 {font};color:#161f30">'
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"'
+        ' class="ground" bgcolor="#e9f1f8" style="background:#e9f1f8">'
+        '<tr><td align="center">'
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"'
+        ' style="max-width:560px"><tr>'
+        f'<td class="card" bgcolor="#ffffff" style="background:#ffffff;border:1px solid #d5dfe9;'
+        f'border-radius:18px;padding:32px;font:16px/1.55 {font};color:#161f30;text-align:left">'
+        f"{_STRATA}{html}"
+        "</td></tr></table></td></tr></table></body></html>"
     )

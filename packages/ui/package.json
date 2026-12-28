@@ -4,13 +4,15 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./art": "./src/art/index.ts",
     "./board": "./src/board.tsx",
     "./editor": "./src/editor.tsx",
     "./passkey": "./src/passkey.ts",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {
-    "types": "tsc -p ."
+    "types": "tsc -p .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-mono": "^6.0.0",

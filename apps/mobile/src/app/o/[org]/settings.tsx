@@ -66,20 +66,37 @@ export default function Settings() {
               if (!ways) return null;
               return (
                 <Line key={id} first={i === 0}>
-                  <Words>{text}</Words>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACE.wide }}>
+                  <Words strong>{text}</Words>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      gap: SPACE.small,
+                      paddingTop: SPACE.small,
+                    }}
+                  >
                     {WAYS.map(([way, name]) => (
-                      <View key={way} style={{ gap: SPACE.hair }}>
+                      <View
+                        key={way}
+                        style={{ flex: 1, gap: SPACE.hair, alignItems: "flex-start" }}
+                      >
                         <Note>{name}</Note>
-                        <Switch
-                          accessibilityLabel={`${name}: ${text}`}
-                          value={ways[way]}
-                          disabled={busy}
-                          onValueChange={(on) =>
-                            save(now.data, { ...now.data.kinds, [id]: { ...ways, [way]: on } })
-                          }
-                          trackColor={{ true: colors.blueprint, false: colors.ruleControl }}
-                        />
+                        <View
+                          style={{
+                            borderRadius: 17,
+                            borderWidth: 1,
+                            borderColor: ways[way] ? "transparent" : colors.lineControl,
+                          }}
+                        >
+                          <Switch
+                            accessibilityLabel={`${name}: ${text}`}
+                            value={ways[way]}
+                            disabled={busy}
+                            onValueChange={(on) =>
+                              save(now.data, { ...now.data.kinds, [id]: { ...ways, [way]: on } })
+                            }
+                            trackColor={{ true: colors.accent, false: colors.well }}
+                          />
+                        </View>
                       </View>
                     ))}
                   </View>

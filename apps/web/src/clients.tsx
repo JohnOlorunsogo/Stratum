@@ -8,14 +8,14 @@ import {
   newKey,
   type Organization,
 } from "@stratum/api-client";
-import { Button, Dialog, Field, Find, HealthMark } from "@stratum/ui";
+import { Button, Dialog, Face, Field, Find, HealthMark } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import { api, clientQuery, clientsQuery, queries } from "./data.ts";
 import { CURRENCIES, currencyName } from "./numbers.ts";
-import { Page, Problem, Section, Sure } from "./parts.tsx";
+import { Empty, Page, Problem, Section, Sure } from "./parts.tsx";
 import { STATUSES } from "./projects.tsx";
 import { RateCardBox } from "./rate-card.tsx";
 import { rateCardsQuery } from "./time.ts";
@@ -31,19 +31,21 @@ export function Clients({ org }: { org: string }) {
   return (
     <Page title="Clients">
       <div className="filters">
-        <Field label="Find a client" value={typed} onChange={setTyped} maxLength={200} />
+        <Field label="Find a client" value={typed} onChange={setTyped} maxLength={200} isSearch />
         <Button onPress={() => setAdding(true)}>New client</Button>
       </div>
       {!found && <p role="status">Loading clients</p>}
       {found?.length === 0 && (
-        <div className="empty">
-          <h2>{q ? "Nothing found" : "No clients yet"}</h2>
+        <Empty
+          scene={q ? "nothing-found" : "clients-none"}
+          title={q ? "Nothing found" : "No clients yet"}
+        >
           <p>
             {q
               ? "No client has this in its name."
               : "Add the companies you work for, then choose one for each project."}
           </p>
-        </div>
+        </Empty>
       )}
       {found && found.length > 0 && (
         <table className="list" aria-label="Clients">
@@ -58,9 +60,12 @@ export function Clients({ org }: { org: string }) {
             {found.map((c) => (
               <tr key={c.id}>
                 <th scope="row">
-                  <Link to="/o/$org/clients/$client" params={{ org, client: c.id }}>
-                    {c.name}
-                  </Link>
+                  <div className="member-lead">
+                    <Face name={c.name} size={30} />
+                    <Link to="/o/$org/clients/$client" params={{ org, client: c.id }}>
+                      {c.name}
+                    </Link>
+                  </div>
                 </th>
                 <td>{c.contacts.map((k) => k.name).join(", ") || "None"}</td>
                 <td className="code">{c.currency}</td>
@@ -100,37 +105,52 @@ export function ClientPage({ org, client: id }: { org: Organization; client: str
     await queries.invalidateQueries({ queryKey: ["clients", org.id] });
   };
   return (
-    <Page title={client.name}>
-      <Section title="Contacts" about={`Works in ${currencyName(client.currency)}.`}>
-        {client.contacts.length === 0 && <p>Nobody named yet.</p>}
-        <ul className="lines">
-          {client.contacts.map((c) => (
-            <li key={`${c.name} ${c.email}`}>
-              <div>
-                <p className="line-title">{c.name}</p>
-                <p className="links">
-                  {c.email && <a href={`mailto:${encodeURIComponent(c.email)}`}>{c.email}</a>}
-                  {c.phone && <a href={`tel:${c.phone.replace(/[^+\d]/g, "")}`}>{c.phone}</a>}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-        {client.may_change ? (
-          <div className="row">
-            <Button onPress={() => setEditing(true)}>Change client</Button>
-            {administers && (
-              <Button kind="quiet" onPress={() => setGoing(true)}>
-                Remove client
-              </Button>
-            )}
+    <section className="sheet" aria-labelledby="page-title">
+      <title>{`${client.name} · Stratum`}</title>
+      <div className="client-head-pane">
+        <header className="client-head-top">
+          <div className="member-lead">
+            <Face name={client.name} size={40} />
+            <div>
+              <h1 id="page-title">{client.name}</h1>
+              <p className="client-currency">
+                <span className="code code-chip">{client.currency}</span>
+                <span className="quiet">Works in {currencyName(client.currency)}.</span>
+              </p>
+            </div>
           </div>
-        ) : (
-          <p className="quiet">
-            Administrators and leads of this client’s projects can change these details.
-          </p>
-        )}
-      </Section>
+          {client.may_change ? (
+            <div className="row">
+              <Button onPress={() => setEditing(true)}>Change client</Button>
+              {administers && (
+                <Button kind="quiet" onPress={() => setGoing(true)}>
+                  Remove client
+                </Button>
+              )}
+            </div>
+          ) : (
+            <p className="quiet">
+              Administrators and leads of this client’s projects can change these details.
+            </p>
+          )}
+        </header>
+        <div className="client-contacts">
+          {client.contacts.length === 0 && <p className="quiet">Nobody named yet.</p>}
+          <ul className="lines">
+            {client.contacts.map((c) => (
+              <li key={`${c.name} ${c.email}`}>
+                <div>
+                  <p className="line-title">{c.name}</p>
+                  <p className="links">
+                    {c.email && <a href={`mailto:${encodeURIComponent(c.email)}`}>{c.email}</a>}
+                    {c.phone && <a href={`tel:${c.phone.replace(/[^+\d]/g, "")}`}>{c.phone}</a>}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
       {administers && <ClientRates org={org.id} client={client} />}
       <Section title="Projects" about="Only the ones you can open.">
         {client.projects.length === 0 && <p>None that you can open.</p>}
@@ -164,7 +184,7 @@ export function ClientPage({ org, client: id }: { org: Organization; client: str
       >
         <p>The client and its contacts are deleted for good.</p>
       </Sure>
-    </Page>
+    </section>
   );
 }
 

@@ -132,25 +132,40 @@ def mail(to: str, org_id: UUID, org: str, found: Sequence[NoticeView], more: int
     else:
         subject = f"{len(found) + more} updates in {_short(org)}"
     text, html = [], []
-    for n in found:
+    for i, n in enumerate(found):
         details = [d for s in n.subjects[:_MOST_SUBJECTS] if (d := _detail(n, s))]
         if n.count > _MOST_SUBJECTS and details:
             details.append(f"and {n.count - len(details)} more")
         url = link(org_id, n)
         text.append("\n".join([headline(n), *(f"  {d}" for d in details), f"  {url}"]))
+        top = "border-top:1px solid #d5dfe9;padding-top:16px;margin-top:16px" if i else "margin:0"
+        cls = ' class="hairline"' if i else ""
+        sub = (
+            '<span class="quiet" style="display:block;color:#515c6c;font-size:14px;margin-top:2px">'
+            f"{escape(_short(n.project))}</span>"
+        )
+        extra = "".join(
+            f'<span style="display:block;font-size:14px;margin-top:2px">{escape(d)}</span>'
+            for d in details
+        )
         html.append(
-            f'<p><a href="{escape(url)}" style="color:#1f4e8c">{escape(headline(n))}</a>'
-            f"<br>{'<br>'.join(escape(x) for x in (_short(n.project), *details))}</p>"
+            f'<p{cls} style="{top}"><a class="lnk" href="{escape(url)}"'
+            f' style="color:#1853c6;font-weight:600;text-decoration:none">{escape(headline(n))}</a>'
+            f"{sub}{extra}</p>"
         )
     everything = settings().web_url + f"/o/{org_id}/notifications"
     if more:
         text.append(f"And {more} more: {everything}")
-        html.append(f'<p><a href="{escape(everything)}">And {more} more</a></p>')
+        html.append(
+            f'<p style="margin:20px 0 0"><a class="lnk" href="{escape(everything)}"'
+            f' style="color:#1853c6">And {more} more</a></p>'
+        )
     choose = f"{everything}/settings"
     text.append(f"Choose what {_short(org)} sends you: {choose}")
     html.append(
-        f'<p style="color:#5b6470;font-size:14px;margin-top:32px"><a href="{escape(choose)}"'
-        f' style="color:inherit">Choose what {escape(_short(org))} sends you</a></p>'
+        '<p class="quiet hairline" style="color:#515c6c;font-size:14px;margin:28px 0 0;'
+        f'padding-top:16px;border-top:1px solid #d5dfe9"><a class="quiet" href="{escape(choose)}"'
+        f' style="color:#515c6c">Choose what {escape(_short(org))} sends you</a></p>'
     )
     return Mail(
         kind="notices", to=to, subject=" ".join(subject.split()), text="\n\n".join(text) + "\n",

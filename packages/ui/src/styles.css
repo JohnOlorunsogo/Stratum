@@ -1,33 +1,63 @@
 @import "@fontsource-variable/atkinson-hyperlegible-next";
 @import "@fontsource-variable/atkinson-hyperlegible-mono";
 
-/* The world is a drawing sheet: vellum, graphite, blueprint ink, a red pencil, an approval stamp.
-   One hue carries every surface; only lightness changes. */
+/* Glass strata: a pale lit canvas, translucent panes, white raised cards, one cobalt accent. */
 :root {
   color-scheme: light dark;
 
-  --vellum: light-dark(oklch(96.6% 0.006 200), oklch(19.5% 0.012 225));
-  --sheet: light-dark(oklch(99.2% 0.003 200), oklch(23% 0.013 225));
-  --lifted: light-dark(oklch(100% 0 0), oklch(27% 0.014 225));
+  --canvas: light-dark(oklch(95.5% 0.012 240), oklch(17% 0.022 262));
+  --glow-cobalt: light-dark(oklch(88% 0.055 250), oklch(33% 0.1 262));
+  --glow-sea: light-dark(oklch(91% 0.05 195), oklch(31% 0.06 200));
+  --glow-amber: light-dark(oklch(93% 0.045 75), oklch(28% 0.05 50));
+  --pane: light-dark(oklch(99.5% 0.003 240 / 0.72), oklch(24% 0.024 262 / 0.72));
+  --pane-solid: light-dark(oklch(98.4% 0.006 240), oklch(22% 0.023 262));
+  --raised: light-dark(oklch(100% 0 0), oklch(28% 0.026 262));
+  --float: light-dark(oklch(100% 0 0 / 0.9), oklch(28% 0.026 262 / 0.94));
   /* What a page or picture lies on, in both themes */
   --paper: oklch(100% 0 0);
-  --well: light-dark(oklch(95% 0.007 200), oklch(17% 0.011 225));
+  --well: light-dark(oklch(97% 0.01 240), oklch(14.5% 0.02 262));
 
-  --graphite: light-dark(oklch(25% 0.018 230), oklch(94% 0.006 200));
-  --graphite-2: light-dark(oklch(42% 0.018 230), oklch(78% 0.01 210));
-  --graphite-3: light-dark(oklch(50% 0.016 230), oklch(68% 0.012 215));
+  --ink: light-dark(oklch(24% 0.035 262), oklch(96% 0.008 250));
+  --ink-2: light-dark(oklch(40% 0.035 260), oklch(82% 0.018 255));
+  --ink-3: light-dark(oklch(47% 0.03 258), oklch(74% 0.022 255));
 
-  --rule: light-dark(oklch(25% 0.02 230 / 0.1), oklch(94% 0.01 200 / 0.09));
-  --rule-strong: light-dark(oklch(25% 0.02 230 / 0.2), oklch(94% 0.01 200 / 0.18));
-  /* Control outlines carry meaning, so they reach 3:1 against the sheet */
-  --rule-control: light-dark(oklch(60% 0.015 230), oklch(56% 0.015 225));
+  --line: light-dark(oklch(24% 0.035 262 / 0.09), oklch(96% 0.008 250 / 0.09));
+  --line-strong: light-dark(oklch(24% 0.035 262 / 0.17), oklch(96% 0.008 250 / 0.17));
+  /* Control outlines carry meaning, so they reach 3:1 against every surface */
+  --line-control: light-dark(oklch(57% 0.03 255), oklch(60% 0.03 258));
 
-  --blueprint: light-dark(oklch(45% 0.13 250), oklch(76% 0.105 240));
-  --blueprint-wash: light-dark(oklch(45% 0.13 250 / 0.08), oklch(76% 0.105 240 / 0.14));
-  --on-blueprint: light-dark(oklch(99% 0.003 200), oklch(19% 0.03 240));
-  --redline: light-dark(oklch(50% 0.17 29), oklch(76% 0.125 29));
-  --redline-wash: light-dark(oklch(50% 0.17 29 / 0.08), oklch(76% 0.125 29 / 0.13));
-  --stamp: light-dark(oklch(45% 0.1 158), oklch(77% 0.11 158));
+  --accent: light-dark(oklch(48% 0.19 262), oklch(77% 0.11 255));
+  --accent-lit: light-dark(oklch(56% 0.19 258), oklch(83% 0.09 250));
+  --accent-wash: light-dark(oklch(48% 0.19 262 / 0.1), oklch(77% 0.11 255 / 0.16));
+  --on-accent: light-dark(oklch(99.5% 0.003 240), oklch(17% 0.04 262));
+  --danger: light-dark(oklch(49% 0.18 25), oklch(79% 0.115 25));
+  --danger-wash: light-dark(oklch(49% 0.18 25 / 0.09), oklch(79% 0.115 25 / 0.14));
+  --done: light-dark(oklch(44% 0.1 165), oklch(80% 0.12 165));
+  --warn: light-dark(oklch(47% 0.1 65), oklch(83% 0.12 80));
+  --edge: light-dark(oklch(100% 0 0 / 0.95), oklch(100% 0 0 / 0.14));
+  --shade: light-dark(oklch(40% 0.08 262 / 0.13), oklch(5% 0.02 262 / 0.5));
+
+  /* The four layers of a project: plan, time, budget, the client's approval. Fills only, never text */
+  --layer-plan: #3f78ea;
+  --layer-time: #b3cfee;
+  --layer-budget: #5cc9c4;
+  --layer-approval: #f3b35e;
+
+  --edge-pane:
+    inset 0 1px 0 var(--edge), 0 0 0 1px var(--line), 0 1px 2px var(--shade),
+    0 12px 32px -16px var(--shade);
+  --edge-raised:
+    inset 0 1px 0 var(--edge), 0 0 0 1px var(--line), 0 1px 2px var(--shade),
+    0 4px 10px -6px var(--shade);
+  --edge-float:
+    inset 0 1px 0 var(--edge), 0 0 0 1px var(--line-strong), 0 8px 16px -8px var(--shade),
+    0 32px 64px -24px var(--shade);
+  --blur-float: blur(20px) saturate(1.4);
+
+  --daylight:
+    radial-gradient(60vw 50vw at 12% -10%, var(--glow-cobalt), transparent 70%),
+    radial-gradient(50vw 45vw at 100% 15%, var(--glow-sea), transparent 70%),
+    radial-gradient(45vw 40vw at 70% 115%, var(--glow-amber), transparent 70%);
 
   --text: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
   --code: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
@@ -36,11 +66,17 @@
   --size-note: 0.75rem;
   --size-body: 0.875rem;
   --size-lead: 1.0625rem;
-  --size-title: 1.375rem;
+  --size-title: 1.75rem;
+  --size-figure: 2.375rem;
 
-  --radius-control: 4px;
-  --radius-panel: 8px;
+  --radius-small: 6px;
+  --radius-control: 10px;
+  --radius-card: 12px;
+  --radius-panel: 18px;
   --settle: cubic-bezier(0.23, 1, 0.32, 1);
+  --quick: 120ms;
+  --calm: 180ms;
+  --slow: 420ms;
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -49,17 +85,38 @@
   color-scheme: dark;
 }
 
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --pane: var(--pane-solid);
+    --float: var(--raised);
+    --blur-float: none;
+    --daylight: none;
+  }
+}
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
+html {
+  background: var(--canvas);
+}
 body {
   margin: 0;
-  background: var(--vellum);
-  color: var(--graphite);
+  background: none;
+  color: var(--ink);
   font: 400 var(--size-body) / 1.5 var(--text);
   -webkit-font-smoothing: antialiased;
+}
+/* Fixed layer of its own, because background-attachment: fixed stutters on phones. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--daylight);
+  pointer-events: none;
 }
 h1,
 h2,
@@ -74,7 +131,7 @@ h3 {
 }
 :focus-visible,
 [data-focus-visible] {
-  outline: 2px solid var(--blueprint);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .visually-hidden {
@@ -92,74 +149,89 @@ h3 {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--rule-control);
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--sheet);
-  color: var(--graphite);
-  font: 550 var(--size-body) / 1 var(--text);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line-control);
+  color: var(--ink);
+  font: 600 var(--size-body) / 1 var(--text);
   cursor: pointer;
   transition:
-    background-color 120ms,
-    transform 120ms var(--settle);
+    background-color var(--quick),
+    transform var(--quick) var(--settle);
 }
 .button[data-hovered] {
-  background: var(--well);
+  background: color-mix(in oklab, var(--raised), var(--accent) 6%);
 }
 .button[data-pressed] {
   transform: scale(0.97);
 }
 .button[data-kind="primary"] {
-  border-color: transparent;
-  background: var(--blueprint);
-  color: var(--on-blueprint);
+  background: var(--accent);
+  box-shadow:
+    inset 0 1px 0 oklch(100% 0 0 / 0.35),
+    0 1px 2px var(--shade),
+    0 8px 18px -8px var(--accent);
+  color: var(--on-accent);
 }
 .button[data-kind="primary"][data-hovered] {
-  background: color-mix(in oklch, var(--blueprint), var(--graphite) 14%);
+  background: color-mix(in oklab, var(--accent), var(--ink) 12%);
 }
 .button[data-kind="quiet"] {
-  border-color: transparent;
   background: transparent;
+  box-shadow: none;
+  color: var(--ink);
 }
 .button[data-kind="quiet"][data-hovered] {
-  background: var(--rule);
+  background: var(--accent-wash);
+  color: var(--ink);
 }
 .button[data-disabled] {
   opacity: 0.5;
   cursor: default;
 }
+.button[data-kind="primary"][data-disabled] {
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.35);
+}
 
 /* --- fields --- */
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 .field > .react-aria-Label {
-  color: var(--graphite-2);
+  color: var(--ink-2);
   font-size: var(--size-note);
   font-weight: 550;
 }
 .input {
   width: 100%;
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--rule-control);
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--well);
-  color: var(--graphite);
+  box-shadow:
+    inset 0 0 0 1px var(--line-control),
+    inset 0 2px 4px -2px var(--shade);
+  color: var(--ink);
   font: 400 var(--size-body) / 1.4 var(--text);
 }
 textarea.input {
-  padding-block: 7px;
+  padding-block: 8px;
   resize: vertical;
 }
 .input[data-focused] {
-  outline: 2px solid var(--blueprint);
+  outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 .input[data-invalid] {
-  border-color: var(--redline);
+  box-shadow:
+    inset 0 0 0 1px var(--danger),
+    inset 0 2px 4px -2px var(--shade);
 }
 .input:disabled {
   opacity: 0.6;
@@ -169,12 +241,28 @@ textarea.input {
   outline: none;
 }
 .field-error {
-  color: var(--redline);
+  color: var(--danger);
   font-size: var(--size-note);
 }
 .field-hint {
-  color: var(--graphite-3);
+  color: var(--ink-3);
   font-size: var(--size-note);
+}
+.input-lead {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.input-lead > svg {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  color: var(--ink-3);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.input-lead > :where(.input) {
+  padding-left: 34px;
 }
 
 /* --- check box --- */
@@ -191,30 +279,31 @@ textarea.input {
   place-items: center;
   width: 20px;
   height: 20px;
-  border: 1px solid var(--rule-control);
-  border-radius: var(--radius-control);
+  border: 0;
+  border-radius: var(--radius-small);
   background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line-control);
   color: transparent;
 }
 .check[data-selected] .check-box {
-  border-color: transparent;
-  background: var(--blueprint);
-  color: var(--on-blueprint);
+  background: var(--accent);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.35);
+  color: var(--on-accent);
 }
 .check:not([data-indeterminate]) .mark-some,
 .check[data-indeterminate] .mark-all {
   display: none;
 }
 .check[data-indeterminate] .check-box {
-  border-color: transparent;
-  background: var(--blueprint);
-  color: var(--on-blueprint);
+  background: var(--accent);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.35);
+  color: var(--on-accent);
 }
 .check[data-focus-visible] {
   outline: none;
 }
 .check[data-focus-visible] .check-box {
-  outline: 2px solid var(--blueprint);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .check[data-disabled] {
@@ -231,29 +320,35 @@ textarea.input {
   place-items: center;
   padding: 16px;
   overflow-y: auto;
-  background: oklch(20% 0.02 230 / 0.4);
-  transition: opacity 160ms;
+  background: oklch(20% 0.04 262 / 0.45);
+  transition: opacity var(--calm);
 }
 .overlay[data-entering],
 .overlay[data-exiting] {
   opacity: 0;
 }
+.overlay[data-exiting] {
+  transition-duration: var(--quick);
+}
 .modal {
   width: min(420px, 100%);
   border-radius: var(--radius-panel);
-  background: var(--lifted);
-  box-shadow:
-    0 0 0 1px var(--rule-strong),
-    0 16px 48px -16px oklch(20% 0.02 230 / 0.4);
-  transition: scale 200ms var(--settle);
+  background: var(--float);
+  box-shadow: var(--edge-float);
+  backdrop-filter: var(--blur-float);
+  transition: transform var(--calm) var(--settle);
 }
-.modal[data-entering] {
-  scale: 0.97;
+.modal[data-entering],
+.modal[data-exiting] {
+  transform: translateY(8px) scale(0.98);
+}
+.modal[data-exiting] {
+  transition-duration: var(--quick);
 }
 .dialog {
   display: grid;
   gap: 16px;
-  padding: 20px;
+  padding: 24px;
   outline: none;
 }
 .dialog > [slot="title"] {
@@ -270,11 +365,12 @@ textarea.input {
   cursor: pointer;
 }
 .select-trigger::after {
+  flex: none;
   content: "";
   width: 7px;
   height: 7px;
   margin: -4px 3px 0 0;
-  border: solid var(--graphite-3);
+  border: solid var(--ink-3);
   border-width: 0 1.5px 1.5px 0;
   rotate: 45deg;
 }
@@ -283,19 +379,30 @@ textarea.input {
   /* It is given only the room there is. Without this, a long list covers its own field */
   overflow-y: auto;
   padding: 4px;
-  border-radius: var(--radius-panel);
-  background: var(--lifted);
-  box-shadow:
-    0 0 0 1px var(--rule-strong),
-    0 8px 24px -8px oklch(20% 0.02 230 / 0.25);
+  border-radius: var(--radius-card);
+  background: var(--float);
+  box-shadow: var(--edge-float);
+  backdrop-filter: var(--blur-float);
   transition:
-    opacity 140ms,
-    scale 140ms var(--settle);
+    opacity var(--quick),
+    transform var(--quick) var(--settle);
   transform-origin: top;
+}
+.menu[data-placement^="top"] {
+  transform-origin: bottom;
+}
+.menu[data-placement^="bottom"] {
+  transform-origin: top;
+}
+.menu[data-placement^="left"] {
+  transform-origin: right;
+}
+.menu[data-placement^="right"] {
+  transform-origin: left;
 }
 .menu[data-entering] {
   opacity: 0;
-  scale: 0.97;
+  transform: scale(0.97);
 }
 /* Leaves at once. While a closing menu lingers, it takes the next key press meant for the page. */
 .menu[data-exiting] {
@@ -315,7 +422,7 @@ textarea.input {
   outline: none;
 }
 .option[data-focused] {
-  background: var(--blueprint-wash);
+  background: var(--accent-wash);
 }
 .option[data-selected] {
   font-weight: 600;
@@ -332,13 +439,14 @@ textarea.input {
   padding-bottom: 4px;
 }
 .chosen {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .menu-empty {
   padding: 8px;
-  color: var(--graphite-3);
+  color: var(--ink-3);
 }
 
 /* --- find: a field that narrows a list as you type --- */
@@ -362,45 +470,49 @@ textarea.input {
   width: 7px;
   height: 7px;
   margin: -4px auto 0;
-  border: solid var(--graphite-3);
+  border: solid var(--ink-3);
   border-width: 0 1.5px 1.5px 0;
   rotate: 45deg;
 }
 .pick-many .count {
-  color: var(--graphite-3);
+  color: var(--ink-3);
   font-weight: 400;
 }
 .many {
   max-height: 220px;
   padding: 4px;
   overflow-y: auto;
-  border: 1px solid var(--rule);
   border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--line);
   outline: none;
 }
 .option[data-selected] .check-box {
-  border-color: transparent;
-  background: var(--blueprint);
-  color: var(--on-blueprint);
+  background: var(--accent);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.35);
+  color: var(--on-accent);
 }
 
 /* --- tabs: pages of one panel --- */
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
-  border-bottom: 1px solid var(--rule);
+  gap: 4px;
 }
 .leaf {
-  padding: 6px 0 8px;
-  color: var(--graphite-2);
+  padding: 7px 13px;
+  border-radius: var(--radius-control);
+  color: var(--ink-2);
   cursor: pointer;
   outline-offset: 2px;
 }
+.leaf[data-hovered] {
+  color: var(--ink);
+}
 .leaf[data-selected] {
-  color: var(--graphite);
+  background: var(--raised);
+  box-shadow: var(--edge-raised);
+  color: var(--ink);
   font-weight: 650;
-  box-shadow: inset 0 -2px var(--blueprint);
 }
 .leaf-page {
   display: grid;
@@ -439,11 +551,11 @@ textarea.input {
 }
 .rich blockquote {
   padding-left: 12px;
-  border-left: 2px solid var(--rule-strong);
-  color: var(--graphite-2);
+  border-left: 2px solid var(--line-strong);
+  color: var(--ink-2);
 }
 .rich :is(code, pre) {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-small);
   background: var(--well);
   font-family: var(--code);
   font-size: var(--size-note);
@@ -459,30 +571,33 @@ textarea.input {
   padding: 0;
 }
 .rich a {
-  color: var(--blueprint);
+  color: var(--accent);
 }
 .rich hr {
   margin: 12px 0;
   border: 0;
-  border-top: 1px solid var(--rule-strong);
+  border-top: 1px solid var(--line-strong);
 }
 .mention {
   padding: 0 3px;
-  border-radius: var(--radius-control);
-  background: var(--blueprint-wash);
-  color: var(--blueprint);
+  border-radius: var(--radius-small);
+  background: var(--accent-wash);
+  color: var(--accent);
   font-weight: 550;
 }
 .naming {
   outline: none;
 }
 .editor {
-  border: 1px solid var(--rule-control);
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--well);
+  box-shadow:
+    inset 0 0 0 1px var(--line-control),
+    inset 0 2px 4px -2px var(--shade);
 }
 .editor:focus-within {
-  outline: 2px solid var(--blueprint);
+  outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 .editor .rich {
@@ -493,14 +608,14 @@ textarea.input {
   outline: none;
 }
 .editor .rich :is(code, pre) {
-  background: var(--sheet);
+  background: var(--pane-solid);
 }
 .editor-tools {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
   padding: 4px;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--line);
 }
 .editor-tool {
   display: grid;
@@ -511,18 +626,18 @@ textarea.input {
   border: 0;
   border-radius: var(--radius-control);
   background: none;
-  color: var(--graphite-2);
+  color: var(--ink-2);
   cursor: pointer;
 }
 .editor-tool[data-hovered] {
-  background: var(--blueprint-wash);
+  background: var(--accent-wash);
 }
 .editor-tool[data-selected] {
-  background: var(--blueprint);
-  color: var(--on-blueprint);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .editor-tool[data-focus-visible] {
-  outline: 2px solid var(--blueprint);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -535,36 +650,51 @@ textarea.input {
 }
 .status svg {
   flex: none;
-  color: var(--graphite-3);
+  color: var(--ink-3);
 }
 .status[data-category="active"] svg {
-  color: var(--blueprint);
+  color: var(--accent);
 }
 .status[data-category="done"] svg {
-  color: var(--stamp);
+  color: var(--done);
 }
 
 .status[data-health="on_track"] svg {
-  color: var(--stamp);
+  color: var(--done);
 }
 .status:is([data-health="at_risk"], [data-health="off_track"]) svg {
-  color: var(--redline);
+  color: var(--danger);
 }
 
 /* --- notice --- */
 .notice {
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border-left: 3px solid var(--graphite-3);
-  background: var(--well);
+  padding: 12px 14px 12px 17px;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow:
+    inset 3px 0 0 var(--ink-3),
+    var(--edge-raised);
+}
+.notice:not(:last-child) {
+  margin-bottom: 16px;
+}
+.dialog > .notice {
+  margin-bottom: 0;
 }
 .notice a {
-  color: var(--blueprint);
+  color: var(--accent);
 }
+/* Composite --danger-wash over --pane-solid as one solid color so axe can check contrast */
 .notice[data-tone="problem"] {
-  border-color: var(--redline);
-  background: var(--redline-wash);
+  background: light-dark(
+    color-mix(in srgb, var(--danger) 9%, var(--pane-solid)),
+    color-mix(in srgb, var(--danger) 14%, var(--pane-solid))
+  );
+  box-shadow:
+    inset 3px 0 0 var(--danger),
+    var(--edge-raised);
 }
 
 /* --- revision mark: the triangle a draughtsperson puts beside what changed --- */
@@ -572,11 +702,11 @@ textarea.input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--blueprint);
+  color: var(--accent);
   font-size: var(--size-note);
   font-weight: 550;
   white-space: nowrap;
-  animation: revision-in 240ms var(--settle);
+  animation: revision-in var(--calm) var(--settle);
 }
 @keyframes revision-in {
   from {
@@ -585,12 +715,25 @@ textarea.input {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition-property: opacity, background-color !important;
+.status-tick[data-just-done] {
+  stroke-dasharray: 1;
+  animation: tick-draw var(--calm) var(--settle);
+}
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.core-slab {
+  animation: core-settle var(--slow) var(--settle) calc(var(--i, 0) * 60ms) backwards;
+}
+@keyframes core-settle {
+  from {
+    transform: translateY(-14px);
   }
 }
 
@@ -599,9 +742,10 @@ textarea.input {
   /* Holds the text that only screen readers see, or it would widen the page */
   position: relative;
   display: flex;
-  gap: 20px;
+  gap: 14px;
   min-height: 0;
   overflow-x: auto;
+  padding: 2px;
 }
 .board-column {
   display: flex;
@@ -609,55 +753,94 @@ textarea.input {
   flex-direction: column;
   max-width: 360px;
   min-height: 0;
+  padding: 10px;
+  border-radius: var(--radius-panel);
+  background: var(--pane);
+  box-shadow: var(--edge-pane);
+}
+.board-column:has([data-drop-target]) {
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    0 0 0 2px var(--accent),
+    0 12px 32px -16px var(--shade);
 }
 .board-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 4px 6px;
-  border-bottom: 1px solid var(--rule-strong);
+  padding: 2px 6px 8px;
 }
 .board-head h2 {
   font-size: var(--size-body);
-  font-weight: 650;
+  font-weight: 700;
 }
 .board-count {
-  color: var(--graphite-3);
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .board-cards {
   flex: 1;
   min-height: 120px;
   overflow-y: auto;
+  border-radius: var(--radius-card);
   outline: none;
 }
 .board-cards[data-drop-target] {
-  background: var(--blueprint-wash);
+  border-radius: var(--radius-card);
+  background: var(--accent-wash);
 }
 .board-cards[data-focus-visible] {
-  outline: 2px solid var(--blueprint);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.board-cards > .quiet,
-.board-cards[data-empty] .quiet {
-  padding: 16px 4px;
+.board-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 48px 8px 16px;
+  text-align: center;
+}
+.board-empty-core {
+  opacity: 0.6;
 }
 .card {
   position: relative;
-  padding: 10px 12px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-control);
-  background: var(--lifted);
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--edge-raised);
   cursor: pointer;
 }
 .card[data-hovered] {
-  border-color: var(--rule-control);
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    0 0 0 1px var(--line-control),
+    0 1px 2px var(--shade),
+    0 4px 10px -6px var(--shade);
 }
 .card[data-focus-visible] {
   outline-offset: -1px;
 }
 .card[data-dragging] {
-  opacity: 0.45;
+  z-index: 2;
+  rotate: -1.6deg;
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    0 0 0 1.5px var(--accent),
+    0 24px 40px -16px var(--shade),
+    0 6px 12px -4px var(--shade);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card[data-dragging] {
+    rotate: none;
+  }
 }
 .card-grip {
   position: absolute;
@@ -670,7 +853,7 @@ textarea.input {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--graphite-3);
+  color: var(--ink-3);
   cursor: grab;
 }
 .card-grip[data-focus-visible] {
@@ -678,9 +861,10 @@ textarea.input {
 }
 .drop-line {
   height: 2px;
+  border-radius: 99px;
 }
 .drop-line[data-drop-target] {
-  background: var(--blueprint);
+  background: var(--accent);
 }
 @media (pointer: coarse) {
   /* Safari zooms into smaller words when a field is tapped, and stays there */
@@ -702,18 +886,20 @@ textarea.input {
 }
 .progress-track {
   flex: 1;
-  height: 4px;
+  height: 6px;
   overflow: hidden;
-  border-radius: 2px;
-  background: var(--rule-strong);
+  border-radius: 99px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .progress-fill {
   display: block;
   height: 100%;
-  background: var(--blueprint);
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-lit));
 }
 .progress-value {
-  color: var(--graphite-2);
+  color: var(--ink-2);
   font-size: var(--size-note);
   font-variant-numeric: tabular-nums;
 }
@@ -722,11 +908,120 @@ textarea.input {
 .drop-area {
   display: grid;
   gap: 16px;
+  padding: 20px;
+  border: 1.5px dashed var(--line-control);
   border-radius: var(--radius-panel);
-  outline: 2px dashed transparent;
-  outline-offset: 8px;
+  background: var(--well);
 }
 .drop-area[data-drop-target] {
-  outline-color: var(--blueprint);
-  background: var(--blueprint-wash);
+  border-color: var(--accent);
+  background: light-dark(
+    color-mix(in srgb, var(--accent) 10%, var(--well)),
+    color-mix(in srgb, var(--accent) 16%, var(--well))
+  );
+}
+
+/* --- face: initials on a uniform rounded glass tile --- */
+.face {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-control);
+  background: light-dark(
+    color-mix(in srgb, var(--accent) 10%, var(--raised)),
+    color-mix(in srgb, var(--accent) 16%, var(--raised))
+  );
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  user-select: none;
+}
+.face[data-size="24"] {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-small);
+  font-size: 10.5px;
+}
+.face[data-size="40"] {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-card);
+  font-size: 15px;
+}
+
+/* --- artwork: one picture for each theme, and only the one that shows is loaded --- */
+.scene {
+  display: block;
+}
+.scene img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.scene .of-dark {
+  display: none;
+}
+:root[data-theme="dark"] .scene .of-dark {
+  display: block;
+}
+:root[data-theme="dark"] .scene .of-light {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .scene .of-dark {
+    display: block;
+  }
+  :root:not([data-theme]) .scene .of-light {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .button:not([data-kind="quiet"]),
+  .input,
+  .editor,
+  .check-box,
+  .many {
+    border: 1px solid ButtonBorder;
+  }
+  /* Forced colors turns transparent ink into CanvasText, so hide unchecked ticks explicitly */
+  .check-box svg {
+    visibility: hidden;
+  }
+  .check[data-selected] .check-box svg,
+  .check[data-indeterminate] .check-box svg,
+  .option[data-selected] .check-box svg {
+    visibility: visible;
+  }
+  .menu,
+  .modal,
+  .board-column,
+  .card,
+  .face,
+  .leaf[data-selected],
+  .progress-track {
+    border: 1px solid CanvasText;
+  }
+  .progress-fill {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+  .notice {
+    border: 1px solid CanvasText;
+    border-left: 3px solid CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

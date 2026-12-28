@@ -8,6 +8,7 @@ import {
   type SeenColumn,
 } from "@stratum/api-client";
 import { Button, Check, type Choice, FileButton, Find, Notice, Pick } from "@stratum/ui";
+import { hasScene, Scene } from "@stratum/ui/art";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -106,13 +107,20 @@ export function Import({ org, project }: Props) {
   };
   // A refused file has no preview of its own, and the last one's would mislead
   const seen = file && !check.error ? check.data : undefined;
+  const startArt = hasScene("import-start");
   return (
     <Page title="Import tasks">
       {done && <Done org={org} done={done} />}
       <Section
         title="The file"
         about="Up to 5,000 tasks as CSV, which every spreadsheet can save. The first row names the columns."
+        solid={startArt}
       >
+        {startArt && (
+          <div className="spot-art" aria-hidden="true">
+            <Scene name="import-start" />
+          </div>
+        )}
         <FileButton
           accept={[".csv", ".tsv", ".txt", "text/csv", "text/plain"]}
           onPick={(picked) =>

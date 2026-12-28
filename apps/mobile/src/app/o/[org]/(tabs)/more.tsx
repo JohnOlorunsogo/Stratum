@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
-import { Alert } from "react-native";
+import { Alert, View } from "react-native";
 import { signOut } from "../../../../api.ts";
+import { Face } from "../../../../art.tsx";
 import { useHere } from "../../../../here.ts";
+import { SPACE } from "../../../../look.ts";
 import { meQuery, sheetsQuery, useOrg } from "../../../../queries.ts";
 import { SERVER } from "../../../../server.ts";
 import { Line, Note, Screen, Section, Sheet, Words } from "../../../../ui.tsx";
@@ -26,15 +28,25 @@ export default function More() {
     <Screen>
       <Sheet>
         {staff && (
-          <Line first onPress={() => router.push(`/o/${org}/approvals` as "/")}>
+          <Line
+            first
+            glyph="approvals"
+            opens
+            onPress={() => router.push(`/o/${org}/approvals` as "/")}
+          >
             <Words>Approvals</Words>
             <Note>{waiting === 0 ? "Nothing waits for you" : `${waiting} waiting for you`}</Note>
           </Line>
         )}
-        <Line first={!staff} onPress={() => router.push(`/o/${org}/settings` as "/")}>
+        <Line
+          first={!staff}
+          glyph="notifications"
+          opens
+          onPress={() => router.push(`/o/${org}/settings` as "/")}
+        >
           <Words>Notification settings</Words>
         </Line>
-        <Line onPress={() => void openBrowserAsync(`${SERVER}/o/${org}`)}>
+        <Line glyph="external" opens onPress={() => void openBrowserAsync(`${SERVER}/o/${org}`)}>
           <Words>Open Stratum on the web</Words>
           <Note>Boards, plans, files and budgets are there</Note>
         </Line>
@@ -49,20 +61,25 @@ export default function More() {
               accessibilityState={{ checked: o.id === org }}
               onPress={() => o.id !== org && router.replace(`/o/${o.id}` as "/")}
             >
-              <Words strong={o.id === org}>{o.name}</Words>
-              {o.id === org && <Note>Open now</Note>}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.base }}>
+                <Face name={o.name} size={26} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Words strong={o.id === org}>{o.name}</Words>
+                  {o.id === org && <Note>Open now</Note>}
+                </View>
+              </View>
             </Line>
           ))}
         </Sheet>
       </Section>
       <Section title="Account">
         <Sheet>
-          <Line first>
+          <Line first glyph="account">
             <Words>{me?.user.name}</Words>
             <Note>{me?.user.email}</Note>
           </Line>
-          <Line onPress={leave}>
-            <Words tone="redline">Sign out</Words>
+          <Line glyph="sign-out" glyphTone="danger" onPress={leave}>
+            <Words tone="danger">Sign out</Words>
           </Line>
         </Sheet>
       </Section>

@@ -47,7 +47,7 @@ export const Entries = ({ entries, onOpen, dated }: EntriesProps) => (
             .filter(Boolean)
             .join(". ")}
         </Note>
-        {e.note && <Words tone="graphite2">{e.note}</Words>}
+        {e.note && <Words tone="ink2">{e.note}</Words>}
       </Line>
     ))}
   </Sheet>

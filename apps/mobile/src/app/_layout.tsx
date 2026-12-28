@@ -48,11 +48,11 @@ export default function Root() {
         <StatusBar style="auto" />
         <Stack
           screenOptions={{
-            headerTintColor: colors.blueprint,
-            headerTitleStyle: { fontFamily: STRONG, color: colors.graphite },
-            headerStyle: { backgroundColor: colors.sheet },
+            headerTintColor: colors.accent,
+            headerTitleStyle: { fontFamily: STRONG, color: colors.ink },
+            headerStyle: { backgroundColor: colors.paneSolid },
             headerBackButtonDisplayMode: "minimal",
-            contentStyle: { backgroundColor: colors.vellum },
+            contentStyle: { backgroundColor: colors.canvas },
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />

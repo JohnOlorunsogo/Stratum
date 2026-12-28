@@ -58,7 +58,7 @@ export function DateField({ label, value, onChange, clears, latest, disabled }: 
           value={picked}
           mode="date"
           display="inline"
-          accentColor={colors.blueprint}
+          accentColor={colors.accent}
           {...limit}
           onChange={(_, day) => day && setPicked(day)}
         />

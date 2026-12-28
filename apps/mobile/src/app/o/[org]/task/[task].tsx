@@ -10,10 +10,12 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useAction } from "../../../../action.ts";
 import { queries } from "../../../../api.ts";
+import { Face } from "../../../../art.tsx";
 import { DateField } from "../../../../date-field.tsx";
 import { spoken } from "../../../../days.ts";
 import { useHere } from "../../../../here.ts";
 import { LogTime } from "../../../../log-time.tsx";
+import { SPACE, useColors } from "../../../../look.ts";
 import { StatusMark } from "../../../../marks.tsx";
 import {
   changeTask,
@@ -41,6 +43,7 @@ import {
   Row,
   Screen,
   Section,
+  Sheet,
   Waiting,
   Words,
 } from "../../../../ui.tsx";
@@ -123,11 +126,14 @@ function OneTask({ org, view, task, me, comment }: OneTaskProps) {
     <>
       <Group tight>
         <Heading size="title">{task.title}</Heading>
-        <Note>
-          {view.name}. Owner: {nameOf(task.owner_id)}
-          {task.contributor_ids.length > 0 &&
-            `. Helping: ${task.contributor_ids.map(nameOf).join(", ")}`}
-        </Note>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
+          {task.owner_id && <Face name={nameOf(task.owner_id)} size={24} />}
+          <Note style={{ flex: 1 }}>
+            {view.name}. Owner: {nameOf(task.owner_id)}
+            {task.contributor_ids.length > 0 &&
+              `. Helping: ${task.contributor_ids.map(nameOf).join(", ")}`}
+          </Note>
+        </View>
       </Group>
       {clash && (
         <Notice problem>
@@ -147,7 +153,7 @@ function OneTask({ org, view, task, me, comment }: OneTaskProps) {
       )}
       <Problem>{problem}</Problem>
       {!mayEdit && <Note>You can read this task but not change it.</Note>}
-      <Group>
+      <Sheet padded>
         <Pick
           label="Status"
           value={task.status_id}
@@ -173,10 +179,12 @@ function OneTask({ org, view, task, me, comment }: OneTaskProps) {
           clears
           disabled={!leads || busy}
         />
-      </Group>
+      </Sheet>
       {task.description !== null && (
         <Section title="Description">
-          <RichText doc={task.description} />
+          <Sheet padded>
+            <RichText doc={task.description} />
+          </Sheet>
         </Section>
       )}
       {can("can_log_time") && <TaskTime org={org} task={task} />}
@@ -194,6 +202,7 @@ function OneTask({ org, view, task, me, comment }: OneTaskProps) {
 }
 
 function TaskTime({ org, task }: { org: string; task: TaskDetail }) {
+  const colors = useColors();
   const { data: timer } = useQuery(timerQuery(org));
   const { busy, problem, run } = useAction();
   const [open, setOpen] = useState<"log" | "start" | "stop" | null>(null);
@@ -204,24 +213,39 @@ function TaskTime({ org, task }: { org: string; task: TaskDetail }) {
   const long = timer ? ranFor(timer.started_at, Date.now()) >= LONG : false;
   return (
     <Section title="Time">
-      {task.estimate_secs !== null && <Note>Estimate: {sayDuration(task.estimate_secs)}</Note>}
-      <Problem>{problem}</Problem>
-      <Row>
-        <Button
-          kind={running ? "plain" : "primary"}
-          disabled={busy}
-          onPress={() => {
-            setSaid(null);
-            if (long) setOpen(running ? "stop" : "start");
-            else void run(() => (running ? stopTimer(org) : startTimer(org, what)));
-          }}
-        >
-          {running ? "Stop timer" : "Start timer"}
-        </Button>
-        <Button onPress={() => setOpen("log")}>Log time</Button>
-      </Row>
-      <View accessibilityLiveRegion="polite">{said && <Words>{said}</Words>}</View>
-      {timer && !running && <Note>Starting one here stops and saves the one that runs.</Note>}
+      <Sheet padded>
+        {(task.estimate_secs !== null || running) && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
+            {running && (
+              <View
+                aria-hidden
+                accessible={false}
+                style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.done }}
+              />
+            )}
+            {task.estimate_secs !== null && (
+              <Note>Estimate: {sayDuration(task.estimate_secs)}</Note>
+            )}
+          </View>
+        )}
+        <Problem>{problem}</Problem>
+        <Row>
+          <Button
+            kind={running ? "plain" : "primary"}
+            disabled={busy}
+            onPress={() => {
+              setSaid(null);
+              if (long) setOpen(running ? "stop" : "start");
+              else void run(() => (running ? stopTimer(org) : startTimer(org, what)));
+            }}
+          >
+            {running ? "Stop timer" : "Start timer"}
+          </Button>
+          <Button onPress={() => setOpen("log")}>Log time</Button>
+        </Row>
+        <View accessibilityLiveRegion="polite">{said && <Words>{said}</Words>}</View>
+        {timer && !running && <Note>Starting one here stops and saves the one that runs.</Note>}
+      </Sheet>
       <Below title="Log time" open={open === "log"} onClose={close}>
         <LogTime
           org={org}

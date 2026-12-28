@@ -8,6 +8,7 @@ import {
   type VersionView,
 } from "@stratum/api-client";
 import { Button, Dialog, DropArea, Field, FileButton, Find, Notice } from "@stratum/ui";
+import { FileTile, Glyph } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useDeferredValue, useEffect, useRef, useState } from "react";
@@ -15,10 +16,10 @@ import { useAction, useVersion } from "./action.ts";
 import { AskApproval } from "./ask-approval.tsx";
 import { reloadClientSide } from "./client-data.ts";
 import { api, meQuery, projectQuery, tasksQuery, useLiveProject } from "./data.ts";
-import { sayCheck, saySize, sayState } from "./file-words.ts";
+import { kindOf, sayCheck, saySize, sayState } from "./file-words.ts";
 import { fileQuery, filesQuery, picturesQuery, save, versionsQuery } from "./files-data.ts";
 import { useSeen } from "./notices.ts";
-import { Problem, Section, Sure, when } from "./parts.tsx";
+import { Empty, Problem, Section, Sure, when } from "./parts.tsx";
 import { Loading, ProjectHead } from "./project.tsx";
 import { Talk } from "./talk.tsx";
 import { reloadFiles, upload, type Where } from "./uploads.ts";
@@ -100,19 +101,17 @@ function Library({ org, view }: { org: string; view: ProjectView }) {
     <div className="library">
       <Adding org={org} view={view} where={{ project_id: view.id }}>
         {(files.length > 0 || words) && (
-          <Field label="Find a file" value={words} onChange={setWords} />
+          <Field label="Find a file" value={words} onChange={setWords} isSearch />
         )}
         {files.length === 0 &&
           (words ? (
-            <div className="empty">
-              <h2>No file has this in its name</h2>
+            <Empty scene="nothing-found" title="No file has this in its name">
               <p>Try fewer letters.</p>
-            </div>
+            </Empty>
           ) : (
-            <div className="empty">
-              <h2>No files yet</h2>
+            <Empty scene="files-none" title="No files yet">
               <p>Everything added to this project or to one of its tasks is kept here.</p>
-            </div>
+            </Empty>
           ))}
         <FileList org={org} files={files} withTask={view.code} />
         {list.hasNextPage && (
@@ -144,42 +143,45 @@ function FileList({ org, files, withTask }: FileListProps) {
           const stands = sayState(latest);
           return (
             <li key={f.id}>
-              <div>
-                <p className="line-title">
-                  <Link
-                    to="/o/$org/p/$project/files"
-                    params={{ org, project: f.project_id }}
-                    search={{ file: f.id }}
-                  >
-                    {f.name}
-                  </Link>
-                </p>
-                <p className="quiet">
-                  {saySize(latest.size)}
-                  {latest.number > 1 && `, version ${latest.number}`}, {latest.person || "someone"},{" "}
-                  {when(latest.uploaded_at)}
-                  {withTask && f.task_title && (
-                    <>
-                      , with{" "}
-                      <Link
-                        to="/o/$org/p/$project"
-                        params={{ org, project: f.project_id }}
-                        search={{ task: f.task_id ?? "" }}
-                      >
-                        <span className="code">
-                          {withTask}-{f.task_number}
-                        </span>{" "}
-                        {f.task_title}
-                      </Link>
-                    </>
-                  )}
-                </p>
-                {stands && (
-                  <p className="file-state" data-state={latest.state}>
-                    {stands}
-                    {current !== null && `. Version ${current} can be opened`}
+              <div className="file-row-lead">
+                <FileTile kind={kindOf(f.name)} size={40} />
+                <div>
+                  <p className="line-title">
+                    <Link
+                      to="/o/$org/p/$project/files"
+                      params={{ org, project: f.project_id }}
+                      search={{ file: f.id }}
+                    >
+                      {f.name}
+                    </Link>
                   </p>
-                )}
+                  <p className="quiet">
+                    {saySize(latest.size)}
+                    {latest.number > 1 && `, version ${latest.number}`},{" "}
+                    {latest.person || "someone"}, {when(latest.uploaded_at)}
+                    {withTask && f.task_title && (
+                      <>
+                        , with{" "}
+                        <Link
+                          to="/o/$org/p/$project"
+                          params={{ org, project: f.project_id }}
+                          search={{ task: f.task_id ?? "" }}
+                        >
+                          <span className="code">
+                            {withTask}-{f.task_number}
+                          </span>{" "}
+                          {f.task_title}
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                  {stands && (
+                    <p className="file-state" data-state={latest.state}>
+                      {stands}
+                      {current !== null && `. Version ${current} can be opened`}
+                    </p>
+                  )}
+                </div>
               </div>
               <div className="row">
                 {current !== null && (
@@ -189,6 +191,7 @@ function FileList({ org, files, withTask }: FileListProps) {
                     isDisabled={busy}
                     onPress={() => void run(() => save(org, f, current))}
                   >
+                    <Glyph name="download" size={16} />
                     Download
                   </Button>
                 )}
@@ -255,11 +258,10 @@ function OneFile({ org, view, id, me, at }: OneFileProps) {
     (found.data && found.data.project_id !== view.id);
   if (gone)
     return (
-      <div className="empty">
-        <h2>This file is not here any more</h2>
+      <Empty scene="gone" title="This file is not here any more">
         <p>It was deleted, or it moved to another project with its task.</p>
         {back}
-      </div>
+      </Empty>
     );
   if (found.error && !found.data) throw found.error;
   if (!found.data) return <Loading what="the file" />;
@@ -270,71 +272,81 @@ function OneFile({ org, view, id, me, at }: OneFileProps) {
   return (
     <article className="file" aria-labelledby="file-name">
       {back}
-      <header className="file-head">
-        <div>
-          <h2 id="file-name" ref={heading} tabIndex={-1}>
-            {file.name}
-          </h2>
-          <p className="quiet">
-            {saySize(latest.size)}, {latest.person || "someone"}, {when(latest.uploaded_at)}
-            {file.task_title && (
-              <>
-                , with{" "}
-                <Link
-                  to="/o/$org/p/$project"
-                  params={{ org, project: file.project_id }}
-                  search={{ task: file.task_id ?? "" }}
-                >
-                  <span className="code">
-                    {view.code}-{file.task_number}
-                  </span>{" "}
-                  {file.task_title}
-                </Link>
-              </>
+      <div className="file-layout">
+        <header className="file-head">
+          <div className="file-row-lead">
+            <FileTile kind={kindOf(file.name)} size={40} />
+            <div>
+              <h2 id="file-name" ref={heading} tabIndex={-1}>
+                {file.name}
+              </h2>
+              <p className="quiet">
+                {saySize(latest.size)}, {latest.person || "someone"}, {when(latest.uploaded_at)}
+                {file.task_title && (
+                  <>
+                    , with{" "}
+                    <Link
+                      to="/o/$org/p/$project"
+                      params={{ org, project: file.project_id }}
+                      search={{ task: file.task_id ?? "" }}
+                    >
+                      <span className="code">
+                        {view.code}-{file.task_number}
+                      </span>{" "}
+                      {file.task_title}
+                    </Link>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="row">
+            {current !== null && (
+              <Button
+                kind="primary"
+                isDisabled={busy}
+                onPress={() => void run(() => save(org, file, current))}
+              >
+                <Glyph name="download" size={16} />
+                Download
+              </Button>
             )}
-          </p>
-        </div>
-        <div className="row">
-          {current !== null && (
-            <Button
-              kind="primary"
-              isDisabled={busy}
-              onPress={() => void run(() => save(org, file, current))}
-            >
-              Download
-            </Button>
+            {mayAdd(view) && (
+              <FileButton onPick={(f) => upload(org, view.id, { file_id: file.id }, [f])}>
+                Add a version
+              </FileButton>
+            )}
+            {file.may_change && (
+              <Button kind="quiet" onPress={() => setDoing("rename")}>
+                Change
+              </Button>
+            )}
+            {file.may_delete && (
+              <Button kind="quiet" onPress={() => setDoing("delete")}>
+                Delete
+              </Button>
+            )}
+          </div>
+          <Problem>{problem}</Problem>
+          {stands && (
+            <Notice tone={latest.state === "blocked" ? "problem" : "plain"}>
+              <p>
+                {stands}.{" "}
+                {latest.state === "scanning"
+                  ? "It can be opened as soon as that is done."
+                  : "Nobody can open it, and its content was erased."}
+                {current !== null && ` Version ${current} can still be opened.`}
+              </p>
+            </Notice>
           )}
-          {mayAdd(view) && (
-            <FileButton onPick={(f) => upload(org, view.id, { file_id: file.id }, [f])}>
-              Add a version
-            </FileButton>
-          )}
-          {file.may_change && (
-            <Button kind="quiet" onPress={() => setDoing("rename")}>
-              Change
-            </Button>
-          )}
-          {file.may_delete && (
-            <Button kind="quiet" onPress={() => setDoing("delete")}>
-              Delete
-            </Button>
-          )}
-        </div>
-      </header>
-      <Problem>{problem}</Problem>
-      {stands && (
-        <Notice tone={latest.state === "blocked" ? "problem" : "plain"}>
-          <p>
-            {stands}.{" "}
-            {latest.state === "scanning"
-              ? "It can be opened as soon as that is done."
-              : "Nobody can open it, and its content was erased."}
-            {current !== null && ` Version ${current} can still be opened.`}
-          </p>
-        </Notice>
-      )}
-      {number !== null && <Pages {...{ org, file, number }} />}
-      <Versions {...{ org, view, file, number }} onShow={setShown} />
+        </header>
+        {number !== null && (
+          <div className="file-preview">
+            <Pages {...{ org, file, number }} />
+          </div>
+        )}
+        <Versions {...{ org, view, file, number }} onShow={setShown} />
+      </div>
       <Section title="Comments" about="About this file.">
         <Talk org={org} view={view} place={{ file_id: file.id }} me={me} at={at} />
       </Section>
@@ -379,20 +391,22 @@ function Pages({ org, file, number }: { org: string; file: FileView; number: num
   if (!pictures.data) return <p role="status">Loading the preview</p>;
   const many = pictures.data.length;
   return (
-    <section className="pages" aria-label="Preview" tabIndex={many > 1 ? 0 : -1}>
-      {pictures.data.map((p, i) => (
-        <img
-          // The same page under a fresh link stays the same picture
-          key={`${number} ${i + 1}`}
-          src={p.url}
-          width={p.width}
-          height={p.height}
-          loading="lazy"
-          alt={many > 1 ? `Page ${i + 1} of ${file.name}` : file.name}
-        />
-      ))}
+    <>
+      <section className="pages" aria-label="Preview" tabIndex={many > 1 ? 0 : -1}>
+        {pictures.data.map((p, i) => (
+          <img
+            // The same page under a fresh link stays the same picture
+            key={`${number} ${i + 1}`}
+            src={p.url}
+            width={p.width}
+            height={p.height}
+            loading="lazy"
+            alt={many > 1 ? `Page ${i + 1} of ${file.name}` : file.name}
+          />
+        ))}
+      </section>
       {many === 20 && <p className="quiet">These are the first 20 pages. Download it for more.</p>}
-    </section>
+    </>
   );
 }
 
@@ -486,6 +500,7 @@ function Versions({ org, view, file, number, onShow }: VersionsProps) {
                   isDisabled={busy}
                   onPress={() => void run(() => save(org, file, v.number))}
                 >
+                  <Glyph name="download" size={16} />
                   Download
                 </Button>
               )}

@@ -14,21 +14,24 @@ export function Organization({ id }: { id: string }) {
   if (!org) {
     return (
       <Page title="Organization">
-        {error ? (
-          <p role="alert">
-            {error instanceof ApiError && error.status === 404
-              ? "There is no such organization."
-              : "The server did not answer."}
-          </p>
-        ) : (
-          <p role="status">Loading</p>
-        )}
+        <div className="pane">
+          {error ? (
+            <p role="alert">
+              {error instanceof ApiError && error.status === 404
+                ? "There is no such organization."
+                : "The server did not answer."}
+            </p>
+          ) : (
+            <p role="status">Loading</p>
+          )}
+        </div>
       </Page>
     );
   }
+  const leads = org.status === "held" || org.status === "suspended";
   return (
     <Page title={org.name} mark={<StatusWord status={org.status} />}>
-      <Decide org={org} />
+      {leads && <Decide org={org} />}
       <Section title="What it is">
         <dl className="facts">
           <Fact name="Id">
@@ -43,6 +46,7 @@ export function Organization({ id }: { id: string }) {
           <Fact name="Two factors for everyone">{org.second_factor ? "Yes" : "No"}</Fact>
         </dl>
       </Section>
+      {!leads && <Decide org={org} />}
       <Section title="Owners">
         <ul className="lines">
           {org.owners.map((o) => (
@@ -85,11 +89,22 @@ function Decide({ org }: { org: Detail }) {
   const params = { path: { org_id: org.id } };
   const close = () => setDoing(null);
   const after = () => reload(org.id);
-  if (org.status === "closed") return <p>It was refused. Nobody can open it.</p>;
-  if (org.status === "closing")
-    return <p>An owner closed it. It is deleted 30 days later, and an owner can take that back.</p>;
+  if (org.status === "closed") {
+    return (
+      <div className="pane">
+        <p>It was refused. Nobody can open it.</p>
+      </div>
+    );
+  }
+  if (org.status === "closing") {
+    return (
+      <div className="pane">
+        <p>An owner closed it. It is deleted 30 days later, and an owner can take that back.</p>
+      </div>
+    );
+  }
   return (
-    <div className="stack">
+    <div className="pane stack" data-tone={org.status === "suspended" ? "danger" : undefined}>
       {org.status === "held" && (
         <p>{WHY_HELD[org.held_reason ?? ""] ?? `It waits because of: ${org.held_reason}.`}</p>
       )}

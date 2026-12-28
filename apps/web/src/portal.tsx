@@ -2,10 +2,11 @@
  * the same page to see what its client sees, with every button off. */
 import type { PortalApproval, PortalProject, PortalView, SharedFile } from "@stratum/api-client";
 import { clientRound } from "@stratum/shared/client-words";
-import { Area, Button, Dialog, Notice, Progress, StatusMark } from "@stratum/ui";
+import { Area, Button, type Category, Dialog, Notice, Progress, StatusIcon } from "@stratum/ui";
+import { FileTile, Glyph, hasScene, Scene } from "@stratum/ui/art";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import {
   portalPicturesQuery,
@@ -16,19 +17,71 @@ import {
   useLivePortal,
 } from "./client-data.ts";
 import { api } from "./data.ts";
-import { saySize } from "./file-words.ts";
+import { kindOf, saySize } from "./file-words.ts";
 import { useSeen } from "./notices.ts";
-import { Page, Problem, Section, Sure } from "./parts.tsx";
+import { Empty, Problem, Section, Sure } from "./parts.tsx";
 import { PortalTalk } from "./portal-talk.tsx";
 import { Loading } from "./project.tsx";
 import { onDay, STATUSES } from "./projects.tsx";
 import { Rounds, Stamp } from "./rounds.tsx";
 
-const STAGES = {
-  planned: <StatusMark category="ready" name="Planned" />,
-  going_on: <StatusMark category="active" name="Under way" />,
-  done: <StatusMark category="done" name="Done" />,
+const STAGE_WORDS = {
+  planned: "Planned",
+  going_on: "Under way",
+  done: "Done",
 } as const;
+
+const STAGE_CATEGORY: Record<keyof typeof STAGE_WORDS, Category> = {
+  planned: "ready",
+  going_on: "active",
+  done: "done",
+};
+
+function PlanStepMark({
+  stage,
+  milestone,
+}: {
+  stage: keyof typeof STAGE_WORDS;
+  milestone: boolean;
+}) {
+  return (
+    <span
+      className="portal-plan-node"
+      data-stage={stage}
+      data-milestone={milestone || undefined}
+      aria-hidden="true"
+    >
+      {milestone ? (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M8 1.8 14.2 8 8 14.2 1.8 8Z"
+            fill={stage === "done" ? "currentColor" : "var(--pane-solid)"}
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          {stage === "done" && (
+            <path
+              d="M5.4 8.1 7.2 9.9l3.5-3.8"
+              stroke="var(--raised)"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+        </svg>
+      ) : (
+        <StatusIcon category={STAGE_CATEGORY[stage]} size={16} solid />
+      )}
+    </span>
+  );
+}
+
+const DoneTick = () => (
+  <span className="turns-done-mark" aria-hidden="true">
+    <StatusIcon category="done" size={24} />
+  </span>
+);
 
 // --- the projects of a client ---------------------------------------------------
 
@@ -40,18 +93,21 @@ export function PortalHome({ org }: { org: string }) {
   if (only && found.length === 1)
     return <Navigate to="/o/$org/portal/$project" params={{ org, project: only.id }} replace />;
   return (
-    <Page title="Your projects">
+    <section className="sheet portal-sheet" aria-labelledby="page-title">
+      <title>Your projects · Stratum</title>
+      <header className="sheet-head portal-head">
+        <h1 id="page-title">Your projects</h1>
+      </header>
       {found.length === 0 ? (
-        <div className="empty">
-          <h2>No project is shared with you now</h2>
+        <Empty scene="portal-none" title="No project is shared with you now">
           <p>If you expected one, ask the people you work with to invite you again.</p>
-        </div>
+        </Empty>
       ) : (
-        <ul className="lines portal-list" aria-label="Your projects">
+        <ul className="portal-list" aria-label="Your projects">
           {found.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} className="portal-project-card">
               <div>
-                <p className="line-title">
+                <p className="portal-project-title">
                   <Link to="/o/$org/portal/$project" params={{ org, project: p.id }}>
                     {p.name}
                   </Link>
@@ -60,12 +116,14 @@ export function PortalHome({ org }: { org: string }) {
                   <Standing project={p} />
                 </p>
               </div>
-              {p.waiting > 0 && <strong>{p.waiting} waiting for you</strong>}
+              {p.waiting > 0 && (
+                <strong className="portal-wait-pill">{p.waiting} waiting for you</strong>
+              )}
             </li>
           ))}
         </ul>
       )}
-    </Page>
+    </section>
   );
 }
 
@@ -94,7 +152,7 @@ export function Portal({ org, project, task, file, comment }: PortalProps) {
   if (!view) return <Loading />;
   const about = task ?? file;
   return (
-    <section className="sheet" aria-labelledby="project-name">
+    <section className="sheet portal-sheet" aria-labelledby="project-name">
       <title>{`${view.name} · Stratum`}</title>
       {!view.acting && (
         <Notice>
@@ -146,43 +204,44 @@ function Whole({ org, view, comment }: ViewProps & { comment?: string | undefine
   const nothing = asked.length + turns.length === 0;
   return (
     <>
-      <section className="turns" aria-label="Waiting for you">
-        <h2>{nothing ? "Nothing is waiting for you" : "Waiting for you"}</h2>
-        {nothing && <p className="quiet">You get an email when something does.</p>}
+      <section className="turns" data-waiting={!nothing || undefined} aria-label="Waiting for you">
+        <div className="turns-head">
+          {nothing && <DoneTick />}
+          <div>
+            <h2>{nothing ? "Nothing is waiting for you" : "Waiting for you"}</h2>
+            {nothing && <p className="quiet">You get an email when something does.</p>}
+          </div>
+        </div>
         {!nothing && (
           <ul>
             {asked.map((a) => {
               const [round] = a.rounds;
               if (!round) return null;
               return (
-                <li key={a.id}>
-                  <div>
-                    <p className="turn-title">
-                      <Link to="/o/$org/portal/$project" params={params} search={searchOf(a)}>
-                        Approve {round.title}
-                      </Link>
-                    </p>
-                    <p className="quiet">
-                      Asked by {round.asked_by || "the team"}
-                      {round.wanted_by && <>, answer wanted by {onDay(round.wanted_by)}</>}
-                    </p>
-                  </div>
+                <li key={a.id} className="turn-card">
+                  <p className="turn-title">
+                    <Link to="/o/$org/portal/$project" params={params} search={searchOf(a)}>
+                      Approve {round.title}
+                    </Link>
+                  </p>
+                  <p className="quiet">
+                    Asked by {round.asked_by || "the team"}
+                    {round.wanted_by && <>, answer wanted by {onDay(round.wanted_by)}</>}
+                  </p>
                 </li>
               );
             })}
             {turns.map((t) => (
-              <li key={t.id}>
-                <div>
-                  <p className="turn-title">
-                    <Link to="/o/$org/portal/$project" params={params} search={{ task: t.id }}>
-                      {t.title}
-                    </Link>
-                  </p>
-                  <p className="quiet">
-                    {t.note ?? "The team needs something from you"}
-                    {t.due_on && <>, due {onDay(t.due_on)}</>}
-                  </p>
-                </div>
+              <li key={t.id} className="turn-card">
+                <p className="turn-title">
+                  <Link to="/o/$org/portal/$project" params={params} search={{ task: t.id }}>
+                    {t.title}
+                  </Link>
+                </p>
+                <p className="quiet">
+                  {t.note ?? "The team needs something from you"}
+                  {t.due_on && <>, due {onDay(t.due_on)}</>}
+                </p>
               </li>
             ))}
           </ul>
@@ -193,7 +252,7 @@ function Whole({ org, view, comment }: ViewProps & { comment?: string | undefine
           <p>The team has not shared any steps yet.</p>
         ) : (
           <>
-            <div>
+            <div className="portal-progress">
               <p>
                 {view.shared_done} of {view.shared} done
               </p>
@@ -202,10 +261,11 @@ function Whole({ org, view, comment }: ViewProps & { comment?: string | undefine
                 value={(100 * view.shared_done) / Math.max(1, view.shared)}
               />
             </div>
-            <ul className="lines" aria-label="Plan">
+            <ul className="portal-plan" aria-label="Plan">
               {view.items.map((t) => (
                 <li key={t.id}>
-                  <div>
+                  <PlanStepMark stage={t.stage} milestone={t.milestone} />
+                  <div className="portal-plan-body">
                     <p className="line-title">
                       <Link to="/o/$org/portal/$project" params={params} search={{ task: t.id }}>
                         {t.title}
@@ -218,7 +278,7 @@ function Whole({ org, view, comment }: ViewProps & { comment?: string | undefine
                       {t.due_on ? onDay(t.due_on) : !t.milestone && "No date yet"}
                     </p>
                   </div>
-                  {STAGES[t.stage]}
+                  <span className="portal-stage-word">{STAGE_WORDS[t.stage]}</span>
                 </li>
               ))}
             </ul>
@@ -228,18 +288,21 @@ function Whole({ org, view, comment }: ViewProps & { comment?: string | undefine
       <Section title="Files" about="What the team has shared with you.">
         {view.files.length === 0 && <p>No files yet.</p>}
         {view.files.length > 0 && (
-          <ul className="lines" aria-label="Files">
+          <ul className="lines portal-files" aria-label="Files">
             {view.files.map((f) => (
               <li key={f.id}>
-                <div>
-                  <p className="line-title">
-                    <Link to="/o/$org/portal/$project" params={params} search={{ file: f.id }}>
-                      {f.name}
-                    </Link>
-                  </p>
-                  <p className="quiet">
-                    Version {f.number}, {saySize(f.size)}
-                  </p>
+                <div className="file-row-lead">
+                  <FileTile kind={kindOf(f.name)} size={40} />
+                  <div>
+                    <p className="line-title">
+                      <Link to="/o/$org/portal/$project" params={params} search={{ file: f.id }}>
+                        {f.name}
+                      </Link>
+                    </p>
+                    <p className="quiet">
+                      Version {f.number}, {saySize(f.size)}
+                    </p>
+                  </div>
                 </div>
               </li>
             ))}
@@ -298,32 +361,43 @@ function Thing({ org, view, task, file, comment }: ThingProps) {
   const name = step?.title ?? shared?.name ?? approval?.rounds[0]?.title;
   if (!name)
     return (
-      <div className="empty">
-        <h2>This is not shared with you any more</h2>
+      <Empty scene="gone" title="This is not shared with you any more">
         {back}
-      </div>
+      </Empty>
     );
+  const newestApproved =
+    approval !== undefined &&
+    approval.state !== "asked" &&
+    approval.rounds[0]?.decision === "approved";
   return (
     <article className="file" aria-labelledby="thing-name">
       {back}
-      <header className="file-head">
-        <div>
-          <h2 id="thing-name" ref={heading} tabIndex={-1}>
-            {name}
-          </h2>
-          {step && (
-            <p className="quiet">
-              {step.milestone && "Milestone"}
-              {step.milestone && step.due_on && ", "}
-              {step.due_on && <>due {onDay(step.due_on)}</>}
-            </p>
-          )}
-        </div>
-        {step && STAGES[step.stage]}
-      </header>
-      {step?.note && <p className="said">{step.note}</p>}
-      {approval && <Decide org={org} view={view} approval={approval} />}
-      {shared && <OneFile org={org} view={view} file={shared} approval={approval} />}
+      <div className="portal-thing-pane" data-solid={newestApproved || undefined}>
+        <header className="portal-thing-head">
+          <div className="file-row-lead">
+            {shared && <FileTile kind={kindOf(shared.name)} size={40} />}
+            {step && <PlanStepMark stage={step.stage} milestone={step.milestone} />}
+            <div>
+              <h2 id="thing-name" ref={heading} tabIndex={-1}>
+                {name}
+              </h2>
+              {step && (
+                <p className="quiet">
+                  {step.milestone && "Milestone"}
+                  {step.milestone && step.due_on && ", "}
+                  {step.due_on && <>due {onDay(step.due_on)}</>}
+                </p>
+              )}
+            </div>
+          </div>
+          {step && <span className="portal-stage-word">{STAGE_WORDS[step.stage]}</span>}
+        </header>
+        {step?.note && <p className="said">{step.note}</p>}
+        {shared && <OneFile org={org} view={view} file={shared} approval={approval} />}
+        {approval && (
+          <Decide org={org} view={view} approval={approval} newestApproved={newestApproved} />
+        )}
+      </div>
       {(step || shared) && (
         <Section title="Messages" about="The team reads them all.">
           <PortalTalk
@@ -353,20 +427,13 @@ function OneFile({ org, view, file, approval }: OneFileProps) {
   const pictures = useQuery(portalPicturesQuery(org, view.id, file.id, wanted));
   const { busy, problem, run } = useAction();
   const many = pictures.data?.length ?? 0;
-  return (
-    <>
-      <div className="row">
-        <Button
-          isDisabled={busy}
-          onPress={() => void run(() => savePortalFile(org, view.id, file.id, wanted))}
-        >
-          Download version {wanted}
-        </Button>
-      </div>
-      <Problem>{problem}</Problem>
-      {pictures.isError && !pictures.data && <p role="alert">The preview could not be loaded.</p>}
-      {pictures.data && many === 0 && <p className="quiet">There is no preview. Download it.</p>}
-      {many > 0 && (
+  const preview: ReactNode =
+    pictures.isError && !pictures.data ? (
+      <p role="alert">The preview could not be loaded.</p>
+    ) : pictures.data && many === 0 ? (
+      <p className="quiet">There is no preview. Download it.</p>
+    ) : many > 0 ? (
+      <>
         <section className="pages" aria-label="Preview" tabIndex={many > 1 ? 0 : -1}>
           {pictures.data?.map((p, i) => (
             <img
@@ -379,11 +446,25 @@ function OneFile({ org, view, file, approval }: OneFileProps) {
               alt={many > 1 ? `Page ${i + 1} of ${file.name}` : file.name}
             />
           ))}
-          {many === 20 && (
-            <p className="quiet">These are the first 20 pages. Download it for more.</p>
-          )}
         </section>
-      )}
+        {many === 20 && (
+          <p className="quiet">These are the first 20 pages. Download it for more.</p>
+        )}
+      </>
+    ) : null;
+  return (
+    <>
+      {preview}
+      <div className="row">
+        <Button
+          isDisabled={busy}
+          onPress={() => void run(() => savePortalFile(org, view.id, file.id, wanted))}
+        >
+          <Glyph name="download" size={16} />
+          Download version {wanted}
+        </Button>
+      </div>
+      <Problem>{problem}</Problem>
     </>
   );
 }
@@ -392,9 +473,10 @@ function OneFile({ org, view, file, approval }: OneFileProps) {
 
 interface DecideProps extends ViewProps {
   approval: PortalApproval;
+  newestApproved: boolean;
 }
 
-function Decide({ org, view, approval }: DecideProps) {
+function Decide({ org, view, approval, newestApproved }: DecideProps) {
   const [doing, setDoing] = useState<"approve" | "change" | null>(null);
   const [newest] = approval.rounds;
   // What they decide on is what they were shown when they began, also if the team asks about
@@ -433,6 +515,11 @@ function Decide({ org, view, approval }: DecideProps) {
       data-open={approval.state === "asked" || undefined}
       aria-label="Approval"
     >
+      {newestApproved && hasScene("approved") && (
+        <div className="spot-art" aria-hidden="true">
+          <Scene name="approved" />
+        </div>
+      )}
       {approval.state === "asked" && (
         <div className="stack">
           <p>
@@ -440,7 +527,7 @@ function Decide({ org, view, approval }: DecideProps) {
             {newest.wanted_by && <> An answer is wanted by {onDay(newest.wanted_by)}.</>}
           </p>
           {newest.note && <p className="said">{newest.note}</p>}
-          <div className="row">
+          <div className="row decide-actions">
             <Button kind="primary" isDisabled={off} onPress={() => begin("approve")}>
               Approve
             </Button>

@@ -34,9 +34,12 @@ Read `docs/plan.md` for the current phase and `docs/blueprint/blueprint.md` for 
 
 ## Interface rules
 
-- The look is a drawing sheet: vellum surfaces, graphite text, one blueprint accent. Use the tokens in `packages/ui/src/styles.css`, never raw colors
+- The look is glass strata: a pale lit canvas, translucent panes, white raised cards, one cobalt accent. Use the tokens in `packages/ui/src/styles.css`, never raw colors
+- Blur is for what floats over other content (menus, dialogs, bars that stay). Never on rows, cards, columns or the rail
+- Artwork, icons and the core come from `@stratum/ui/art`. The four materials always mean the same: cobalt the plan, ice time, sea the budget, amber the client's approval
 - Controls come from `@stratum/ui`, built on React Aria. Do not hand-roll one
 - Color never carries meaning alone. Every screen passes the axe checks in both themes and works by keyboard
+- Motion uses `--quick`, `--calm`, `--slow` and `--settle` on transform and opacity only, never fades page text, and stops under `prefers-reduced-motion`
 
 ## Commands
 

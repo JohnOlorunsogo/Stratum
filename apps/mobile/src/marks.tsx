@@ -20,11 +20,11 @@ export function StatusMark({ category, name, size = "note" }: StatusMarkProps) {
   // As large as the words the person chose
   const side = 15 * useWindowDimensions().fontScale;
   const ink = {
-    backlog: "graphite3",
-    ready: "graphite2",
-    active: "blueprint",
-    done: "stamp",
-    cancelled: "graphite3",
+    backlog: "ink3",
+    ready: "ink2",
+    active: "accent",
+    done: "done",
+    cancelled: "ink3",
   } as const;
   const color = colors[ink[category]];
   const ring = <Circle cx={7} cy={7} r={5.25} />;
@@ -40,7 +40,7 @@ export function StatusMark({ category, name, size = "note" }: StatusMarkProps) {
     done: (
       <>
         <Circle cx={7} cy={7} r={6} fill={color} stroke="none" />
-        <Path d="M4.3 7.2 6.2 9l3.5-3.8" stroke={colors.sheet} />
+        <Path d="M4.3 7.2 6.2 9l3.5-3.8" stroke={colors.paneSolid} />
       </>
     ),
     cancelled: (
@@ -64,7 +64,7 @@ export function StatusMark({ category, name, size = "note" }: StatusMarkProps) {
       >
         {shapes[category]}
       </Svg>
-      <Words size={size} tone={size === "note" ? "graphite2" : "graphite"}>
+      <Words size={size} tone={size === "note" ? "ink2" : "ink"}>
         {name}
       </Words>
     </View>
@@ -76,12 +76,12 @@ export function Stamp({ standing, reader }: { standing: Standing | null; reader:
   const colors = useColors();
   const tone =
     standing === "approved"
-      ? "stamp"
+      ? "done"
       : standing === "changes_requested"
-        ? "redline"
+        ? "danger"
         : standing === "asked"
-          ? "blueprint"
-          : "graphite2";
+          ? "accent"
+          : "ink2";
   return (
     <View
       style={{
@@ -100,25 +100,3 @@ export function Stamp({ standing, reader }: { standing: Standing | null; reader:
     </View>
   );
 }
-
-const ICONS = {
-  work: "M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h7",
-  time: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 1.8",
-  more: "M5 12h.01M12 12h.01M19 12h.01",
-  notices: "M6.5 16.5h11l-1.3-2V10a4.2 4.2 0 0 0-8.4 0v4.5zM10.5 19h3",
-} as const;
-
-export const Icon = ({ name, color }: { name: keyof typeof ICONS; color: string }) => (
-  <Svg
-    width={24}
-    height={24}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke={color}
-    strokeWidth={name === "more" ? 3 : 1.6}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <Path d={ICONS[name]} />
-  </Svg>
-);

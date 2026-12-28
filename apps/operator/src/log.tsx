@@ -22,13 +22,25 @@ export function Log() {
   return (
     <Page title="Log">
       <p className="quiet">Nobody can change or remove a line, whoever they are.</p>
-      {log.error && <p role="alert">The log could not be loaded.</p>}
-      {!lines && !log.error && <p role="status">Loading</p>}
-      {lines && <Lines lines={lines} named />}
-      {log.hasNextPage && (
-        <Button isDisabled={log.isFetchingNextPage} onPress={() => void log.fetchNextPage()}>
-          Show older
-        </Button>
+      {log.error && (
+        <div className="pane">
+          <p role="alert">The log could not be loaded.</p>
+        </div>
+      )}
+      {!lines && !log.error && (
+        <div className="pane">
+          <p role="status">Loading</p>
+        </div>
+      )}
+      {lines && (
+        <div className="pane stack">
+          <Lines lines={lines} named />
+          {log.hasNextPage && (
+            <Button isDisabled={log.isFetchingNextPage} onPress={() => void log.fetchNextPage()}>
+              Show older
+            </Button>
+          )}
+        </div>
       )}
     </Page>
   );

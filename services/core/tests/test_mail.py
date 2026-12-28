@@ -1,4 +1,5 @@
 import smtplib
+from datetime import UTC, datetime
 from email.message import EmailMessage
 from typing import ClassVar, Self
 from uuid import uuid7
@@ -9,8 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from core.identity import mails
 from core.kit.db import Module
 from core.kit.events import Relay
-from core.notification import service
+from core.notification import service, words
 from core.notification.service import MailSender
+from core.notification.showing import NoticeView, Subject
 from tests.world import World
 
 
@@ -146,3 +148,49 @@ async def test_mail_waits_while_the_server_is_down(
     monkeypatch.setattr(service, "send", lambda mail, _: box.append(mail.to))
     await drain(sender)
     assert box.count(to) == 1
+
+
+def test_mail_html_uses_strata_loads_nothing_and_escapes_names() -> None:
+    identity_mail = mails.render(
+        "organization_approved",
+        "a@example.test",
+        {"org": "Acme <b>Studio</b>"},
+    )
+    notice = NoticeView(
+        id=uuid7(),
+        kind="commented",
+        what="commented",
+        about="task",
+        about_ids=[uuid7()],
+        project_id=uuid7(),
+        project="<b>Harbor</b> website",
+        project_code="WEB",
+        actor_ids=[uuid7()],
+        actors=["Ada <b>Lindqvist</b>"],
+        count=1,
+        subjects=[
+            Subject(
+                id=uuid7(),
+                number=1,
+                title="<b>Sitemap</b>",
+                status=None,
+                due_on=None,
+                week_on=None,
+            )
+        ],
+        comment_id=None,
+        portal=False,
+        last_at=datetime.now(UTC),
+        read_at=None,
+    )
+    notice_mail = words.mail("a@example.test", uuid7(), "Acme <b>Studio</b>", [notice], more=0)
+    for m in (identity_mail, notice_mail):
+        low = m.html.lower()
+        for color in ("#f3b35e", "#5cc9c4", "#b3cfee", "#3f78ea"):
+            assert color in low
+        assert "Stratum" in m.html
+        assert "src=" not in low
+        assert "url(" not in low
+        assert "@import" not in low
+        assert "<b>" not in m.html
+        assert "&lt;b&gt;" in m.html

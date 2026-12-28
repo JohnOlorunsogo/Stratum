@@ -26,6 +26,7 @@ import {
   type RichTextDoc,
   StatusMark,
 } from "@stratum/ui";
+import { Glyph } from "@stratum/ui/art";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useAction } from "./action.ts";
@@ -68,12 +69,26 @@ interface Props {
   /** Who can be given the task. */
   people: Person[];
   nameOf: (id: string | null | undefined) => string;
+  realNameOf: (id: string | null | undefined) => string;
   onOpen: (task: string) => void;
   onClose: () => void;
 }
 
 export function TaskPanel(props: Props) {
-  const { org, view, task, tasks, levels, me, people, comment, nameOf, onOpen, onClose } = props;
+  const {
+    org,
+    view,
+    task,
+    tasks,
+    levels,
+    me,
+    people,
+    comment,
+    nameOf,
+    realNameOf,
+    onOpen,
+    onClose,
+  } = props;
   const [title, setTitle] = useState(task.title);
   useSeen(org, task.id);
   // The task as it was when typing began. Saving against a newer one would hide a conflict.
@@ -114,6 +129,7 @@ export function TaskPanel(props: Props) {
     fields: view.fields,
     tasks,
     nameOf,
+    realNameOf,
   };
 
   /** True once saved. */
@@ -152,12 +168,13 @@ export function TaskPanel(props: Props) {
         if (e.key === "Escape" && inside && !writing) onClose();
       }}
     >
-      <header className="panel-head">
+      <header className="panel-head panel-top">
         <h2 id="panel-title" ref={heading} tabIndex={-1} className="code">
           {view.code}-{task.number}
           <span className="visually-hidden">: {task.title}</span>
         </h2>
         <Button kind="quiet" onPress={onClose}>
+          <Glyph name="close" size={16} />
           Close
         </Button>
       </header>
@@ -208,17 +225,19 @@ export function TaskPanel(props: Props) {
         </Notice>
       )}
 
-      <Field
-        label="Title"
-        value={title}
-        onChange={(v) => {
-          base.current ??= task;
-          setTitle(v);
-        }}
-        onCommit={commitTitle}
-        maxLength={500}
-        isDisabled={!mayEdit}
-      />
+      <div className="panel-title-field">
+        <Field
+          label="Title"
+          value={title}
+          onChange={(v) => {
+            base.current ??= task;
+            setTitle(v);
+          }}
+          onCommit={commitTitle}
+          maxLength={500}
+          isDisabled={!mayEdit}
+        />
+      </div>
       <Leaves
         label="Task"
         start={comment && "comments"}
@@ -228,120 +247,133 @@ export function TaskPanel(props: Props) {
             text: "Details",
             content: (
               <>
-                <Description
-                  // A choice between versions ends the editing
-                  key={String(clash === null)}
-                  org={org}
-                  task={task}
-                  mayEdit={mayEdit}
-                  onSave={save}
-                />
-                {((levels.get(task.id) ?? 1) < MAX_LEVELS || task.children > 0) && (
-                  <Subtasks org={org} view={view} task={task} tasks={tasks} onOpen={onOpen} />
-                )}
-                <div className="pair">
-                  <Pick
-                    label="Status"
-                    value={task.status_id}
-                    choices={view.statuses.map((s) => ({
-                      id: s.id,
-                      text: s.name,
-                      content: <StatusMark category={s.category} name={s.name} />,
-                    }))}
-                    onChange={(status_id) =>
-                      status?.id !== status_id && void save(task, { status_id })
-                    }
-                    isDisabled={!mayEdit}
+                <div className="panel-group">
+                  <Description
+                    // A choice between versions ends the editing
+                    key={String(clash === null)}
+                    org={org}
+                    task={task}
+                    mayEdit={mayEdit}
+                    onSave={save}
                   />
-                  <Pick
-                    label="Priority"
-                    value={String(task.priority) as "0"}
-                    choices={PRIORITIES}
-                    onChange={(p) =>
-                      Number(p) !== task.priority && void save(task, { priority: Number(p) })
-                    }
-                    isDisabled={!mayEdit}
+                  {((levels.get(task.id) ?? 1) < MAX_LEVELS || task.children > 0) && (
+                    <Subtasks org={org} view={view} task={task} tasks={tasks} onOpen={onOpen} />
+                  )}
+                </div>
+                <div className="panel-group">
+                  <div className="pair">
+                    <Pick
+                      label="Status"
+                      value={task.status_id}
+                      choices={view.statuses.map((s) => ({
+                        id: s.id,
+                        text: s.name,
+                        content: <StatusMark category={s.category} name={s.name} />,
+                      }))}
+                      onChange={(status_id) =>
+                        status?.id !== status_id && void save(task, { status_id })
+                      }
+                      isDisabled={!mayEdit}
+                    />
+                    <Pick
+                      label="Priority"
+                      value={String(task.priority) as "0"}
+                      choices={PRIORITIES}
+                      onChange={(p) =>
+                        Number(p) !== task.priority && void save(task, { priority: Number(p) })
+                      }
+                      isDisabled={!mayEdit}
+                    />
+                  </div>
+                  <Owner {...{ task, people, me, nameOf }} isDisabled={!leads} save={save} />
+                  <PickSome
+                    label="Contributors"
+                    none="Nobody"
+                    value={task.contributor_ids}
+                    choices={withFormer(
+                      people.filter((p) => p.user_id !== task.owner_id),
+                      task.contributor_ids,
+                      nameOf,
+                    )}
+                    onChange={(contributor_ids) => void save(task, { contributor_ids })}
+                    isDisabled={!leads}
                   />
                 </div>
-                <Owner {...{ task, people, me, nameOf }} isDisabled={!leads} save={save} />
-                <PickSome
-                  label="Contributors"
-                  none="Nobody"
-                  value={task.contributor_ids}
-                  choices={withFormer(
-                    people.filter((p) => p.user_id !== task.owner_id),
-                    task.contributor_ids,
-                    nameOf,
+                <div className="panel-group">
+                  {task.children === 0 && (leads || task.milestone) && (
+                    <Check
+                      isSelected={task.milestone}
+                      isDisabled={!leads}
+                      onChange={(milestone) =>
+                        void save(task, milestone ? { milestone, start_on: null } : { milestone })
+                      }
+                    >
+                      Milestone: one date to reach, no work of its own
+                    </Check>
                   )}
-                  onChange={(contributor_ids) => void save(task, { contributor_ids })}
-                  isDisabled={!leads}
-                />
-                {task.children === 0 && (leads || task.milestone) && (
-                  <Check
-                    isSelected={task.milestone}
-                    isDisabled={!leads}
-                    onChange={(milestone) =>
-                      void save(task, milestone ? { milestone, start_on: null } : { milestone })
-                    }
-                  >
-                    Milestone: one date to reach, no work of its own
-                  </Check>
-                )}
-                <div className="pair">
-                  {!task.milestone && (
+                  <div className="pair">
+                    {!task.milestone && (
+                      <DateInput
+                        label="Start"
+                        value={task.start_on}
+                        onChange={(start_on) => void save(task, { start_on })}
+                        isDisabled={!leads}
+                      />
+                    )}
                     <DateInput
-                      label="Start"
-                      value={task.start_on}
-                      onChange={(start_on) => void save(task, { start_on })}
+                      label={task.milestone ? "Date" : "Due"}
+                      value={task.due_on}
+                      onChange={(due_on) => void save(task, { due_on })}
                       isDisabled={!leads}
                     />
+                  </div>
+                  <Repeating {...{ org, view, task }} may={leads} />
+                  <Dependencies {...{ org, view, task, tasks, onOpen }} may={leads} />
+                </div>
+                <div className="panel-group">
+                  <Typed
+                    label="Estimate"
+                    hint="Like 2h 30m or 1.5"
+                    wants="Write hours and minutes, like 2h 30m"
+                    maxLength={20}
+                    task={task}
+                    value={task.estimate_secs}
+                    read={readDuration}
+                    say={sayDuration}
+                    isDisabled={!mayEdit}
+                    save={(from, estimate_secs) => void save(from, { estimate_secs })}
+                  />
+                  {(view.labels.length > 0 || leads) && (
+                    <PickSome
+                      label="Labels"
+                      none={view.labels.length > 0 ? "None" : "Add labels under Setup first"}
+                      value={task.label_ids}
+                      choices={view.labels.map((l) => ({ id: l.id, text: l.name }))}
+                      onChange={(label_ids) => void save(task, { label_ids })}
+                      isDisabled={!mayEdit || view.labels.length === 0}
+                    />
                   )}
-                  <DateInput
-                    label={task.milestone ? "Date" : "Due"}
-                    value={task.due_on}
-                    onChange={(due_on) => void save(task, { due_on })}
-                    isDisabled={!leads}
+                  <CustomFields
+                    fields={view.fields}
+                    isDisabled={!mayEdit}
+                    {...{ task, people, nameOf, save }}
                   />
                 </div>
-                <Repeating {...{ org, view, task }} may={leads} />
-                <Dependencies {...{ org, view, task, tasks, onOpen }} may={leads} />
-                <Typed
-                  label="Estimate"
-                  hint="Like 2h 30m or 1.5"
-                  wants="Write hours and minutes, like 2h 30m"
-                  maxLength={20}
-                  task={task}
-                  value={task.estimate_secs}
-                  read={readDuration}
-                  say={sayDuration}
-                  isDisabled={!mayEdit}
-                  save={(from, estimate_secs) => void save(from, { estimate_secs })}
-                />
-                {(view.labels.length > 0 || leads) && (
-                  <PickSome
-                    label="Labels"
-                    none={view.labels.length > 0 ? "None" : "Add labels under Setup first"}
-                    value={task.label_ids}
-                    choices={view.labels.map((l) => ({ id: l.id, text: l.name }))}
-                    onChange={(label_ids) => void save(task, { label_ids })}
-                    isDisabled={!mayEdit || view.labels.length === 0}
-                  />
-                )}
-                <CustomFields
-                  fields={view.fields}
-                  isDisabled={!mayEdit}
-                  {...{ task, people, nameOf, save }}
-                />
                 <ClientTask {...{ org, view, task, save }} />
                 {mayEdit && <PartOf {...{ view, task, tasks, levels }} save={save} />}
-                <p className="panel-note">
-                  Created by {task.created_by === me ? "you" : nameOf(task.created_by)}.
-                </p>
-                {mayDelete && (
-                  <div className="row">
-                    <Button onPress={() => setDeleting(true)}>Delete task</Button>
-                  </div>
-                )}
+                <div className="panel-group">
+                  <p className="panel-note">
+                    Created by {task.created_by === me ? "you" : nameOf(task.created_by)}.
+                  </p>
+                  {mayDelete && (
+                    <div className="row panel-danger">
+                      <Button kind="quiet" onPress={() => setDeleting(true)}>
+                        <Glyph name="trash" size={16} />
+                        Delete task
+                      </Button>
+                    </div>
+                  )}
+                </div>
               </>
             ),
           },

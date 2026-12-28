@@ -26,7 +26,11 @@ const config: ExpoConfig = {
   },
   android: {
     package: "app.stratum.mobile",
-    adaptiveIcon: { foregroundImage: "./assets/adaptive.png", backgroundColor: "#00579a" },
+    adaptiveIcon: {
+      foregroundImage: "./assets/adaptive.png",
+      monochromeImage: "./assets/mono.png",
+      backgroundColor: "#1c4fc0",
+    },
     // Tokens and names of customers do not belong in a backup elsewhere
     allowBackup: false,
     // Added by the tools, and used by nothing here
@@ -40,14 +44,17 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     ["expo-secure-store", { configureAndroidBackup: false }],
-    ["expo-notifications", { color: "#00579a", defaultChannel: "notices" }],
+    [
+      "expo-notifications",
+      { icon: "./assets/notice.png", color: "#1c4fc0", defaultChannel: "notices" },
+    ],
     [
       "expo-splash-screen",
       {
         image: "./assets/splash.png",
         imageWidth: 96,
-        backgroundColor: "#eff5f5",
-        dark: { image: "./assets/splash.png", backgroundColor: "#0f1619" },
+        backgroundColor: "#e9f1f8",
+        dark: { image: "./assets/splash.png", backgroundColor: "#0a0f19" },
       },
     ],
     // Plain http only while the server is this computer

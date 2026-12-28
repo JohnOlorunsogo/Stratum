@@ -3,11 +3,14 @@ import { data, ifMatch } from "@stratum/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
+import { View } from "react-native";
 import { useAction } from "../../../../action.ts";
 import { api } from "../../../../api.ts";
+import { Face } from "../../../../art.tsx";
 import { span, spoken } from "../../../../days.ts";
 import { Entries, sayTime } from "../../../../entries.tsx";
 import { useHere } from "../../../../here.ts";
+import { SPACE } from "../../../../look.ts";
 import { reloadTime, sheetQuery, useSeen } from "../../../../queries.ts";
 import {
   Button,
@@ -17,6 +20,7 @@ import {
   Problem,
   Row,
   Screen,
+  Sheet,
   Waiting,
   Words,
 } from "../../../../ui.tsx";
@@ -61,11 +65,21 @@ export default function SheetScreen() {
     );
   return (
     <Screen onRefresh={() => found.refetch()}>
-      <Heading size="title">{s.person}</Heading>
-      <Words>
-        {s.project?.name}, {span(s.week_on)}. {sayTime(s.seconds)}, {sayTime(s.billable_seconds)}{" "}
-        billable.
-      </Words>
+      <Sheet padded>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.base }}>
+          <Face name={s.person} size={40} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Heading size="title">{s.person}</Heading>
+            <Note>
+              {s.project?.name}, {span(s.week_on)}
+            </Note>
+          </View>
+        </View>
+        <Words size="lead" strong style={{ fontVariant: ["tabular-nums"] }}>
+          {sayTime(s.seconds)}
+          <Words tone="ink2"> · {sayTime(s.billable_seconds)} billable</Words>
+        </Words>
+      </Sheet>
       <Entries entries={s.entries} dated={spoken} />
       <Problem>{problem}</Problem>
       {s.state !== "submitted" ? (

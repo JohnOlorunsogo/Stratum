@@ -1,12 +1,13 @@
 /** Finding projects, tasks and comments by their words. Only what the person may open is found. */
 import { data, type FoundComment } from "@stratum/api-client";
 import { Button, SearchInput, StatusMark } from "@stratum/ui";
+import { Glyph, type GlyphName } from "@stratum/ui/art";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api } from "./data.ts";
 import { isEnough, marked } from "./marked.ts";
-import { Page, when } from "./parts.tsx";
+import { Empty, Page, when } from "./parts.tsx";
 
 /** Someone who types does not want an answer to every letter. */
 const PAUSE = 200;
@@ -80,14 +81,16 @@ export function Search({ org, q }: { org: string; q: string }) {
           too.
         </p>
       </search>
-      <p role="status" className={none || failed ? "find-none" : "visually-hidden"}>
-        {failed && "The search did not work. Try again in a moment."}
-        {!failed && none && `Nothing with “${q}” that you can open.`}
-        {!failed && settled && !none && "Results are shown."}
-      </p>
+      <div role="status" className={failed || none ? "find-none" : "visually-hidden"}>
+        {failed && <p>The search did not work. Try again in a moment.</p>}
+        {!failed && none && (
+          <Empty scene="nothing-found" title={`Nothing with “${q}” that you can open.`} />
+        )}
+        {!failed && settled && !none && <p>Results are shown.</p>}
+      </div>
       {asked && (
         <>
-          <Results title="Projects" found={projects} keyOf={(p) => p.id}>
+          <Results title="Projects" glyph="projects" found={projects} keyOf={(p) => p.id}>
             {(p) => (
               <>
                 <Link to="/o/$org/p/$project" params={{ org, project: p.id }}>
@@ -102,7 +105,7 @@ export function Search({ org, q }: { org: string; q: string }) {
               </>
             )}
           </Results>
-          <Results title="Tasks" found={tasks} keyOf={(t) => t.id}>
+          <Results title="Tasks" glyph="tasks" found={tasks} keyOf={(t) => t.id}>
             {(t) => (
               <>
                 <Link
@@ -126,7 +129,7 @@ export function Search({ org, q }: { org: string; q: string }) {
               </>
             )}
           </Results>
-          <Results title="Comments" found={comments} keyOf={(c) => c.id}>
+          <Results title="Comments" glyph="activity" found={comments} keyOf={(c) => c.id}>
             {(c) => (
               <>
                 <AboutLink org={org} found={c} />
@@ -179,6 +182,7 @@ function AboutLink({ org, found: c }: { org: string; found: FoundComment }) {
 
 interface ResultsProps<T> {
   title: string;
+  glyph: GlyphName;
   found: {
     data: { pages: { items: T[] }[] } | undefined;
     hasNextPage: boolean;
@@ -189,12 +193,15 @@ interface ResultsProps<T> {
   children: (item: T) => ReactNode;
 }
 
-function Results<T>({ title, found, keyOf, children }: ResultsProps<T>) {
+function Results<T>({ title, glyph, found, keyOf, children }: ResultsProps<T>) {
   const items = found.data?.pages.flatMap((p) => p.items) ?? [];
   if (items.length === 0) return null;
   return (
     <section className="found" aria-label={title}>
-      <h2>{title}</h2>
+      <h2>
+        <Glyph name={glyph} size={18} />
+        {title}
+      </h2>
       <ul>
         {items.map((item) => (
           <li key={keyOf(item)}>{children(item)}</li>

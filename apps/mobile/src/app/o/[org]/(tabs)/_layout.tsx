@@ -1,12 +1,39 @@
 import { useQuery } from "@tanstack/react-query";
 import { Tabs } from "expo-router";
-import { Platform, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
+import { Glyph, type GlyphName } from "../../../../art.tsx";
 import { useHere } from "../../../../here.ts";
 import { TEXT, useColors } from "../../../../look.ts";
-import { Icon } from "../../../../marks.tsx";
 import { unreadQuery, useOrg } from "../../../../queries.ts";
 import { TimerBar } from "../../../../timer.tsx";
 import { Words } from "../../../../ui.tsx";
+
+function TabGlyph({ name, color, focused }: { name: GlyphName; color: unknown; focused: boolean }) {
+  const colors = useColors();
+  const ink = typeof color === "string" ? color : colors.ink3;
+  return (
+    <View
+      aria-hidden
+      accessible={false}
+      style={{
+        width: 56,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: focused ? colors.accentWash : "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Glyph
+        name={name}
+        size={24}
+        color={ink}
+        plateColor={colors.accent}
+        plateOpacity={focused ? 0.34 : 0.14}
+      />
+    </View>
+  );
+}
 
 export default function TabsLayout() {
   const colors = useColors();
@@ -28,13 +55,17 @@ export default function TabsLayout() {
         </View>
       )}
       screenOptions={{
-        tabBarActiveTintColor: colors.blueprint,
-        tabBarInactiveTintColor: colors.graphite3,
-        tabBarStyle: { backgroundColor: colors.sheet, borderColor: colors.ruleStrong },
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.ink3,
+        tabBarStyle: {
+          backgroundColor: colors.paneSolid,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderColor: colors.line,
+        },
         tabBarLabelStyle: { fontFamily: TEXT, fontSize: 12 },
         tabBarBadgeStyle: {
-          backgroundColor: colors.blueprint,
-          color: colors.onBlueprint,
+          backgroundColor: colors.accent,
+          color: colors.onAccent,
           fontSize: 11,
         },
         headerTitleAlign: "left",
@@ -44,9 +75,9 @@ export default function TabsLayout() {
             {children}
           </Words>
         ),
-        headerStyle: { backgroundColor: colors.vellum },
+        headerStyle: { backgroundColor: colors.canvas },
         headerShadowVisible: false,
-        sceneStyle: { backgroundColor: colors.vellum },
+        sceneStyle: { backgroundColor: colors.canvas },
       }}
     >
       <Tabs.Screen
@@ -54,7 +85,9 @@ export default function TabsLayout() {
         options={{
           title: client ? "Projects" : "My Work",
           tabBarAccessibilityLabel: said(client ? "Projects" : "My Work", 1),
-          tabBarIcon: ({ color }) => <Icon name="work" color={color as string} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabGlyph name={client ? "projects" : "my-work"} color={color} focused={focused} />
+          ),
         }}
       />
       <Tabs.Screen
@@ -63,7 +96,9 @@ export default function TabsLayout() {
           title: "Time",
           tabBarAccessibilityLabel: said("Time", 2),
           ...(client ? { href: null } : {}),
-          tabBarIcon: ({ color }) => <Icon name="time" color={color as string} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabGlyph name="my-time" color={color} focused={focused} />
+          ),
         }}
       />
       <Tabs.Screen
@@ -75,7 +110,9 @@ export default function TabsLayout() {
             3,
           ),
           ...(unread ? { tabBarBadge: unread > 99 ? "99+" : unread } : {}),
-          tabBarIcon: ({ color }) => <Icon name="notices" color={color as string} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabGlyph name="notifications" color={color} focused={focused} />
+          ),
         }}
       />
       <Tabs.Screen
@@ -83,7 +120,9 @@ export default function TabsLayout() {
         options={{
           title: "More",
           tabBarAccessibilityLabel: said("More", 4),
-          tabBarIcon: ({ color }) => <Icon name="more" color={color as string} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabGlyph name="more" color={color} focused={focused} />
+          ),
         }}
       />
     </Tabs>

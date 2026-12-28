@@ -1,6 +1,7 @@
 /** Who is on a project, and in which role. */
 import { data, ifMatch, newKey, type ProjectMember, type RoleChange } from "@stratum/api-client";
-import { Button, Find, Pick } from "@stratum/ui";
+import { Button, Face, Find, Pick } from "@stratum/ui";
+import { Glyph } from "@stratum/ui/art";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
@@ -69,14 +70,25 @@ export function ProjectMembers({ org, project }: { org: string; project: string 
           {on.data.members.map((m) => (
             <tr key={m.principal_id}>
               <th scope="row">
-                <span className="title">{m.name}</span>
-                {m.principal_id === me.user.id && " (you)"}
-                {m.principal_kind === "team" && <span className="quiet under">Team</span>}
-                {m.took_access_at && (
-                  <span className="quiet under">
-                    Administrator who took access, {when(m.took_access_at)}
-                  </span>
-                )}
+                <div className="member-lead">
+                  {m.principal_kind === "team" ? (
+                    <span className="member-team-tile" aria-hidden="true">
+                      <Glyph name="teams" size={18} />
+                    </span>
+                  ) : (
+                    <Face name={m.name} size={30} />
+                  )}
+                  <div>
+                    <span className="title">{m.name}</span>
+                    {m.principal_id === me.user.id && " (you)"}
+                    {m.principal_kind === "team" && <span className="quiet under">Team</span>}
+                    {m.took_access_at && (
+                      <span className="quiet under">
+                        Administrator who took access, {when(m.took_access_at)}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </th>
               <td className="col-role">
                 {leads && m.role !== "client" ? (

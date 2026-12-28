@@ -1,11 +1,12 @@
 /** Teams: people who can be put on a project as one. */
 import { data, ifMatch, newKey, type Organization, type Team } from "@stratum/api-client";
 import { Button, Dialog, Field, Pick, PickMany } from "@stratum/ui";
+import { Glyph } from "@stratum/ui/art";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useAction } from "./action.ts";
 import { api, membersQuery, queries, teamsQuery } from "./data.ts";
-import { Page, Problem, Sure } from "./parts.tsx";
+import { Empty, Page, Problem, Sure } from "./parts.tsx";
 
 export function Teams({ org }: { org: Organization }) {
   const teams = useQuery(teamsQuery(org.id));
@@ -22,14 +23,13 @@ export function Teams({ org }: { org: Organization }) {
     <Page title="Teams">
       {!teams.data && <p role="status">Loading teams</p>}
       {teams.data?.length === 0 && (
-        <div className="empty">
-          <h2>No teams yet</h2>
+        <Empty scene="teams-none" title="No teams yet">
           <p>
             {administers
               ? "Group people who work together, then add them to a project in one step."
               : "An administrator can group people who work together."}
           </p>
-        </div>
+        </Empty>
       )}
       {teams.data && teams.data.length > 0 && (
         <table className="list" aria-label="Teams">
@@ -48,10 +48,17 @@ export function Teams({ org }: { org: Organization }) {
             {teams.data.map((t) => (
               <tr key={t.id}>
                 <th scope="row">
-                  <span className="title">{t.name}</span>
-                  <span className="quiet under">
-                    {t.member_ids.map(nameOf).sort().join(", ") || "Nobody yet"}
-                  </span>
+                  <div className="member-lead">
+                    <span className="member-team-tile" aria-hidden="true">
+                      <Glyph name="teams" size={18} />
+                    </span>
+                    <div>
+                      <span className="title">{t.name}</span>
+                      <span className="quiet under">
+                        {t.member_ids.map(nameOf).sort().join(", ") || "Nobody yet"}
+                      </span>
+                    </div>
+                  </div>
                 </th>
                 <td>{t.lead_id ? nameOf(t.lead_id) : "None"}</td>
                 {administers && (

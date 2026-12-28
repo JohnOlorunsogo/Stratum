@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { useAction } from "./action.ts";
 import { api, queries } from "./api.ts";
-import { SPACE, useColors } from "./look.ts";
+import { EDGE, SPACE, useColors } from "./look.ts";
 import { reloadTime, timerQuery } from "./queries.ts";
 import { Below, Button, Field, Note, Problem, Row, Words } from "./ui.tsx";
 
@@ -79,42 +79,54 @@ export function TimerBar({ org }: { org: string }) {
       },
     ]);
   return (
-    <View
-      style={{
-        gap: SPACE.small,
-        paddingVertical: SPACE.small,
-        paddingHorizontal: SPACE.wide,
-        backgroundColor: colors.lifted,
-        borderTopWidth: 1,
-        borderColor: colors.blueprint,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
-        <View style={{ flex: 1 }}>
-          <Running since={timer.started_at} />
-          <Note numberOfLines={1}>
-            {timer.org_id === org ? subjectOf(timer) : "In another organization"}
-          </Note>
+    <View style={{ paddingHorizontal: SPACE.base, paddingBottom: SPACE.base }}>
+      <View
+        style={{
+          gap: SPACE.small,
+          paddingVertical: SPACE.small,
+          paddingHorizontal: SPACE.base,
+          backgroundColor: colors.raised,
+          borderRadius: 16,
+          boxShadow: EDGE.raised(colors),
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
+          <View
+            aria-hidden
+            accessible={false}
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: colors.done,
+            }}
+          />
+          <View style={{ flex: 1 }}>
+            <Running since={timer.started_at} />
+            <Note numberOfLines={1}>
+              {timer.org_id === org ? subjectOf(timer) : "In another organization"}
+            </Note>
+          </View>
+          <Button kind="quiet" disabled={busy} label="Discard timer" onPress={discard}>
+            Discard
+          </Button>
+          <Button
+            disabled={busy}
+            label="Stop timer"
+            onPress={() => (ranLong(timer) ? setAsking(true) : void run(() => stopTimer(org)))}
+          >
+            Stop
+          </Button>
         </View>
-        <Button kind="quiet" disabled={busy} label="Discard timer" onPress={discard}>
-          Discard
-        </Button>
-        <Button
-          disabled={busy}
-          label="Stop timer"
-          onPress={() => (ranLong(timer) ? setAsking(true) : void run(() => stopTimer(org)))}
-        >
-          Stop
-        </Button>
+        <Problem>{problem}</Problem>
+        <Below title="How long was it really?" open={asking} onClose={() => setAsking(false)}>
+          <HowLong
+            button="Stop timer"
+            onSay={(s) => stopTimer(org, s)}
+            onDone={() => setAsking(false)}
+          />
+        </Below>
       </View>
-      <Problem>{problem}</Problem>
-      <Below title="How long was it really?" open={asking} onClose={() => setAsking(false)}>
-        <HowLong
-          button="Stop timer"
-          onSay={(s) => stopTimer(org, s)}
-          onDone={() => setAsking(false)}
-        />
-      </Below>
     </View>
   );
 }

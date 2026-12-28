@@ -1,7 +1,7 @@
 import { ApiError, type ProjectView, type Task, type TaskChange } from "@stratum/api-client";
 import { day, today } from "@stratum/shared/day";
 import { Clash } from "@stratum/shared/merge";
-import { Button, Notice, Revision, StatusMark } from "@stratum/ui";
+import { Button, Face, Notice, Revision, StatusMark } from "@stratum/ui";
 import { Board } from "@stratum/ui/board";
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
 import { moveTask } from "./data.ts";
@@ -18,10 +18,11 @@ interface Props {
   tasks: Task[];
   me: string;
   nameOf: (id: string | null | undefined) => string;
+  realNameOf: (id: string | null | undefined) => string;
   onOpen: (task: string) => void;
 }
 
-export function TaskBoard({ view, org, tasks, me, nameOf, onOpen }: Props) {
+export function TaskBoard({ view, org, tasks, me, nameOf, realNameOf, onOpen }: Props) {
   const [clash, setClash] = useState<{ from: Task; current: Task; change: TaskChange } | null>(
     null,
   );
@@ -68,8 +69,8 @@ export function TaskBoard({ view, org, tasks, me, nameOf, onOpen }: Props) {
   const mayMove = useCallback((t: Task) => mayChange(view, t, me), [view, me]);
   const called = useCallback((t: Task) => `${view.code}-${t.number} ${t.title}`, [view.code]);
   const card = useCallback(
-    (t: Task) => <Card task={t} view={view} nameOf={nameOf} />,
-    [view, nameOf],
+    (t: Task) => <Card task={t} view={view} nameOf={nameOf} realNameOf={realNameOf} />,
+    [view, nameOf, realNameOf],
   );
   return (
     <>
@@ -118,13 +119,20 @@ export function TaskBoard({ view, org, tasks, me, nameOf, onOpen }: Props) {
   );
 }
 
-function Card({ task, view, nameOf }: { task: Task } & Pick<Props, "view" | "nameOf">) {
+function Card({
+  task,
+  view,
+  nameOf,
+  realNameOf,
+}: { task: Task } & Pick<Props, "view" | "nameOf" | "realNameOf">) {
   const { changedBy } = useContext(BesideRows);
   const by = changedBy(task.id);
   const category = view.statuses.find((s) => s.id === task.status_id)?.category;
   const closed = category === "done" || category === "cancelled";
   const late = !closed && task.due_on !== null && task.due_on < today();
   const labels = view.labels.filter((l) => task.label_ids.includes(l.id));
+  const owner = task.owner_id ? nameOf(task.owner_id) : null;
+  const faceName = task.owner_id ? realNameOf(task.owner_id) : null;
   return (
     <div className="card-face" data-closed={closed || undefined}>
       <p className="card-top">
@@ -145,7 +153,16 @@ function Card({ task, view, nameOf }: { task: Task } & Pick<Props, "view" | "nam
         </p>
       )}
       <p className="card-foot">
-        <span>{task.owner_id ? nameOf(task.owner_id) : "No owner"}</span>
+        <span className="card-owner">
+          {owner ? (
+            <>
+              <Face name={faceName ?? owner} size={24} />
+              <span>{owner}</span>
+            </>
+          ) : (
+            <span className="card-unowned">No owner</span>
+          )}
+        </span>
         {task.children > 0 && (
           <span>
             {task.children_done} of {task.children} done

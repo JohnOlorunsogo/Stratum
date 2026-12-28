@@ -74,7 +74,7 @@ export function BeingClosed({ org, onOpen }: { org: Organization; onOpen: () => 
   const day = org.closes_at ? sayDay(org.closes_at) : "soon";
   const owns = org.role === "owner";
   return (
-    <Plate title={`${org.name} was closed`}>
+    <Plate title={`${org.name} was closed`} scene="plan-ended">
       <p>
         {owns
           ? `An owner closed it. On ${day} everything in it is deleted. Until then you can take that back.`

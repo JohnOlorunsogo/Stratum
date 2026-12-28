@@ -1,6 +1,7 @@
 /** Which organizations a person is in or may join, and what one asks for before it opens. */
 import { data, type Offer, type Organization } from "@stratum/api-client";
 import { Button, Field } from "@stratum/ui";
+import { Mark } from "@stratum/ui/art";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -35,7 +36,7 @@ export function Organizations() {
     <Page title="Your organizations">
       {me.offers.length > 0 && (
         <Section title="Waiting for you">
-          <ul className="lines">
+          <ul className="org-cards">
             {me.offers.map((o) => (
               <OfferLine key={o.org_id} offer={o} />
             ))}
@@ -44,7 +45,7 @@ export function Organizations() {
       )}
       {me.organizations.length > 0 && (
         <Section title="Where you belong">
-          <ul className="lines">
+          <ul className="org-cards">
             {me.organizations.map((o) => (
               <Belongs key={o.id} org={o} me={me.user.id} />
             ))}
@@ -78,11 +79,14 @@ function OfferLine({ offer }: { offer: Offer }) {
     if (offer.how !== "request") await navigate({ to: "/o/$org", params: { org: offer.org_id } });
   };
   return (
-    <li>
-      <div>
-        <p className="line-title">{offer.name}</p>
-        <p className="quiet">{HOW[offer.how]}</p>
-        <Problem>{problem}</Problem>
+    <li className="org-card">
+      <div className="member-lead">
+        <Mark size={26} />
+        <div>
+          <p className="line-title">{offer.name}</p>
+          <p className="quiet">{HOW[offer.how]}</p>
+          <Problem>{problem}</Problem>
+        </div>
       </div>
       {offer.how !== "requested" && (
         <Button
@@ -105,12 +109,15 @@ function Belongs({ org, me }: { org: Organization; me: string }) {
     await queries.invalidateQueries({ queryKey: ["me"] });
   };
   return (
-    <li>
-      <div>
-        <Link to="/o/$org" params={{ org: org.id }} className="line-title">
-          {org.name}
-        </Link>
-        <p className="quiet">{ROLES[org.role]}</p>
+    <li className="org-card">
+      <div className="member-lead">
+        <Mark size={26} />
+        <div>
+          <Link to="/o/$org" params={{ org: org.id }} className="line-title">
+            {org.name}
+          </Link>
+          <p className="quiet">{ROLES[org.role]}</p>
+        </div>
       </div>
       <Button kind="quiet" aria-label={`Leave ${org.name}`} onPress={() => setLeaving(true)}>
         Leave
@@ -188,7 +195,7 @@ export function Needs({ org }: { org: Organization }) {
   );
   if (org.need === "second_factor") {
     return (
-      <Plate title={`${org.name} asks for two factors`}>
+      <Plate title={`${org.name} asks for two factors`} stage="key" scene="security">
         <SecondFactor onDone={again} />
         {elsewhere}
       </Plate>
@@ -196,7 +203,7 @@ export function Needs({ org }: { org: Organization }) {
   }
   if (org.need === "single_sign_on") {
     return (
-      <Plate title={`Sign in through ${org.name}`}>
+      <Plate title={`Sign in through ${org.name}`} stage="key" scene="security">
         <NeedsSso org={org.id} name={org.name} />
         {elsewhere}
       </Plate>
@@ -204,7 +211,7 @@ export function Needs({ org }: { org: Organization }) {
   }
   if (org.need === "sign_in_again") {
     return (
-      <Plate title="Confirm it is you">
+      <Plate title="Confirm it is you" stage="key" scene="security">
         <p>{org.name} asks for a fresh sign-in of your own.</p>
         <Prove onDone={again} />
         {elsewhere}
@@ -213,7 +220,10 @@ export function Needs({ org }: { org: Organization }) {
   }
   if (org.need === "closing") return <BeingClosed org={org} onOpen={again} />;
   return (
-    <Plate title={CLOSED[org.need ?? ""]?.title(org.name) ?? `${org.name} is closed to you`}>
+    <Plate
+      title={CLOSED[org.need ?? ""]?.title(org.name) ?? `${org.name} is closed to you`}
+      {...(org.need === "held" ? {} : { scene: "plan-ended" as const })}
+    >
       <p>{CLOSED[org.need ?? ""]?.why(org.name) ?? "Try again later."}</p>
       <Button onPress={() => void again()}>Check again</Button>
       {org.need === "suspended" && org.role === "owner" && <StillPaying org={org.id} />}

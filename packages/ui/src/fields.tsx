@@ -15,6 +15,7 @@ import {
   TextArea,
   TextField,
 } from "react-aria-components";
+import { Glyph } from "./art/glyphs.tsx";
 
 interface FieldProps {
   label: string;
@@ -30,6 +31,8 @@ interface FieldProps {
   hint?: string;
   /** For codes: a number pad on phones, and wide digits that are easy to compare. */
   isCode?: boolean;
+  /** Shows the search glyph inside the field and marks it for filter bars. */
+  isSearch?: boolean;
   autoFocus?: boolean;
 }
 
@@ -38,22 +41,32 @@ export function Input({ className, ...props }: React.ComponentProps<typeof AriaI
 }
 
 export function Field(all: FieldProps) {
-  const { label, onCommit, error, maxLength, hint, isCode, ...props } = all;
+  const { label, onCommit, error, maxLength, hint, isCode, isSearch, ...props } = all;
+  const input = (
+    <Input
+      className={isCode ? "code" : ""}
+      onBlur={onCommit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && onCommit) e.currentTarget.blur();
+      }}
+    />
+  );
   return (
     <TextField
       {...props}
-      className="field"
+      className={isSearch ? "field field-search" : "field"}
       isInvalid={Boolean(error)}
       {...(maxLength ? { maxLength } : {})}
     >
       <Label>{label}</Label>
-      <Input
-        className={isCode ? "code" : ""}
-        onBlur={onCommit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && onCommit) e.currentTarget.blur();
-        }}
-      />
+      {isSearch ? (
+        <span className="input-lead">
+          <Glyph name="search" size={16} />
+          {input}
+        </span>
+      ) : (
+        input
+      )}
       {hint && (
         <Text slot="description" className="field-hint">
           {hint}
@@ -75,9 +88,12 @@ interface SearchInputProps {
 /** Escape empties it. */
 export function SearchInput({ label, maxLength, inputRef, ...props }: SearchInputProps) {
   return (
-    <SearchField {...props} {...(maxLength ? { maxLength } : {})} className="field">
+    <SearchField {...props} {...(maxLength ? { maxLength } : {})} className="field field-search">
       <Label>{label}</Label>
-      <Input ref={inputRef ?? null} />
+      <span className="input-lead">
+        <Glyph name="search" size={18} />
+        <Input ref={inputRef ?? null} />
+      </span>
     </SearchField>
   );
 }
@@ -229,7 +245,7 @@ export function Pick<K extends string>(props: PickProps<K>) {
     >
       <Label>{label}</Label>
       <Button className="input select-trigger">
-        <SelectValue />
+        <SelectValue className="chosen" />
       </Button>
       <Popover className="menu" offset={4}>
         <ListBox items={choices}>

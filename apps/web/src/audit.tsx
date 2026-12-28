@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useAction } from "./action.ts";
 import { api, membersQuery } from "./data.ts";
 import { download } from "./download.ts";
-import { Page, Problem, when } from "./parts.tsx";
+import { Empty, Page, Problem, when } from "./parts.tsx";
 
 const ACTIONS: Record<string, string> = {
   "session.started": "Signed in",
@@ -217,10 +217,9 @@ export function AuditLog({ org }: { org: string }) {
       <Problem>{problem}</Problem>
       {!records && <p role="status">Loading the log</p>}
       {records?.length === 0 && (
-        <div className="empty">
-          <h2>Nothing found</h2>
+        <Empty scene="nothing-found" title="Nothing found">
           <p>No record matches these filters.</p>
-        </div>
+        </Empty>
       )}
       {records && records.length > 0 && (
         <table className="list" aria-label="Audit log">
@@ -272,7 +271,7 @@ function Line({ record: r, nameOf }: { record: AuditRecord; nameOf: (id: string)
   const detail = detailOf(r, nameOf);
   return (
     <tr>
-      <td className="col-when">{when(r.at)}</td>
+      <td className="col-when code">{when(r.at)}</td>
       <td>
         <span className="title">{ACTIONS[r.action] ?? r.action}</span>
         {about && `: ${about}`}

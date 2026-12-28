@@ -1,6 +1,7 @@
 /** Everything the organization has, to take along. */
 import { data, type WholeExport } from "@stratum/api-client";
 import { Button } from "@stratum/ui";
+import { hasScene, Scene } from "@stratum/ui/art";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAction } from "./action.ts";
@@ -23,11 +24,18 @@ export function WholeExports({ org }: { org: string }) {
   const [asking, setAsking] = useState(false);
   const reload = () => queries.invalidateQueries({ queryKey: ["exports", org] });
   const shown = found?.filter((e) => e.state !== "gone") ?? [];
+  const readyArt = shown.some((e) => e.state === "ready") && hasScene("export-ready");
   return (
     <Section
       title="Export everything"
       about="A ZIP with all tables as JSON and CSV, all files, and a description of the format. It can be fetched for 7 days."
+      solid={readyArt}
     >
+      {readyArt && (
+        <div className="spot-art" aria-hidden="true">
+          <Scene name="export-ready" />
+        </div>
+      )}
       {!found && <p role="status">Loading</p>}
       {shown.length > 0 && (
         <ul className="lines" aria-label="Exports">

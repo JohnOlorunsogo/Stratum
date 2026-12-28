@@ -7,7 +7,15 @@ import {
   type PortalThread,
   type PortalView,
 } from "@stratum/api-client";
-import { Button, Notice, RichText, type RichTextDoc, saysAnything, withNames } from "@stratum/ui";
+import {
+  Button,
+  Face,
+  Notice,
+  RichText,
+  type RichTextDoc,
+  saysAnything,
+  withNames,
+} from "@stratum/ui";
 import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query";
 import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAction, useVersion } from "./action.ts";
@@ -126,21 +134,29 @@ function One({ org, project, message: m, isTarget }: OneProps) {
   useEffect(() => {
     if (isTarget) box.current?.focus();
   }, [isTarget]);
+  const who = m.author || "Someone who left";
   return (
     <div className="comment" ref={box} tabIndex={-1} data-target={isTarget || undefined}>
-      <p className="comment-by">
-        <strong>{m.author || "Someone who left"}</strong>{" "}
-        <span className="quiet">
-          {when(m.created_at)}
-          {m.edited_at && ", edited"}
-        </span>
-      </p>
-      {m.body === null ? (
-        <p className="quiet">This message was deleted.</p>
-      ) : doing === "edit" ? (
+      <div className="comment-head">
+        <Face name={who} size={30} />
+        <p className="comment-by">
+          <strong>{who}</strong>{" "}
+          <span className="quiet">
+            {when(m.created_at)}
+            {m.edited_at && ", edited"}
+          </span>
+        </p>
+      </div>
+      {doing === "edit" && m.body !== null ? (
         <Edit org={org} project={project} message={m} onDone={() => setDoing(null)} />
       ) : (
-        <RichText doc={m.body} named={m.named.map((n) => ({ kind: "user", ...n }))} />
+        <div className="comment-card">
+          {m.body === null ? (
+            <p className="quiet">This message was deleted.</p>
+          ) : (
+            <RichText doc={m.body} named={m.named.map((n) => ({ kind: "user", ...n }))} />
+          )}
+        </div>
       )}
       {m.may_edit && doing !== "edit" && (
         <div className="comment-tools">

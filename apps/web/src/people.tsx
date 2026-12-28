@@ -7,7 +7,7 @@ import {
   newKey,
   type Organization,
 } from "@stratum/api-client";
-import { Button, Check, Dialog, Field, FileButton, Find, Notice, Pick } from "@stratum/ui";
+import { Button, Check, Dialog, Face, Field, FileButton, Find, Notice, Pick } from "@stratum/ui";
 import { queryOptions, useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { useAction } from "./action.ts";
@@ -71,9 +71,12 @@ function Requests({ org }: { org: string }) {
       <ul className="lines">
         {requests.map((r) => (
           <li key={r.id}>
-            <div>
-              <p className="line-title">{r.name}</p>
-              <p className="quiet">{r.email}</p>
+            <div className="member-lead">
+              <Face name={r.name} size={30} />
+              <div>
+                <p className="line-title">{r.name}</p>
+                <p className="quiet">{r.email}</p>
+              </div>
             </div>
             <div className="row">
               <Button
@@ -105,6 +108,11 @@ const EXTRAS = {
   billing: "Billing: manages the subscription",
   auditor: "Auditor: reads the audit log",
 } as const;
+const EXTRA_TAGS: Record<Extra, string> = {
+  finance: "Finance",
+  billing: "Billing",
+  auditor: "Auditor",
+};
 type Extra = keyof typeof EXTRAS;
 
 function MemberTable({ org }: { org: Organization }) {
@@ -145,13 +153,24 @@ function MemberTable({ org }: { org: Organization }) {
           {all.map((m) => (
             <tr key={m.user_id}>
               <th scope="row">
-                <span className="title">{m.name}</span>
-                {m.user_id === me.user.id && " (you)"}
-                <span className="quiet under">{m.email}</span>
+                <div className="member-lead">
+                  <Face name={m.name} size={30} />
+                  <div>
+                    <span className="title">{m.name}</span>
+                    {m.user_id === me.user.id && " (you)"}
+                    <span className="quiet under">{m.email}</span>
+                  </div>
+                </div>
               </th>
               <td>
-                {ROLES[m.role]}
-                {m.extras.length > 0 && <span className="quiet under">{m.extras.join(", ")}</span>}
+                <div className="role-tags">
+                  <span className="tag">{ROLES[m.role]}</span>
+                  {m.extras.map((x) => (
+                    <span key={x} className="tag">
+                      {EXTRA_TAGS[x] ?? x}
+                    </span>
+                  ))}
+                </div>
               </td>
               <td>{m.locked ? "Locked" : m.strong ? "Two factors" : "One factor"}</td>
               <td className="col-end">
@@ -338,11 +357,11 @@ function Manage(props: { org: Organization; member: MemberDetail; onDone: () => 
     "remove",
   ];
   return (
-    <>
+    <div className="dialog-groups">
       {member.role === "guest" ? (
         <p>A guest sees only the projects they were added to.</p>
       ) : (
-        <>
+        <div className="panel-group">
           <Pick
             label="Role"
             value={role as Exclude<typeof role, "guest">}
@@ -366,7 +385,7 @@ function Manage(props: { org: Organization; member: MemberDetail; onDone: () => 
           <Button kind="primary" isDisabled={busy} onPress={() => void run(save)}>
             Save
           </Button>
-        </>
+        </div>
       )}
       <details>
         <summary>Time off</summary>
@@ -379,7 +398,7 @@ function Manage(props: { org: Organization; member: MemberDetail; onDone: () => 
           </Button>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 

@@ -45,12 +45,12 @@ export function Phone() {
 
   if (!challenge || !state)
     return (
-      <Plate title="Open this from the app">
+      <Plate title="Open this from the app" scene="phone-pair">
         <p>This page signs you in to Stratum on your phone. Start in the app, under Sign in.</p>
       </Plate>
     );
   return (
-    <Plate title="Sign in to the app">
+    <Plate title="Sign in to the app" scene="phone-pair">
       <p>
         The Stratum app on this phone will be signed in as <strong>{me.user.email}</strong>. Go on
         only if you just asked for this in the app.
@@ -70,7 +70,7 @@ export function Phone() {
           Back to the app. If nothing happens, <a href={link}>open it here</a>.
         </p>
       ) : (
-        <div className="row">
+        <div className="stack prove-wide">
           <Button kind="primary" isDisabled={busy} onPress={() => void run(open)}>
             Continue in the app
           </Button>

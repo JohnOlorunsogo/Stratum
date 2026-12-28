@@ -1,6 +1,6 @@
 /** The web's style sheet is where the colors are decided. This holds the app to it. */
 import { readFileSync } from "node:fs";
-import { DARK, LIGHT } from "../src/look.ts";
+import { DARK, LAYERS, LIGHT } from "../src/look.ts";
 
 const css = readFileSync(`${__dirname}/../../../packages/ui/src/styles.css`, "utf8");
 
@@ -34,4 +34,9 @@ test.each(Object.keys(LIGHT) as (keyof typeof LIGHT)[])("%s is the web's", (name
     `--${token}: light-dark\\((oklch\\([^)]*\\)), (oklch\\([^)]*\\))\\)`,
   ).exec(css);
   expect([LIGHT[name], DARK[name]]).toEqual([hex(found?.[1] ?? ""), hex(found?.[2] ?? "")]);
+});
+
+test.each(Object.keys(LAYERS) as (keyof typeof LAYERS)[])("layer %s is the web's", (name) => {
+  const found = new RegExp(`--layer-${name}: (#[0-9a-f]{6});`).exec(css);
+  expect(LAYERS[name]).toBe(found?.[1]);
 });

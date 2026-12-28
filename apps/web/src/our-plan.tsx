@@ -1,6 +1,7 @@
 /** What the organization has, what it uses of it, and paying for it. */
 import { data, type PlanOffer, type PlanView } from "@stratum/api-client";
 import { Button, Notice, Pick, Progress } from "@stratum/ui";
+import { hasScene, Scene } from "@stratum/ui/art";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -107,23 +108,31 @@ function Back({ org, back, bought }: Props & { bought: boolean }) {
 
 function Now({ plan }: { plan: PlanView }) {
   const lines = [
-    { name: "People", ...plan.people, say: String },
-    { name: "Clients", ...plan.guests, say: String },
+    { name: "People", ...plan.people, say: (n: number) => n.toLocaleString() },
+    { name: "Clients", ...plan.guests, say: (n: number) => n.toLocaleString() },
     { name: "Files", ...plan.storage, say: saySize },
   ];
+  const endedArt = plan.over && hasScene("plan-ended");
   return (
-    <Section title="What you have">
+    <Section title="What you have" solid={endedArt}>
       <div>
         <p className="plan-name">{plan.sells ? PLANS[plan.plan] : "Everything"}</p>
         <p>{plan.sells ? sayStanding(plan) : "Nothing is sold here, and nothing runs out"}</p>
       </div>
       {plan.over && (
-        <Notice tone="problem">
-          <p>
-            Everything can still be read and exported, but nothing can be changed.
-            {plan.can_pay && " Choose a plan below to go on."}
-          </p>
-        </Notice>
+        <div className="plan-over-row">
+          {endedArt && (
+            <div className="spot-art" aria-hidden="true">
+              <Scene name="plan-ended" />
+            </div>
+          )}
+          <Notice tone="problem">
+            <p>
+              Everything can still be read and exported, but nothing can be changed.
+              {plan.can_pay && " Choose a plan below to go on."}
+            </p>
+          </Notice>
+        </div>
       )}
       {plan.bought?.failing && !plan.over && (
         <Notice tone="problem">
@@ -236,51 +245,70 @@ function Choose({ org, plan }: { org: string; plan: PlanView }) {
         />
       )}
       {!offers && <p role="status">Loading the prices</p>}
-      {offers?.map((o) => {
-        const price = o.prices.find((p) => p.every === every);
-        if (!price) return null;
-        const mine = bought?.plan === o.plan && bought.every === every;
-        const name = PLANS[o.plan];
-        return (
-          <section key={o.plan} className="offer" aria-label={name}>
-            <div className="offer-head">
-              <h3>{name}</h3>
-              <p>
-                <strong>{sayPrice(price.amount, price.currency)}</strong> a person each {every}
-              </p>
-            </div>
-            <ul>
-              <li>{o.people === null ? "Any number of people" : `Up to ${o.people} people`}</li>
-              <li>
-                {saySize(o.storage_a_person)} of files and {o.guests_a_person} clients for each
-                person
-              </li>
-              {o.features.length > 0 && <li>{o.features.map((f) => FEATURES[f]).join(", ")}</li>}
-            </ul>
-            <div className="offer-foot">
-              <p>
-                {sayPrice(price.amount, price.currency, people)} each {every} for{" "}
-                {people === 1 ? "you" : `your ${people} people`}, before tax
-              </p>
-              {mine ? (
-                <p className="tag">Your plan</p>
-              ) : (
-                <Button
-                  kind={bought ? "plain" : "primary"}
-                  isDisabled={busy}
-                  onPress={() => {
-                    const loses = whatStops(plan, o).length > 0;
-                    if (bought || loses || (how === "invoice" && every === "year")) setWanted(o);
-                    else void run(() => buy(o));
-                  }}
-                >
-                  {bought ? `Change to ${name}` : `Buy ${name}`}
-                </Button>
-              )}
-            </div>
-          </section>
-        );
-      })}
+      {offers && (
+        <div className="offers-grid">
+          {offers.map((o) => {
+            const price = o.prices.find((p) => p.every === every);
+            if (!price) return null;
+            const mine = bought?.plan === o.plan && bought.every === every;
+            const name = PLANS[o.plan];
+            const offerScene =
+              o.plan === "team" ? "plan-team" : o.plan === "business" ? "plan-business" : undefined;
+            return (
+              <section
+                key={o.plan}
+                className="offer"
+                data-mine={mine || undefined}
+                aria-label={name}
+              >
+                {offerScene && hasScene(offerScene) && (
+                  <div className="offer-art" aria-hidden="true">
+                    <Scene name={offerScene} />
+                  </div>
+                )}
+                <div className="offer-head">
+                  <h3>{name}</h3>
+                  <p>
+                    <strong>{sayPrice(price.amount, price.currency)}</strong> a person each {every}
+                  </p>
+                </div>
+                <ul>
+                  <li>{o.people === null ? "Any number of people" : `Up to ${o.people} people`}</li>
+                  <li>
+                    {saySize(o.storage_a_person)} of files and {o.guests_a_person} clients for each
+                    person
+                  </li>
+                  {o.features.length > 0 && (
+                    <li>{o.features.map((f) => FEATURES[f]).join(", ")}</li>
+                  )}
+                </ul>
+                <div className="offer-foot">
+                  <p>
+                    {sayPrice(price.amount, price.currency, people)} each {every} for{" "}
+                    {people === 1 ? "you" : `your ${people} people`}, before tax
+                  </p>
+                  {mine ? (
+                    <p className="tag">Your plan</p>
+                  ) : (
+                    <Button
+                      kind={bought ? "plain" : "primary"}
+                      isDisabled={busy}
+                      onPress={() => {
+                        const loses = whatStops(plan, o).length > 0;
+                        if (bought || loses || (how === "invoice" && every === "year"))
+                          setWanted(o);
+                        else void run(() => buy(o));
+                      }}
+                    >
+                      {bought ? `Change to ${name}` : `Buy ${name}`}
+                    </Button>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
       <Problem>{problem}</Problem>
       <Sure
         title={wanted ? `${bought ? "Change to" : "Buy"} ${PLANS[wanted.plan]}?` : ""}

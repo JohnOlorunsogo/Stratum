@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAction } from "./action.ts";
 import { api, meQuery, queries } from "./data.ts";
-import { Page, Problem } from "./parts.tsx";
+import { Empty, Page, Problem } from "./parts.tsx";
 import { Loading } from "./project.tsx";
 import { reloadTime, weekQuery } from "./time.ts";
 import { LogTime } from "./time-form.tsx";
@@ -28,26 +28,45 @@ export function MyTime({ org, week }: { org: string; week: string }) {
   const params = { org };
   return (
     <Page title="My time">
-      <nav className="week-nav" aria-label="Weeks">
-        <Link to="/o/$org/time" params={params} search={{ week: plusDays(week, -7) }}>
-          Week before
-        </Link>
-        <h2>
-          {short(week)} to {short(plusDays(week, 6))}
-        </h2>
-        <Link to="/o/$org/time" params={params} search={{ week: plusDays(week, 7) }}>
-          Week after
-        </Link>
-        {week !== thisWeek && (
-          <Link to="/o/$org/time" params={params}>
-            This week
+      <div className="week-bar">
+        <nav className="week-nav" aria-label="Weeks">
+          <Link
+            to="/o/$org/time"
+            params={params}
+            search={{ week: plusDays(week, -7) }}
+            className="button-link"
+          >
+            Week before
           </Link>
+          <h2>
+            {short(week)} to {short(plusDays(week, 6))}
+          </h2>
+          <Link
+            to="/o/$org/time"
+            params={params}
+            search={{ week: plusDays(week, 7) }}
+            className="button-link"
+          >
+            Week after
+          </Link>
+          {week !== thisWeek && (
+            <Link to="/o/$org/time" params={params} className="button-link">
+              This week
+            </Link>
+          )}
+        </nav>
+        {found.data && (
+          <Button kind="primary" onPress={() => setAdding(days.includes(now) ? now : week)}>
+            Log time
+          </Button>
         )}
-      </nav>
+      </div>
       {found.data ? (
         <>
-          <Ruler week={found.data} now={now} />
-          <Standing org={org} week={found.data} />
+          <div className="week-pane">
+            <Ruler week={found.data} now={now} />
+            <Standing org={org} week={found.data} />
+          </div>
           {days.map((d) => {
             const entries = found.data.entries.filter((e) => e.worked_on === d);
             if (entries.length === 0) return null;
@@ -66,17 +85,13 @@ export function MyTime({ org, week }: { org: string; week: string }) {
             );
           })}
           {found.data.entries.length === 0 && (
-            <div className="empty">
-              <h2>No time this week yet</h2>
+            <Empty scene="time-none" title="No time this week yet">
               <p>Log what you worked, or start a timer on a task.</p>
-            </div>
+            </Empty>
           )}
           <Dialog title="Log time" isOpen={adding !== null} onClose={() => setAdding(null)}>
             {adding && <LogTime org={org} day={adding} onSaved={() => setAdding(null)} />}
           </Dialog>
-          <div className="week-add">
-            <Button onPress={() => setAdding(days.includes(now) ? now : week)}>Log time</Button>
-          </div>
         </>
       ) : (
         <Loading what="your time" />

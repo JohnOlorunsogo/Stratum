@@ -1,6 +1,7 @@
 import "@stratum/ui/styles.css";
 import "./app.css";
-import { Button } from "@stratum/ui";
+import { Button, Face } from "@stratum/ui";
+import { Glyph, Mark } from "@stratum/ui/art";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
   createHashHistory,
@@ -33,7 +34,15 @@ function Inside() {
       </Plate>
     );
   }
-  if (me === undefined) return <p role="status">Loading</p>;
+  if (me === undefined) {
+    return (
+      <main className="alone">
+        <div className="pane">
+          <p role="status">Loading</p>
+        </div>
+      </main>
+    );
+  }
   if (me === null) return <SignIn />;
   return (
     <>
@@ -49,21 +58,38 @@ function Head({ name, until }: { name: string; until: string }) {
   const { run } = useAction();
   return (
     <header className="head">
-      <p className="mark">Stratum operators</p>
-      <nav aria-label="Console">
-        <Link to="/">Organizations</Link>
-        <Link to="/system">System</Link>
-        <Link to="/log">Log</Link>
-      </nav>
-      <p className="who">
-        {name} <Left until={until} />
+      <p className="mark">
+        <Mark size={24} />
+        <span>Stratum operators</span>
       </p>
-      <Button
-        kind="quiet"
-        onPress={() => void run(() => api.POST("/api/sign-out")).then((ok) => ok && leave())}
-      >
-        Sign out
-      </Button>
+      <nav aria-label="Console">
+        <Link to="/" activeOptions={{ exact: true }}>
+          <Glyph name="organizations" size={16} />
+          <span>Organizations</span>
+        </Link>
+        <Link to="/system">
+          <Glyph name="activity" size={16} />
+          <span>System</span>
+        </Link>
+        <Link to="/log">
+          <Glyph name="audit" size={16} />
+          <span>Log</span>
+        </Link>
+      </nav>
+      <div className="who">
+        <span className="who-person">
+          <Face name={name} size={24} />
+          <span>{name}</span>
+        </span>
+        <Left until={until} />
+        <Button
+          kind="quiet"
+          onPress={() => void run(() => api.POST("/api/sign-out")).then((ok) => ok && leave())}
+        >
+          <Glyph name="sign-out" size={16} />
+          <span>Sign out</span>
+        </Button>
+      </div>
     </header>
   );
 }
@@ -79,7 +105,13 @@ function Left({ until }: { until: string }) {
     }, 1_000);
     return () => clearInterval(timer);
   }, [until]);
-  return <span className="quiet">{minutes} min left</span>;
+  const low = minutes <= 5;
+  return (
+    <span className={low ? "left left-low" : "left quiet"}>
+      {low && <Glyph name="warning" size={14} />}
+      <span>{minutes} min left</span>
+    </span>
+  );
 }
 
 const root = createRootRoute({ component: Outlet });

@@ -18,6 +18,17 @@ for (const email of SEEDED) {
     await expect(inside.or(page.getByRole("heading", { name: "Sign in" }))).toBeVisible();
     if (!(await inside.isVisible())) await signIn(page, email, PASSWORD);
     await page.context().storageState({ path: kept(email) });
+    // Piled-up notices from earlier runs make the unread count check hundreds of old projects
+    const me = (await (await page.request.get("/v1/me")).json()) as {
+      organizations?: { id: string }[];
+    };
+    const until = new Date(Date.now() + 60_000).toISOString();
+    for (const org of me.organizations ?? []) {
+      await page.request.post(`/v1/orgs/${org.id}/notifications/read`, {
+        headers: { origin },
+        data: { until },
+      });
+    }
     if (email === ADA) await tidy(browser);
   });
 }

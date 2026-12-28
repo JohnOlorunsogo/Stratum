@@ -276,29 +276,71 @@ class Watch:
             notice = ""
         said = f'<p class="notice">{html.escape(notice)}</p>' if notice else ""
         parts = "".join(self._part(p, now.date()) for p in PARTS)
-        return _PAGE.format(head=head, said=said, parts=parts, at=f"{now:%Y-%m-%d %H:%M}")
+        state = "good" if not down else "bad"
+        mark = (
+            '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
+            '<path d="M3.5 8.5l3 3 6-6.5" stroke="currentColor" stroke-width="2" '
+            'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+            if not down
+            else '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
+            '<path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="2" '
+            'stroke-linecap="round"/></svg>'
+        )
+        return _PAGE.format(
+            head=head, state=state, mark=mark, said=said, parts=parts, at=f"{now:%Y-%m-%d %H:%M}"
+        )
 
 
 _PAGE = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>{head} · Stratum status</title>
 <meta name="viewport" content="width=device-width">
 <style>
-:root{{color-scheme:light dark;--sheet:light-dark(#f8fbfa,#14191c);--ink:light-dark(#1b2226,#e8edee);
---quiet:light-dark(#4d5a60,#a5b2b7);--rule:light-dark(#c9d4d6,#36434a);--good:light-dark(#2f7d4f,#5fb582);
---some:light-dark(#a86a00,#e0a33c);--bad:light-dark(#b3261e,#f08a80)}}
-body{{margin:0;background:var(--sheet);color:var(--ink);font:16px/1.5 system-ui,sans-serif}}
-main{{max-width:44rem;margin:0 auto;padding:4rem 1.25rem}}
-h1{{font-size:1.75rem;margin:0 0 1.5rem;text-wrap:balance}}
-.notice{{border:1px solid var(--rule);padding:1rem;white-space:pre-line}}
+:root{{color-scheme:light dark;--canvas:light-dark(#e9f1f8,#0a0f19);
+--glow:light-dark(#c7daf7,#1a2f59);--pane:light-dark(#fbfdff,#151b25);
+--ink:light-dark(#161f30,#eef2f7);--quiet:light-dark(#515c6c,#a2acb9);
+--rule:light-dark(#d5dfe9,#2a3444);--good:light-dark(#1f7a58,#5ad2a2);
+--good-wash:light-dark(#dff4eb,#133329);--some:light-dark(#9a5f00,#e8ae4c);
+--bad:light-dark(#b01e25,#f48686);--bad-wash:light-dark(#fbe5e6,#3b181c);
+--edge:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.1));
+--shade:light-dark(rgba(30,50,100,.12),rgba(0,0,0,.45))}}
+*{{box-sizing:border-box}}
+html{{background:var(--canvas)}}
+body{{margin:0;min-height:100vh;background:none;color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif}}
+body::before{{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+background:radial-gradient(65vw 45vw at 18% -10%,var(--glow),transparent 70%)}}
+main{{max-width:44rem;margin:0 auto;padding:3rem 1.25rem;display:grid;gap:1rem}}
+.brand{{display:inline-flex;align-items:center;gap:.5rem;color:var(--quiet);font-size:.875rem;font-weight:600}}
+.pane{{background:var(--pane);border-radius:18px;padding:1.25rem 1.5rem;
+box-shadow:inset 0 1px 0 var(--edge),0 0 0 1px var(--rule),0 1px 2px var(--shade),0 12px 32px -16px var(--shade)}}
+.hero{{display:flex;align-items:center;gap:.875rem}}
+.badge{{width:2rem;height:2rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}}
+.badge.good{{background:var(--good-wash);color:var(--good)}}
+.badge.bad{{background:var(--bad-wash);color:var(--bad)}}
+h1{{font-size:1.5rem;margin:0;text-wrap:balance;letter-spacing:-.015em}}
+.notice{{margin:0;background:var(--pane);border:1px solid var(--rule);border-radius:14px;padding:1rem 1.25rem;white-space:pre-line}}
 ul{{list-style:none;margin:0;padding:0}}
-li{{border-top:1px solid var(--rule);padding:1.25rem 0;display:grid;grid-template-columns:1fr auto;gap:.25rem 1rem}}
-h2{{font-size:1rem;margin:0}}li p{{margin:0}}
-.days{{grid-column:1/-1;display:flex;align-items:flex-end;gap:1px;height:1.5rem}}
-.days i{{flex:1;height:100%;background:var(--rule)}}.days .good{{background:var(--good)}}
+li{{padding:1rem 0;display:grid;grid-template-columns:1fr auto;gap:.35rem 1rem}}
+li+li{{border-top:1px solid var(--rule)}}
+li:first-child{{padding-top:.25rem}}li:last-child{{padding-bottom:.25rem}}
+h2{{font-size:1rem;margin:0}}li p{{margin:0;font-weight:500}}
+.days{{grid-column:1/-1;display:flex;align-items:flex-end;gap:2px;height:1.5rem}}
+.days i{{flex:1;height:100%;background:var(--rule);border-radius:2px}}.days .good{{background:var(--good)}}
 .days .some{{background:var(--some);height:75%}}.days .bad{{background:var(--bad);height:50%}}
-small,footer{{color:var(--quiet)}}small{{grid-column:1/-1}}footer{{border-top:1px solid var(--rule);padding-top:1rem}}
+small,footer{{color:var(--quiet);font-size:.875rem}}small{{grid-column:1/-1}}
+footer{{padding:.25rem .25rem 0}}
+@media (forced-colors:active){{.pane{{border:1px solid CanvasText;box-shadow:none}}}}
 </style>
-<main><h1>{head}</h1>{said}<ul>{parts}</ul>
+<main>
+<div class="brand">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+<polygon points="12,13 21,17.5 12,22 3,17.5" fill="#3f78ea"/>
+<polygon points="12,8 21,12.5 12,17 3,12.5" fill="#5cc9c4"/>
+<polygon points="12,3 21,7.5 12,12 3,7.5" fill="#f3b35e"/>
+</svg>
+</div>
+<section class="pane hero"><span class="badge {state}">{mark}</span><h1>{head}</h1></section>
+{said}
+<section class="pane"><ul>{parts}</ul></section>
 <footer>Checked every minute by using it. Last at {at} UTC. A shorter bar is a day with failures.
 </footer></main></html>
 """

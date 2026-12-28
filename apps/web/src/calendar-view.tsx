@@ -41,8 +41,22 @@ export function CalendarView({ org, view, tasks, onOpen, empty }: Props) {
   const undated = due.get(null)?.length ?? 0;
   const on = (n: Day) => due.get(dateOf(n)) ?? [];
   if (tasks.length === 0) return empty;
-  const line = (t: Task) => {
+  const line = (t: Task, chip = false) => {
     const status = view.statuses.find((s) => s.id === t.status_id);
+    if (chip) {
+      return (
+        <li key={t.id}>
+          <Button onPress={() => onOpen(t.id)}>
+            {status && <StatusMark category={status.category} name={status.name} />}
+            <span className="calendar-task-title">
+              {t.milestone && <span aria-hidden="true">◆ </span>}
+              {t.title}
+              {t.milestone && <span className="visually-hidden">, milestone</span>}
+            </span>
+          </Button>
+        </li>
+      );
+    }
     return (
       <li key={t.id}>
         <Button kind="quiet" onPress={() => onOpen(t.id)}>
@@ -62,54 +76,56 @@ export function CalendarView({ org, view, tasks, onOpen, empty }: Props) {
         <Button onPress={() => setFirst(monthFrom(now, 0))}>Today</Button>
         <Button onPress={() => setFirst(next)}>Later</Button>
       </div>
-      <table aria-label={`Tasks due in ${monthName(first)}`}>
-        <thead>
-          <tr>
-            {(weeksOf(first)[0] ?? []).map((n) => (
-              <th key={n} scope="col" abbr={weekdayName(n)}>
-                {weekdayShort(n)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {weeksOf(first).map((week) => (
-            <tr key={week[0]}>
-              {week.map((n) => {
-                const all = on(n);
-                const holiday = holidays.get(dateOf(n));
-                return (
-                  <td
-                    key={n}
-                    data-off={works(n) ? undefined : ""}
-                    data-outside={n < first || n >= next ? "" : undefined}
-                    data-today={n === now ? "" : undefined}
-                    data-empty={all.length === 0 ? "" : undefined}
-                  >
-                    <p className="calendar-day">
-                      <time dateTime={dateOf(n)}>
-                        <span aria-hidden="true">{new Date(n * DAY_MS).getUTCDate()}</span>
-                        <span className="visually-hidden">{fullDay(n)}</span>
-                      </time>
-                      {n === now && <span className="visually-hidden">Today</span>}
-                      {holiday && <span className="quiet">{holiday}</span>}
-                    </p>
-                    {all.length > 0 && <ul>{all.slice(0, FEW).map(line)}</ul>}
-                    {all.length > FEW && (
-                      <Button kind="quiet" onPress={() => setWhole(n)}>
-                        {all.length - FEW} more
-                        <span className="visually-hidden"> on {fullDay(n)}</span>
-                      </Button>
-                    )}
-                  </td>
-                );
-              })}
+      <div className="calendar-pane">
+        <table aria-label={`Tasks due in ${monthName(first)}`}>
+          <thead>
+            <tr>
+              {(weeksOf(first)[0] ?? []).map((n) => (
+                <th key={n} scope="col" abbr={weekdayName(n)}>
+                  {weekdayShort(n)}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {weeksOf(first).map((week) => (
+              <tr key={week[0]}>
+                {week.map((n) => {
+                  const all = on(n);
+                  const holiday = holidays.get(dateOf(n));
+                  return (
+                    <td
+                      key={n}
+                      data-off={works(n) ? undefined : ""}
+                      data-outside={n < first || n >= next ? "" : undefined}
+                      data-today={n === now ? "" : undefined}
+                      data-empty={all.length === 0 ? "" : undefined}
+                    >
+                      <p className="calendar-day">
+                        <time dateTime={dateOf(n)}>
+                          <span aria-hidden="true">{new Date(n * DAY_MS).getUTCDate()}</span>
+                          <span className="visually-hidden">{fullDay(n)}</span>
+                        </time>
+                        {n === now && <span className="visually-hidden">Today</span>}
+                        {holiday && <span className="quiet">{holiday}</span>}
+                      </p>
+                      {all.length > 0 && <ul>{all.slice(0, FEW).map((t) => line(t, true))}</ul>}
+                      {all.length > FEW && (
+                        <Button kind="quiet" onPress={() => setWhole(n)}>
+                          {all.length - FEW} more
+                          <span className="visually-hidden"> on {fullDay(n)}</span>
+                        </Button>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {undated > 0 && (
-        <p className="quiet">
+        <p className="quiet calendar-note">
           {undated === 1 ? "1 task has" : `${undated} tasks have`} no due date, so the calendar
           leaves {undated === 1 ? "it" : "them"} out.
         </p>
@@ -119,7 +135,7 @@ export function CalendarView({ org, view, tasks, onOpen, empty }: Props) {
         isOpen={whole !== null}
         onClose={() => setWhole(null)}
       >
-        {whole !== null && <ul className="subtasks">{on(whole).map(line)}</ul>}
+        {whole !== null && <ul className="subtasks">{on(whole).map((t) => line(t))}</ul>}
       </Dialog>
     </div>
   );

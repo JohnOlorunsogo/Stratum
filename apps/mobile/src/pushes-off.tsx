@@ -32,7 +32,7 @@ export function AskForPushes() {
 /** For the settings: what the phone itself allows. */
 export function PhoneAllows() {
   const [allowed, ask] = useAllowed();
-  if (allowed === "yes") return <Words tone="graphite2">This phone shows our notifications.</Words>;
+  if (allowed === "yes") return <Words tone="ink2">This phone shows our notifications.</Words>;
   return (
     <Notice>
       <Words>This phone does not show our notifications.</Words>

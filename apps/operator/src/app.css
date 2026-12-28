@@ -1,10 +1,10 @@
-/* The same drawing sheet as the app. The line along the top is the red pencil's: whoever sees it
-   knows that this is not a customer's screen */
+/* The same glass strata as the app. The line along the top is red: whoever sees it knows that
+   this is not a customer's screen */
 body {
-  border-top: 3px solid var(--redline);
+  border-top: 3px solid var(--danger);
 }
 a:not([class]) {
-  color: var(--blueprint);
+  color: var(--accent);
   text-underline-offset: 3px;
 }
 .code {
@@ -12,8 +12,11 @@ a:not([class]) {
   font-variant-numeric: tabular-nums;
 }
 .quiet {
-  color: var(--graphite-3);
+  color: var(--ink-3);
   font-size: var(--size-note);
+}
+.danger-text {
+  color: var(--danger);
 }
 .under {
   display: block;
@@ -38,30 +41,51 @@ a:not([class]) {
   gap: 12px;
 }
 
+.pane {
+  padding: 20px 24px;
+  border-radius: var(--radius-panel);
+  background: var(--pane);
+  box-shadow: var(--edge-pane);
+}
+.pane[data-tone="danger"] {
+  border-left: 3px solid var(--danger);
+}
+
 /* --- before you are in --- */
 .alone {
-  width: min(400px, 100% - 32px);
+  width: min(420px, 100% - 32px);
   margin: 0 auto;
   padding: clamp(24px, 14vh, 140px) 0 48px;
 }
 .plate {
-  border: 1px solid var(--rule-strong);
-  background: var(--sheet);
+  border-radius: var(--radius-panel);
+  background: var(--pane);
+  box-shadow: var(--edge-pane);
 }
 .title-block {
-  padding: 9px 24px;
-  border-bottom: 1px solid var(--rule-strong);
-  color: var(--redline);
+  padding: 16px 24px 0;
+  color: var(--danger);
   font-size: var(--size-note);
   font-weight: 650;
 }
 .plate-body {
   display: grid;
   gap: 16px;
-  padding: 24px;
+  padding: 20px 24px 24px;
+}
+.plate-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-card);
+  background: var(--accent-wash);
+  color: var(--accent);
 }
 .plate-body > .button {
-  justify-self: start;
+  width: 100%;
+  justify-self: stretch;
 }
 h1 {
   font-size: var(--size-title);
@@ -70,45 +94,94 @@ h1 {
   line-height: 1.25;
   outline: none;
 }
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
 
 /* --- inside --- */
 .head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 24px;
-  padding: 8px 24px;
-  border-bottom: 1px solid var(--rule-strong);
+  gap: 8px 16px;
+  margin: 12px 12px 0;
+  padding: 10px 16px;
+  border-radius: var(--radius-panel);
+  background: var(--pane-solid);
+  box-shadow: var(--edge-pane);
 }
 .mark {
-  color: var(--redline);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--danger);
   font-weight: 650;
+  white-space: nowrap;
 }
 .head nav {
   display: flex;
   flex: 1;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 .head nav a {
-  padding: 8px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
   border-radius: var(--radius-control);
-  color: var(--graphite-2);
+  color: var(--ink-2);
   text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--quick) var(--settle);
+}
+.head nav a:active {
+  transform: scale(0.97);
 }
 .head nav a:hover {
-  background: var(--rule);
+  background: var(--line);
+  color: var(--ink);
 }
 .head nav a[aria-current="page"] {
-  color: var(--graphite);
+  background: var(--raised);
+  box-shadow: var(--edge-raised);
+  color: var(--ink);
   font-weight: 650;
 }
+.who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.who-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 550;
+}
+.left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.left-low {
+  color: var(--warn);
+  font-size: var(--size-note);
+  font-weight: 650;
+}
+
 main > .sheet {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 16px;
   max-width: 1040px;
   margin: 0 auto;
-  padding: 28px 24px 64px;
+  padding: 24px 24px 64px;
 }
 .sheet-head {
   display: flex;
@@ -120,9 +193,7 @@ main > .sheet {
 .section {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  gap: 12px 32px;
-  padding: 24px 0;
-  border-top: 1px solid var(--rule);
+  gap: 12px 28px;
 }
 .section h2 {
   font-size: var(--size-body);
@@ -142,9 +213,25 @@ main > .sheet {
   gap: 12px;
   align-items: end;
 }
+.calm-health {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.calm-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--done) 14%, transparent);
+  color: var(--done);
+  flex-shrink: 0;
+}
 
 .status {
-  color: var(--graphite-2);
+  color: var(--ink-2);
   font-weight: 550;
 }
 .status::before {
@@ -157,19 +244,19 @@ main > .sheet {
   border-radius: 50%;
 }
 .status[data-status="active"] {
-  color: var(--stamp);
+  color: var(--done);
 }
 .status[data-status="active"]::before {
   background: currentColor;
 }
 .status[data-status="suspended"] {
-  color: var(--redline);
+  color: var(--danger);
 }
 .status[data-status="suspended"]::before {
   border-radius: 0;
 }
 .status[data-status="held"] {
-  color: var(--blueprint);
+  color: var(--accent);
 }
 
 .wide {
@@ -180,16 +267,17 @@ main > .sheet {
   border-collapse: collapse;
 }
 .table th {
-  padding: 0 16px 8px 0;
-  color: var(--graphite-3);
+  padding: 0 16px 8px 8px;
+  color: var(--ink-3);
   font-size: var(--size-note);
   font-weight: 500;
   text-align: left;
 }
 .table td {
-  padding: 9px 16px 9px 0;
-  border-top: 1px solid var(--rule);
-  vertical-align: top;
+  height: 44px;
+  padding: 10px 16px 10px 8px;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
   overflow-wrap: anywhere;
 }
 .table .number {
@@ -199,34 +287,41 @@ main > .sheet {
 .table .col-when {
   white-space: nowrap;
 }
-/* Rows as they are kept, so many columns side by side and long text cut into lines */
+
+/* Rows as they are kept: inside a section pane, so a recessed well without shadow */
 .content {
   max-height: 560px;
-  border: 1px solid var(--rule-strong);
-  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--well);
   overflow: auto;
 }
 .content .table th {
   position: sticky;
   top: 0;
   padding: 8px 12px;
-  background: var(--sheet);
+  background: var(--well);
   white-space: nowrap;
 }
 .content .table td {
+  height: auto;
   min-width: 90px;
   max-width: 320px;
   padding: 7px 12px;
   font-size: var(--size-note);
+  vertical-align: top;
+}
+.table tbody tr:hover td {
+  background: var(--raised);
 }
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 14px 24px;
   margin: 0;
 }
 .facts dt {
-  color: var(--graphite-3);
+  color: var(--ink-3);
   font-size: var(--size-note);
 }
 .facts dd {
@@ -245,21 +340,56 @@ main > .sheet {
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--rule);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lines > li:last-child {
+  border-bottom: 0;
 }
 .line-title {
   font-weight: 550;
 }
+
 @media (max-width: 720px) {
   .section,
   .finding {
     grid-template-columns: minmax(0, 1fr);
   }
   .head {
-    padding: 8px 16px;
+    margin: 8px 8px 0;
+    padding: 10px 12px;
+  }
+  .head nav {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .head nav::-webkit-scrollbar {
+    display: none;
+  }
+  .pane {
+    padding: 16px;
   }
   main > .sheet {
-    padding: 20px 16px 48px;
+    padding: 16px 12px 48px;
+  }
+}
+
+@media (forced-colors: active) {
+  .plate,
+  .head,
+  .pane,
+  .content {
+    border: 1px solid CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

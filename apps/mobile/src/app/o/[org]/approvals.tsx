@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import { View } from "react-native";
+import { Face } from "../../../art.tsx";
 import { span } from "../../../days.ts";
 import { sayTime } from "../../../entries.tsx";
 import { useHere } from "../../../here.ts";
+import { SPACE } from "../../../look.ts";
 import { sheetsQuery } from "../../../queries.ts";
 import { Empty, Line, Note, Screen, Sheet, Waiting, Words } from "../../../ui.tsx";
 
@@ -20,7 +23,7 @@ export default function Approvals() {
         />
       )}
       {sheets.data?.length === 0 && (
-        <Empty title="Nothing waits for you">
+        <Empty scene="approvals-none" title="Nothing waits for you">
           Weeks people submit on projects you lead or manage appear here.
         </Empty>
       )}
@@ -30,15 +33,21 @@ export default function Approvals() {
             <Line
               key={s.id}
               first={i === 0}
+              opens
               onPress={() => router.push(`/o/${org}/sheet/${s.id}` as "/")}
             >
-              <Words strong>
-                {s.person}, {s.project?.name}
-              </Words>
-              <Note>
-                {span(s.week_on)}. {sayTime(s.seconds)}, {sayTime(s.billable_seconds)} billable
-              </Note>
-              {!s.may_decide && <Note>Someone else has to approve your own</Note>}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.base }}>
+                <Face name={s.person} size={30} />
+                <View style={{ flex: 1, gap: SPACE.hair }}>
+                  <Words strong>
+                    {s.person}, {s.project?.name}
+                  </Words>
+                  <Note style={{ fontVariant: ["tabular-nums"] }}>
+                    {span(s.week_on)}. {sayTime(s.seconds)}, {sayTime(s.billable_seconds)} billable
+                  </Note>
+                  {!s.may_decide && <Note>Someone else has to approve your own</Note>}
+                </View>
+              </View>
             </Line>
           ))}
         </Sheet>

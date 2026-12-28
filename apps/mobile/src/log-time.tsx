@@ -88,7 +88,7 @@ export function LogTime({ org, about, day, entry, onDone }: LogTimeProps) {
           accessibilityLabel="Billable"
           value={billable}
           onValueChange={setBillable}
-          trackColor={{ true: colors.blueprint, false: colors.ruleControl }}
+          trackColor={{ true: colors.accent, false: colors.lineControl }}
         />
         <Words>Billable</Words>
       </View>

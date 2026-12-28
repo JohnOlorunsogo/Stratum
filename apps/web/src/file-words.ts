@@ -1,7 +1,69 @@
 /** What is said about files. */
 import type { VersionView } from "@stratum/api-client";
+import type { FileKind } from "@stratum/ui/art";
 
 const UNITS = ["bytes", "KB", "MB", "GB"];
+
+const KINDS_BY_EXT: Record<string, FileKind> = {
+  png: "image",
+  jpg: "image",
+  jpeg: "image",
+  gif: "image",
+  webp: "image",
+  avif: "image",
+  heic: "image",
+  svg: "image",
+  tif: "image",
+  tiff: "image",
+  mp4: "video",
+  mov: "video",
+  webm: "video",
+  mkv: "video",
+  avi: "video",
+  mp3: "audio",
+  wav: "audio",
+  m4a: "audio",
+  flac: "audio",
+  ogg: "audio",
+  pdf: "pdf",
+  doc: "document",
+  docx: "document",
+  odt: "document",
+  rtf: "document",
+  txt: "document",
+  md: "document",
+  pages: "document",
+  xls: "sheet",
+  xlsx: "sheet",
+  ods: "sheet",
+  csv: "sheet",
+  numbers: "sheet",
+  ppt: "slides",
+  pptx: "slides",
+  odp: "slides",
+  key: "slides",
+  fig: "design",
+  sketch: "design",
+  ai: "design",
+  psd: "design",
+  indd: "design",
+  xd: "design",
+  eps: "design",
+  zip: "archive",
+  rar: "archive",
+  "7z": "archive",
+  tar: "archive",
+  gz: "archive",
+};
+
+/** Kind of file from its ending, without regard to case. */
+export function kindOf(name: string): FileKind {
+  const base = name.split(/[\\/]/).pop() ?? "";
+  const dot = base.lastIndexOf(".");
+  if (dot <= 0 || dot === base.length - 1) return "other";
+  const ext = base.slice(dot + 1).toLowerCase();
+  return KINDS_BY_EXT[ext] ?? "other";
+}
 
 /** In thousands, as the systems people use show it. */
 export function saySize(bytes: number): string {

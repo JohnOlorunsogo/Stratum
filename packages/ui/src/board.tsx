@@ -9,6 +9,7 @@ import {
   useDragAndDrop,
   Virtualizer,
 } from "react-aria-components";
+import { Core } from "./art/mark.tsx";
 
 export interface BoardCard {
   id: string;
@@ -148,7 +149,14 @@ function ColumnOf<T extends BoardCard>(props: ColumnProps<T>) {
           dependencies={[nameOf, children, mayMove]}
           dragAndDropHooks={dragAndDropHooks}
           onAction={(id) => onOpen(String(id))}
-          renderEmptyState={() => <p className="quiet">No tasks here</p>}
+          renderEmptyState={() => (
+            <div className="board-empty">
+              <span className="board-empty-core" aria-hidden="true">
+                <Core size={110} />
+              </span>
+              <p className="quiet">No tasks here</p>
+            </div>
+          )}
         >
           {(card) => (
             <GridListItem textValue={nameOf(card)} className="card">
@@ -173,5 +181,5 @@ function ColumnOf<T extends BoardCard>(props: ColumnProps<T>) {
     </div>
   );
 }
-const LAYOUT = { estimatedRowSize: 96, gap: 8, padding: 4, dropIndicatorThickness: 2 };
+const LAYOUT = { estimatedRowSize: 104, gap: 10, padding: 4, dropIndicatorThickness: 2 };
 const Column = memo(ColumnOf) as typeof ColumnOf;

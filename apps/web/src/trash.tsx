@@ -15,7 +15,7 @@ import {
   tasksQuery,
   useLiveProject,
 } from "./data.ts";
-import { Problem, when } from "./parts.tsx";
+import { Empty, Problem, when } from "./parts.tsx";
 import { Loading, nameIn, ProjectHead } from "./project.tsx";
 
 const trashQuery = (org_id: string, project_id: string) =>
@@ -76,35 +76,35 @@ export function Trash({ org, project }: { org: string; project: string }) {
       </p>
       <Problem>{problem}</Problem>
       {trash.length === 0 ? (
-        <div className="empty">
-          <h2>The trash is empty</h2>
-        </div>
+        <Empty scene="trash-empty" title="The trash is empty" />
       ) : (
-        <ul className="lines" aria-label="Deleted tasks">
-          {trash.map((t) => (
-            <li key={t.id}>
-              <div>
-                <p className="line-title">
-                  <span className="code">
-                    {view.code}-{t.number}
-                  </span>{" "}
-                  {t.title}
-                </p>
-                <p className="quiet">
-                  {t.subtasks > 0 && `With ${t.subtasks} subtask${t.subtasks === 1 ? "" : "s"}. `}
-                  Deleted by {nameOf(t.deleted_by)}, {when(t.deleted_at)}
-                </p>
-              </div>
-              <Button
-                aria-label={`Restore ${t.title}`}
-                isDisabled={busy || view.archived_at !== null}
-                onPress={() => void restore(t)}
-              >
-                Restore
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <div className="lines-pane">
+          <ul className="lines" aria-label="Deleted tasks">
+            {trash.map((t) => (
+              <li key={t.id}>
+                <div>
+                  <p className="line-title">
+                    <span className="code">
+                      {view.code}-{t.number}
+                    </span>{" "}
+                    {t.title}
+                  </p>
+                  <p className="quiet">
+                    {t.subtasks > 0 && `With ${t.subtasks} subtask${t.subtasks === 1 ? "" : "s"}. `}
+                    Deleted by {nameOf(t.deleted_by)}, {when(t.deleted_at)}
+                  </p>
+                </div>
+                <Button
+                  aria-label={`Restore ${t.title}`}
+                  isDisabled={busy || view.archived_at !== null}
+                  onPress={() => void restore(t)}
+                >
+                  Restore
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {list.hasNextPage && (
         <Button isDisabled={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()}>

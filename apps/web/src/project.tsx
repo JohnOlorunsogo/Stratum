@@ -1,5 +1,6 @@
 import { ApiError, newKey, type Person, type ProjectView, type Task } from "@stratum/api-client";
 import { Button, Input, Notice } from "@stratum/ui";
+import { Glyph, type GlyphName } from "@stratum/ui/art";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useMemo, useRef, useState } from "react";
@@ -29,6 +30,7 @@ import {
   USUAL,
 } from "./look.ts";
 import { outline } from "./outline.ts";
+import { Empty } from "./parts.tsx";
 import { TaskPanel } from "./task-panel.tsx";
 import { BesideRows, TaskTable } from "./task-table.tsx";
 import { ViewBar } from "./view-bar.tsx";
@@ -76,6 +78,11 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
     (id: string | null | undefined) =>
       id === me.user.id ? "You" : nameIn(id, members.data, people),
     [me.user.id, members.data, people],
+  );
+  const realNameOf = useCallback(
+    (id: string | null | undefined) =>
+      id === me.user.id ? me.user.name : nameIn(id, members.data, people),
+    [me.user.id, me.user.name, members.data, people],
   );
 
   const views = useQuery(viewsQuery(org, project));
@@ -153,13 +160,11 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   }
 
   const empty = narrows(look) ? (
-    <div className="empty">
-      <h2>No task matches</h2>
+    <Empty scene="nothing-found" title="No task matches">
       <p>Change the filter above, or clear it.</p>
-    </div>
+    </Empty>
   ) : (
-    <div className="empty">
-      <h2>No tasks yet</h2>
+    <Empty scene="tasks-none" title="No tasks yet">
       <p>
         Add the first piece of work above
         {view.data.actions.includes("can_create_task") && (
@@ -172,7 +177,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
         )}
         .
       </p>
-    </div>
+    </Empty>
   );
 
   return (
@@ -207,16 +212,6 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
         >
           <Ways org={org} project={project} />
         </ViewBar>
-        {picks && !show && (
-          <BulkBar
-            org={org}
-            view={view.data}
-            tasks={chosen}
-            people={on?.people ?? []}
-            nameOf={nameOf}
-            onClear={() => setTicked(new Set())}
-          />
-        )}
         {matching.error && asks && (
           <Notice tone="problem">
             <p>{words(matching.error)}</p>
@@ -264,6 +259,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
               groups={list.groups}
               chosen={look.columns ?? USUAL}
               sort={look.sort ?? null}
+              openId={opened?.id}
               picked={picks ? picked : null}
               onPick={(ids) => setTicked(new Set(ids))}
               onSort={(sort) => setLook({ ...look, sort })}
@@ -279,10 +275,21 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
               tasks={shown}
               me={me.user.id}
               nameOf={nameOf}
+              realNameOf={realNameOf}
               onOpen={open}
             />
           )}
         </BesideRows>
+        {picks && !show && (
+          <BulkBar
+            org={org}
+            view={view.data}
+            tasks={chosen}
+            people={on?.people ?? []}
+            nameOf={nameOf}
+            onClear={() => setTicked(new Set())}
+          />
+        )}
       </section>
       {opened && (
         <TaskPanel
@@ -297,6 +304,7 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
           me={me.user.id}
           people={on?.people ?? []}
           nameOf={nameOf}
+          realNameOf={realNameOf}
           onOpen={open}
           onClose={close}
         />
@@ -305,18 +313,18 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   );
 }
 
-const WAYS: [Show | undefined, string][] = [
-  [undefined, "List"],
-  ["board", "Board"],
-  ["gantt", "Gantt"],
-  ["calendar", "Calendar"],
+const WAYS: [Show | undefined, string, GlyphName][] = [
+  [undefined, "List", "list"],
+  ["board", "Board", "board"],
+  ["gantt", "Gantt", "gantt"],
+  ["calendar", "Calendar", "calendar"],
 ];
 
 /** The ways to see the same tasks. */
 function Ways({ org, project }: { org: string; project: string }) {
   return (
     <nav aria-label="Show tasks as" className="ways">
-      {WAYS.map(([show, text]) => (
+      {WAYS.map(([show, text, glyph]) => (
         <Link
           key={text}
           to="/o/$org/p/$project"
@@ -324,6 +332,7 @@ function Ways({ org, project }: { org: string; project: string }) {
           search={({ show: _, ...rest }) => (show ? { ...rest, show } : rest)}
           activeOptions={{ exact: true, includeSearch: true }}
         >
+          <Glyph name={glyph} size={16} />
           {text}
         </Link>
       ))}
@@ -348,37 +357,46 @@ export function ProjectHead({ org, view, page }: { org: string; view: ProjectVie
           params={params}
           activeOptions={{ exact: true, includeSearch: false }}
         >
+          <Glyph name="tasks" size={18} />
           Tasks
         </Link>
         <Link to="/o/$org/p/$project/overview" params={params}>
+          <Glyph name="overview" size={18} />
           Overview
         </Link>
         <Link to="/o/$org/p/$project/files" params={params}>
+          <Glyph name="files" size={18} />
           Files
         </Link>
         <Link to="/o/$org/p/$project/activity" params={params}>
+          <Glyph name="activity" size={18} />
           Activity
         </Link>
         {view.client_id && (
           <Link to="/o/$org/p/$project/client" params={params}>
+            <Glyph name="clients" size={18} />
             Client
           </Link>
         )}
         {view.actions.some((a) => a === "can_view_budget" || a === "can_log_time") && (
           <Link to="/o/$org/p/$project/budget" params={params}>
+            <Glyph name="budget" size={18} />
             {view.actions.includes("can_view_budget") ? "Budget" : "Expenses"}
           </Link>
         )}
         <Link to="/o/$org/p/$project/members" params={params}>
+          <Glyph name="members" size={18} />
           Members
         </Link>
         {view.actions.includes("can_trash_own_task") && (
           <Link to="/o/$org/p/$project/trash" params={params}>
+            <Glyph name="trash" size={18} />
             Trash
           </Link>
         )}
         {(view.actions.includes("can_edit_any_task") || view.actions.includes("can_manage")) && (
           <Link to="/o/$org/p/$project/setup" params={params}>
+            <Glyph name="setup" size={18} />
             Setup
           </Link>
         )}
@@ -438,17 +456,20 @@ function NewTask({ org, project, onAdded }: NewTaskProps) {
 
   return (
     <form onSubmit={add} className="new-task">
-      <Input
-        ref={input}
-        aria-label="New task title"
-        placeholder="Add a task"
-        value={title}
-        maxLength={500}
-        onChange={(e) => setTitle(e.target.value)}
-      />
-      <Button type="submit" isDisabled={!title.trim() || busy}>
-        Add task
-      </Button>
+      <div className="new-task-box">
+        <Glyph name="add" size={18} />
+        <Input
+          ref={input}
+          aria-label="New task title"
+          placeholder="Add a task"
+          value={title}
+          maxLength={500}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        <Button type="submit" isDisabled={!title.trim() || busy}>
+          Add task
+        </Button>
+      </div>
       {problem && (
         <Notice tone="problem">
           <p>{problem}</p>

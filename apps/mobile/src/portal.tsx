@@ -12,12 +12,14 @@ import type { Named, RichTextDoc } from "@stratum/shared/rich";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Linking, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 import { useAction } from "./action.ts";
 import { api, queries } from "./api.ts";
+import { Face } from "./art.tsx";
 import { Compose } from "./compose.tsx";
 import { onDay, when } from "./days.ts";
-import { SPACE } from "./look.ts";
+import { EDGE, LAYERS, RADIUS, SPACE, useColors } from "./look.ts";
 import { type Category, Stamp, StatusMark } from "./marks.tsx";
 import { portalsQuery, portalTalkQuery, useSeen } from "./queries.ts";
 import { RichText } from "./rich.tsx";
@@ -45,6 +47,22 @@ const STAGES: Record<"planned" | "going_on" | "done", [Category, string]> = {
   done: ["done", "Done"],
 };
 
+function DoneMark() {
+  const colors = useColors();
+  return (
+    <Svg width={22} height={22} viewBox="0 0 14 14" fill="none" aria-hidden accessible={false}>
+      <Circle cx={7} cy={7} r={6} fill={colors.done} />
+      <Path
+        d="M4.3 7.2 6.2 9l3.5-3.8"
+        stroke={colors.paneSolid}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 export function PortalHome({ org }: { org: string }) {
   const router = useRouter();
   const found = useQuery(portalsQuery(org));
@@ -54,7 +72,7 @@ export function PortalHome({ org }: { org: string }) {
         <Waiting what="your projects" error={found.error} onAgain={() => void found.refetch()} />
       )}
       {found.data?.length === 0 && (
-        <Empty title="No project is shared with you now">
+        <Empty scene="portal-none" title="No project is shared with you now">
           If you expected one, ask the people you work with to invite you again.
         </Empty>
       )}
@@ -64,6 +82,7 @@ export function PortalHome({ org }: { org: string }) {
             <Line
               key={p.id}
               first={i === 0}
+              opens
               onPress={() => router.push(`/o/${org}/portal/${p.id}` as "/")}
             >
               <Words strong>{p.name}</Words>
@@ -76,7 +95,7 @@ export function PortalHome({ org }: { org: string }) {
                   .filter(Boolean)
                   .join(". ")}
               </Note>
-              {p.waiting > 0 && <Words tone="blueprint">{p.waiting} waiting for you</Words>}
+              {p.waiting > 0 && <Words tone="accent">{p.waiting} waiting for you</Words>}
             </Line>
           ))}
         </Sheet>
@@ -92,6 +111,7 @@ interface ViewProps {
 
 export function Whole({ org, view, comment }: ViewProps & { comment: string | undefined }) {
   useSeen(org, view.id);
+  const colors = useColors();
   const router = useRouter();
   const open = (about: string, id: string) =>
     router.push(`/o/${org}/portal/${view.id}?${about}=${id}` as "/");
@@ -102,6 +122,7 @@ export function Whole({ org, view, comment }: ViewProps & { comment: string | un
     (t) => t.waits_for_client && !asked.some((a) => a.about_id === t.id),
   );
   const nothing = asked.length + turns.length === 0;
+  const pct = Math.min(100, Math.round((100 * view.shared_done) / Math.max(1, view.shared)));
   return (
     <>
       <View style={{ gap: SPACE.hair }}>
@@ -116,63 +137,122 @@ export function Whole({ org, view, comment }: ViewProps & { comment: string | un
           <Words>This project is closed. You can still read everything here.</Words>
         </Notice>
       )}
-      <Section title={nothing ? "Nothing is waiting for you" : "Waiting for you"}>
+      <Sheet padded amber={!nothing}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
+          {nothing && <DoneMark />}
+          <Heading>{nothing ? "Nothing is waiting for you" : "Waiting for you"}</Heading>
+        </View>
         {!nothing && (
-          <Sheet>
-            {asked.map((a, i) => (
-              <Line key={a.id} first={i === 0} onPress={() => open(a.about, a.about_id)}>
+          <View style={{ gap: SPACE.small }}>
+            {asked.map((a) => (
+              <Pressable
+                key={a.id}
+                accessibilityRole="button"
+                onPress={() => open(a.about, a.about_id)}
+                style={({ pressed }) => ({
+                  padding: SPACE.base,
+                  borderRadius: RADIUS.card,
+                  backgroundColor: colors.raised,
+                  boxShadow: EDGE.raised(colors),
+                  gap: SPACE.hair,
+                  opacity: pressed ? 0.85 : 1,
+                })}
+              >
                 <Words strong>Approve {a.rounds[0]?.title}</Words>
                 <Note>
                   Asked by {a.rounds[0]?.asked_by || "the team"}
                   {a.rounds[0]?.wanted_by && `, answer wanted by ${onDay(a.rounds[0].wanted_by)}`}
                 </Note>
-              </Line>
+              </Pressable>
             ))}
-            {turns.map((t, i) => (
-              <Line key={t.id} first={asked.length + i === 0} onPress={() => open("task", t.id)}>
+            {turns.map((t) => (
+              <Pressable
+                key={t.id}
+                accessibilityRole="button"
+                onPress={() => open("task", t.id)}
+                style={({ pressed }) => ({
+                  padding: SPACE.base,
+                  borderRadius: RADIUS.card,
+                  backgroundColor: colors.raised,
+                  boxShadow: EDGE.raised(colors),
+                  gap: SPACE.hair,
+                  opacity: pressed ? 0.85 : 1,
+                })}
+              >
                 <Words strong>{t.title}</Words>
                 <Note>
                   {t.note ?? "The team needs something from you"}
                   {t.due_on && `, due ${onDay(t.due_on)}`}
                 </Note>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </Sheet>
+      <Section title="Plan">
+        {view.items.length === 0 ? (
+          <Sheet padded>
+            <Note>The team has not shared any steps yet.</Note>
+          </Sheet>
+        ) : (
+          <Sheet>
+            <View style={{ padding: SPACE.wide, gap: SPACE.small }}>
+              <Note>
+                {view.shared_done} of {view.shared} done
+              </Note>
+              <View
+                aria-hidden
+                accessible={false}
+                style={{
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor: colors.well,
+                  borderWidth: 1,
+                  borderColor: colors.lineControl,
+                  overflow: "hidden",
+                }}
+              >
+                <View
+                  style={{
+                    width: `${pct}%`,
+                    height: "100%",
+                    borderRadius: 5,
+                    backgroundColor: LAYERS.plan,
+                  }}
+                />
+              </View>
+            </View>
+            {view.items.map((t) => (
+              <Line key={t.id} opens onPress={() => open("task", t.id)}>
+                <Words strong>{t.title}</Words>
+                <Row>
+                  <StatusMark category={STAGES[t.stage][0]} name={STAGES[t.stage][1]} />
+                  <Note>
+                    {t.milestone && "Milestone. "}
+                    {t.due_on ? onDay(t.due_on) : "No date yet"}
+                  </Note>
+                </Row>
               </Line>
             ))}
           </Sheet>
         )}
       </Section>
-      <Section title="Plan">
-        {view.items.length === 0 ? (
-          <Note>The team has not shared any steps yet.</Note>
-        ) : (
-          <>
-            <Note>
-              {view.shared_done} of {view.shared} done
-            </Note>
-            <Sheet>
-              {view.items.map((t, i) => (
-                <Line key={t.id} first={i === 0} onPress={() => open("task", t.id)}>
-                  <Words>{t.title}</Words>
-                  <Row>
-                    <StatusMark category={STAGES[t.stage][0]} name={STAGES[t.stage][1]} />
-                    <Note>
-                      {t.milestone && "Milestone. "}
-                      {t.due_on ? onDay(t.due_on) : "No date yet"}
-                    </Note>
-                  </Row>
-                </Line>
-              ))}
-            </Sheet>
-          </>
-        )}
-      </Section>
       <Section title="Files">
         {view.files.length === 0 ? (
-          <Note>No files yet.</Note>
+          <Sheet padded>
+            <Note>No files yet.</Note>
+          </Sheet>
         ) : (
           <Sheet>
             {view.files.map((f, i) => (
-              <Line key={f.id} first={i === 0} onPress={() => open("file", f.id)}>
-                <Words>{f.name}</Words>
+              <Line
+                key={f.id}
+                first={i === 0}
+                glyph="files"
+                opens
+                onPress={() => open("file", f.id)}
+              >
+                <Words strong>{f.name}</Words>
                 <Note>Version {f.number}</Note>
               </Line>
             ))}
@@ -183,8 +263,8 @@ export function Whole({ org, view, comment }: ViewProps & { comment: string | un
         <Section title="Decisions">
           <Sheet>
             {decided.map((a, i) => (
-              <Line key={a.id} first={i === 0} onPress={() => open(a.about, a.about_id)}>
-                <Words>{a.rounds[0]?.title}</Words>
+              <Line key={a.id} first={i === 0} opens onPress={() => open(a.about, a.about_id)}>
+                <Words strong>{a.rounds[0]?.title}</Words>
                 <Stamp standing={a.state} reader="client" />
               </Line>
             ))}
@@ -212,7 +292,11 @@ export function Thing({ org, view, task, file, comment }: ThingProps) {
   const approval = view.approvals.find((a) => a.about_id === id);
   const name = step?.title ?? shared?.name ?? approval?.rounds[0]?.title;
   if (!name)
-    return <Empty title="This is not shared with you any more">The team took it back.</Empty>;
+    return (
+      <Empty scene="gone" title="This is not shared with you any more">
+        The team took it back.
+      </Empty>
+    );
   return (
     <>
       <View style={{ gap: SPACE.hair }}>
@@ -270,6 +354,7 @@ interface DecideProps extends ViewProps {
 
 /** What is asked, and the answer. What was agreed stays as it was agreed. */
 function Decide({ org, view, approval, file }: DecideProps) {
+  const colors = useColors();
   const [returning, setReturning] = useState(false);
   const [sure, setSure] = useState(false);
   const [reason, setReason] = useState("");
@@ -293,80 +378,90 @@ function Decide({ org, view, approval, file }: DecideProps) {
     });
   return (
     <Section title={asked ? "Your approval" : "Decision"}>
-      {/* Once decided, the record below carries the stamp */}
-      {asked && <Stamp standing={approval.state} reader="client" />}
-      {asked && (
-        <Words>
-          {now.asked_by || "The team"} asks you to approve {now.title}
-          {now.file_version !== null && `, version ${now.file_version}`}
-          {now.due_on && `, due ${onDay(now.due_on)}`}
-          {now.wanted_by && `. Answer wanted by ${onDay(now.wanted_by)}`}.
-        </Words>
-      )}
-      {now.note && <Words tone="graphite2">{now.note}</Words>}
-      {file && now.can_open && now.file_version !== null && (
-        <OpenFile org={org} view={view} file={file} number={now.file_version} />
-      )}
-      <Problem>{problem}</Problem>
-      {asked && view.acting && !view.archived && (
-        <>
-          {returning && (
-            <Field
-              label="What should change"
-              value={reason}
-              onChangeText={setReason}
-              maxLength={2000}
-              multiline
-              autoFocus
-            />
-          )}
-          {sure && <Words strong>Approve {now.title}? This cannot be taken back.</Words>}
-          <Row>
-            {!returning && (
-              <Button
-                kind="primary"
-                disabled={busy}
-                onPress={() => (sure ? answer("approved") : setSure(true))}
-              >
-                {sure ? "Yes, approve" : "Approve"}
-              </Button>
+      <View
+        style={{
+          gap: SPACE.base,
+          padding: SPACE.wide,
+          borderRadius: RADIUS.card,
+          backgroundColor: colors.raised,
+          boxShadow: EDGE.raised(colors),
+        }}
+      >
+        {/* Once decided, the record below carries the stamp */}
+        {asked && <Stamp standing={approval.state} reader="client" />}
+        {asked && (
+          <Words>
+            {now.asked_by || "The team"} asks you to approve {now.title}
+            {now.file_version !== null && `, version ${now.file_version}`}
+            {now.due_on && `, due ${onDay(now.due_on)}`}
+            {now.wanted_by && `. Answer wanted by ${onDay(now.wanted_by)}`}.
+          </Words>
+        )}
+        {now.note && <Words tone="ink2">{now.note}</Words>}
+        {file && now.can_open && now.file_version !== null && (
+          <OpenFile org={org} view={view} file={file} number={now.file_version} />
+        )}
+        <Problem>{problem}</Problem>
+        {asked && view.acting && !view.archived && (
+          <>
+            {returning && (
+              <Field
+                label="What should change"
+                value={reason}
+                onChangeText={setReason}
+                maxLength={2000}
+                multiline
+                autoFocus
+              />
             )}
-            {!sure && (
-              <Button
-                kind={returning ? "primary" : "plain"}
-                disabled={busy || (returning && !reason.trim())}
-                onPress={() => (returning ? answer("changes_requested") : setReturning(true))}
-              >
-                {returning ? "Send" : "Ask for changes"}
-              </Button>
-            )}
-            {(returning || sure) && (
-              <Button
-                kind="quiet"
-                onPress={() => {
-                  setReturning(false);
-                  setSure(false);
-                }}
-              >
-                Cancel
-              </Button>
-            )}
-          </Row>
-        </>
-      )}
-      {(asked ? before : approval.rounds).map((r) => {
-        const { standing, decider, decided_at, reason: why, title } = clientRound(r);
-        return (
-          <View key={r.number} style={{ gap: SPACE.hair }}>
-            <Stamp standing={standing} reader="client" />
-            <Note>
-              {title}
-              {decided_at && `, ${decider ?? "someone"}, ${when(decided_at)}`}
-            </Note>
-            {why && <Words tone="graphite2">{why}</Words>}
-          </View>
-        );
-      })}
+            {sure && <Words strong>Approve {now.title}? This cannot be taken back.</Words>}
+            <Row>
+              {!returning && (
+                <Button
+                  kind="primary"
+                  disabled={busy}
+                  onPress={() => (sure ? answer("approved") : setSure(true))}
+                >
+                  {sure ? "Yes, approve" : "Approve"}
+                </Button>
+              )}
+              {!sure && (
+                <Button
+                  kind={returning ? "primary" : "plain"}
+                  disabled={busy || (returning && !reason.trim())}
+                  onPress={() => (returning ? answer("changes_requested") : setReturning(true))}
+                >
+                  {returning ? "Send" : "Ask for changes"}
+                </Button>
+              )}
+              {(returning || sure) && (
+                <Button
+                  kind="quiet"
+                  onPress={() => {
+                    setReturning(false);
+                    setSure(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+              )}
+            </Row>
+          </>
+        )}
+        {(asked ? before : approval.rounds).map((r) => {
+          const { standing, decider, decided_at, reason: why, title } = clientRound(r);
+          return (
+            <View key={r.number} style={{ gap: SPACE.hair }}>
+              <Stamp standing={standing} reader="client" />
+              <Note>
+                {title}
+                {decided_at && `, ${decider ?? "someone"}, ${when(decided_at)}`}
+              </Note>
+              {why && <Words tone="ink2">{why}</Words>}
+            </View>
+          );
+        })}
+      </View>
     </Section>
   );
 }
@@ -437,14 +532,15 @@ interface PortalOneProps {
 function PortalOne({ thread, at, writes, onReply }: PortalOneProps) {
   const [replying, setReplying] = useState(false);
   return (
-    <Sheet>
-      {[thread, ...thread.replies].map((m, i) => (
-        <Line key={m.id} first={i === 0}>
-          <Message message={m} here={m.id === at} />
-        </Line>
+    <View style={{ gap: SPACE.small }}>
+      <Message message={thread} here={thread.id === at} />
+      {thread.replies.map((r) => (
+        <View key={r.id} style={{ marginLeft: 20 }}>
+          <Message message={r} here={r.id === at} />
+        </View>
       ))}
       {writes && thread.body && (
-        <Line>
+        <View style={{ marginLeft: 20 }}>
           {replying ? (
             <Compose
               draft={thread.id}
@@ -465,25 +561,51 @@ function PortalOne({ thread, at, writes, onReply }: PortalOneProps) {
               </Button>
             </Row>
           )}
-        </Line>
+        </View>
       )}
-    </Sheet>
+    </View>
   );
 }
 
 function Message({ message: m, here }: { message: PortalComment; here: boolean }) {
-  if (!m.body) return <Note>This message was deleted.</Note>;
+  const colors = useColors();
+  if (!m.body)
+    return (
+      <View
+        style={{
+          padding: SPACE.base,
+          borderRadius: RADIUS.card,
+          backgroundColor: colors.raised,
+          boxShadow: EDGE.raised(colors),
+        }}
+      >
+        <Note>This message was deleted.</Note>
+      </View>
+    );
   const named: Named[] = m.named.map((n) => ({ kind: "user", ...n }));
   return (
-    <>
-      <Note>
-        <Note strong tone={here ? "blueprint" : "graphite"}>
-          {m.author}
+    <View
+      style={{
+        gap: SPACE.small,
+        padding: SPACE.base,
+        borderRadius: RADIUS.card,
+        backgroundColor: colors.raised,
+        boxShadow: here
+          ? `0 0 0 2px ${colors.accent}, ${EDGE.raised(colors)}`
+          : EDGE.raised(colors),
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
+        <Face name={m.author || "Someone"} size={30} />
+        <Note style={{ flex: 1 }}>
+          <Note strong tone={here ? "accent" : "ink"}>
+            {m.author}
+          </Note>
+          , {when(m.created_at)}
+          {m.edited_at && ", edited"}
         </Note>
-        , {when(m.created_at)}
-        {m.edited_at && ", edited"}
-      </Note>
+      </View>
       <RichText doc={m.body} named={named} />
-    </>
+    </View>
   );
 }

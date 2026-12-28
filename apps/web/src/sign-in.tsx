@@ -65,7 +65,7 @@ function MailForm({ button, send }: { button: string; send: (email: string) => P
 
 export function SignUp() {
   return (
-    <Plate title="Create an account" announce={false}>
+    <Plate title="Create an account" stage="build" announce={false}>
       <p>We send you a link to confirm the address. Use your work email if you have one.</p>
       <MailForm
         button="Email me a link"
@@ -81,7 +81,7 @@ export function SignUp() {
 
 export function AskRecovery() {
   return (
-    <Plate title="Get back in" announce={false}>
+    <Plate title="Get back in" stage="key" announce={false}>
       <p>
         We email you a link. You also need a code from your authenticator app, or one of your
         recovery codes.
@@ -102,7 +102,7 @@ export function AskRecovery() {
 
 export function CheckEmail() {
   return (
-    <Plate title="Check your email">
+    <Plate title="Check your email" scene="mail-sent">
       <p>
         If the address can be used, a message is on its way. Open the link in this browser. It can
         take a minute, and it may land in spam.

@@ -1,0 +1,655 @@
+/* Settings and project parts: each section is a pane of its own */
+.section {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 640px);
+  gap: 16px 36px;
+  margin-bottom: 16px;
+  padding: 24px;
+  border-radius: var(--radius-panel);
+  background: var(--pane);
+  box-shadow: var(--edge-pane);
+}
+.section[data-solid] {
+  background: var(--pane-solid);
+}
+.section:has(table),
+.section:has(.offers-grid) {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+.section:last-child,
+:is(.stack, .file, .file-layout, .decide) > :where(.section) {
+  margin-bottom: 0;
+}
+.section-about {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.section-about h2 {
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+:is(.plate, .dialog) :where(.section) {
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+/* A section whose answers need the whole sheet */
+.import-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.import-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+}
+.import-columns > div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+.import-samples {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import-scroll {
+  max-height: 420px;
+  overflow: auto;
+}
+.import-go {
+  align-items: center;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.section-body {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+:is(.section, .stack, .domain, .dialog, .sheet) > .button,
+.section-body > .button {
+  justify-self: start;
+}
+.lines-pane {
+  margin-bottom: 16px;
+  padding: 20px 24px;
+  border-radius: var(--radius-panel);
+  background: var(--pane);
+  box-shadow: var(--edge-pane);
+}
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lines:empty {
+  display: none;
+}
+.lines > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+}
+.lines > :where(li) + li {
+  border-top: 1px solid var(--line);
+}
+.lines > li:where(:first-child) {
+  padding-top: 0;
+}
+.lines > li:where(:last-child) {
+  padding-bottom: 0;
+}
+.lines > li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lines .row {
+  flex: none;
+}
+.line-title {
+  font-weight: 550;
+}
+.checks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.checks legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  font-weight: 550;
+}
+.dialog-groups {
+  display: grid;
+  gap: 24px;
+}
+.dialog-more {
+  margin-inline: -14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+/* What was said about a project, newest first: newest stands raised, older ones stay quiet */
+.updates {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.updates > li {
+  display: grid;
+  gap: 6px;
+}
+.updates > li:first-child {
+  padding: 16px 18px;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--edge-raised);
+}
+.updates > li:not(:first-child) {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.updates .status {
+  font-weight: 650;
+}
+.said {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.contact {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.contact legend {
+  float: left;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.contact legend + * {
+  clear: both;
+}
+.contact > .button {
+  justify-self: start;
+  margin-left: -14px;
+}
+.more {
+  margin-bottom: 16px;
+}
+.icon-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+.icon-link > svg {
+  flex: none;
+}
+.code-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-small);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-3);
+  font-size: var(--size-note);
+  font-weight: 600;
+}
+.cell-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.role-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.new-project-pane {
+  max-width: 560px;
+  padding: 24px;
+  border-radius: var(--radius-panel);
+  background: var(--pane);
+  box-shadow: var(--edge-pane);
+}
+.client-head-pane {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 16px;
+  padding: 24px;
+  border-radius: var(--radius-panel);
+  background: var(--pane);
+  box-shadow: var(--edge-pane);
+}
+.client-head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.client-currency {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.client-contacts {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.approval-cards,
+.org-cards {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.approval-card,
+.org-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 18px;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--edge-raised);
+}
+.billing-amount {
+  flex: none;
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.billing-amount-title {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.domain {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.domain header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.domain h3 {
+  font-size: var(--size-body);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.domain :where(header) .button {
+  margin-left: auto;
+}
+.record {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-control);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.record dt {
+  color: var(--ink-3);
+}
+.record dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+.filters > .field-search {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+.filters > :where(.field:not(.field-search)) {
+  flex: 0 1 200px;
+  min-width: 150px;
+}
+.filters > :where(.button) {
+  flex: none;
+  margin-left: auto;
+}
+
+.list {
+  width: 100%;
+  margin-bottom: 16px;
+  overflow: clip;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--radius-panel);
+  background: var(--pane);
+  box-shadow: var(--edge-pane);
+}
+.section :where(.list) {
+  margin-bottom: 0;
+  border-radius: var(--radius-card);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.list :is(td, th) {
+  height: 48px;
+  padding: 10px 12px;
+  color: var(--ink-2);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+.list :is(td, th):first-child {
+  padding-left: 20px;
+}
+.list :is(td, th):last-child {
+  padding-right: 20px;
+}
+.list :is(.title, .under) {
+  overflow-wrap: anywhere;
+}
+.list thead th {
+  height: 38px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--pane-solid);
+  color: var(--ink-3);
+  font-size: var(--size-note);
+  font-weight: 550;
+}
+.list tbody tr + tr > :is(td, th) {
+  border-top: 1px solid var(--line);
+}
+.list tbody tr:hover > :is(td, th) {
+  background: var(--raised);
+}
+.list .title {
+  color: var(--ink);
+  font-weight: 600;
+}
+.list :where(a.title, tbody th a) {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+.list :where(a.title, tbody th a):is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+.list .col-end {
+  width: 1%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.list .row-tight {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 0;
+}
+.list .col-role {
+  width: 180px;
+}
+.list .col-code {
+  width: 84px;
+  color: var(--ink-3);
+}
+.member-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.member-team-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-control);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+}
+.bare-label .react-aria-Label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.list .col-when {
+  width: 1%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The rail is a 248px translucent pane floating 12px from the window edges */
+.shell {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.rail {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  height: calc(100dvh - 24px);
+  margin: 12px 0 12px 12px;
+  padding: 14px 10px;
+  border-radius: var(--radius-panel);
+  background: var(--pane);
+  box-shadow: var(--edge-pane);
+}
+.org-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px 8px;
+  font-weight: 700;
+}
+.org-name > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.org-name > svg,
+.org-pick > svg {
+  flex: none;
+}
+.org-pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+}
+.rail-main {
+  display: grid;
+  flex: 1;
+  gap: 18px;
+  align-content: start;
+  /* Room for the focus outline, which scrolling would cut off */
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+}
+.rail ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rail-title {
+  padding: 0 10px 4px;
+  color: var(--ink-3);
+  font-size: var(--size-note);
+  font-weight: 600;
+}
+.rail-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.rail-link > svg {
+  flex: none;
+  --glyph-plate: var(--accent);
+}
+.rail-code {
+  flex: none;
+  max-width: 64px;
+  padding: 1px 6px;
+  overflow: hidden;
+  border-radius: var(--radius-small);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-3);
+  font-size: var(--size-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-pill {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-size: var(--size-note);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.rail-shortcut {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--size-note);
+}
+.rail-link:hover {
+  background: var(--accent-wash);
+}
+.rail-link[aria-current="page"] {
+  background: var(--raised);
+  box-shadow: var(--edge-raised);
+  color: var(--ink);
+  font-weight: 650;
+}
+.rail-link:where([aria-current="page"]) > svg {
+  color: var(--accent);
+}
+.rail-link:where([aria-current="page"]) > svg path:where([fill-opacity]) {
+  fill-opacity: 0.38;
+}
+.rail-link[aria-current="page"] .rail-code {
+  color: var(--accent);
+}
+.rail-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-extra {
+  display: grid;
+  gap: 8px;
+}
+.rail-foot {
+  display: grid;
+  gap: 8px;
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--line);
+}
+.rail-me {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px 4px;
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.rail-me:hover {
+  background: var(--accent-wash);
+}
+.rail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rail-actions :where(.button) {
+  min-height: 32px;
+  padding-inline: 8px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+/* ClientShell has few places, so space matters more than density */
+.rail:has(:where(.client-rail)) :where(.rail-main) {
+  gap: 24px;
+}
+.rail:has(:where(.client-rail)) :where(.rail-main ul) {
+  gap: 6px;
+}
+.rail:has(:where(.client-rail)) :where(.rail-link) {
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 12px;
+}
+.skip {
+  position: absolute;
+  left: -999px;
+  z-index: 1;
+  padding: 10px 14px;
+  background: var(--raised);
+  color: var(--accent);
+}
+.skip:focus {
+  left: 8px;
+  top: 8px;
+}
+main:focus {
+  outline: none;
+}

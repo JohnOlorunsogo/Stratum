@@ -8,6 +8,7 @@ import {
   type SavedView,
 } from "@stratum/api-client";
 import { Button, Check, type Choice, Dialog, Field, Input, Pick, PickSome } from "@stratum/ui";
+import { Glyph } from "@stratum/ui/art";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import { api, reloadProject } from "./data.ts";
@@ -106,9 +107,12 @@ export function ViewBar(props: Props) {
           onChange={(id) => onView(views.find((v) => v.id === id) ?? null)}
         />
         <Search value={look.q ?? ""} onChange={(q) => set({ q })} />
-        <Button aria-expanded={open} aria-controls={panel} onPress={() => setOpen(!open)}>
-          {filters > 0 ? `Filter and sort (${filters})` : "Filter and sort"}
-        </Button>
+        <span className="filter-toggle" data-active={filters > 0 || undefined}>
+          <Button aria-expanded={open} aria-controls={panel} onPress={() => setOpen(!open)}>
+            <Glyph name="filter" size={16} />
+            {filters > 0 ? `Filter and sort (${filters})` : "Filter and sort"}
+          </Button>
+        </span>
         {props.children}
       </div>
       <div id={panel} hidden={!open} className="view-panel">
@@ -291,14 +295,17 @@ function Search({ value, onChange }: { value: string; onChange: (q: string) => v
     return () => clearTimeout(timer);
   }, [typed]);
   return (
-    <Input
-      type="search"
-      aria-label="Find in these tasks"
-      placeholder="Find"
-      value={typed}
-      maxLength={200}
-      onChange={(e) => setTyped(e.target.value)}
-    />
+    <span className="input-lead view-find">
+      <Glyph name="search" size={16} />
+      <Input
+        type="search"
+        aria-label="Find in these tasks"
+        placeholder="Find"
+        value={typed}
+        maxLength={200}
+        onChange={(e) => setTyped(e.target.value)}
+      />
+    </span>
   );
 }
 

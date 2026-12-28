@@ -15,7 +15,7 @@ function Inline({ part, named }: { part: Part; named: Named[] }): ReactNode {
   if (part.type === "hardBreak") return "\n";
   if (part.type === "mention")
     return (
-      <Words strong tone="blueprint">
+      <Words strong tone="accent">
         @{nameIn(named, part.attrs)}
       </Words>
     );
@@ -29,7 +29,7 @@ function Inline({ part, named }: { part: Part; named: Named[] }): ReactNode {
       style={marks.map((m) => MARKS[m.type])}
       {...(link
         ? {
-            tone: "blueprint" as const,
+            tone: "accent" as const,
             accessibilityRole: "link" as const,
             onPress: () => void Linking.openURL(link),
           }
@@ -63,14 +63,14 @@ function Block({ part, named, mark }: { part: Part; named: Named[]; mark?: strin
       );
     case "horizontalRule":
       return (
-        <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.ruleStrong }} />
+        <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.lineStrong }} />
       );
     case "blockquote":
       return (
         <View
           style={{
             borderLeftWidth: 2,
-            borderColor: colors.ruleControl,
+            borderColor: colors.lineControl,
             paddingLeft: SPACE.base,
             gap: SPACE.small,
           }}
@@ -90,7 +90,7 @@ function Block({ part, named, mark }: { part: Part; named: Named[]; mark?: strin
     case "listItem":
       return (
         <View style={{ flexDirection: "row", gap: SPACE.small }}>
-          <Words tone="graphite3">{mark}</Words>
+          <Words tone="ink3">{mark}</Words>
           <View style={{ flex: 1, gap: SPACE.hair }}>
             {inside.map((p, i) => (
               <Block key={String(i)} part={p} named={named} />

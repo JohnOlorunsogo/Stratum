@@ -10,6 +10,7 @@ import {
   type Task,
 } from "@stratum/api-client";
 import { Button, DateInput, Dialog, Notice } from "@stratum/ui";
+import { Glyph } from "@stratum/ui/art";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useAction, words } from "./action.ts";
@@ -274,6 +275,7 @@ function Standing({ org, view, may, plan, onFix }: StandingProps) {
               })
             }
           >
+            {!starts && <Glyph name="baseline" size={16} />}
             {starts ? "Start project" : "Save baseline"}
           </Button>
         </div>

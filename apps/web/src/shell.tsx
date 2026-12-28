@@ -1,8 +1,24 @@
 import type { Me } from "@stratum/api-client";
-import { Button, Pick } from "@stratum/ui";
+import { Button, Face, Pick } from "@stratum/ui";
+import { Glyph, type GlyphName, Mark } from "@stratum/ui/art";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
-import { type ReactNode, Suspense, useEffect, useState } from "react";
+import {
+  createLink,
+  Link,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "@tanstack/react-router";
+import {
+  type AnchorHTMLAttributes,
+  forwardRef,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { portalsQuery, useLivePortal } from "./client-data.ts";
 import { meQuery, projectQuery, projectsQuery } from "./data.ts";
 import { unreadQuery, useLiveNotices, useZone } from "./notices.ts";
@@ -16,6 +32,11 @@ import { Uploads } from "./upload-tray.tsx";
 
 const THEMES = { system: "System theme", light: "Light theme", dark: "Dark theme" } as const;
 type Theme = keyof typeof THEMES;
+const THEME_GLYPHS: Record<Theme, GlyphName> = {
+  system: "theme-system",
+  light: "theme-light",
+  dark: "theme-dark",
+};
 
 function ThemeButton() {
   const [theme, setTheme] = useState<Theme>(
@@ -35,8 +56,43 @@ function ThemeButton() {
   }
   return (
     <Button kind="quiet" onPress={next}>
-      {THEMES[theme]}
+      <Glyph name={THEME_GLYPHS[theme]} size={18} />
+      <span className="rail-action-label">{THEMES[theme]}</span>
     </Button>
+  );
+}
+
+interface BaseRailLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "className"> {
+  glyph?: GlyphName;
+  code?: string;
+  after?: ReactNode;
+  children?: ReactNode;
+}
+
+const BaseRailLink = forwardRef<HTMLAnchorElement, BaseRailLinkProps>(function BaseRailLink(
+  { glyph, code, after, children, ...props },
+  ref,
+) {
+  return (
+    <a ref={ref} {...props} className="rail-link">
+      {glyph && <Glyph name={glyph} size={22} />}
+      {code && <span className="code rail-code">{code}</span>}
+      <span className="rail-name">{children}</span>
+      {after}
+    </a>
+  );
+});
+
+const RailLink = createLink(BaseRailLink);
+
+function RailPill({ count, words }: { count: string | number; words: string }) {
+  return (
+    <>
+      <span className="visually-hidden">{words}</span>
+      <span className="rail-pill" aria-hidden="true">
+        {count}
+      </span>
+    </>
   );
 }
 
@@ -52,23 +108,37 @@ interface FrameProps {
 function Frame({ top, nav, foot, say }: FrameProps) {
   const { data: me } = useSuspenseQuery(meQuery);
   const signOut = useSignOut();
+  const navRef = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (!matchMedia("(max-width: 900px)").matches) return;
+    navRef.current
+      ?.querySelector<HTMLElement>('[aria-current="page"]')
+      ?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [pathname]);
+
   return (
     <div className="shell">
       <a className="skip" href="#content">
         Skip to content
       </a>
       <header className="rail">
-        {top}
-        <div className="rail-main">{nav}</div>
-        {foot}
+        <div className="rail-top">{top}</div>
+        <div className="rail-main" ref={navRef}>
+          {nav}
+        </div>
+        {foot && <div className="rail-extra">{foot}</div>}
         <div className="rail-foot">
           <Link to="/account" className="rail-me">
-            {me.user.name}
+            <Face name={me.user.name} size={30} />
+            <span className="rail-name">{me.user.name}</span>
           </Link>
           <div className="rail-actions">
             <ThemeButton />
             <Button kind="quiet" onPress={() => void signOut()}>
-              Sign out
+              <Glyph name="sign-out" size={18} />
+              <span className="rail-action-label">Sign out</span>
             </Button>
           </div>
         </div>
@@ -89,20 +159,25 @@ export function Inside() {
   const { data: me } = useSuspenseQuery(meQuery);
   return (
     <Frame
-      top={<p className="org-name">Stratum</p>}
+      top={
+        <p className="org-name">
+          <Mark size={26} />
+          <span>Stratum</span>
+        </p>
+      }
       nav={
         <>
           <nav aria-label="You">
             <ul>
               <li>
-                <Link to="/organizations" className="rail-link rail-plain">
+                <RailLink to="/organizations" glyph="organizations">
                   Your organizations
-                </Link>
+                </RailLink>
               </li>
               <li>
-                <Link to="/account" className="rail-link rail-plain">
+                <RailLink to="/account" glyph="account">
                   Your account
-                </Link>
+                </RailLink>
               </li>
             </ul>
           </nav>
@@ -112,9 +187,9 @@ export function Inside() {
               <ul>
                 {me.organizations.map((o) => (
                   <li key={o.id}>
-                    <Link to="/o/$org" params={{ org: o.id }} className="rail-link rail-plain">
-                      <span className="rail-name">{o.name}</span>
-                    </Link>
+                    <RailLink to="/o/$org" params={{ org: o.id }} glyph="organizations">
+                      {o.name}
+                    </RailLink>
                   </li>
                 ))}
               </ul>
@@ -155,31 +230,36 @@ function ClientShell({ org, name }: { org: string; name: string }) {
       say={
         closed && (
           <div className="ending" role="status">
+            <Glyph name="warning" size={20} />
             <p>Nothing can be changed here for now. You can still read everything.</p>
           </div>
         )
       }
-      top={<p className="org-name">{name}</p>}
+      top={
+        <p className="org-name">
+          <Mark size={26} />
+          <span>{name}</span>
+        </p>
+      }
       nav={
         <>
-          <nav aria-label="Your projects">
+          <nav aria-label="Your projects" className="client-rail">
             <h2 className="rail-title">Your projects</h2>
             <ul>
               {projects?.map((p) => (
                 <li key={p.id}>
-                  <Link
+                  <RailLink
                     to="/o/$org/portal/$project"
                     params={{ org, project: p.id }}
-                    className="rail-link rail-plain"
+                    glyph="projects"
+                    after={
+                      p.waiting > 0 && (
+                        <RailPill count={p.waiting} words={` ${p.waiting} waiting for you`} />
+                      )
+                    }
                   >
-                    <span className="rail-name">{p.name}</span>
-                    {p.waiting > 0 && (
-                      <span className="rail-count">
-                        {p.waiting}
-                        <span className="visually-hidden"> waiting for you</span>
-                      </span>
-                    )}
-                  </Link>
+                    {p.name}
+                  </RailLink>
                 </li>
               ))}
             </ul>
@@ -188,16 +268,27 @@ function ClientShell({ org, name }: { org: string; name: string }) {
             <h2 className="rail-title">You</h2>
             <ul>
               <li>
-                <Link to="/o/$org/notifications" params={{ org }} className="rail-link rail-plain">
+                <RailLink
+                  to="/o/$org/notifications"
+                  params={{ org }}
+                  glyph="notifications"
+                  after={<Unread org={org} />}
+                >
                   Notifications
-                  <Unread org={org} />
-                </Link>
+                </RailLink>
               </li>
               <li>
-                <Link to="/organizations" className="rail-link rail-plain">
+                <RailLink
+                  to="/organizations"
+                  glyph="organizations"
+                  after={
+                    me.offers.length > 0 && (
+                      <RailPill count={me.offers.length} words={` (${me.offers.length} waiting)`} />
+                    )
+                  }
+                >
                   Your organizations
-                  {me.offers.length > 0 && ` (${me.offers.length} waiting)`}
-                </Link>
+                </RailLink>
               </li>
             </ul>
           </nav>
@@ -214,6 +305,7 @@ function Ending({ here, pays }: { here: Here; pays: boolean }) {
   if (!here.read_only && !here.ends_at) return null;
   return (
     <div className="ending" role="status">
+      <Glyph name="warning" size={20} />
       <p>
         {here.read_only
           ? "The plan has ended. Everything can be read and exported, but nothing can be changed. "
@@ -234,7 +326,7 @@ function Ending({ here, pays }: { here: Here; pays: boolean }) {
 function Waiting({ org }: { org: string }) {
   const { data: sheets } = useQuery(waitingSheetsQuery(org));
   const mine = sheets?.filter((s) => s.may_decide).length;
-  return mine ? ` (${mine} waiting)` : null;
+  return mine ? <RailPill count={mine} words={` (${mine} waiting)`} /> : null;
 }
 
 const MAC = /Mac|iP(hone|ad)/.test(navigator.platform);
@@ -261,7 +353,9 @@ function useSearchKey(org: string): void {
 
 function Unread({ org }: { org: string }) {
   const { data: unread } = useQuery(unreadQuery(org));
-  return unread ? ` (${unread >= 100 ? "99+" : unread} new)` : null;
+  if (!unread) return null;
+  const shown = unread >= 100 ? "99+" : unread;
+  return <RailPill count={shown} words={` (${shown} new)`} />;
 }
 
 function Shell({ org }: { org: string }) {
@@ -292,14 +386,20 @@ function Shell({ org }: { org: string }) {
       }
       top={
         me.organizations.length > 1 ? (
-          <Pick
-            label="Organization"
-            value={org}
-            choices={me.organizations.map((o) => ({ id: o.id, text: o.name }))}
-            onChange={(id) => void navigate({ to: "/o/$org", params: { org: id } })}
-          />
+          <div className="org-pick">
+            <Mark size={26} />
+            <Pick
+              label="Organization"
+              value={org}
+              choices={me.organizations.map((o) => ({ id: o.id, text: o.name }))}
+              onChange={(id) => void navigate({ to: "/o/$org", params: { org: id } })}
+            />
+          </div>
         ) : (
-          <p className="org-name">{here?.name}</p>
+          <p className="org-name">
+            <Mark size={26} />
+            <span>{here?.name}</span>
+          </p>
         )
       }
       nav={
@@ -307,54 +407,61 @@ function Shell({ org }: { org: string }) {
           <nav aria-label="Work">
             <ul>
               <li>
-                <Link
+                <RailLink
                   to="/o/$org"
                   params={{ org }}
                   activeOptions={{ exact: true }}
-                  className="rail-link rail-plain"
+                  glyph="my-work"
                 >
                   My Work
-                </Link>
+                </RailLink>
               </li>
               <li>
-                <Link
+                <RailLink
                   to="/o/$org/search"
                   params={{ org }}
-                  className="rail-link rail-plain"
+                  glyph="search"
                   aria-keyshortcuts={`${KEY}+K`}
+                  after={
+                    <span className="rail-shortcut" aria-hidden="true">
+                      {MAC ? "⌘K" : "Ctrl K"}
+                    </span>
+                  }
                 >
-                  <span className="rail-keyed">
-                    Search <span aria-hidden="true">{MAC ? "⌘K" : "Ctrl K"}</span>
-                  </span>
-                </Link>
+                  Search
+                </RailLink>
               </li>
               <li>
-                <Link to="/o/$org/notifications" params={{ org }} className="rail-link rail-plain">
+                <RailLink
+                  to="/o/$org/notifications"
+                  params={{ org }}
+                  glyph="notifications"
+                  after={<Unread org={org} />}
+                >
                   Notifications
-                  <Unread org={org} />
-                </Link>
+                </RailLink>
               </li>
               <li>
-                <Link to="/o/$org/projects" params={{ org }} className="rail-link rail-plain">
+                <RailLink to="/o/$org/projects" params={{ org }} glyph="projects">
                   All projects
-                </Link>
+                </RailLink>
               </li>
               {here?.role !== "guest" && (
                 <>
                   <li>
-                    <Link to="/o/$org/clients" params={{ org }} className="rail-link rail-plain">
+                    <RailLink to="/o/$org/clients" params={{ org }} glyph="clients">
                       Clients
-                    </Link>
+                    </RailLink>
                   </li>
                   <li>
-                    <Link to="/o/$org/teams" params={{ org }} className="rail-link rail-plain">
+                    <RailLink to="/o/$org/teams" params={{ org }} glyph="teams">
                       Teams
-                    </Link>
+                    </RailLink>
                   </li>
                   <li>
-                    <Link to="/o/$org/templates" params={{ org }} className="rail-link rail-plain">
+                    <RailLink to="/o/$org/templates" params={{ org }} glyph="templates">
                       Templates
-                    </Link>
+                    </RailLink>
                   </li>
                 </>
               )}
@@ -364,30 +471,34 @@ function Shell({ org }: { org: string }) {
             <h2 className="rail-title">Time</h2>
             <ul>
               <li>
-                <Link to="/o/$org/time" params={{ org }} className="rail-link rail-plain">
+                <RailLink to="/o/$org/time" params={{ org }} glyph="my-time">
                   My time
-                </Link>
+                </RailLink>
               </li>
               {here?.role !== "guest" && (
                 <>
                   <li>
-                    <Link to="/o/$org/approvals" params={{ org }} className="rail-link rail-plain">
+                    <RailLink
+                      to="/o/$org/approvals"
+                      params={{ org }}
+                      glyph="approvals"
+                      after={<Waiting org={org} />}
+                    >
                       Approvals
-                      <Waiting org={org} />
-                    </Link>
+                    </RailLink>
                   </li>
                   <li>
-                    <Link to="/o/$org/billing" params={{ org }} className="rail-link rail-plain">
+                    <RailLink to="/o/$org/billing" params={{ org }} glyph="billing">
                       Billing
-                    </Link>
+                    </RailLink>
                   </li>
                 </>
               )}
               {administers && (
                 <li>
-                  <Link to="/o/$org/rates" params={{ org }} className="rail-link rail-plain">
+                  <RailLink to="/o/$org/rates" params={{ org }} glyph="rates">
                     Rates
-                  </Link>
+                  </RailLink>
                 </li>
               )}
             </ul>
@@ -397,21 +508,16 @@ function Shell({ org }: { org: string }) {
             <ul>
               {(shown ? [...projects, shown] : projects).map((p) => (
                 <li key={p.id}>
-                  <Link
-                    to="/o/$org/p/$project"
-                    params={{ org, project: p.id }}
-                    className="rail-link"
-                  >
-                    <span className="code">{p.code}</span>
-                    <span className="rail-name">{p.name}</span>
-                  </Link>
+                  <RailLink to="/o/$org/p/$project" params={{ org, project: p.id }} code={p.code}>
+                    {p.name}
+                  </RailLink>
                 </li>
               ))}
               {creates && (
                 <li>
-                  <Link to="/o/$org/new-project" params={{ org }} className="rail-link rail-plain">
+                  <RailLink to="/o/$org/new-project" params={{ org }} glyph="add">
                     New project
-                  </Link>
+                  </RailLink>
                 </li>
               )}
             </ul>
@@ -422,41 +528,48 @@ function Shell({ org }: { org: string }) {
               {administers && (
                 <>
                   <li>
-                    <Link to="/o/$org/people" params={{ org }} className="rail-link rail-plain">
+                    <RailLink to="/o/$org/people" params={{ org }} glyph="people">
                       People
-                    </Link>
+                    </RailLink>
                   </li>
                   <li>
-                    <Link to="/o/$org/settings" params={{ org }} className="rail-link rail-plain">
+                    <RailLink to="/o/$org/settings" params={{ org }} glyph="settings">
                       Settings
-                    </Link>
+                    </RailLink>
                   </li>
                 </>
               )}
               {(administers || pays) && (
                 <li>
-                  <Link to="/o/$org/plan" params={{ org }} className="rail-link rail-plain">
+                  <RailLink to="/o/$org/plan" params={{ org }} glyph="plan">
                     Plan
-                  </Link>
+                  </RailLink>
                 </li>
               )}
               <li>
-                <Link to="/o/$org/api-keys" params={{ org }} className="rail-link rail-plain">
+                <RailLink to="/o/$org/api-keys" params={{ org }} glyph="api-keys">
                   API keys
-                </Link>
+                </RailLink>
               </li>
               {audits && (
                 <li>
-                  <Link to="/o/$org/audit" params={{ org }} className="rail-link rail-plain">
+                  <RailLink to="/o/$org/audit" params={{ org }} glyph="audit">
                     Audit log
-                  </Link>
+                  </RailLink>
                 </li>
               )}
               <li>
-                <Link to="/organizations" className="rail-link rail-plain">
+                <RailLink
+                  to="/organizations"
+                  glyph="organizations"
+                  after={
+                    me.offers.length > 0 && (
+                      <RailPill count={me.offers.length} words={` (${me.offers.length} waiting)`} />
+                    )
+                  }
+                >
                   Your organizations
-                  {me.offers.length > 0 && ` (${me.offers.length} waiting)`}
-                </Link>
+                </RailLink>
               </li>
             </ul>
           </nav>

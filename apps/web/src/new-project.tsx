@@ -131,7 +131,7 @@ export function NewProject({ org, ...begin }: Props) {
 
   return (
     <Page title="New project">
-      <form onSubmit={submit} className="stack narrow">
+      <form onSubmit={submit} className="stack new-project-pane">
         <Field label="Project name" value={name} onChange={setName} maxLength={200} isRequired />
         <Field
           label="Code"

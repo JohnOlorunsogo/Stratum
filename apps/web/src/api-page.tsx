@@ -105,7 +105,7 @@ export function ApiPage() {
         {!found && !isError && <p role="status">Loading the list</p>}
         {found && shown.length === 0 && <p role="status">Nothing by that name.</p>}
         {shown.map(([tag, all]) => (
-          <section key={tag} aria-label={tag}>
+          <section key={tag} className="api-group" aria-label={tag}>
             <h3>{tag.charAt(0).toUpperCase() + tag.slice(1)}</h3>
             {all.map((e) => (
               <Entry key={e.id} endpoint={e} />
@@ -127,14 +127,15 @@ function Entry({ endpoint: e }: { endpoint: Endpoint }) {
     <details className="api-entry" onToggle={(t) => setOpen(t.currentTarget.open)}>
       <summary>
         <span className="api-title">{e.title}</span>
-        <span className="code">
-          {e.method} {e.path.replace("/v1/orgs/{org_id}", "…") || "…"}
+        <span className="api-endpoint">
+          <span className="tag code">{e.method}</span>{" "}
+          <span className="code">{e.path.replace("/v1/orgs/{org_id}", "…") || "…"}</span>
         </span>
       </summary>
       {open && (
         <div className="api-body">
-          <p className="code">
-            {e.method} {e.path}
+          <p className="api-endpoint">
+            <span className="tag code">{e.method}</span> <span className="code">{e.path}</span>
           </p>
           {e.about && <p>{e.about}</p>}
           <Fields title="Parameters" lines={e.parameters} />

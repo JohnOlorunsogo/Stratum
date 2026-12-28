@@ -2,49 +2,72 @@
 import { useQuery } from "@tanstack/react-query";
 import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAction } from "../action.ts";
 import { signOut } from "../api.ts";
+import { Core, hasScene, Mark, Scene } from "../art.tsx";
 import { read } from "../keep.ts";
-import { SPACE, useColors } from "../look.ts";
+import { RADIUS, SPACE } from "../look.ts";
 import { meQuery } from "../queries.ts";
 import { signIn, useStanding } from "../session.ts";
-import { Button, Empty, Heading, Problem, Screen, Waiting, Words } from "../ui.tsx";
+import { Button, Empty, Heading, Problem, Room, Screen, Waiting, Words } from "../ui.tsx";
 
 export default function Index() {
   return useStanding() === "in" ? <Home /> : <SignIn />;
 }
 
 function SignIn() {
-  const colors = useColors();
   const { busy, problem, run } = useAction();
+  const { height, fontScale } = useWindowDimensions();
+  const tight = height < 680 || fontScale > 1.3;
+  const artSize = tight ? Math.max(120, Math.round(180 / Math.max(1, fontScale * 0.85))) : 220;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.vellum }}>
-      <View
-        style={{ flex: 1, justifyContent: "flex-end", padding: SPACE.section, gap: SPACE.wide }}
-      >
-        {/* The title block of a drawing: what it is, and where to begin */}
-        <View
-          style={{
-            borderTopWidth: 2,
-            borderColor: colors.graphite,
-            paddingTop: SPACE.wide,
-            gap: SPACE.small,
+    <Room>
+      <SafeAreaView style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "space-between",
+            padding: SPACE.section,
+            gap: SPACE.wide,
           }}
         >
-          <Heading size="title">Stratum</Heading>
-          <Words tone="graphite2">Your work, your hours and what waits for your answer.</Words>
-        </View>
-        <Problem>{problem}</Problem>
-        <Button kind="primary" disabled={busy} onPress={() => void run(signIn)}>
-          Sign in
-        </Button>
-        <Words size="note" tone="graphite3">
-          Opens our sign-in page. This app never sees your password.
-        </Words>
-      </View>
-    </SafeAreaView>
+          <View
+            style={{
+              flex: 1,
+              minHeight: artSize + SPACE.wide,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {hasScene("door-core") ? (
+              <View style={{ borderRadius: RADIUS.panel, overflow: "hidden" }}>
+                <Scene name="door-core" width={artSize} height={Math.round((artSize * 5) / 4)} />
+              </View>
+            ) : (
+              <Core size={artSize} settle />
+            )}
+          </View>
+          <View style={{ gap: SPACE.wide }}>
+            <View style={{ gap: SPACE.small }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.base }}>
+                <Mark size={30} />
+                <Heading size="title">Stratum</Heading>
+              </View>
+              <Words tone="ink2">Your work, your hours and what waits for your answer.</Words>
+            </View>
+            <Problem>{problem}</Problem>
+            <Button kind="primary" disabled={busy} onPress={() => void run(signIn)}>
+              Sign in
+            </Button>
+            <Words size="note" tone="ink3">
+              Opens our sign-in page. This app never sees your password.
+            </Words>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </Room>
   );
 }
 

@@ -105,7 +105,9 @@ function ToBeBilled({ org }: { org: string }) {
                   </p>
                 )}
               </div>
-              {p.currency && <span className="code">{sayMoney(worth(p), p.currency)}</span>}
+              {p.currency && (
+                <span className="code billing-amount">{sayMoney(worth(p), p.currency)}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -167,7 +169,7 @@ function Before({ org }: { org: string }) {
             return (
               <li key={e.id}>
                 <div>
-                  <p className="line-title">
+                  <p className="line-title billing-amount-title">
                     {e.totals.map((t) => sayMoney(t.amount_minor, t.currency)).join(" and ")}
                   </p>
                   <p className="quiet">

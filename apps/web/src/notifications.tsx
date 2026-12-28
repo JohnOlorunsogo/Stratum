@@ -2,13 +2,14 @@
 import type { NoticeView } from "@stratum/api-client";
 import { day } from "@stratum/shared/day";
 import { sayNotice } from "@stratum/shared/notice-words";
-import { Button, Pick } from "@stratum/ui";
+import { Button, Face, Pick } from "@stratum/ui";
+import { Mark } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useAction } from "./action.ts";
 import { noticesQuery, readNotices, unreadQuery } from "./notices.ts";
-import { Page, Problem, when } from "./parts.tsx";
+import { Empty, Page, Problem, when } from "./parts.tsx";
 import { Loading } from "./project.tsx";
 
 /** Of a notice about several things, so many are named. */
@@ -52,10 +53,9 @@ export function Notifications({ org }: { org: string }) {
       <Problem>{problem}</Problem>
       {list.isPending && <Loading what="your notifications" />}
       {list.data && found.length === 0 && (
-        <div className="empty">
-          <h2>{show === "unread" ? "Nothing unread" : "Nothing yet"}</h2>
+        <Empty scene="notices-none" title={show === "unread" ? "Nothing unread" : "Nothing yet"}>
           <p>What concerns you appears here, and stays for 90 days.</p>
-        </div>
+        </Empty>
       )}
       {found.length > 0 && (
         <ol className="notices" aria-label="Notifications">
@@ -81,24 +81,34 @@ function Item({ org, notice: n }: { org: string; notice: NoticeView }) {
   const more = n.count - Math.min(NAMED, n.subjects.length);
   return (
     <li data-unread={!n.read_at || undefined}>
-      <div>
-        <p className="notice-line">
-          {!n.read_at && <span className="tag">New</span>} {who && <strong>{who}</strong>} {before}{" "}
-          {many ?? <About org={org} notice={n} onOpen={opened} />} {after}
-        </p>
-        {many && (
-          <ul className="lines notice-things">
-            {n.subjects.slice(0, NAMED).map((s) => (
-              <li key={s.id}>
-                <About org={org} notice={{ ...n, subjects: [s] }} onOpen={opened} />
-              </li>
-            ))}
-            {more > 0 && <li className="quiet">and {more} more</li>}
-          </ul>
+      <div className="notice-lead">
+        <span className="notice-dot" aria-hidden="true" />
+        {who ? (
+          <Face name={who} size={30} />
+        ) : (
+          <span className="member-team-tile" aria-hidden="true">
+            <Mark size={20} />
+          </span>
         )}
-        <p className="quiet">
-          {n.project} · {when(n.last_at)}
-        </p>
+        <div className="notice-body">
+          <p className="notice-line">
+            {!n.read_at && <span className="tag">New</span>} {who && <strong>{who}</strong>}{" "}
+            {before} {many ?? <About org={org} notice={n} onOpen={opened} />} {after}
+          </p>
+          {many && (
+            <ul className="lines notice-things">
+              {n.subjects.slice(0, NAMED).map((s) => (
+                <li key={s.id}>
+                  <About org={org} notice={{ ...n, subjects: [s] }} onOpen={opened} />
+                </li>
+              ))}
+              {more > 0 && <li className="quiet">and {more} more</li>}
+            </ul>
+          )}
+          <p className="quiet">
+            {n.project} · {when(n.last_at)}
+          </p>
+        </div>
       </div>
       {!n.read_at && (
         <Button kind="quiet" onPress={opened} aria-label={`Mark as read: ${who ?? ""} ${before}`}>

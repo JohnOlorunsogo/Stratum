@@ -36,12 +36,12 @@ export function PasskeyButton({ confirm, onDone }: Goal) {
     await onDone();
   };
   return (
-    <>
+    <div className="prove-wide">
       <Button kind="primary" isDisabled={busy} onPress={() => void run(use)}>
         {busy ? "Waiting for your device…" : "Use a passkey"}
       </Button>
       <Problem>{problem}</Problem>
-    </>
+    </div>
   );
 }
 
@@ -74,7 +74,7 @@ export function PasswordForm({ confirm, onDone, email }: Goal & { email?: string
   }
 
   return (
-    <form onSubmit={submit} className="stack">
+    <form onSubmit={submit} className="stack prove-wide">
       {flow === null ? (
         <>
           {email === undefined && (
@@ -213,7 +213,7 @@ export function CodeForm({ onDone }: { onDone: () => unknown }) {
     });
   };
   return (
-    <form onSubmit={submit} className="stack">
+    <form onSubmit={submit} className="stack prove-wide">
       <Field
         label="Code"
         hint="From your authenticator app, or one of your recovery codes"

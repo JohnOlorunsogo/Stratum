@@ -11,6 +11,7 @@ import {
 import {
   Button,
   Dialog,
+  Face,
   type Named,
   Notice,
   Pick,
@@ -191,13 +192,14 @@ function One({ org, view, me, people, comment, isTarget, readers }: OneProps) {
   const who = comment.author_id === me ? "You" : author || "Someone who left";
   return (
     <div className="comment" ref={box} tabIndex={-1} data-target={isTarget || undefined}>
-      <p className="comment-by">
-        <strong>{who}</strong> <span className="quiet">{when(comment.created_at)}</span>{" "}
-        {readers && <Readers audience={comment.audience} />}
-      </p>
-      {body === null ? (
-        <p className="quiet">This comment was deleted.</p>
-      ) : doing === "edit" ? (
+      <div className="comment-head">
+        <Face name={author || who} size={30} />
+        <p className="comment-by">
+          <strong>{who}</strong> <span className="quiet">{when(comment.created_at)}</span>{" "}
+          {readers && <Readers audience={comment.audience} />}
+        </p>
+      </div>
+      {doing === "edit" && body !== null ? (
         <Edit
           {...{ org, comment, people }}
           onDone={(made) => {
@@ -206,7 +208,13 @@ function One({ org, view, me, people, comment, isTarget, readers }: OneProps) {
           }}
         />
       ) : (
-        <RichText doc={body} named={comment.named} />
+        <div className="comment-card">
+          {body === null ? (
+            <p className="quiet">This comment was deleted.</p>
+          ) : (
+            <RichText doc={body} named={comment.named} />
+          )}
+        </div>
       )}
       <Unseen {...{ org, view, unseen }} onDone={() => setUnseen([])} />
       {body && doing !== "edit" && (
@@ -265,7 +273,7 @@ function Before({ org, id, version }: { org: string; id: string; version: number
   if (isError) return <p role="alert">The earlier versions could not be loaded.</p>;
   if (!found) return <p role="status">Loading</p>;
   return (
-    <ol className="history" aria-label="Earlier versions">
+    <ol className="history history-plain" aria-label="Earlier versions">
       {found.items.map((v) => (
         <li key={v.version}>
           <p className="quiet">{when(v.written_at)}</p>

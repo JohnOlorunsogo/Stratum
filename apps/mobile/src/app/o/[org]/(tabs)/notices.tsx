@@ -3,9 +3,12 @@ import { sayNotice } from "@stratum/shared/notice-words";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
+import { View } from "react-native";
 import { useAction } from "../../../../action.ts";
+import { Glyph, type GlyphName } from "../../../../art.tsx";
 import { onDay, when } from "../../../../days.ts";
 import { useHere } from "../../../../here.ts";
+import { RADIUS, SPACE, useColors } from "../../../../look.ts";
 import { placeOf } from "../../../../notice-place.ts";
 import { AskForPushes } from "../../../../pushes-off.tsx";
 import { noticesQuery, readNotices, unreadQuery } from "../../../../queries.ts";
@@ -40,7 +43,9 @@ export default function Notices() {
         <Waiting what="your notifications" error={list.error} onAgain={() => void list.refetch()} />
       )}
       {list.data && !newest && (
-        <Empty title="Nothing yet">What concerns you appears here, and stays for 90 days.</Empty>
+        <Empty scene="notices-none" title="Nothing yet">
+          What concerns you appears here, and stays for 90 days.
+        </Empty>
       )}
       {newest && Boolean(unread) && (
         <Button
@@ -74,6 +79,14 @@ const GONE = {
   timesheet: "a week that is gone",
 };
 
+function glyphOf(n: NoticeView): GlyphName {
+  if (n.what.includes("approv") || n.what.includes("changes")) return "approvals";
+  if (n.about === "file") return "files";
+  if (n.about === "project") return "projects";
+  if (n.about === "timesheet") return "my-time";
+  return "tasks";
+}
+
 function nameOf(n: NoticeView, s: NoticeView["subjects"][number] | undefined): string {
   if (n.about === "timesheet")
     return s?.week_on
@@ -84,30 +97,61 @@ function nameOf(n: NoticeView, s: NoticeView["subjects"][number] | undefined): s
 }
 
 function Item({ org, notice: n, first }: { org: string; notice: NoticeView; first: boolean }) {
+  const colors = useColors();
   const router = useRouter();
   const { who, before, many, after } = sayNotice(n);
+  const unread = !n.read_at;
   const open = () => {
-    if (!n.read_at) void readNotices(org, { ids: [n.id] }).catch(() => undefined);
+    if (unread) void readNotices(org, { ids: [n.id] }).catch(() => undefined);
     const path = placeOf(org, n);
     const here = whereTo(path);
     if (here) router.push(here as "/");
     else void openBrowserAsync(SERVER + path);
   };
   return (
-    <Line first={first} onPress={open}>
-      {!n.read_at && (
-        <Row>
-          <Tag>New</Tag>
-        </Row>
-      )}
-      <Words>
-        {who && <Words strong>{who} </Words>}
-        {[before, many ?? nameOf(n, n.subjects[0]), after].filter(Boolean).join(" ")}
-      </Words>
-      {many && n.subjects.slice(0, 3).map((s) => <Note key={s.id}>{nameOf(n, s)}</Note>)}
-      <Note>
-        {n.project}, {when(n.last_at)}
-      </Note>
+    <Line first={first} opens onPress={open}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: SPACE.small }}>
+        <View
+          aria-hidden
+          accessible={false}
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            marginTop: 12,
+            backgroundColor: unread ? colors.accent : "transparent",
+          }}
+        />
+        <View
+          aria-hidden
+          accessible={false}
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: RADIUS.control,
+            backgroundColor: colors.accentWash,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Glyph name={glyphOf(n)} size={20} color={colors.accent} plateColor={colors.accent} />
+        </View>
+        <View style={{ flex: 1, gap: SPACE.hair }}>
+          {unread && (
+            <Row>
+              <Tag>New</Tag>
+            </Row>
+          )}
+          <Words>
+            {who && <Words strong>{who} </Words>}
+            {[before, many ?? nameOf(n, n.subjects[0]), after].filter(Boolean).join(" ")}
+          </Words>
+          {many && n.subjects.slice(0, 3).map((s) => <Note key={s.id}>{nameOf(n, s)}</Note>)}
+          <Note>
+            {n.project}, {when(n.last_at)}
+          </Note>
+        </View>
+      </View>
     </Line>
   );
 }

@@ -13,7 +13,7 @@ import { PROVIDERS } from "./prove.tsx";
 
 export function Expired() {
   return (
-    <Plate title="This link no longer works">
+    <Plate title="This link no longer works" scene="gone">
       <p>It may be too old, or it was already used. You can ask for a new one.</p>
       <p className="links">
         <Link to="/sign-in">Sign in</Link>
@@ -59,14 +59,20 @@ export function Enrol({ token, next }: { token: string; next: string }) {
 
   if (codes) {
     return (
-      <Plate key="codes" title="Keep your recovery codes" sheet={[3, 3]}>
+      <Plate
+        key="codes"
+        title="Keep your recovery codes"
+        sheet={[3, 3]}
+        stage="key"
+        scene="security"
+      >
         <RecoveryCodes codes={codes} onDone={enter} />
       </Plate>
     );
   }
   if (app) {
     return (
-      <Plate key="app" title="Add your authenticator app" sheet={[2, 3]}>
+      <Plate key="app" title="Add your authenticator app" sheet={[2, 3]} stage="key">
         <p>Your password always works together with a code from an app on your phone.</p>
         <AppCode
           app={app}
@@ -81,7 +87,7 @@ export function Enrol({ token, next }: { token: string; next: string }) {
   if (!token || (about.error instanceof ApiError && about.error.status === 410)) return <Expired />;
   if (about.error) {
     return (
-      <Plate title="This page did not load">
+      <Plate title="This page did not load" scene="problem">
         <Problem>{about.error.message}</Problem>
       </Plate>
     );
@@ -104,7 +110,7 @@ export function Enrol({ token, next }: { token: string; next: string }) {
     finish(await data(api.POST("/v1/auth/enrol/provider", { body })));
 
   return (
-    <Plate title={TITLES[purpose]} sheet={provider ? [1, 1] : [1, 3]}>
+    <Plate title={TITLES[purpose]} sheet={provider ? [1, 1] : [1, 3]} stage="build">
       <p>
         {purpose === "sign_up" && organization ? `You are joining ${organization} as ` : "For "}
         <strong>{email}</strong>
@@ -288,7 +294,7 @@ export function Recover() {
     });
   };
   return (
-    <Plate title="One more proof">
+    <Plate title="One more proof" stage="key">
       <p>Your email is confirmed. Now a code that only you have.</p>
       <form onSubmit={submit} className="stack">
         <Field
@@ -322,7 +328,7 @@ export function Invitation() {
   if (!token || (state.error instanceof ApiError && state.error.status === 410)) return <Expired />;
   if (state.error) {
     return (
-      <Plate title="This page did not load">
+      <Plate title="This page did not load" scene="problem">
         <Problem>{state.error.message}</Problem>
       </Plate>
     );
@@ -341,7 +347,7 @@ export function Invitation() {
     await state.refetch();
   };
   return (
-    <Plate title={`Join ${organization}`}>
+    <Plate title={`Join ${organization}`} stage="welcome">
       <p>
         This invitation is for <strong>{email}</strong>.
       </p>

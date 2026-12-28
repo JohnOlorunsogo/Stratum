@@ -43,6 +43,7 @@ export interface Names {
   fields: CustomField[];
   tasks: Task[];
   nameOf: (id: string) => string;
+  realNameOf?: (id: string) => string;
 }
 
 interface Link {

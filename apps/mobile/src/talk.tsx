@@ -12,12 +12,13 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { useAction } from "./action.ts";
 import { api, queries } from "./api.ts";
+import { Face } from "./art.tsx";
 import { Compose } from "./compose.tsx";
 import { when } from "./days.ts";
-import { SPACE, useColors } from "./look.ts";
+import { EDGE, RADIUS, SPACE, useColors } from "./look.ts";
 import { commentsQuery } from "./queries.ts";
 import { RichText } from "./rich.tsx";
-import { Button, Line, Loading, Note, Notice, Pick, Problem, Row, Sheet, Words } from "./ui.tsx";
+import { Button, Loading, Note, Notice, Pick, Problem, Row, Words } from "./ui.tsx";
 
 type Audience = Thread["audience"];
 const READERS: Record<Audience, { mark: string; button: string }> = {
@@ -130,20 +131,23 @@ function OneThread({ org, thread, me, named, at, speaks, reload, onReply }: OneT
   const [replying, setReplying] = useState(false);
   const shared = { org, me, named, at, reload };
   return (
-    <Sheet>
-      <Line first>
-        <Note strong tone={thread.audience === "client" ? "blueprint" : "graphite2"}>
-          {READERS[thread.audience].mark}
-        </Note>
-        <Comment {...shared} comment={thread} />
-      </Line>
+    <View style={{ gap: SPACE.small }}>
+      <Comment
+        {...shared}
+        comment={thread}
+        badge={
+          <Note strong tone={thread.audience === "client" ? "accent" : "ink2"}>
+            {READERS[thread.audience].mark}
+          </Note>
+        }
+      />
       {thread.replies.map((r) => (
-        <Line key={r.id}>
+        <View key={r.id} style={{ marginLeft: 20 }}>
           <Comment {...shared} comment={r} />
-        </Line>
+        </View>
       ))}
       {speaks && thread.body && (
-        <Line>
+        <View style={{ marginLeft: 20 }}>
           {replying ? (
             <Compose
               draft={thread.id}
@@ -164,9 +168,9 @@ function OneThread({ org, thread, me, named, at, speaks, reload, onReply }: OneT
               </Button>
             </Row>
           )}
-        </Line>
+        </View>
       )}
-    </Sheet>
+    </View>
   );
 }
 
@@ -177,14 +181,27 @@ interface CommentProps {
   named: Named[];
   at: string | undefined;
   reload: () => Promise<unknown>;
+  badge?: ReactNode;
 }
 
-function Comment({ org, comment: c, me, named, at, reload }: CommentProps): ReactNode {
+function Comment({ org, comment: c, me, named, at, reload, badge }: CommentProps): ReactNode {
   const colors = useColors();
   const [editing, setEditing] = useState(false);
   const { busy, problem, run } = useAction();
   const path = { org_id: org, comment_id: c.id };
-  if (!c.body) return <Note>This comment was deleted.</Note>;
+  if (!c.body)
+    return (
+      <View
+        style={{
+          padding: SPACE.base,
+          borderRadius: RADIUS.card,
+          backgroundColor: colors.raised,
+          boxShadow: EDGE.raised(colors),
+        }}
+      >
+        <Note>This comment was deleted.</Note>
+      </View>
+    );
   // Lists and the like were written on the web, and are changed there
   const plain = c.may_edit ? toWords(c.body, c.named) : null;
   if (editing && plain !== null)
@@ -223,21 +240,31 @@ function Comment({ org, comment: c, me, named, at, reload }: CommentProps): Reac
   return (
     <View
       style={[
-        { gap: SPACE.hair },
-        c.id === at && {
-          borderLeftWidth: 3,
-          borderColor: colors.blueprint,
-          paddingLeft: SPACE.small,
+        {
+          gap: SPACE.small,
+          padding: SPACE.base,
+          borderRadius: RADIUS.card,
+          backgroundColor: colors.raised,
+          boxShadow:
+            c.id === at
+              ? `0 0 0 2px ${colors.accent}, ${EDGE.raised(colors)}`
+              : EDGE.raised(colors),
         },
       ]}
     >
-      <Note>
-        <Note strong tone="graphite">
-          {c.author_id === me ? "You" : c.author}
-        </Note>
-        , {when(c.created_at)}
-        {c.edited_at && ", edited"}
-      </Note>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
+        <Face name={c.author || "Someone"} size={30} />
+        <View style={{ flex: 1 }}>
+          <Note>
+            <Note strong tone="ink">
+              {c.author_id === me ? "You" : c.author}
+            </Note>
+            , {when(c.created_at)}
+            {c.edited_at && ", edited"}
+          </Note>
+          {badge}
+        </View>
+      </View>
       <RichText doc={c.body} named={c.named} />
       <Problem>{problem}</Problem>
       {(plain !== null || c.may_delete) && (

@@ -1,6 +1,7 @@
 /** Who changed what on a task, newest first. */
 import { type Change, type CustomField, data } from "@stratum/api-client";
-import { Button } from "@stratum/ui";
+import { Button, Face } from "@stratum/ui";
+import { Mark } from "@stratum/ui/art";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { sayValue } from "./custom-fields.tsx";
 import { api } from "./data.ts";
@@ -41,19 +42,26 @@ export function TaskHistory({ org, task, names }: Props) {
     <>
       {list.isPending && <p role="status">Loading the history</p>}
       <ol className="history" aria-label="History">
-        {moments.map((changes) => (
-          <li key={changes[0]?.id}>
-            <p className="quiet">
-              <strong>
-                {changes[0]?.actor_id ? names.nameOf(changes[0].actor_id) : "Stratum"}
-              </strong>
-              , {when(changes[0]?.at ?? "")}
-            </p>
-            {changes.map((c) => (
-              <Line key={c.id} change={c} names={names} />
-            ))}
-          </li>
-        ))}
+        {moments.map((changes) => {
+          const actorId = changes[0]?.actor_id;
+          const actorName = actorId ? names.nameOf(actorId) : "Stratum";
+          const faceName = actorId ? (names.realNameOf ?? names.nameOf)(actorId) : "Stratum";
+          return (
+            <li key={changes[0]?.id}>
+              <span className="history-node" aria-hidden="true">
+                {actorId ? <Face name={faceName} size={24} /> : <Mark size={24} />}
+              </span>
+              <div className="history-body">
+                <p className="quiet">
+                  <strong>{actorName}</strong>, {when(changes[0]?.at ?? "")}
+                </p>
+                {changes.map((c) => (
+                  <Line key={c.id} change={c} names={names} />
+                ))}
+              </div>
+            </li>
+          );
+        })}
       </ol>
       {list.hasNextPage && (
         <Button isDisabled={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()}>

@@ -10,12 +10,13 @@ import {
   type Template,
 } from "@stratum/api-client";
 import { Area, Button, Dialog, Field, Pick } from "@stratum/ui";
+import { Glyph } from "@stratum/ui/art";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useAction, useVersion } from "./action.ts";
 import { api, membersQuery, meQuery, queries } from "./data.ts";
-import { Page, Problem, Section, Sure, when } from "./parts.tsx";
+import { Empty, Page, Problem, Section, Sure, when } from "./parts.tsx";
 import { nameIn } from "./project.tsx";
 
 export const templatesQuery = (org_id: string) =>
@@ -100,15 +101,14 @@ export function Templates({ org }: { org: Organization }) {
     <Page title="Templates">
       {!list && <p role="status">Loading templates</p>}
       {list?.length === 0 && (
-        <div className="empty">
-          <h2>No templates yet</h2>
+        <Empty scene="templates-none" title="No templates yet">
           <p>Open a project that went well, then its overview, and save it as a template.</p>
           {creates && (
             <p>
               Until then, <Starters org={org.id} />
             </p>
           )}
-        </div>
+        </Empty>
       )}
       {list && list.length > 0 && (
         <>
@@ -116,56 +116,63 @@ export function Templates({ org }: { org: Organization }) {
             To change one, start a project from it, change that, and save it as the next version.
             Projects made before stay as they are.
           </p>
-          <ul className="lines" aria-label="Templates">
-            {list.map((t) => (
-              <li key={t.id}>
-                <div>
-                  <p className="line-title">{t.name}</p>
-                  {t.description && <p className="said">{t.description}</p>}
-                  <p className="quiet">
-                    Version {t.newest.number}: {sayOutline(t.newest.outline)}
-                  </p>
-                </div>
-                <div className="row">
-                  {creates && (
-                    <Link
-                      to="/o/$org/new-project"
-                      params={{ org: org.id }}
-                      search={{ template: t.id }}
-                      aria-label={`Start a project from ${t.name}`}
+          <div className="lines-pane">
+            <ul className="lines" aria-label="Templates">
+              {list.map((t) => (
+                <li key={t.id}>
+                  <div className="member-lead">
+                    <span className="member-team-tile" aria-hidden="true">
+                      <Glyph name="templates" size={18} />
+                    </span>
+                    <div>
+                      <p className="line-title">{t.name}</p>
+                      {t.description && <p className="said">{t.description}</p>}
+                      <p className="quiet">
+                        Version {t.newest.number}: {sayOutline(t.newest.outline)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="row">
+                    {creates && (
+                      <Link
+                        to="/o/$org/new-project"
+                        params={{ org: org.id }}
+                        search={{ template: t.id }}
+                        aria-label={`Start a project from ${t.name}`}
+                      >
+                        Start a project
+                      </Link>
+                    )}
+                    <Button
+                      kind="quiet"
+                      aria-label={`Versions of ${t.name}`}
+                      onPress={() => setReading(t)}
                     >
-                      Start a project
-                    </Link>
-                  )}
-                  <Button
-                    kind="quiet"
-                    aria-label={`Versions of ${t.name}`}
-                    onPress={() => setReading(t)}
-                  >
-                    Versions
-                  </Button>
-                  {(administers || t.created_by === me.user.id) && (
-                    <>
-                      <Button
-                        kind="quiet"
-                        aria-label={`Rename ${t.name}`}
-                        onPress={() => setEditing(t)}
-                      >
-                        Rename
-                      </Button>
-                      <Button
-                        kind="quiet"
-                        aria-label={`Remove ${t.name}`}
-                        onPress={() => setGoing(t)}
-                      >
-                        Remove
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+                      Versions
+                    </Button>
+                    {(administers || t.created_by === me.user.id) && (
+                      <>
+                        <Button
+                          kind="quiet"
+                          aria-label={`Rename ${t.name}`}
+                          onPress={() => setEditing(t)}
+                        >
+                          Rename
+                        </Button>
+                        <Button
+                          kind="quiet"
+                          aria-label={`Remove ${t.name}`}
+                          onPress={() => setGoing(t)}
+                        >
+                          Remove
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         </>
       )}
       <Dialog

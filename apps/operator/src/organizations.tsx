@@ -12,7 +12,7 @@ export function Organizations() {
   const { data: found, error } = useQuery(findQuery(useDeferredValue(q), status));
   return (
     <Page title="Organizations">
-      <div className="finding">
+      <div className="pane finding">
         <SearchInput
           label="Name, domain, id or an owner’s email"
           value={q}
@@ -30,45 +30,57 @@ export function Organizations() {
         />
       </div>
       {error && (
-        <p role="alert">The list could not be loaded. It is tried again when you search.</p>
-      )}
-      {!found && !error && <p role="status">Loading</p>}
-      {found?.length === 0 && <p role="status">Nothing matches</p>}
-      {found && found.length > 0 && (
-        <div className="wide" tabIndex={-1}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Status</th>
-                <th scope="col">Plan</th>
-                <th scope="col" className="number">
-                  People
-                </th>
-                <th scope="col">Since</th>
-              </tr>
-            </thead>
-            <tbody>
-              {found.map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <Link to="/organizations/$org" params={{ org: o.id }}>
-                      {o.name}
-                    </Link>
-                  </td>
-                  <td>
-                    <StatusWord status={o.status} />
-                  </td>
-                  <td>{PLANS[o.plan]}</td>
-                  <td className="number">{o.people}</td>
-                  <td>{when(o.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="pane">
+          <p role="alert">The list could not be loaded. It is tried again when you search.</p>
         </div>
       )}
-      {found?.length === 50 && <p className="quiet">The first 50. Search to narrow it down.</p>}
+      {!found && !error && (
+        <div className="pane">
+          <p role="status">Loading</p>
+        </div>
+      )}
+      {found?.length === 0 && (
+        <div className="pane">
+          <p role="status">Nothing matches</p>
+        </div>
+      )}
+      {found && found.length > 0 && (
+        <div className="pane">
+          <div className="wide" tabIndex={-1}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Plan</th>
+                  <th scope="col" className="number">
+                    People
+                  </th>
+                  <th scope="col">Since</th>
+                </tr>
+              </thead>
+              <tbody>
+                {found.map((o) => (
+                  <tr key={o.id}>
+                    <td>
+                      <Link to="/organizations/$org" params={{ org: o.id }}>
+                        {o.name}
+                      </Link>
+                    </td>
+                    <td>
+                      <StatusWord status={o.status} />
+                    </td>
+                    <td>{PLANS[o.plan]}</td>
+                    <td className="number">{o.people}</td>
+                    <td className="col-when">{when(o.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {found.length === 50 && <p className="quiet">The first 50. Search to narrow it down.</p>}
+        </div>
+      )}
     </Page>
   );
 }

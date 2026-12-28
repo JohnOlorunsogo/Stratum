@@ -12,6 +12,7 @@ import {
 } from "@stratum/api-client";
 import { readDuration, sayDuration } from "@stratum/shared/duration";
 import { Button, DateInput, Dialog, Find, Notice, Pick, PickSome, StatusMark } from "@stratum/ui";
+import { Glyph, type GlyphName } from "@stratum/ui/art";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -96,8 +97,9 @@ export function BulkBar({ org, view, tasks, people, nameOf, onClear }: Props) {
 
   const may = (action: string) => view.actions.includes(action);
   const tooMany = tasks.length > MOST;
-  const act = (what: Doing, text: string) => (
+  const act = (what: Doing, text: string, glyph?: GlyphName) => (
     <Button isDisabled={tooMany} onPress={() => start(what)}>
+      {glyph && <Glyph name={glyph} size={16} />}
       {text}
     </Button>
   );
@@ -114,23 +116,25 @@ export function BulkBar({ org, view, tasks, people, nameOf, onClear }: Props) {
         />
       )}
       {!done && tasks.length === 0 && (recent.data?.length ?? 0) > 0 && (
-        <p>
+        <p className="bulk-undo">
           <Button kind="quiet" onPress={() => start("undo")}>
+            <Glyph name="undo" size={16} />
             Undo a change to many tasks
           </Button>
         </p>
       )}
       {tasks.length > 0 && (
         <section className="bulk-bar" aria-label="Chosen tasks">
-          <p role="status">
+          <p className="bulk-count" role="status">
             <strong>{count(tasks.length)}</strong> chosen
             {tooMany && `. At most ${MOST} can change at once`}
           </p>
-          {act("change", "Change")}
-          {may("can_edit_any_task") && act("move", "Move")}
-          {may("can_create_task") && act("copy", "Copy")}
-          {act("delete", "Delete")}
+          {act("change", "Change", "edit")}
+          {may("can_edit_any_task") && act("move", "Move", "move")}
+          {may("can_create_task") && act("copy", "Copy", "files")}
+          {act("delete", "Delete", "trash")}
           <Button kind="quiet" onPress={onClear}>
+            <Glyph name="close" size={16} />
             Clear
           </Button>
         </section>

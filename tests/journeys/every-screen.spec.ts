@@ -132,9 +132,7 @@ async function walk(page: Page): Promise<string[]> {
           if (!n) return false;
           return [undefined, "::after", "::before"].some((p) => {
             const s = getComputedStyle(n, p);
-            return (
-              (s.outlineStyle !== "none" && s.outlineWidth !== "0px") || s.boxShadow !== "none"
-            );
+            return s.outlineStyle !== "none" && s.outlineWidth !== "0px";
           });
         };
         const near = [drawn, ...drawn.querySelectorAll("*"), drawn.parentElement];
