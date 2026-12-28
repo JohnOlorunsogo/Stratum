@@ -24,6 +24,7 @@ export function SignIn() {
       <Problem>{problem}</Problem>
       <Button
         kind="primary"
+        tip="Your browser asks for your hardware key. The reason goes on the log"
         isDisabled={busy || reason.trim().length < SHORTEST}
         onPress={() =>
           void run(async () => {

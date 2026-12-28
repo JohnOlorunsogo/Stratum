@@ -29,6 +29,7 @@ export function FindSso() {
       <form onSubmit={submit} className="stack">
         <Field
           label="Work email"
+          help="We use the part after the @ to find the sign-in system of your organization"
           type="email"
           autoComplete="email"
           value={email}
@@ -196,20 +197,30 @@ function Connected({ org, found, owner }: { org: string; found: SingleSignOn; ow
         <Button
           kind={now.tested_at ? "plain" : "primary"}
           isDisabled={busy}
+          tip="Signs you in over there once and comes back here with the result"
           onPress={() => void tryIt()}
         >
           {now.tested_at ? "Try it again" : "Try it"}
         </Button>
-        <Button isDisabled={busy} onPress={() => setChanging(true)}>
+        <Button
+          isDisabled={busy}
+          tip="Also for a new secret or certificate of the system you have now"
+          onPress={() => setChanging(true)}
+        >
           Change system
         </Button>
-        <Button kind="quiet" onPress={() => setGoing(true)}>
+        <Button
+          kind="quiet"
+          tip="Members then sign in their own way again"
+          onPress={() => setGoing(true)}
+        >
           Remove
         </Button>
       </div>
       {now.tested_at && (
         <>
           <Check
+            help="Without this they need an invitation first. Someone you removed always needs one"
             isSelected={now.adds_people}
             isDisabled={busy}
             onChange={(adds_people) => change({ adds_people })}
@@ -267,7 +278,13 @@ function System(props: SystemProps) {
   return (
     <div className="stack">
       {saml && (
-        <Pick label="It works with" value={kind} choices={KINDS} onChange={(k) => setKind(k)} />
+        <Pick
+          label="It works with"
+          help="The language of your sign-in system. Its own settings say which it speaks"
+          value={kind}
+          choices={KINDS}
+          onChange={(k) => setKind(k)}
+        />
       )}
       {kind === "saml" && saml ? <Saml {...props} to={saml} /> : <OpenId {...props} />}
     </div>
@@ -409,7 +426,13 @@ function OpenId({ org, found, onDone, onCancel }: SystemProps) {
         onChange={setIssuer}
         isRequired
       />
-      <Field label="Client ID" value={client} onChange={setClient} isRequired />
+      <Field
+        label="Client ID"
+        help="The other system shows it for the application you made there"
+        value={client}
+        onChange={setClient}
+        isRequired
+      />
       <Field
         label="Client secret"
         type="password"

@@ -127,6 +127,7 @@ function Start({ place, ...shared }: SharedProps & { place: Place }) {
       {shared.view.client_id !== null && (
         <Pick
           label="Who sees it"
+          help="It cannot be changed once sent. Replies are seen by the same people"
           value={audience}
           choices={[
             { id: "internal", text: "Only your team" },
@@ -220,7 +221,11 @@ function One({ org, view, me, people, comment, isTarget, readers }: OneProps) {
       {body && doing !== "edit" && (
         <div className="comment-tools">
           {comment.edited_at && (
-            <Button kind="quiet" onPress={() => setDoing("history")}>
+            <Button
+              kind="quiet"
+              tip="Shows what it said before each change"
+              onPress={() => setDoing("history")}
+            >
               Edited
             </Button>
           )}
@@ -357,13 +362,25 @@ function Writing(props: WritingProps) {
             <Button type="submit" kind="primary" isDisabled={busy || !ready}>
               {READERS[audience].button}
             </Button>
-            <Button kind="quiet" onPress={close}>
+            <Button
+              kind="quiet"
+              tip="Throws your words away. If you only go to another page, they are kept"
+              onPress={close}
+            >
               Discard
             </Button>
           </div>
         </form>
       ) : (
-        <Button kind={open === "Reply" ? "quiet" : "plain"} onPress={() => onOpen(true)}>
+        <Button
+          kind={open === "Reply" ? "quiet" : "plain"}
+          tip={
+            open === "Reply"
+              ? "Seen by the same people as the comment above"
+              : "Name someone with an @, and they are told"
+          }
+          onPress={() => onOpen(true)}
+        >
           {open}
         </Button>
       )}

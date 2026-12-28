@@ -25,6 +25,7 @@ export function CloseIt({ org }: { org: string }) {
       about="Nobody can open it any more, and 30 days later everything in it is deleted."
     >
       <Button
+        tip="Says what happens and asks for its name first. An owner can take it back for 30 days"
         onPress={() => {
           setName("");
           setAsking(true);
@@ -85,6 +86,7 @@ export function BeingClosed({ org, onOpen }: { org: Organization; onOpen: () => 
           <Problem>{problem}</Problem>
           <Button
             kind="primary"
+            tip="Everyone can come back in at once, and nothing is deleted"
             isDisabled={busy}
             onPress={() =>
               void run(async () => {

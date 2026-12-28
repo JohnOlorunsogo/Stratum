@@ -12,6 +12,8 @@ import {
   TableBody,
   TableHeader,
   TableLayout,
+  Tooltip,
+  TooltipTrigger,
   Virtualizer,
 } from "react-aria-components";
 import type { Group } from "./look.ts";
@@ -121,11 +123,21 @@ export function TaskGantt(props: Props) {
           choices={[...ZOOMS]}
           onChange={(z) => setLooked({ zoom: z, from })}
         />
-        <Button onPress={() => setLooked({ zoom, from: from - step })}>Earlier</Button>
+        <Button
+          tip="Shows an earlier stretch of time. No task moves"
+          onPress={() => setLooked({ zoom, from: from - step })}
+        >
+          Earlier
+        </Button>
         <Button onPress={() => setLooked({ zoom, from: now - Math.round(scale.days / 4) })}>
           Today
         </Button>
-        <Button onPress={() => setLooked({ zoom, from: from + step })}>Later</Button>
+        <Button
+          tip="Shows a later stretch of time. No task moves"
+          onPress={() => setLooked({ zoom, from: from + step })}
+        >
+          Later
+        </Button>
       </div>
       <div ref={frame} className="gantt">
         {room > 0 && lines.length > 0 && (
@@ -287,6 +299,14 @@ function Lane({
   ]
     .filter(Boolean)
     .join(", ");
+  // For those who see the bar: what its place and its thick edge mean
+  const tip = `${words(now ?? task)}${
+    free === 0
+      ? ". Critical: if it slips, the project ends later"
+      : free
+        ? `. Can slip ${free} working ${free === 1 ? "day" : "days"} before the project ends later`
+        : ""
+  }`;
   // Kept outside React's state too: the last movement and the release come in one go
   const px = useRef(0);
   const handles = (side: Side) => ({
@@ -339,6 +359,8 @@ function Lane({
               : { left: x, width: Math.max(4, width) }
         }
         label={said}
+        tip={tip}
+        isPulled={pull !== null}
         data={{
           category: status?.category,
           critical: free === 0,
@@ -416,12 +438,15 @@ interface BarProps {
   shape: "task" | "parent" | "milestone";
   style: React.CSSProperties;
   label: string;
+  tip: string;
+  isPulled: boolean;
   data: { category: string | undefined; critical: boolean; tried: boolean };
   move: Moves | null;
   onPress: () => void;
   children: ReactNode;
 }
-function Bar({ side, shape, style, label, data, move, onPress, children }: BarProps) {
+function Bar(props: BarProps) {
+  const { side, shape, style, label, tip, isPulled, data, move, onPress, children } = props;
   // The button would keep the pointer to itself, so the pull comes first. The button then takes no
   // part, and what is left is a click, which also follows a pull and then means nothing
   const pulled = useRef(0);
@@ -449,17 +474,23 @@ function Bar({ side, shape, style, label, data, move, onPress, children }: BarPr
   };
   return (
     <div className="bar-place" data-side={side ?? undefined} style={style} {...(move ? pull : {})}>
-      <AriaButton
-        className="bar"
-        aria-label={label}
-        data-shape={shape}
-        data-category={data.category}
-        data-critical={data.critical || undefined}
-        data-tried={data.tried || undefined}
-        onPress={onPress}
-      >
-        {side ? children : <span className="bar-face" />}
-      </AriaButton>
+      {/* Not while it is pulled along: the tip would stay behind */}
+      <TooltipTrigger delay={600} closeDelay={100} isDisabled={isPulled}>
+        <AriaButton
+          className="bar"
+          aria-label={label}
+          data-shape={shape}
+          data-category={data.category}
+          data-critical={data.critical || undefined}
+          data-tried={data.tried || undefined}
+          onPress={onPress}
+        >
+          {side ? children : <span className="bar-face" />}
+        </AriaButton>
+        <Tooltip className="tip" placement="top" offset={6}>
+          {tip}
+        </Tooltip>
+      </TooltipTrigger>
     </div>
   );
 }

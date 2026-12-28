@@ -56,7 +56,11 @@ export function MyTime({ org, week }: { org: string; week: string }) {
           )}
         </nav>
         {found.data && (
-          <Button kind="primary" onPress={() => setAdding(days.includes(now) ? now : week)}>
+          <Button
+            kind="primary"
+            tip="Write hours down by hand, or start a timer"
+            onPress={() => setAdding(days.includes(now) ? now : week)}
+          >
             Log time
           </Button>
         )}
@@ -139,12 +143,21 @@ function Standing({ org, week }: { org: string; week: Week }) {
           {approved.length > 0 && `Approved: ${names(approved)}.`}
         </p>
         {open.length > 0 && (
-          <Button kind="primary" isDisabled={busy} onPress={() => void act("submit")}>
+          <Button
+            kind="primary"
+            isDisabled={busy}
+            tip="Sends this week to those who lead or manage each project"
+            onPress={() => void act("submit")}
+          >
             Submit week
           </Button>
         )}
         {mine && (
-          <Button isDisabled={busy} onPress={() => void act("withdraw")}>
+          <Button
+            isDisabled={busy}
+            tip="Nobody can approve it until you submit it again. Approved time stays approved"
+            onPress={() => void act("withdraw")}
+          >
             Withdraw to change it
           </Button>
         )}

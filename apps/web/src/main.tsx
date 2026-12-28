@@ -15,6 +15,7 @@ import {
   Outlet,
   RouterProvider,
   redirect,
+  useParams,
 } from "@tanstack/react-router";
 import { lazy, StrictMode, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -37,6 +38,7 @@ import { AskRecovery, CheckEmail, SignIn, SignUp } from "./sign-in.tsx";
 import { FindSso } from "./sso.tsx";
 
 // Screens that are opened now and then come when they are, so the first one opens sooner
+const Docs = lazy(() => import("./docs/docs.tsx").then((m) => ({ default: m.Docs })));
 const Files = lazy(() => import("./files.tsx").then((m) => ({ default: m.Files })));
 const Activity = lazy(() => import("./activity.tsx").then((m) => ({ default: m.Activity })));
 const Approvals = lazy(() => import("./approvals.tsx").then((m) => ({ default: m.Approvals })));
@@ -45,6 +47,7 @@ const Billing = lazy(() => import("./billing.tsx").then((m) => ({ default: m.Bil
 const Budget = lazy(() => import("./budget.tsx").then((m) => ({ default: m.Budget })));
 const Clients = lazy(() => import("./clients.tsx").then((m) => ({ default: m.Clients })));
 const ClientPage = lazy(() => import("./clients.tsx").then((m) => ({ default: m.ClientPage })));
+const Dashboard = lazy(() => import("./dashboard.tsx").then((m) => ({ default: m.Dashboard })));
 const Import = lazy(() => import("./import.tsx").then((m) => ({ default: m.Import })));
 const MyTime = lazy(() => import("./my-time.tsx").then((m) => ({ default: m.MyTime })));
 const NewProject = lazy(() => import("./new-project.tsx").then((m) => ({ default: m.NewProject })));
@@ -112,6 +115,19 @@ const apiPage = createRoute({
     );
   },
 });
+const docs = createRoute({
+  getParentRoute: () => root,
+  path: "/docs",
+  component: function Route() {
+    return (
+      <Suspense fallback={<Loading what="the documentation" />}>
+        <Docs slug={useParams({ strict: false }).page} />
+      </Suspense>
+    );
+  },
+});
+// The same screen, so the list beside it stays as it is from page to page
+const docsPage = createRoute({ getParentRoute: () => docs, path: "/$page" });
 const singleSignOn = createRoute({
   getParentRoute: () => root,
   path: "/single-sign-on",
@@ -219,6 +235,26 @@ const orgHome = createRoute({
   component: function Route() {
     const { org: id } = org.useParams();
     return <MyWork key={id} org={id} />;
+  },
+});
+
+const dashboard = createRoute({
+  getParentRoute: () => org,
+  path: "/dashboard",
+  validateSearch: (s: Record<string, unknown>): { see?: "administrators" } =>
+    s.see === "administrators" ? { see: s.see } : {},
+  component: function Route() {
+    const { org: id } = dashboard.useParams();
+    const { see } = dashboard.useSearch();
+    const { role } = dashboard.useRouteContext().here;
+    return (
+      <Dashboard
+        key={`${id} ${see}`}
+        org={id}
+        owns={role === "owner"}
+        asAdministrator={see === "administrators"}
+      />
+    );
   },
 });
 
@@ -468,8 +504,10 @@ const newProject = createRoute({
 const templates = createRoute({
   getParentRoute: () => org,
   path: "/templates",
+  validateSearch: (s: Record<string, unknown>): { field?: string } => text(s, "field"),
   component: function Route() {
-    return <Templates org={templates.useRouteContext().here} />;
+    const { field } = templates.useSearch();
+    return <Templates org={templates.useRouteContext().here} field={field} />;
   },
 });
 const importing = createRoute({
@@ -574,6 +612,7 @@ const router = createRouter({
     singleSignOn,
     signUp,
     apiPage,
+    docs.addChildren([docsPage]),
     checkEmail,
     recover,
     start,
@@ -583,6 +622,7 @@ const router = createRouter({
     inside.addChildren([organizations, account]),
     org.addChildren([
       orgHome,
+      dashboard,
       projects,
       search,
       notifications,

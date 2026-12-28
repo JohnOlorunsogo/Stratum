@@ -1,6 +1,7 @@
 """Templates, copying a project, and what comes along, through the API."""
 
 from datetime import date, timedelta
+from itertools import combinations
 from typing import Any
 from uuid import uuid7
 
@@ -8,7 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from core.work import schedule, starters
+from core.work import schedule, starter_plans, starters, workflow
 from core.work.schedule import Calendar, Ruler
 from tests.test_planning import Desk, day
 from tests.world import World
@@ -293,27 +294,50 @@ async def test_what_was_under_a_cancelled_task_goes_up(desk: Desk) -> None:
 
 # --- plans that come with Stratum -------------------------------------------
 
+KEYS = list(starter_plans.every())
+
 
 async def test_a_new_organization_has_plans_to_begin_with(desk: Desk) -> None:
     offered = await desk.call("GET", "starters")
-    assert len(offered) >= 3
-    for i, s in enumerate(offered):
-        made = await make(desk, f"ST{i}", starter=s["key"], start_on=day(0))
-        found = await tasks_of(desk, made["id"])
-        assert len(found) == s["outline"]["tasks"]
-        assert min(t["start_on"] for t in found.values() if t["start_on"]) == day(0)
-        assert max(t["due_on"] for t in found.values()) == made["due_on"]
-        assert all(t["role"] or t["children"] for t in found.values())
-        # As planned: nothing lies earlier than what it waits for allows
-        plan = await desk.call("GET", f"projects/{made['id']}/plan")
-        assert plan["too_early"] == []
-        assert 0 in plan["slack"].values()
-        # And it can become a template of their own
-        desk.project = made["id"]
-        await save(desk, name=s["name"])
+    assert [s["key"] for s in offered if s["key"] in ("website", "brand", "advice")] == [
+        "advice", "brand", "website",
+    ]  # fmt: skip
+    assert len(offered) == len(KEYS) >= 100
+    order = [(s["category"].casefold(), s["name"].casefold()) for s in offered]
+    assert order == sorted(order)
+    assert "tasks" not in offered[0], "there are too many to send all of each"
 
 
-@pytest.mark.parametrize("key", list(starters._PLANS))
+@pytest.mark.parametrize("key", KEYS)
+async def test_every_starter_makes_a_project(world: World, key: str) -> None:
+    # One each, because someone may only make so many projects in a minute
+    desk = Desk(world, await world.org("Starters"))
+    seen = await desk.call("GET", f"starters/{key}")
+    made = await make(desk, "MADE", starter=key, start_on=day(0))
+    found = await tasks_of(desk, made["id"])
+    assert set(found) == {t["title"] for t in seen["tasks"]}
+    assert len(found) == len(seen["tasks"]) == seen["outline"]["tasks"]
+    assert min(t["start_on"] for t in found.values() if t["start_on"]) == day(0)
+    assert max(t["due_on"] for t in found.values()) == made["due_on"]
+    assert all(t["role"] or t["children"] for t in found.values())
+    draft = starters.draft(key)
+    there = await desk.call("GET", f"projects/{made['id']}")
+    assert [(s["name"], s["category"]) for s in there["statuses"]] == draft.statuses
+    assert {x["name"] for x in there["labels"]} == set(draft.labels)
+    assert [(f["name"], f["kind"]) for f in there["fields"]] == [
+        (f.name, f.kind) for f in draft.fields
+    ]
+    # As planned: nothing lies earlier than what it waits for allows
+    plan = await desk.call("GET", f"projects/{made['id']}/plan")
+    assert len(plan["dependencies"]) == len(draft.links)
+    assert plan["too_early"] == []
+    assert 0 in plan["slack"].values()
+    # And it can become a template of their own
+    desk.project = made["id"]
+    await save(desk, name=seen["name"])
+
+
+@pytest.mark.parametrize("key", KEYS)
 def test_starters_need_no_rearranging(key: str) -> None:
     draft = starters.draft(key)
     ids = [uuid7() for _ in draft.tasks]
@@ -327,10 +351,120 @@ def test_starters_need_no_rearranging(key: str) -> None:
         for i, t in enumerate(draft.tasks)
     ]  # fmt: skip
     links = [schedule.Link(ids[d.before], ids[d.after], d.kind, d.lag) for d in draft.links]
+    assert schedule.circle({i.id: i.parent for i in items}, links) is None
     assert schedule.plan(items, links, Calendar(), {}).changed == {}
+
+
+@pytest.mark.parametrize("key", KEYS)
+def test_starters_say_enough_and_not_too_much(key: str) -> None:
+    """What the forms of the app hold people to holds for these too."""
+    plan, draft = starter_plans.every()[key], starters.draft(key)
+    # What a new project takes as `starter`
+    assert len(key) <= 40
+    assert 3 <= len(plan.name) <= 60
+    assert 20 <= len(plan.description) <= 130
+    assert plan.description.endswith(".")
+    assert plan.words
+    phases = [i for i, t in enumerate(draft.tasks) if t.parent is None]
+    assert 3 <= len(phases) <= 8
+    assert 15 <= len(draft.tasks) <= 60, "enough to be of use, and few enough to read"
+    assert any(t.milestone for t in draft.tasks)
+    titles = [t.title for t in draft.tasks]
+    assert len(set(titles)) == len(titles)
+    assert max(map(len, titles)) <= 80
+    waiting = {d.after for d in draft.links}
+    for i, t in enumerate(draft.tasks):
+        assert (t.start or 0) >= 0
+        if not t.role:
+            continue
+        assert i in waiting or i < phases[1], f"nothing leads to {t.title}"
+        if not t.milestone:
+            assert 1 <= (t.days or 0) <= 260, t.title
+        if t.estimate_secs:
+            # The largest are whole crews, day and night
+            assert t.estimate_secs / 3600 / (t.days or 1) <= 450, t.title
+    assert {t.role for t in draft.tasks if t.role} == {r.key for r in draft.roles}
+    names = [name for name, _ in draft.statuses]
+    assert len({n.casefold() for n in names}) == len(names)
+    assert max(len(n) for n in [*names, *draft.labels]) <= 50
+    kinds = [kind for _, kind in draft.statuses]
+    assert kinds == sorted(kinds, key=workflow.ORDER.index)
+    assert set(kinds) >= {"backlog", "active", "done", "cancelled"}
+    for f in draft.fields:
+        assert 1 <= len(f.name) <= 60
+        assert (f.kind == "choice") == bool(f.choices)
+        assert len({c.casefold() for c in f.choices}) == len(f.choices)
+
+
+def test_no_starter_is_another_with_other_nouns() -> None:
+    titles = {k: {t.title for t in starters.draft(k).tasks if t.role} for k in KEYS}
+    alike = [
+        (a, b) for a, b in combinations(KEYS, 2)
+        if len(titles[a] & titles[b]) > 0.2 * min(len(titles[a]), len(titles[b]))
+    ]  # fmt: skip
+    assert alike == []
+    names = [starter_plans.every()[k].name.casefold() for k in KEYS]
+    assert len(set(names)) == len(names)
+
+
+def written(*tasks: str) -> str:
+    return "\n".join(("Crafts", "= vase: Vase", "One vase.", "Make", *(f"  {t}" for t in tasks)))
+
+
+def test_how_a_starter_is_written() -> None:
+    text = """Crafts
+= vase: Vase
+One vase.
+words: pot, clay
+statuses: To do=backlog, Doing=active, Done=done, Dropped=cancelled
+field: Glaze = White, Blue
+field: Weight: number
+
+Make
+  clay: Knead the clay | Potter | 2d 6h
+    > Until it holds no air.
+  shape: Shape it
+    base: Base | Potter | 3d | after clay+1 | !high | #Wheel | Glaze = Blue | Weight = 900
+    neck: Neck | Potter | 1d 2h | after FF base
+  dry: Dry | Potter | milestone | after shape
+"""
+    [(key, plan)] = starter_plans.read(text, "crafts.txt")
+    assert (key, plan.category, plan.words) == ("vase", "Crafts", ["pot", "clay"])
+    assert plan.statuses[0] == ("To do", "backlog")
+    make_, clay, shape, base, neck, dry = plan.tasks
+    assert [t.parent for t in plan.tasks] == [None, 0, 0, 2, 2, 0]
+    assert (clay.start, clay.due, clay.estimate_secs) == (0, 1, 6 * 3600)
+    assert "no air" in str(clay.description)
+    assert (base.start, base.due, base.estimate_secs) == (3, 5, None)
+    assert (base.priority, base.labels, base.custom) == (1, [0], {"0": 1, "1": 900})
+    # Ends together with the base
+    assert (neck.start, neck.due) == (5, 5)
+    assert (shape.start, shape.due, shape.days) == (3, 5, 3)
+    assert (dry.start, dry.due, dry.milestone) == (None, 5, True)
+    assert (make_.start, make_.due) == (0, 5)
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        (written("a: One | Potter | 1d | after b"), "b"),
+        (written("a: One | Potter | 1d", "a: Two | Potter | 1d"), "two called a"),
+        (written("a: One | Potter | soon"), "how long"),
+        (written("a: One | Potter | 1d", "b: Two | Potter | 1d | after SS a, FF a"), "one link"),
+        (written("a: One | Potter | 1d | Color = Red"), "no such field"),
+        (written("a: One | Potter | 1d", "  b: Two | Potter | 1d"), "not under anything"),
+        (written("a: One"), "nothing is under"),
+        (written(" a: One | Potter | 1d"), "indent"),
+        ("Crafts\nMake", "begins with ="),
+    ],
+)
+def test_a_mistake_in_a_starter_is_found(text: str, said: str) -> None:
+    with pytest.raises(ValueError, match=said):
+        list(starter_plans.read(text, "crafts.txt"))
 
 
 async def test_only_plans_there_are(desk: Desk) -> None:
     assert (await make(desk, "NO", 422, starter="castle"))["code"] == "unknown_template"
+    await desk.call("GET", "starters/castle", 404)
     both = {"starter": "website", "copy_of": desk.project}
     assert (await make(desk, "NO", 422, **both))["code"] == "invalid_request"

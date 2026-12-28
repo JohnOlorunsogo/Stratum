@@ -63,7 +63,11 @@ export function RateCardBox({ title, org, card, subject, currency, may }: BoxPro
       )}
       {may && (
         <div className="row">
-          <Button aria-label={`Change rates: ${title}`} onPress={() => setEditing(true)}>
+          <Button
+            aria-label={`Change rates: ${title}`}
+            tip="For a person, a job role or everyone else, each from a day on"
+            onPress={() => setEditing(true)}
+          >
             {card ? "Change rates" : "Add rates"}
           </Button>
           {card && (
@@ -196,6 +200,12 @@ function EditCard({ org, card, subject, currency, onDone }: EditProps) {
           <legend>Rate {i + 1}</legend>
           <Find
             label="For"
+            // Once is enough: every line works the same
+            {...(i === 0
+              ? {
+                  help: "A person’s own rate counts first, then their job role, then everyone else",
+                }
+              : {})}
             value={l.who}
             choices={choices}
             onChange={(who) => set(l.key, { who })}
@@ -208,7 +218,14 @@ function EditCard({ org, card, subject, currency, onDone }: EditProps) {
               error={l.typed && typeof amount(l) !== "number" ? "Write an amount, like 95" : null}
               maxLength={20}
             />
-            <DateInput label="From" value={l.from} onChange={(from) => set(l.key, { from })} />
+            <DateInput
+              label="From"
+              {...(i === 0
+                ? { help: "Counts for work from this day on, until a newer rate begins" }
+                : {})}
+              value={l.from}
+              onChange={(from) => set(l.key, { from })}
+            />
           </div>
           <Button
             kind="quiet"
@@ -232,7 +249,12 @@ function EditCard({ org, card, subject, currency, onDone }: EditProps) {
       {twice && <Problem>Two rates for the same person or role begin on the same day.</Problem>}
       <Problem>{problem}</Problem>
       <div className="row">
-        <Button type="submit" kind="primary" isDisabled={busy || twice || !lines.every(good)}>
+        <Button
+          type="submit"
+          kind="primary"
+          tip="Time that is not approved yet takes the new rates at once"
+          isDisabled={busy || twice || !lines.every(good)}
+        >
           Save rates
         </Button>
         <Button kind="quiet" onPress={onDone}>

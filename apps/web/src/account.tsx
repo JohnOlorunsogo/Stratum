@@ -121,7 +121,14 @@ function YourName() {
     <Section title="You" about={me.user.email}>
       <YourPicture />
       <form onSubmit={submit} className="stack">
-        <Field label="Name" autoComplete="name" value={name} onChange={setName} maxLength={200} />
+        <Field
+          label="Name"
+          help="Everyone you work with sees it, clients too"
+          autoComplete="name"
+          value={name}
+          onChange={setName}
+          maxLength={200}
+        />
         <Problem>{problem}</Problem>
         <Button type="submit" isDisabled={busy || !name.trim() || name.trim() === me.user.name}>
           Save name
@@ -226,15 +233,35 @@ export function AddMethods() {
     <>
       <div className="row">
         {passkeysWork() && (
-          <Button isDisabled={busy} onPress={() => void run(addPasskey)}>
+          <Button
+            isDisabled={busy}
+            tip="Fingerprint, face or device PIN. It counts as two factors by itself"
+            onPress={() => void run(addPasskey)}
+          >
             Add a passkey
           </Button>
         )}
-        <Button isDisabled={busy} onPress={() => void run(addApp)}>
+        <Button
+          isDisabled={busy}
+          tip={
+            has.has("totp")
+              ? "The codes of the app you have now stop working"
+              : "Gives a new code every 30 seconds. A password needs it"
+          }
+          onPress={() => void run(addApp)}
+        >
           {has.has("totp") ? "Replace authenticator app" : "Add an authenticator app"}
         </Button>
         {has.has("totp") && (
-          <Button isDisabled={busy} onPress={() => setPassword(true)}>
+          <Button
+            isDisabled={busy}
+            tip={
+              has.has("password")
+                ? "Your other devices are signed out"
+                : "It always works together with a code from your app"
+            }
+            onPress={() => setPassword(true)}
+          >
             {has.has("password") ? "Change password" : "Add a password"}
           </Button>
         )}
@@ -299,7 +326,12 @@ function RecoverySection() {
           <p>Make new ones now, while you can still sign in.</p>
         </Notice>
       )}
-      <Button onPress={() => setAsking(true)}>Make new codes</Button>
+      <Button
+        tip="Ten codes that each work once. Your old ones stop working"
+        onPress={() => setAsking(true)}
+      >
+        Make new codes
+      </Button>
       <Sure
         title="Make new recovery codes?"
         button="Make new codes"
@@ -362,7 +394,11 @@ function Sessions() {
       </ul>
       <Problem>{problem}</Problem>
       {(sessions?.length ?? 0) > 1 && (
-        <Button isDisabled={busy} onPress={() => void run(endOthers)}>
+        <Button
+          isDisabled={busy}
+          tip="Signs you out everywhere but here, phones too"
+          onPress={() => void run(endOthers)}
+        >
           End all others
         </Button>
       )}
@@ -385,6 +421,7 @@ function YourData() {
       <div className="row">
         <Button
           isDisabled={busy}
+          tip="Your details and what you wrote and entered in each organization, as JSON"
           onPress={() =>
             void run(async () => {
               const copy = await surely(() => data(api.GET("/v1/me/copy", { parseAs: "blob" })));
@@ -395,6 +432,7 @@ function YourData() {
           Download a copy
         </Button>
         <Button
+          tip="Shows what goes and what stays, and asks for your email address first"
           onPress={() => {
             setEmail("");
             setLeaving(true);

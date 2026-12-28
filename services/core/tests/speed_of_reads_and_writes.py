@@ -6,6 +6,7 @@ Not part of the usual run: the other tests beside it would count as well. `make 
 import random
 import time
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -62,6 +63,24 @@ async def test_50_000_tasks(world: World) -> None:
                 org=org.id, p=UUID(project["id"]), me=org.owner.id,
                 bodies=[" ".join(pick.choices(vocabulary, k=25)) for _ in range(4_000)],
             )  # fmt: skip
+    card = {"currency": "EUR", "rates": [{"amount_minor": 9_000, "valid_from": "2020-01-01"}]}
+    assert (await http.post(f"{path}/rate-cards", json=card)).status_code == 201
+    for project in projects:
+        r = await http.put(
+            f"{path}/projects/{project['id']}/budget",
+            json={"kind": "time_and_materials", "currency": "EUR", "amount_minor": 9_000_000},
+            headers={"If-Match": '"0"'},
+        )
+        assert r.status_code == 200, r.text
+    async with world.run.db.transaction(Module.TIME_BUDGET, org_id=org.id) as tx:
+        await tx.run(
+            "INSERT INTO time_budget.time_entry"
+            " (org_id, project_id, user_id, worked_on, seconds, billable, created_by)"
+            " SELECT :org, p, u, current_date - d, 3600, true, u"
+            " FROM unnest(CAST(:ids AS uuid[])) p, unnest(CAST(:people AS uuid[])) u,"
+            "   generate_series(1, 200) d",
+            org=org.id, ids=[p["id"] for p in projects], people=[org.owner.id, helper.id],
+        )  # fmt: skip
     # A real database does this by itself, within a minute
     owner = create_engine(settings().owner_database_url, isolation_level="AUTOCOMMIT")
     with owner.connect() as conn:
@@ -70,13 +89,16 @@ async def test_50_000_tasks(world: World) -> None:
         conn.execute(
             text(
                 "VACUUM (ANALYZE) work.project, work.project_member, work.workflow_status,"
-                " work.task, work.change, collaboration.comment"
+                " work.task, work.change, collaboration.comment, time_budget.time_entry"
             )
         )
     owner.dispose()
 
     def project() -> str:
         return str(pick.choice(projects)["id"])
+
+    def today() -> str:
+        return datetime.now(UTC).date().isoformat()
 
     def task() -> str:
         return f"{path}/tasks/{pick.choice(ids)}"
@@ -116,6 +138,7 @@ async def test_50_000_tasks(world: World) -> None:
             lambda: f"{path}/search/comments", q=lambda: pick.choice(vocabulary)
         ),
         "two letters in comments": get(lambda: f"{path}/search/comments", q=lambda: "b0"),
+        "the dashboard": get(lambda: f"{path}/dashboard", today=today),
         "the trash": get(lambda: f"{path}/projects/{project()}/trash"),
     }  # fmt: skip
     writes: dict[str, Callable[[], Any]] = {
@@ -124,8 +147,10 @@ async def test_50_000_tasks(world: World) -> None:
         ),
         "a change": change,
     }
+    # Shown after the rest of the page. None of these hours is approved, so each asks for its rate
+    later = {"the dashboard's money": get(lambda: f"{path}/dashboard/money", today=today)}
     slow = {}
-    for limit, calls in ((200, reads), (300, writes)):
+    for limit, calls in ((200, reads), (300, writes), (1_500, later)):
         for name, call in calls.items():
             took.clear()
             # On new connections, as after each few minutes of use. A used one may have settled on

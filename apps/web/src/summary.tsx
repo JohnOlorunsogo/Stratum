@@ -2,7 +2,7 @@
  * Someone opens this between two meetings, so the four answers come first and the names after. */
 import { data, type Part, type ProjectView } from "@stratum/api-client";
 import { today } from "@stratum/shared/day";
-import { Progress } from "@stratum/ui";
+import { Help, Progress } from "@stratum/ui";
 import { Core } from "@stratum/ui/art";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -67,6 +67,7 @@ export function Summary({ org, view, nameOf }: Props) {
             <dt>
               <span className="layer-chip" data-layer="plan" aria-hidden="true" />
               Done
+              <Help>Without cancelled tasks. Of a task with subtasks, only the subtasks count</Help>
             </dt>
             <dd>
               {now.tasks === 0 ? (
@@ -92,6 +93,7 @@ export function Summary({ org, view, nameOf }: Props) {
               <dt>
                 <span className="layer-chip" data-layer="budget" aria-hidden="true" />
                 Budget used
+                <Help>Only leads and managers of the project see this</Help>
               </dt>
               <dd>
                 <span className="figure-line">
@@ -103,7 +105,10 @@ export function Summary({ org, view, nameOf }: Props) {
             </div>
           )}
           <div data-bad={now.late > 0 || undefined}>
-            <dt>Late</dt>
+            <dt>
+              Late
+              <Help>Tasks that were due before today and are not done</Help>
+            </dt>
             <dd>
               <span className="figure-line">
                 <strong>{now.late}</strong>{" "}
@@ -116,6 +121,7 @@ export function Summary({ org, view, nameOf }: Props) {
               <dt>
                 <span className="layer-chip" data-layer="approval" aria-hidden="true" />
                 Waiting for the client
+                <Help>Tasks where it is the client’s turn, and what they are asked to approve</Help>
               </dt>
               <dd>
                 <span className="figure-line">

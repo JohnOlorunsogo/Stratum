@@ -31,6 +31,7 @@ Action = Literal[
     "organization.restored",
     "organization.closing",
     "organization.kept",
+    "dashboard.changed",
     "support.allowed",
     "support.ended",
     "support.looked",

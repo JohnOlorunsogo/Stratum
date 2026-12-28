@@ -1,0 +1,181 @@
+Real estate and property
+
+= sell-property: Sell a home
+Prepared, priced and shown well, up to handing over the keys.
+words: house sale, estate agent, realtor, listing, real estate, broker, apartment
+field: Buyer: text
+
+Prepare
+  meet: Meet the owners and agree on goals | Agent | 1d 4h
+  papers: Collect deed, plans, energy certificate and permits | Agent assistant | 8d 16h | after meet | !high
+  value: Valuation with recent sales nearby | Agent | 3d 14h | after meet
+  sign: Agency contract signed | Agent | milestone | after value
+
+Make it ready
+  fix: Small repairs | Homeowner | 7d 40h | after sign
+  tidy: Clear out, clean and light the rooms | Homeowner | 4d 26h | after fix
+  photo: Photos, floor plan and video | Photographer | 2d 12h | after tidy
+  text: Listing text with honest facts | Agent | 1d 5h | after photo, papers
+
+Show it
+  soft: Offer it to known buyers first | Agent | 3d 8h | after text
+  list: Listing online | Agent | milestone | after soft
+  calls: Answer questions and check who is serious | Agent assistant | 10d 24h | after list
+  views: Viewings | Agent | 10d 30h | after SS calls+3
+  week: Weekly report to the owners | Agent | 10d 4h | after SS calls+4
+
+Agree
+  bids: Collect offers in writing | Agent | 4d 8h | after views
+  bank: Check the financing of the best two | Agent | 3d 8h | after bids | !high
+  deal: Price agreed | Homeowner | milestone | after bank
+  draft: Draft contract, read by both sides | Lawyer | 8d 14h | after deal
+  notary: Contract signed | Lawyer | milestone | after draft+3
+
+Hand over
+  paid: Payment received | Lawyer | milestone | after notary+20
+  walk: Walk through, read meters and list keys | Agent | 1d 4h | after paid
+  move: Cancel or transfer utilities and insurance | Homeowner | 3d 5h | after walk
+  ask: Ask for a review | Agent | 1d 1h | after walk+5
+
+= rental-turnover: Rental between two tenants
+An apartment returned, repaired and let again with as few empty weeks as possible.
+words: landlord, tenant, lease, property management, apartment, letting, move-out
+field: Unit: text
+
+Notice
+  note: Confirm the notice and the last day | Property manager | 1d 2h
+  pre: First visit with a list of what to repair | Property manager | 1d 4h | after note+3
+  price: Check the rent against similar homes | Property manager | 1d 4h | after note
+  ad: Advertise with photos and plan | Leasing agent | 2d 8h | after pre, price
+  trades: Book painter and electrician for the gap | Property manager | 2d 4h | after pre | !high
+
+New tenant
+  show: Viewings | Leasing agent | 8d 18h | after ad
+  check: Check the applicants, with equal rules for all | Leasing agent | 3d 9h | after show
+  sign: New lease signed | Property manager | milestone | after check+2
+
+Empty home
+  out: Move-out with record and meter readings | Property manager | 1d 4h | after pre+20
+  keys: Home is empty | Property manager | milestone | after out
+  elec: Safety check of electrics, heating and alarms | Electrician | 1d 8h | after keys, trades | #Safety
+  mend: Repair kitchen, bath and doors | Handyman | 3d 24h | after keys
+  paint: Paint | Painter | 3d 40h | after mend, elec
+  floor: Repair or replace floors | Floor layer | 2d 20h | after paint
+  clean: Deep clean | Cleaner | 1d 10h | after floor
+
+Settle and hand over
+  dep: Settle the deposit with the old tenant | Property manager | 5d 6h | after out
+  names: Change names on door, mailbox and bills | Property manager | 1d 2h | after sign, clean
+  in: Handover to the new tenant | Property manager | milestone | after names
+  call: Call after two weeks: does everything work | Property manager | 1d 1h | after in+10
+
+= office-search: Find new office space
+From counting desks to a signed lease, with a view of the full cost and not only the rent.
+words: commercial real estate, lease, premises, workspace, coworking, relocation
+field: Address: text
+field: Rent for each square meter: number
+
+Need
+  now: When does the present lease end, and how | Office manager | 1d 5h | !high
+  use: Count how many desks are used each day | Office manager | 10d 14h | after now
+  ask: Ask teams what they need | Office manager | 4d 14h | after SS use
+  map: Map where everyone lives | Office manager | 1d 5h | after SS ask
+  brief: Brief with size, area and budget | Office manager | 2d 10h | after use, ask, map
+  ok: Brief approved | Managing director | milestone | after brief
+
+Search
+  agent: Choose an agent | Office manager | 3d 8h | after ok
+  long: Long list | Agent | 7d 24h | after agent
+  see: Visit eight places | Office manager | 6d 30h | after long
+  short: Short list of three | Managing director | milestone | after see
+
+Compare
+  test: Test layout for each | Architect | 6d 38h | after short
+  net: Check internet, power and phone signal | IT lead | 3d 14h | after short
+  sum: Total cost over the whole lease | Finance manager | 3d 18h | after test
+  walk: Travel times for the team | Office manager | 1d 5h | after short
+  talk: Negotiate with two landlords at once | Agent | 8d 26h | after sum, net, walk
+  pick: Place chosen | Managing director | milestone | after talk
+
+Sign
+  law: Lawyer reads the lease | Lawyer | 4d 18h | after pick | !high
+  state: Record the condition, with photos | Office manager | 1d 5h | after law
+  sign: Lease signed | Managing director | milestone | after law+3
+  end: Give notice for the old office | Office manager | 1d 2h | after sign | !critical
+  tell: Tell the team, with a floor plan | Managing director | 1d 3h | after sign
+  next: Start planning fit-out and move | Office manager | 2d 10h | after sign, state
+
+= property-development: Property development
+Land, permit, financing, building and sale of a small residential development.
+words: real estate developer, housing, investment, apartments, residential, construction finance
+field: Unit: text
+
+The land
+  find: Check ten plots against the criteria | Acquisition manager | 15d 80h
+  sums: Residual value of the best plot | Development manager | 4d 26h | after find
+  option: Option on the land signed | Acquisition manager | milestone | after sums+10
+  dig: Soil, noise and nature surveys | Development manager | 20d 40h | after option
+
+Get the permit
+  team: Choose the architect and engineers | Development manager | 8d 34h | after option
+  draw: Design with number and mix of homes | Architect | 25d 180h | after team
+  near: Evening with the neighbors | Development manager | 2d 14h | after SS draw+12
+  file: Hand in the permit application | Architect | 5d 30h | after draw, dig, near | #Permit
+  yes: Permit granted | Development manager | milestone | after file+60 | #Permit
+  land: Buy the land | Acquisition manager | milestone | after yes+5
+
+Money
+  model: Cash flow by month | Finance manager | 5d 34h | after draw
+  bank: Agree the loan | Finance manager | 25d 50h | after model, file
+  draw2: Conditions for the first payment met | Finance manager | milestone | after bank, land
+
+Build
+  tender: Tender and choose the builder | Development manager | 25d 70h | after file+20
+  start: Building starts | Site manager | milestone | after draw2, tender
+  shell: Shell | Site manager | 90d 700h | after start
+  inside: Interior work | Site manager | 90d 700h | after shell-15
+  check: Monthly cost and schedule report | Development manager | 160d 90h | after SS start
+
+Sell
+  brand: Name, model home and brochure | Marketing manager | 20d 90h | after yes
+  first: Sales start | Sales manager | milestone | after brand, start
+  sell: Sell or let the homes | Sales manager | 140d 400h | after first
+  accept: Acceptance of every home with a defects list | Site manager | 10d 90h | after inside
+  keys: Keys to the first buyers | Sales manager | milestone | after accept+10
+  owners: Set up the owners' association | Property manager | 10d 40h | after keys
+  close: Final accounts | Finance manager | 10d 50h | after sell, keys
+
+= vacation-rental: Vacation rental
+A holiday home furnished, listed and run so that guests come back.
+words: Airbnb, holiday home, short-term rental, bed and breakfast, cottage, host
+field: Room: text
+
+Check
+  rules: Ask town, landlord and insurer what is allowed | Owner | 8d 10h | !critical
+  sums: Occupancy and cost through the year | Owner | 2d 8h
+  go: Decision to start | Owner | milestone | after rules, sums
+  reg: Register for permits and visitor tax | Owner | 5d 5h | after go
+
+Set up the home
+  who: Decide for whom: couples, families or dogs too | Owner | 1d 2h | after go
+  list: List what each room lacks | Owner | 1d 4h | after who
+  buy: Buy beds, linen and kitchen things | Owner | 6d 24h | after list
+  mend: Repairs and paint | Handyman | 6d 44h | after list
+  safe: Smoke alarms, first aid and a fire extinguisher | Handyman | 1d 5h | after mend | !high | #Safety
+  place: Furnish | Owner | 2d 20h | after buy, mend
+  lock: Key box or code lock, and good internet | Handyman | 1d 4h | after place
+
+Listing
+  photo: Photos in morning light | Photographer | 1d 6h | after place
+  text: Honest description with house rules | Owner | 1d 5h | after photo
+  price: Prices by season and shortest stay | Owner | 1d 4h | after sums, go
+  cal: One calendar for all platforms | Owner | 1d 3h | after text, price
+
+Run
+  clean: Agree with a cleaner, with a checklist | Owner | 4d 6h | after go
+  book: Guide for guests on two pages | Owner | 1d 5h | after lock
+  test: Friends stay for a weekend | Owner | 2d 6h | after book, clean, safe, lock
+  fix: Buy what they missed | Owner | 2d 6h | after test
+  open: Open for bookings | Owner | milestone | after fix, cal, reg
+  first: First ten stays, with a thank-you to each | Owner | 40d 30h | after open
+  tune: Adjust prices and text to the reviews | Owner | 1d 4h | after first

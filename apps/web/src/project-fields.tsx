@@ -77,10 +77,24 @@ export function Fields({ org, view }: { org: string; view: ProjectView }) {
               <p className="quiet">{about(f)}</p>
             </div>
             <div className="row">
-              <Button kind="quiet" aria-label={`Edit ${f.name}`} onPress={() => setEditing(f)}>
+              <Button
+                kind="quiet"
+                tip={
+                  f.kind === "choice"
+                    ? "Its name and its choices"
+                    : "Its name. What kind of value it holds stays"
+                }
+                aria-label={`Edit ${f.name}`}
+                onPress={() => setEditing(f)}
+              >
                 Edit
               </Button>
-              <Button kind="quiet" aria-label={`Remove ${f.name}`} onPress={() => setGoing(f)}>
+              <Button
+                kind="quiet"
+                tip="Takes its values off every task. Asks first"
+                aria-label={`Remove ${f.name}`}
+                onPress={() => setGoing(f)}
+              >
                 Remove
               </Button>
             </div>
@@ -92,19 +106,30 @@ export function Fields({ org, view }: { org: string; view: ProjectView }) {
           <Field label="New field" value={name} onChange={setName} maxLength={60} />
           <Pick
             label="Holds"
+            help="What kind of value it takes. This cannot be changed later"
             value={kind}
             choices={Object.entries(KINDS).map(([id, text]) => ({ id: id as Kind, text }))}
             onChange={setKind}
           />
         </div>
         {kind === "money" && (
-          <Find label="Currency" value={currency} choices={CURRENCIES} onChange={setCurrency} />
+          <Find
+            label="Currency"
+            help="The same on every task. It cannot be changed later"
+            value={currency}
+            choices={CURRENCIES}
+            onChange={setCurrency}
+          />
         )}
         {kind === "choice" && (
           <Area label="Choices" hint="One on each line" value={lines} onChange={setLines} />
         )}
         <div className="row">
-          <Button type="submit" isDisabled={busy || !ready}>
+          <Button
+            type="submit"
+            tip="Every task here gets it, empty at first"
+            isDisabled={busy || !ready}
+          >
             Add field
           </Button>
         </div>

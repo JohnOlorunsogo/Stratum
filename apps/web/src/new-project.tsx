@@ -9,14 +9,9 @@ import { useAction } from "./action.ts";
 import { api, clientsQuery, everyProjectQuery, membersQuery, meQuery, queries } from "./data.ts";
 import { Page, Problem } from "./parts.tsx";
 import { nameIn } from "./project.tsx";
-import {
-  outlineQuery,
-  STARTER,
-  sayOutline,
-  startersQuery,
-  templateQuery,
-  templatesQuery,
-} from "./templates.tsx";
+import { byField, sayOutline } from "./starter-words.ts";
+import { Inside, STARTER, startersQuery } from "./starters.tsx";
+import { outlineQuery, templateQuery, templatesQuery } from "./templates.tsx";
 
 /** A short code people can say out loud, taken from the name until they type their own. */
 function codeFor(name: string): string {
@@ -27,6 +22,9 @@ function codeFor(name: string): string {
 
 type From = "blank" | "template" | "project";
 const NOBODY = "nobody";
+// Before the name of a field of work, so that none is mistaken for these
+const FIELD = "field:";
+type Among = "all" | "own" | `${typeof FIELD}${string}`;
 
 interface Props {
   org: string;
@@ -47,14 +45,17 @@ export function NewProject({ org, ...begin }: Props) {
     begin.template ? "template" : begin.copy ? "project" : "blank",
   );
   const [template, setTemplate] = useState(begin.template ?? null);
+  const [among, setAmong] = useState<Among>("all");
+  const [looking, setLooking] = useState(false);
   const [copy, setCopy] = useState(begin.copy ?? null);
   // Undefined until someone picks one. Only what has dates to place needs a suggestion
   const [picked, setStart] = useState<string | null>();
   const start = picked === undefined ? (from === "blank" ? null : today()) : picked;
   const [people, setPeople] = useState<Record<string, string>>({});
   const { data: clients = [] } = useQuery(clientsQuery(org));
-  const templates = useQuery(templatesQuery(org));
-  const starters = useQuery(startersQuery(org));
+  // A blank project does not wait for them
+  const templates = useQuery({ ...templatesQuery(org), enabled: from === "template" });
+  const starters = useQuery({ ...startersQuery(org), enabled: from === "template" });
   const projects = useQuery({ ...everyProjectQuery(org), enabled: from === "project" });
   const older = useQuery({
     ...templateQuery(org, template ?? ""),
@@ -90,6 +91,35 @@ export function NewProject({ org, ...begin }: Props) {
   // Whoever did it in the project being copied, unless they left
   const personFor = (role: Outline["roles"][number]) =>
     people[role.key] ?? (role.user_id && here.has(role.user_id) ? role.user_id : NOBODY);
+
+  // What is typed before the names are there would be lost
+  const waiting = from === "template" && (templates.isPending || starters.isPending);
+  const offered = [
+    ...(templates.data ?? []).map((t) => ({
+      id: t.id,
+      text: t.name,
+      among: "own" as Among,
+      kind: "Your own",
+      also: t.description,
+    })),
+    ...(starters.data ?? []).map((s) => ({
+      id: STARTER + s.key,
+      text: s.name,
+      among: `${FIELD}${s.category}` as Among,
+      kind: s.category,
+      also: `${s.category} ${s.words.join(" ")} ${s.description}`,
+    })),
+  ];
+  const choices = offered
+    .filter((c) => among === "all" || c.among === among)
+    .map((c) => ({
+      ...c,
+      content: (
+        <>
+          <span>{c.text}</span> <span className="option-kind">{c.kind}</span>
+        </>
+      ),
+    }));
 
   const code = typed ?? codeFor(name);
   const fits = /^[A-Z][A-Z0-9]{1,9}$/.test(code);
@@ -135,6 +165,7 @@ export function NewProject({ org, ...begin }: Props) {
         <Field label="Project name" value={name} onChange={setName} maxLength={200} isRequired />
         <Field
           label="Code"
+          help="It cannot be changed later, and no other project can have the same one"
           hint={`Tasks are numbered with it, like ${fits ? code : "WEB"}-1. 2 to 10 letters and numbers`}
           value={code}
           onChange={(v) => setTyped(v.toUpperCase())}
@@ -144,6 +175,7 @@ export function NewProject({ org, ...begin }: Props) {
         />
         <Pick
           label="Start from"
+          help="A template or a copy brings its tasks, their order and their spacing in time"
           value={from}
           choices={[
             { id: "blank", text: "Nothing, a blank project" },
@@ -153,25 +185,53 @@ export function NewProject({ org, ...begin }: Props) {
           onChange={setFrom}
         />
         {from === "template" && (
-          <Find
-            // Its text is set when it first shows, so it waits for the names
-            key={templates.isPending || starters.isPending ? "waiting" : "ready"}
-            label="Template"
-            hint={
-              version && chosen && version.number < chosen.newest.number
-                ? `Version ${version.number}. The newest is ${chosen.newest.number}`
-                : (starter?.description ?? "Type part of its name")
-            }
-            value={template}
-            choices={[
-              ...(templates.data ?? []).map((t) => ({ id: t.id, text: t.name })),
-              ...(starters.data ?? []).map((s) => ({
-                id: STARTER + s.key,
-                text: `${s.name} (comes with Stratum)`,
-              })),
-            ]}
-            onChange={setTemplate}
-          />
+          <>
+            <Pick<Among>
+              label="Field of work"
+              help="Shortens the list of templates below. Your own are those your organization saved"
+              value={among}
+              choices={[
+                { id: "all", text: "All fields" },
+                ...(templates.data?.length ? [{ id: "own" as Among, text: "Your own" }] : []),
+                ...[...byField(starters.data ?? []).keys()].map((f) => ({
+                  id: `${FIELD}${f}` as Among,
+                  text: f,
+                })),
+              ]}
+              onChange={(next) => {
+                setAmong(next);
+                // What is chosen stays only where it can be seen
+                const now = offered.find((c) => c.id === template);
+                if (next !== "all" && now?.among !== next) setTemplate(null);
+              }}
+            />
+            <Find
+              // Its text is set when it first shows, so it waits for the names
+              key={waiting ? "waiting" : among}
+              label="Template"
+              hint={
+                version && chosen && version.number < chosen.newest.number
+                  ? `Version ${version.number}. The newest is ${chosen.newest.number}`
+                  : waiting
+                    ? "Loading the templates"
+                    : (starter?.description ?? "Type what it is about, such as event or website")
+              }
+              isDisabled={waiting}
+              value={template}
+              choices={choices}
+              onChange={setTemplate}
+            />
+            {starter && (
+              <Button
+                kind="plain"
+                aria-label={`Look inside ${starter.name}`}
+                tip="Shows every phase and task in it, before you decide"
+                onPress={() => setLooking(true)}
+              >
+                Look inside
+              </Button>
+            )}
+          </>
         )}
         {from === "project" && (
           <Find
@@ -194,6 +254,7 @@ export function NewProject({ org, ...begin }: Props) {
         )}
         <DateInput
           label="Start"
+          help="Changing it once the project exists does not move its tasks"
           value={start}
           onChange={setStart}
           {...(from === "blank" ? {} : { hint: "Every date follows from it. Empty for no dates" })}
@@ -222,6 +283,7 @@ export function NewProject({ org, ...begin }: Props) {
         {clients.length > 0 && (
           <Find
             label="Client"
+            help="This alone shows them nothing. You invite them from the project’s Client tab"
             hint="Leave empty for your own work"
             value={client}
             choices={clients.map((c) => ({ id: c.id, text: c.name }))}
@@ -230,6 +292,7 @@ export function NewProject({ org, ...begin }: Props) {
         )}
         <Pick
           label="Who can see it"
+          help="Everyone means all members, who can then read it. Only people added to it can change it"
           value={visibility}
           choices={[
             { id: "private", text: "Only people added to it" },
@@ -241,11 +304,18 @@ export function NewProject({ org, ...begin }: Props) {
         <Button
           type="submit"
           kind="primary"
+          tip="You become its lead. Whoever you gave tasks to is told"
           isDisabled={busy || !name.trim() || !fits || missing || finding}
         >
           Create project
         </Button>
       </form>
+      <Inside
+        org={org}
+        starter={looking ? (starter ?? null) : null}
+        creates={false}
+        onClose={() => setLooking(false)}
+      />
     </Page>
   );
 }

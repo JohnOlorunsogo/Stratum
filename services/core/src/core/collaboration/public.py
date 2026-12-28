@@ -28,6 +28,7 @@ __all__ = [
     "files_on_record",
     "standing_of",
     "still_asked",
+    "still_asked_since",
     "thread_people",
 ]
 
@@ -38,6 +39,15 @@ async def still_asked(run: Runtime, org_id: UUID, projects: Collection[UUID]) ->
         return set()
     async with run.db.transaction(Module.COLLABORATION, org_id=org_id) as tx:
         return await approvals.asked_about(tx, projects)
+
+
+async def still_asked_since(
+    run: Runtime, org_id: UUID, projects: Collection[UUID]
+) -> list[approvals.Asked]:
+    if not projects:
+        return []
+    async with run.db.transaction(Module.COLLABORATION, org_id=org_id) as tx:
+        return await approvals.asked_since(tx, projects)
 
 
 async def files_on_record(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> set[UUID]:

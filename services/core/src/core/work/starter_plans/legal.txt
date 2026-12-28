@@ -1,0 +1,174 @@
+Legal
+
+= contract-templates: Renew contract templates
+A small set of current contract templates people can find, understand and use without asking.
+words: contracts, legal department, clauses, terms, agreements, playbook
+field: Contract type = Sales, Purchase, Confidentiality, Employment, License
+
+Take stock
+  collect: Collect the templates in use | Legal operations | 4d 20h
+  signed: Read 30 signed contracts for what was changed | Lawyer | 5d 34h | after collect
+  ask: Ask sales and purchasing where it gets stuck | Legal operations | 3d 14h | after SS collect
+  pick: Choose the templates to keep | General counsel | 1d 4h | after signed, ask
+  list: List of templates agreed | General counsel | milestone | after pick
+
+Write
+  terms: Common clauses in plain words | Lawyer | 6d 40h | after list
+  sales: Sales contract | Lawyer | 4d 26h | after terms | Contract type = Sales
+  buy: Purchase contract | Lawyer | 4d 26h | after terms | Contract type = Purchase
+  nda: Confidentiality agreement | Lawyer | 2d 12h | after list | Contract type = Confidentiality
+  book: What may be negotiated, and who decides | General counsel | 4d 24h | after terms
+
+Check
+  biz: Business teams read the drafts | Sales lead | 5d 14h | after sales, buy, nda
+  out: Outside counsel checks open points | Outside counsel | 5d 16h | after sales, buy
+  final: Work in the comments | Lawyer | 3d 20h | after biz, out
+  ok: Templates approved | General counsel | milestone | after final, book
+
+Introduce
+  tool: Put them in one place, with old ones removed | Legal operations | 3d 16h | after ok
+  sign: Set up signing and filing | Legal operations | 4d 22h | after list
+  teach: Short training for each team | Lawyer | 3d 16h | after tool, sign
+  live: New templates in use | General counsel | milestone | after teach
+  look: See after three months which clauses are changed most | Legal operations | 2d 12h | after live+60
+
+= due-diligence: Due diligence
+A company looked at closely before it is bought, with findings that reach the price and the contract.
+words: M&A, merger, acquisition, data room, transaction, investment
+field: Area = Legal, Finance, Tax, People, Technology
+field: Risk = Low, Medium, High
+
+Start
+  nda: Confidentiality agreement signed | Deal lead | 2d 6h
+  scope: Scope, limits and team | Deal lead | 1d 6h | after nda
+  ask: Send the request list | Deal lead | 1d 7h | after scope
+  room: Data room open | Seller contact | milestone | after ask+5
+
+Review
+  corp: Ownership, permits and disputes | Lawyer | 7d 54h | after room | Area = Legal
+  cont: The 30 largest contracts, and change of control | Lawyer | 8d 60h | after room | Area = Legal
+  fin: Earnings, debt and cash | Financial analyst | 10d 78h | after room | Area = Finance
+  tax: Open tax years | Tax adviser | 6d 40h | after room | Area = Tax
+  hr: Employment terms, pensions and key people | HR specialist | 6d 38h | after room | Area = People
+  tech: Software, licenses and security | IT specialist | 6d 42h | after room | Area = Technology
+
+Dig deeper
+  qa: Questions and answers with the seller | Deal lead | 8d 24h | after SS corp+3
+  talks: Interviews with management | Deal lead | 2d 24h | after fin, cont
+  visit: Site visits | Deal lead | 2d 24h | after SS talks
+  week: Weekly list of what could stop the deal | Deal lead | 10d 6h | after SS corp | !high
+
+Report
+  write: One report with a rating for each risk | Deal lead | 4d 32h | after corp, cont, fin, tax, hr, tech, qa, talks, visit
+  price: What it means for price and contract | Financial analyst | 2d 14h | after write
+  board: Present to the board | Deal lead | 1d 6h | after price
+  go: Decision to go on or stop | Managing director | milestone | after board
+  hand: Hand findings to those who will integrate | Deal lead | 2d 10h | after go
+
+= litigation-case: Court case plan
+Keeps the deadlines, evidence and people of a civil case in one plan. Dates come from the court.
+words: lawsuit, dispute, trial, litigation, attorney, claim, evidence
+statuses: Backlog=backlog, Ready=ready, In progress=active, With the client=active, Filed=done, Dropped=cancelled
+field: Court deadline: date
+field: File number: text
+
+Take the case
+  conflict: Conflict check | Paralegal | 1d 2h
+  facts: First interview with the client | Lead attorney | 1d 5h | after conflict
+  hold: Tell the client to keep all documents | Lead attorney | 1d 2h | after facts | !critical
+  dates: Enter every deadline, with reminders | Paralegal | 1d 3h | after facts | !critical
+  view: Honest view of chances and cost | Lead attorney | 3d 16h | after facts
+  ok: Client decides to proceed | Client contact | milestone | after view
+
+Pleadings
+  law: Legal research | Associate | 5d 34h | after ok
+  draft: Draft the pleading | Associate | 6d 42h | after law
+  read: Client checks the facts | Client contact | 3d 4h | after draft
+  file: Pleading filed | Lead attorney | milestone | after read
+
+Evidence
+  docs: Collect and sort documents | Paralegal | 15d 90h | after hold
+  chron: Timeline of events | Paralegal | 4d 22h | after docs
+  wit: Interview witnesses | Associate | 10d 44h | after file
+  expert: Find and brief an expert | Lead attorney | 10d 20h | after file
+  theirs: Go through the other side's documents | Associate | 15d 100h | after file+20
+
+Settle or try
+  settle: Settlement talk with a range agreed beforehand | Lead attorney | 5d 24h | after theirs, chron
+  plan: Order of witnesses and exhibits | Lead attorney | 4d 26h | after settle, wit, expert
+  prep: Prepare witnesses for what to expect | Associate | 4d 28h | after plan
+  brief: Final brief | Lead attorney | 5d 36h | after plan
+  court: Hearing | Lead attorney | milestone | after prep, brief
+  after: Explain the outcome and next steps | Lead attorney | 2d 8h | after court+10
+  close: Close and archive the file | Paralegal | 2d 10h | after after
+
+= trademark: Register a trademark
+A name checked, filed and watched, so that nobody has to change it later.
+words: brand name, intellectual property, IP, patent, logo, registration
+field: Class: number
+field: Country: text
+
+Choose the name
+  list: Shortlist of five names | Brand manager | 3d 12h
+  quick: Quick search in registers and on the web | Trademark specialist | 2d 10h | after list
+  tongue: Check meaning and sound in the main languages | Brand manager | 3d 10h | after quick
+  two: Down to two names | Brand manager | milestone | after quick, tongue
+
+Check
+  goods: List goods and services, now and in five years | Trademark specialist | 2d 10h | after two
+  where: Choose the countries | Brand manager | 1d 4h | after two
+  full: Full search for similar marks | Trademark specialist | 5d 24h | after goods, where
+  risk: Opinion on the risk | Trademark specialist | 2d 12h | after full
+  pick: Name decided | Managing director | milestone | after risk
+
+File
+  own: Decide which company owns it | Trademark specialist | 1d 3h | after pick
+  web: Register domains and accounts first | Brand manager | 1d 4h | after pick | !high
+  file: File the application | Trademark specialist | 2d 10h | after own
+  filed: Application filed | Trademark specialist | milestone | after file, web
+  other: File in other countries within the priority period | Trademark specialist | 10d 20h | after filed+40 | !high
+
+Wait and answer
+  exam: Answer the examiner's questions | Trademark specialist | 10d 16h | after filed+60
+  opp: Watch the opposition period | Trademark specialist | 60d 6h | after exam
+  reg: Mark registered | Trademark specialist | milestone | after opp, other
+
+Look after it
+  use: Keep proof of use | Brand manager | 2d 6h | after reg
+  watch: Set up monitoring for similar marks | Trademark specialist | 1d 4h | after reg
+  rule: Explain to staff how to write the name | Brand manager | 1d 4h | after reg
+  renew: Enter renewal dates | Trademark specialist | 1d 2h | after reg
+
+= privacy-program: Privacy program
+Knows which personal data is kept, why, where and for how long. A plan, not legal advice.
+words: GDPR, CCPA, data protection, compliance, personal data, DPO
+field: System: text
+
+Find the data
+  lead: Name who is responsible | Managing director | 1d 3h
+  ask: Interview every department | Privacy lead | 8d 46h | after lead
+  map: Record of data, purposes and recipients | Privacy lead | 5d 32h | after ask
+  gaps: List gaps by risk | Privacy lead | 2d 12h | after map
+  plan: Plan approved | Managing director | milestone | after gaps
+
+Put it right
+  notice: Rewrite the privacy notices | Lawyer | 4d 24h | after plan
+  firms: Check contracts with service providers | Lawyer | 10d 50h | after plan
+  keep: Decide how long each kind of data is kept | Privacy lead | 4d 22h | after plan
+  del: Delete what is past its time | IT lead | 10d 54h | after keep
+  rights: Process for requests to see or delete data | Privacy lead | 4d 22h | after plan
+  site: Check cookies and forms on the website | Web editor | 4d 20h | after notice
+
+Be prepared
+  leak: Steps and contacts for a data breach | Privacy lead | 3d 18h | after plan | !high
+  drill: Practice a breach for two hours | IT lead | 1d 16h | after leak
+  new: Questions to ask before every new system | Privacy lead | 2d 12h | after plan
+
+People
+  teach: Train everyone, with examples from their work | Privacy lead | 8d 50h | after notice, rights
+  boss: Extra session for HR and marketing | Privacy lead | 2d 12h | after teach
+
+Keep going
+  test: Send a test request and time the answer | Privacy lead | 2d 8h | after teach
+  done: Program in operation | Managing director | milestone | after test, firms, del, site, drill, new, boss
+  year: Set the dates for the yearly review | Privacy lead | 1d 2h | after done

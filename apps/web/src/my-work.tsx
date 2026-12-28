@@ -3,7 +3,7 @@ import { ApiError, type Week, type WorkItem } from "@stratum/api-client";
 import { day, today } from "@stratum/shared/day";
 import { type Horizon, horizon, readyFirst } from "@stratum/shared/horizon";
 import { mondayOf } from "@stratum/shared/weeks";
-import { Button, StatusMark } from "@stratum/ui";
+import { Button, Help, StatusMark, Tip } from "@stratum/ui";
 import { Core } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -58,7 +58,12 @@ export function MyWork({ org }: { org: string }) {
               <dd>{overdueCount}</dd>
             </div>
             <div>
-              <dt>Due this week</dt>
+              <dt>
+                <span className="named">
+                  Due this week
+                  <Help>From today until Sunday. What is overdue is counted apart</Help>
+                </span>
+              </dt>
               <dd>{dueWeekCount}</dd>
             </div>
             <div>
@@ -106,9 +111,11 @@ function ThisWeek({ org, now, week }: { org: string; now: string; week: Week | u
     <section className="work-side-pane" aria-labelledby="work-hours">
       <h2 id="work-hours">Hours this week</h2>
       {week && <Ruler week={week} now={now} />}
-      <Link to="/o/$org/time" params={{ org }}>
-        Go to my time
-      </Link>
+      <Tip text="Write down or change hours, and submit the week for approval">
+        <Link to="/o/$org/time" params={{ org }}>
+          Go to my time
+        </Link>
+      </Tip>
     </section>
   );
 }

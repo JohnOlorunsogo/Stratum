@@ -70,6 +70,16 @@ export const sayMoney = (minor: number, currency: string) =>
     minor / 10 ** digits(currency),
   );
 
+/** Rounded, for where the size matters and not the last digit: "€48K". */
+export const sayRoughly = (minor: number, currency: string) =>
+  new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency,
+    notation: "compact",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 1,
+  }).format(minor / 10 ** digits(currency));
+
 const names = new Intl.DisplayNames(undefined, { type: "currency" });
 export const currencyName = (id: string) => names.of(id) ?? id;
 export const CURRENCIES = Intl.supportedValuesOf("currency").map((id) => ({

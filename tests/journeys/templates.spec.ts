@@ -81,6 +81,11 @@ test("a project becomes a template, and the template a dated plan", async ({ bro
   await row(member, build).click();
   await expect(member.getByLabel("Start")).toHaveValue("2031-04-08");
   await expect(member.getByLabel("Due")).toHaveValue("2031-04-09");
+  await expect(member.getByRole("button", { name: /Owner$/ })).toHaveAccessibleDescription(
+    "Planned for: Developer",
+  );
+  await noProblems(member, "a task planned for a role");
+  if (shots) await member.screenshot({ path: `${shots}/planned-role.png` });
   await member.keyboard.press("Escape");
 
   // One more task, and back into the template as its next version
@@ -104,6 +109,104 @@ test("a project becomes a template, and the template a dated plan", async ({ bro
   await owner.getByRole("button", { name: "Versions of Small site" }).click();
   await expect(dialog.getByRole("listitem")).toHaveCount(2);
   await noProblems(owner, "versions of a template");
+});
+
+test("one of many plans is found by its field or by typing, looked into and used", async ({
+  browser,
+}) => {
+  test.slow();
+  const { owner } = await together(browser);
+  await owner.getByRole("link", { name: "Templates" }).click();
+  const fields = owner.getByRole("list", { name: "Fields of work" });
+  const plans = owner.getByRole("list", { name: "From Stratum" });
+  await expect(fields.getByRole("listitem")).toHaveCount(27);
+  await noProblems(owner, "fields of work");
+
+  // By field, and back the way one came
+  await fields.getByRole("link", { name: "Events" }).click();
+  await expect(plans.getByRole("listitem").filter({ hasText: "Conference" })).toBeVisible();
+  await expect(owner.getByRole("heading", { name: "Events" })).toBeFocused();
+  await noProblems(owner, "templates of one field");
+  await owner.goBack();
+  await expect(fields).toBeVisible();
+
+  // By typing, with a word that is not in its name, and by keyboard alone
+  const find = owner.getByRole("searchbox", { name: "Find a template" });
+  await find.fill("castle in the air");
+  await expect(owner.getByText(/^No template like that/)).toBeVisible();
+  await find.fill("bride");
+  await expect(owner.getByText("1 template found")).toBeVisible();
+  await expect(plans).toContainText("Wedding");
+  await find.press("Tab");
+  await expect(owner.getByRole("link", { name: "Start a project from Wedding" })).toBeFocused();
+  await owner.keyboard.press("Tab");
+  await owner.keyboard.press("Enter");
+  const inside = owner.getByRole("dialog", { name: "Wedding" });
+  await expect(inside.getByRole("region", { name: "Guests" })).toContainText("Seating plan");
+  await noProblems(owner, "inside a plan");
+  await owner.keyboard.press("Escape");
+  await expect(inside).toHaveCount(0);
+  await expect(owner.getByRole("button", { name: "Look inside Wedding" })).toBeFocused();
+
+  // The same on the form itself: a field narrows the list, and typing finds
+  await owner.goto(`${new URL(owner.url()).pathname.replace("/templates", "")}/new-project`);
+  await owner.getByLabel("Project name").fill("Summer fair");
+  await pick(owner, /Start from/, "A template");
+  await pick(owner, /Field of work/, "Events");
+  const box = owner.getByRole("combobox", { name: "Template" });
+  await box.fill("concert");
+  await expect(owner.getByRole("option")).toHaveCount(1);
+  await box.press("ArrowDown");
+  await box.press("Enter");
+  await expect(box).toHaveValue("Open-air festival");
+  await expect(owner.getByRole("status").filter({ hasText: "32 tasks" })).toBeVisible();
+  await owner.getByRole("button", { name: "Look inside Open-air festival" }).click();
+  const festival = owner.getByRole("dialog", { name: "Open-air festival" });
+  await expect(festival.getByRole("region", { name: "Production" })).toContainText(
+    "Build the site",
+  );
+  await owner.keyboard.press("Escape");
+  await noProblems(owner, "a project from one of many plans");
+
+  // Nothing can be typed before the names are there, because it would be lost
+  await owner.route("**/starters", async (route) => {
+    await new Promise((done) => setTimeout(done, 1000));
+    await route.continue();
+  });
+  await owner.reload();
+  await owner.getByLabel("Project name").fill("Summer fair");
+  await pick(owner, /Start from/, "A template");
+  await expect(box).toBeDisabled();
+  await box.fill("open concert");
+  await owner.getByRole("option", { name: /Open-air festival/ }).click();
+
+  // Another field takes away what is not in it
+  await pick(owner, /Field of work/, "Legal");
+  await expect(box).toHaveValue("");
+  await expect(owner.getByRole("button", { name: "Create project" })).toBeDisabled();
+  await pick(owner, /Field of work/, "All fields");
+  await box.fill("festival");
+  await owner.getByRole("option", { name: /Open-air festival/ }).click();
+  await owner.getByLabel("Start", { exact: true }).fill("2031-03-03");
+  await owner.getByRole("button", { name: "Create project" }).click();
+  await expect(owner.getByRole("heading", { name: "Summer fair" })).toBeVisible();
+  await owner.getByRole("link", { name: "List", exact: true }).click();
+  await expect(row(owner, "Concept, size and dates")).toBeVisible();
+});
+
+test("a blank project does not wait for the plans", async ({ browser }) => {
+  const { owner } = await together(browser);
+  const asked: string[] = [];
+  owner.on("request", (r) => {
+    if (/\/(starters|templates)$/.test(r.url())) asked.push(r.url());
+  });
+  await owner.getByRole("link", { name: "New project" }).click();
+  await expect(owner.getByLabel("Project name")).toBeVisible();
+  await owner.waitForLoadState("networkidle");
+  expect(asked).toEqual([]);
+  await pick(owner, /Start from/, "A template");
+  await expect(owner.getByRole("combobox", { name: "Template" })).toBeVisible();
+  await expect.poll(() => asked.length).toBe(2);
 });
 
 test("a project is copied, with the people who did it", async ({ browser }) => {

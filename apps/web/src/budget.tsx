@@ -96,7 +96,12 @@ function Use({ org, view }: { org: string; view: ProjectView }) {
         </Notice>
       )}
       {changes && (
-        <Button onPress={() => setEditing(true)}>{now ? "Change budget" : "Set a budget"}</Button>
+        <Button
+          tip="How the client pays, how much is agreed, and when to be warned"
+          onPress={() => setEditing(true)}
+        >
+          {now ? "Change budget" : "Set a budget"}
+        </Button>
       )}
       <Dialog title="Budget" isOpen={editing} onClose={() => setEditing(false)}>
         <EditBudget org={org} project={view.id} budget={budget} onDone={() => setEditing(false)} />
@@ -203,10 +208,23 @@ function EditBudget({ org, project, budget, onDone }: EditProps) {
         });
       }}
     >
-      <Pick label="The client pays" value={kind} choices={CHOICES} onChange={setKind} />
-      <Find label="Currency" value={currency} choices={CURRENCIES} onChange={setCurrency} />
+      <Pick
+        label="The client pays"
+        help="Fixed price exports hours at zero. Not billed keeps the project out of Billing"
+        value={kind}
+        choices={CHOICES}
+        onChange={setKind}
+      />
+      <Find
+        label="Currency"
+        help="Cannot change once expenses or approved time are recorded in it"
+        value={currency}
+        choices={CURRENCIES}
+        onChange={setCurrency}
+      />
       <Pick
         label="Budget in"
+        help="Money counts billable time and expenses. Hours count all time worked"
         value={measure}
         choices={[...MEASURES]}
         onChange={(m) => {
@@ -232,6 +250,7 @@ function EditBudget({ org, project, budget, onDone }: EditProps) {
       )}
       <Field
         label="Tell leads and managers at"
+        help="They are notified once at each level. More than 100 works too"
         hint="Percent used, like 80, 100"
         value={levels}
         onChange={setLevels}
@@ -352,6 +371,7 @@ function Expenses({ org, view, me }: { org: string; view: ProjectView; me: strin
                   <Button
                     kind="quiet"
                     aria-label={`Receipt of ${x.description}`}
+                    tip="Saves the receipt to your device"
                     isDisabled={busy}
                     onPress={() => void run(() => saveReceipt(org, x.receipt))}
                   >
@@ -371,6 +391,7 @@ function Expenses({ org, view, me }: { org: string; view: ProjectView; me: strin
                   <Button
                     kind="quiet"
                     aria-label={`Approve ${x.description}`}
+                    tip="Locks the expense. If it is billable, it can then be billed"
                     isDisabled={busy}
                     onPress={() => decide(x, "approve")}
                   >
@@ -381,6 +402,7 @@ function Expenses({ org, view, me }: { org: string; view: ProjectView; me: strin
                   <Button
                     kind="quiet"
                     aria-label={`Take back the approval of ${x.description}`}
+                    tip="Opens the expense for changes again. Possible until it is billed"
                     isDisabled={busy}
                     onPress={() => decide(x, "reopen")}
                   >
@@ -400,7 +422,12 @@ function Expenses({ org, view, me }: { org: string; view: ProjectView; me: strin
       )}
       {adds &&
         (currency ? (
-          <Button onPress={() => setOpen("new")}>Add expense</Button>
+          <Button
+            tip="Something you paid for this project, with its receipt if you have one"
+            onPress={() => setOpen("new")}
+          >
+            Add expense
+          </Button>
         ) : (
           <p className="quiet">The project needs a client or a budget before it has a currency.</p>
         ))}
@@ -492,7 +519,11 @@ function EditExpense({ org, project, currency, expense, onDone }: EditExpensePro
           maxLength={30}
         />
         <DateInput label="Day" value={on} onChange={setOn} />
-        <Check isSelected={billable} onChange={setBillable}>
+        <Check
+          help="Untick it for costs that the client does not pay for"
+          isSelected={billable}
+          onChange={setBillable}
+        >
           Billable to the client
         </Check>
         <ReceiptOf {...{ org, project, receipt }} onChange={setReceipt} onWaiting={setWaiting} />
@@ -501,6 +532,7 @@ function EditExpense({ org, project, currency, expense, onDone }: EditExpensePro
           <Button
             type="submit"
             kind="primary"
+            tip="Leads and managers see it too. You can change it until it is approved"
             isDisabled={busy || waiting || !fits || !on || !what.trim()}
           >
             Save expense

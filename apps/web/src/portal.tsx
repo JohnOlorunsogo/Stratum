@@ -458,6 +458,7 @@ function OneFile({ org, view, file, approval }: OneFileProps) {
       <div className="row">
         <Button
           isDisabled={busy}
+          tip="Saves a copy on your device, so you can open or print it"
           onPress={() => void run(() => savePortalFile(org, view.id, file.id, wanted))}
         >
           <Glyph name="download" size={16} />
@@ -528,10 +529,19 @@ function Decide({ org, view, approval, newestApproved }: DecideProps) {
           </p>
           {newest.note && <p className="said">{newest.note}</p>}
           <div className="row decide-actions">
-            <Button kind="primary" isDisabled={off} onPress={() => begin("approve")}>
+            <Button
+              kind="primary"
+              isDisabled={off}
+              tip="You are asked once more before it counts"
+              onPress={() => begin("approve")}
+            >
               Approve
             </Button>
-            <Button isDisabled={off} onPress={() => begin("change")}>
+            <Button
+              isDisabled={off}
+              tip="Opens a box where you write what the team should change"
+              onPress={() => begin("change")}
+            >
               Ask for changes
             </Button>
           </div>
@@ -589,7 +599,12 @@ function Changes({ onSend, onDone }: ChangesProps) {
       />
       <Problem>{problem}</Problem>
       <div className="row">
-        <Button type="submit" kind="primary" isDisabled={busy || !reason.trim()}>
+        <Button
+          type="submit"
+          kind="primary"
+          tip="This is your answer, for everyone on your side. It cannot be taken back"
+          isDisabled={busy || !reason.trim()}
+        >
           Send to the team
         </Button>
         <Button kind="quiet" onPress={onDone}>

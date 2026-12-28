@@ -99,6 +99,7 @@ function Usual({
       <Find
         key={has.size}
         label="Add rates in another currency"
+        help="For clients who pay in it. Each currency has usual rates of its own"
         value={fresh}
         choices={CURRENCIES.filter((c) => !has.has(c.id))}
         onChange={setCurrency}
@@ -322,6 +323,7 @@ function ChangeRole({ org, user, roles, held, onDone }: ChangeRoleProps) {
                   kind="quiet"
                   isDisabled={busy}
                   aria-label={`Remove ${name} from ${h.valid_from}`}
+                  tip="Removed at once, without asking. An earlier role then counts for those days"
                   onPress={() => void save(held.filter((x) => x !== h))}
                 >
                   Remove
@@ -337,7 +339,12 @@ function ChangeRole({ org, user, roles, held, onDone }: ChangeRoleProps) {
         choices={roles.map((r) => ({ id: r.id, text: r.name }))}
         onChange={setRole}
       />
-      <DateInput label="From" value={from} onChange={setFrom} />
+      <DateInput
+        label="From"
+        help="Work from this day on takes the rate of the role. Approved time keeps its rate"
+        value={from}
+        onChange={setFrom}
+      />
       <Problem>{problem}</Problem>
       <div className="row">
         <Button type="submit" kind="primary" isDisabled={busy || !role || !from}>

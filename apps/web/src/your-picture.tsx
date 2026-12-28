@@ -56,12 +56,18 @@ export function YourPicture() {
           <FileButton
             accept={KINDS}
             isDisabled={busy}
+            tip="A JPEG, PNG or WebP. It is saved as soon as you choose it"
             onPick={(file) => void run(() => choose(file))}
           >
             {me.picture ? "Change picture" : "Add a picture"}
           </FileButton>
           {me.picture && (
-            <Button kind="quiet" isDisabled={busy} onPress={() => void run(remove)}>
+            <Button
+              kind="quiet"
+              tip="Your initials are shown again"
+              isDisabled={busy}
+              onPress={() => void run(remove)}
+            >
               Remove picture
             </Button>
           )}

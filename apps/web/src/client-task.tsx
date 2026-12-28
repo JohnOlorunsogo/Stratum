@@ -1,6 +1,6 @@
 /** What the client sees of a task, and what is asked of them about it. */
 import type { ProjectView, Task } from "@stratum/api-client";
-import { Area, Button, Check } from "@stratum/ui";
+import { Area, Button, Check, Tip } from "@stratum/ui";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { AskApproval } from "./ask-approval.tsx";
@@ -25,6 +25,7 @@ export function ClientTask({ org, view, task, save }: Props) {
     <section className="panel-part" aria-label="Client">
       <h3 className="panel-label">Client</h3>
       <Check
+        help="Goes for every client on this project. Hiding it takes back an open question"
         isSelected={task.client_visible}
         isDisabled={!may}
         onChange={(client_visible) => change({ client_visible })}
@@ -40,6 +41,7 @@ export function ClientTask({ org, view, task, save }: Props) {
         <>
           <Note key={task.id} task={task} save={save} isDisabled={!may} />
           <Check
+            help="They are notified, and find it first on their page, under Waiting for you"
             isSelected={task.waits_for_client}
             isDisabled={!may}
             onChange={(waits_for_client) => change({ waits_for_client })}
@@ -50,6 +52,7 @@ export function ClientTask({ org, view, task, save }: Props) {
       )}
       {task.milestone && (
         <Check
+          help="The milestone cannot get a done status until the client has approved it"
           isSelected={task.needs_approval}
           isDisabled={!may}
           onChange={(needs_approval) => change({ needs_approval })}
@@ -60,16 +63,21 @@ export function ClientTask({ org, view, task, save }: Props) {
       {task.milestone && (task.approval || may) && (
         <div className="row standing-row">
           {task.approval && (
-            <Link
-              to="/o/$org/p/$project/client"
-              params={{ org, project: view.id }}
-              className="stamp-link"
-            >
-              <Stamp standing={task.approval} reader="team" />
-            </Link>
+            <Tip text="Shows every question and answer so far, under Client">
+              <Link
+                to="/o/$org/p/$project/client"
+                params={{ org, project: view.id }}
+                className="stamp-link"
+              >
+                <Stamp standing={task.approval} reader="team" />
+              </Link>
+            </Tip>
           )}
           {may && task.approval !== "asked" && (
-            <Button onPress={() => setAsking(true)}>
+            <Button
+              tip="You can add a note first. Nothing is sent before you confirm"
+              onPress={() => setAsking(true)}
+            >
               {task.approval ? "Ask again" : "Ask for approval"}
             </Button>
           )}
@@ -110,6 +118,7 @@ function Note({ task, save, isDisabled }: NoteProps) {
   return (
     <Area
       label="Note to the client"
+      help="Every client on the project can read it. Saved when you leave the box"
       value={typed}
       rows={3}
       maxLength={2000}

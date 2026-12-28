@@ -170,6 +170,7 @@ ELSE: dict[str, tuple[int, int, int]] = {
     "PUT /calendars/{calendar_id}": (404, 403, 200),
     "DELETE /calendars/{calendar_id}": (404, 403, 204),
     "GET /starters": (404, 200, 200),
+    "GET /starters/{key}": (404, 200, 200),
     "GET /templates": (404, 200, 200),
     "GET /templates/{template_id}": (404, 200, 200),
     "PUT /templates/{template_id}": (404, 403, 200),

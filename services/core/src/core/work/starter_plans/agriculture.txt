@@ -1,0 +1,146 @@
+Agriculture and gardening
+
+= vegetable-season: Vegetable growing season
+One season on a market farm, from the crop plan to the last harvest and the notes for next year.
+words: farm, market garden, crops, harvest, CSA, horticulture, farming, sowing
+field: Crop: text
+field: Bed: text
+
+Winter planning
+  look: Go through last year's yields and prices | Grower | 2d 10h
+  sell: Agree quantities with shops and members | Farm manager | 8d 26h | after look
+  plan: Crop plan by bed and week, with rotation | Grower | 4d 24h | after look
+  seed: Order seeds and trays | Grower | 2d 8h | after plan | !high
+  soil: Send soil samples | Grower | 2d 6h
+  tool: Repair tools and tunnels | Farm worker | 8d 60h
+  ready: Plan for the season agreed | Farm manager | milestone | after sell, seed
+
+Spring
+  comp: Spread compost according to the soil results | Farm worker | 4d 50h | after soil+10, ready
+  sow: Sow the first seedlings indoors | Grower | 5d 30h | after ready+8
+  bed: Prepare the beds | Farm worker | 6d 80h | after comp
+  early: Plant the early crops under fleece | Farm worker | 5d 70h | after bed, sow+20
+  hire: Find seasonal helpers | Farm manager | 20d 24h | after ready
+
+Summer
+  main: Plant the summer crops after the last frost | Farm worker | 8d 120h | after early+15
+  water: Set up and check watering | Farm worker | 4d 36h | after SS main
+  weed: Weed every week | Farm worker | 60d 360h | after main
+  bugs: Walk the beds for pests and disease | Grower | 60d 60h | after main
+  first: First harvest | Grower | milestone | after early+30
+  pick: Harvest, wash and pack | Farm worker | 80d 900h | after first, hire
+  mark: Market days and deliveries | Farm manager | 80d 320h | after SS pick
+
+Autumn
+  late: Plant winter vegetables | Farm worker | 5d 60h | after main+35
+  store: Harvest and store roots and cabbage | Farm worker | 10d 160h | after late+45, pick
+  green: Sow cover crops | Farm worker | 4d 36h | after SS store+3
+  end: Last market day | Farm manager | milestone | after mark, store
+  sums: Income and hours for each crop | Farm manager | 3d 18h | after end
+
+= greenhouse-build: Build a greenhouse
+A greenhouse or tunnel for a farm or nursery, with water, heat and the first crop.
+words: polytunnel, glasshouse, nursery, hydroponics, horticulture, growing under cover
+
+Decide
+  crop: Choose crops and months of use | Grower | 2d 12h
+  type: Compare tunnel, foil and glass | Farm manager | 3d 16h | after crop
+  site: Choose the site: sun, wind, water, access | Grower | 1d 7h | after crop
+  sums: Cost, yield and grants | Farm manager | 3d 18h | after type, site
+  go: Decision to build | Farm manager | milestone | after sums
+
+Prepare
+  perm: Ask about building and water permits | Farm manager | 20d 14h | after go | !high | #Permit
+  buy: Order the structure | Farm manager | 3d 10h | after go | #Long delivery
+  level: Level the ground and lay drains | Groundworks crew | 4d 80h | after perm
+  lines: Trenches for water and power | Groundworks crew | 2d 36h | after level
+
+Build
+  base: Foundations or ground anchors | Builder | 3d 60h | after lines
+  frame: Put up the frame | Builder | 4d 110h | after base, buy+30
+  skin: Cover it on a day without wind | Builder | 1d 40h | after frame
+  doors: Doors, vents and insect nets | Builder | 2d 34h | after skin
+  water: Tank, pump and drip lines | Irrigation technician | 3d 36h | after skin
+  heat: Heating and climate control | Electrician | 4d 44h | after skin
+  safe: Electrical check in wet conditions | Electrician | 1d 6h | after heat, water | #Safety
+
+Grow
+  beds: Beds, tables and paths | Farm worker | 3d 60h | after doors
+  test: Run a week empty, day and night | Grower | 5d 10h | after safe, doors
+  plant: First crop planted | Grower | milestone | after test, beds
+  log: Record temperature, water and growth daily | Grower | 40d 24h | after plant
+  care: Service plan and storm plan | Farm manager | 1d 6h | after plant
+  crop1: First harvest from the greenhouse | Grower | milestone | after plant+45
+
+= orchard-planting: Plant an orchard
+Fruit or nut trees that will stand for decades, so the slow decisions come first.
+words: fruit trees, apples, vineyard, nuts, agroforestry, planting, farm
+field: Variety: text
+field: Row: number
+
+Decide
+  soil: Dig test holes and send soil samples | Grower | 8d 18h
+  sell: Who will buy the fruit in five years | Farm manager | 6d 26h
+  kind: Choose varieties that pollinate each other | Orchard adviser | 4d 20h | after soil, sell
+  plan: Rows, spacing and machine width | Orchard adviser | 2d 12h | after kind
+  go: Orchard plan final | Farm manager | milestone | after plan
+  trees: Order trees from the nursery | Grower | 2d 6h | after go | !critical | #Long delivery
+
+Prepare the ground
+  weed: Clear weeds and loosen the soil | Farm worker | 5d 60h | after go
+  feed: Lime and compost | Farm worker | 3d 36h | after weed
+  cover: Sow the grass between the rows | Farm worker | 2d 14h | after feed
+  fence: Fence against deer and rabbits | Fence builder | 6d 110h | after go+5
+  posts: Set posts and wires | Farm worker | 6d 100h | after feed
+  water: Lay the drip lines | Irrigation technician | 4d 44h | after posts
+
+Plant
+  mark: Mark every tree position | Grower | 1d 12h | after posts
+  come: Trees arrive | Grower | milestone | after trees+50, mark, fence, water
+  soak: Water the roots and store them cool | Farm worker | 1d 10h | after come | !high
+  plant: Plant, tie and mulch | Farm worker | 4d 160h | after soak
+  cut: First cut | Orchard adviser | 2d 28h | after plant
+  map: Map of varieties by row | Grower | 1d 5h | after plant
+
+First year
+  drink: Water through the first summer | Farm worker | 80d 90h | after plant+20
+  look: Check for pests every two weeks | Grower | 80d 30h | after plant+20
+  dead: Replace trees that did not take | Farm worker | 2d 18h | after drink
+  prune: First winter pruning | Orchard adviser | 3d 40h | after drink+30
+  done: First year complete | Farm manager | milestone | after prune, look, dead
+
+= farm-shop: Farm shop
+Selling straight from the farm: products, a room, rules, and regular customers.
+words: direct sales, farm stand, local food, self-service, produce, farmers market
+
+Idea
+  who: Count who passes by and ask them | Farm manager | 4d 16h
+  what: Own products, and what neighbors could add | Farm manager | 3d 12h | after SS who
+  how: Staffed shop, self-service or machine | Farm manager | 2d 8h | after who
+  sums: Sales needed for each opening hour | Farm manager | 2d 10h | after what, how
+  go: Decision to open | Farm manager | milestone | after sums
+
+Rules
+  food: Ask the food office what each product needs | Farm manager | 6d 12h | after go | !high | #Permit
+  build: Clear change of use, parking and signs | Farm manager | 20d 16h | after go | #Permit
+  reg: Register trade, tax and insurance | Bookkeeper | 5d 12h | after go
+
+Room
+  plan: Plan shelves, cooling and till | Shop designer | 4d 22h | after go
+  walls: Walls, floor, water and light | Builder | 12d 200h | after build, plan, food
+  cool: Install cooling | Refrigeration technician | 2d 18h | after walls
+  shelf: Shelves and signs | Shop designer | 3d 30h | after walls
+
+Products
+  price: Prices with packaging and time included | Bookkeeper | 2d 10h | after what, go
+  label: Labels with weight, date and allergens | Shop manager | 4d 18h | after food, price
+  deal: Agree with neighbors who supply | Farm manager | 6d 18h | after go
+  till: Till and card payment | Shop manager | 3d 12h | after plan
+
+Open
+  team: Roster and training | Shop manager | 4d 30h | after till, shelf
+  stock: Fill the shelves | Shop manager | 1d 14h | after team, cool, label, deal, reg
+  tell: Signs at the road, leaflets and posts | Shop manager | 8d 22h | after shelf-5
+  open: Open day with farm tour | Farm manager | milestone | after stock, tell
+  see: Look at sales by product each month | Shop manager | 1d 5h | after open+20
+  keep: Drop what does not sell | Farm manager | 1d 4h | after see

@@ -73,7 +73,11 @@ export function Calendars({ org }: { org: string }) {
       )}
       <div className="row">
         {/* Whether it is the first one, and so the default, is known once the others are here */}
-        <Button isDisabled={!calendars} onPress={() => setEditing("new")}>
+        <Button
+          isDisabled={!calendars}
+          tip="For people who work other days or have other holidays"
+          onPress={() => setEditing("new")}
+        >
           Add calendar
         </Button>
       </div>
@@ -184,12 +188,21 @@ function Edit({ org, calendar, first, onDone }: EditProps) {
           </Check>
         ))}
       </fieldset>
-      <Check isSelected={isDefault} onChange={setDefault}>
+      <Check
+        help="Only one calendar can be this. The one that was before no longer is"
+        isSelected={isDefault}
+        onChange={setDefault}
+      >
         Use it for every project that has not picked another
       </Check>
       <Public org={org} onAdd={put} />
       <div className="pair">
-        <DateInput label="Another day off" value={date} onChange={setDate} />
+        <DateInput
+          label="Another day off"
+          help="A day on which nobody works, such as the days between two holidays"
+          value={date}
+          onChange={setDate}
+        />
         <Field label="What it is" value={what} onChange={setWhat} maxLength={200} />
       </div>
       <Button
@@ -224,6 +237,7 @@ function Edit({ org, calendar, first, onDone }: EditProps) {
       <div className="row">
         <Button
           kind="primary"
+          tip="Plans count these days from now on. No task moves by itself"
           isDisabled={busy || !name.trim() || weekdays.length === 0}
           onPress={() => void save()}
         >
@@ -298,7 +312,11 @@ function Public({ org, onAdd }: { org: string; onAdd: (holidays: Holiday[]) => v
           />
         )}
       </div>
-      <Button isDisabled={busy || !country} onPress={() => void add()}>
+      <Button
+        tip="Adds this year and the two after it. They count once you save the calendar"
+        isDisabled={busy || !country}
+        onPress={() => void add()}
+      >
         Add public holidays
       </Button>
       <p className="quiet" role="status">
@@ -378,7 +396,12 @@ export function TimeOff({ org, user, name }: { org: string; user: string; name?:
       <form className="inline-form" onSubmit={add}>
         <div className="pair">
           <DateInput label="First day off" value={first} onChange={setFirst} />
-          <DateInput label="Last day off" value={last} onChange={setLast} />
+          <DateInput
+            label="Last day off"
+            help="Leave it empty for a single day"
+            value={last}
+            onChange={setLast}
+          />
         </div>
         <Button type="submit" isDisabled={busy || !first || wrong}>
           Add time off

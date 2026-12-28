@@ -96,6 +96,7 @@ export function Trash({ org, project }: { org: string; project: string }) {
                 </div>
                 <Button
                   aria-label={`Restore ${t.title}`}
+                  tip="Back into the project as it was, with the subtasks deleted along with it"
                   isDisabled={busy || view.archived_at !== null}
                   onPress={() => void restore(t)}
                 >

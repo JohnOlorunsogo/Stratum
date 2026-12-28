@@ -71,10 +71,20 @@ export function Phone() {
         </p>
       ) : (
         <div className="stack prove-wide">
-          <Button kind="primary" isDisabled={busy} onPress={() => void run(open)}>
+          <Button
+            kind="primary"
+            isDisabled={busy}
+            tip="The phone then shows under Where you are signed in, where you can end it"
+            onPress={() => void run(open)}
+          >
             Continue in the app
           </Button>
-          <Button kind="quiet" isDisabled={busy} onPress={() => void run(other)}>
+          <Button
+            kind="quiet"
+            isDisabled={busy}
+            tip="Signs this browser out first, then asks who you are"
+            onPress={() => void run(other)}
+          >
             Use another account
           </Button>
         </div>

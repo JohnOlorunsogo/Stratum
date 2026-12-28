@@ -1,5 +1,6 @@
 """Templates, and what a project would become as one."""
 
+from collections.abc import Sequence
 from typing import Self
 from uuid import UUID
 
@@ -13,7 +14,7 @@ from core.kit.runtime import Run, Runtime
 from core.work import members, outline, starters, templates
 from core.work.base import MANY_AT_ONCE, Repeatable, Stale, Version, work
 from core.work.outline import Outline
-from core.work.starters import Starter
+from core.work.starters import Starter, StarterDetail
 from core.work.templates import MadeFrom, Template, TemplateDetail
 
 router = APIRouter()
@@ -76,10 +77,17 @@ async def list_templates(org: InOrg, run: Run) -> list[Template]:
 
 
 @router.get("/starters", operation_id="listStarters")
-async def list_starters(org: InOrg, run: Run) -> list[Starter]:
+async def list_starters(org: InOrg, run: Run) -> Sequence[Starter]:
     """Plans that come with Stratum. A project is made from one with `starter`."""
     await _staff(run, org)
     return starters.every()
+
+
+@router.get("/starters/{key}", operation_id="getStarter")
+async def get_starter(key: str, org: InOrg, run: Run) -> StarterDetail:
+    """One of them, with its tasks."""
+    await _staff(run, org)
+    return starters.get(key)
 
 
 @router.get("/templates/{template_id}", operation_id="getTemplate")

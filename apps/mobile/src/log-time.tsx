@@ -2,6 +2,7 @@
 import { data, type EntryView, ifMatch, newKey } from "@stratum/api-client";
 import { today } from "@stratum/shared/day";
 import { readDuration, sayDuration } from "@stratum/shared/duration";
+import { LONGEST_NOTE } from "@stratum/shared/limits";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Switch, View } from "react-native";
@@ -82,7 +83,7 @@ export function LogTime({ org, about, day, entry, onDone }: LogTimeProps) {
         autoCapitalize="none"
       />
       <DateField label="Day" value={on} onChange={(d) => d && setOn(d)} latest={today()} />
-      <Field label="Note" value={note} onChangeText={setNote} maxLength={2000} multiline />
+      <Field label="Note" value={note} onChangeText={setNote} maxLength={LONGEST_NOTE} multiline />
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.base }}>
         <Switch
           accessibilityLabel="Billable"

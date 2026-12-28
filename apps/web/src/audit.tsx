@@ -91,6 +91,7 @@ const ACTIONS: Record<string, string> = {
   "billing.exported": "Billing exported",
   "billing.cancelled": "Billing export cancelled",
   "comment.removed": "Comment of someone else deleted",
+  "dashboard.changed": "What administrators see changed",
   "audit.exported": "Audit log exported",
   "api_key.created": "API key made",
   "export.asked": "Export of everything asked for",
@@ -111,6 +112,15 @@ const WORDS: Record<string, string> = {
   write: "read and change",
   totp: "authenticator app",
   recovery_code: "recovery code",
+  // What administrators see on their dashboard
+  true: "on",
+  false: "off",
+  presence: "who is here",
+  sign_in: "how people sign in",
+  weeks: "tasks finished and added",
+  waiting: "waiting for clients",
+  hours: "hours by team",
+  to_bill: "ready to bill",
   google: "Google",
   microsoft: "Microsoft",
   began_to_pay: "opened the payment page",
@@ -210,7 +220,11 @@ export function AuditLog({ org }: { org: string }) {
         />
         <DateInput label="From" value={since} onChange={setSince} />
         <DateInput label="To" value={until} onChange={setUntil} />
-        <Button isDisabled={busy} onPress={() => void run(save)}>
+        <Button
+          isDisabled={busy}
+          tip="What the filters show, up to the newest 50,000. The export is recorded too"
+          onPress={() => void run(save)}
+        >
           Export CSV
         </Button>
       </div>

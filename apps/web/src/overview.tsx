@@ -182,10 +182,21 @@ function Post({ path }: { path: { org_id: string; project_id: string } }) {
   }));
   return (
     <form onSubmit={submit} className="stack">
-      <Pick label="The project is" value={health} choices={choices} onChange={setHealth} />
+      <Pick
+        label="The project is"
+        help="Shown as its health in the list of projects, until you post the next update"
+        value={health}
+        choices={choices}
+        onChange={setHealth}
+      />
       <Area label="Why" value={reason} onChange={setReason} maxLength={2000} rows={3} isRequired />
       <Problem>{problem}</Problem>
-      <Button type="submit" kind="primary" isDisabled={busy || !reason.trim()}>
+      <Button
+        type="submit"
+        kind="primary"
+        tip="Everyone who can open the project reads it. The client does not"
+        isDisabled={busy || !reason.trim()}
+      >
         Post update
       </Button>
     </form>
@@ -338,6 +349,7 @@ function Details({ org, view, heads }: DetailsProps) {
       <div className="pair">
         <Pick
           label="Status"
+          help="Setting it to Active keeps the plan as it is now to compare with, if none is kept yet"
           value={now.status}
           choices={Object.entries(STATUSES).map(([id, text]) => ({
             id: id as ProjectStatus,
@@ -347,6 +359,7 @@ function Details({ org, view, heads }: DetailsProps) {
         />
         <Pick
           label="Lead"
+          help="The one named for the project. Only people with the Lead role are listed"
           value={now.lead_id ?? null}
           choices={heads}
           onChange={(lead_id) => set({ lead_id })}
@@ -354,6 +367,7 @@ function Details({ org, view, heads }: DetailsProps) {
       </div>
       <Find
         label="Client"
+        help="This alone shows them nothing. You invite them from the project’s Client tab"
         hint="Empty for your own work"
         value={now.client_id ?? null}
         choices={clients.map((c) => ({ id: c.id, text: c.name }))}
@@ -362,6 +376,7 @@ function Details({ org, view, heads }: DetailsProps) {
       <div className="pair">
         <DateInput
           label="Start"
+          help="Start and due are of the project as a whole. No task moves with them"
           value={now.start_on ?? null}
           onChange={(start_on) => set({ start_on })}
         />
@@ -369,6 +384,7 @@ function Details({ org, view, heads }: DetailsProps) {
       </div>
       <Pick
         label="Who can see it"
+        help="Everyone means all members, who can then read it. Only people added to it can change it"
         value={now.visibility}
         choices={Object.entries(VISIBLE).map(([id, text]) => ({
           id: id as keyof typeof VISIBLE,
@@ -384,8 +400,10 @@ function Details({ org, view, heads }: DetailsProps) {
             . Nothing of yours is saved yet.
           </p>
           <div className="row">
-            <Button onPress={() => save(clash)}>Use mine</Button>
-            <Button kind="quiet" onPress={start}>
+            <Button tip="Saves yours over theirs" onPress={() => save(clash)}>
+              Use mine
+            </Button>
+            <Button kind="quiet" tip="Drops everything you changed here" onPress={start}>
               Keep theirs
             </Button>
           </div>

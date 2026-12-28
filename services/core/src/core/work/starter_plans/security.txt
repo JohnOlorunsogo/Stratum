@@ -1,0 +1,183 @@
+Security and risk
+
+= penetration-test: Penetration test and fixes
+An agreed test of your own systems by outside testers, and the repairs that make it worthwhile.
+words: pentest, ethical hacking, vulnerability, application security, security audit
+field: Severity = Critical, High, Medium, Low
+field: System: text
+
+Agree
+  scope: Choose systems and what is off limits | Security lead | 2d 10h
+  firm: Compare three testing companies | Security lead | 6d 20h | after scope
+  allow: Written permission from every system owner | Security lead | 5d 10h | after scope | !critical
+    > Hosting and cloud providers often have rules of their own.
+  sign: Contract and rules of the test signed | IT director | milestone | after firm, allow
+
+Prepare
+  acc: Test accounts and contact list | System owner | 2d 10h | after sign
+  back: Fresh backups | System administrator | 1d 6h | after sign
+  tell: Tell those who watch the alarms | Security lead | 1d 2h | after acc
+
+Test
+  test: Testers at work | External tester | 10d 120h | after acc, back, tell
+  now: Critical findings reported the same day | External tester | 10d 8h | after SS test | !critical
+  rep: Report with steps to repeat each finding | External tester | 4d 26h | after test
+  talk: Go through the report together | Security lead | 1d 12h | after rep
+
+Fix
+  rank: Rank by risk, with owner and date | Security lead | 1d 8h | after talk
+  crit: Fix critical and high findings | Developer | 8d 80h | after rank | !critical | Severity = Critical
+  med: Fix medium findings | Developer | 12d 80h | after crit | Severity = Medium
+  why: Find out why nobody noticed earlier | Security lead | 3d 18h | after rank
+  acc2: Accept what stays, in writing | IT director | 1d 4h | after med
+
+Prove
+  again: Testers check the fixes | External tester | 3d 24h | after crit, med
+  done: Critical and high findings closed | Security lead | milestone | after again
+  test2: Add the findings to the automatic tests | Developer | 5d 32h | after again
+  sum: Summary for management and customers | Security lead | 2d 10h | after done
+  next: Date for the next test | Security lead | 1d 2h | after sum
+
+= information-security-management: Prepare for ISO 27001
+Risks, measures and proof brought together, up to the certification audit.
+words: ISMS, ISO 27001, certification, compliance, SOC 2, information security, audit
+field: Control: text
+field: Evidence: link
+
+Start
+  why: Decide scope and reason | Managing director | 2d 8h
+  gap: Compare with the standard | Security officer | 7d 46h | after why
+  plan: Plan and budget approved | Managing director | milestone | after gap
+
+Risks
+  asset: List information, systems and owners | Security officer | 8d 48h | after plan
+  how: Decide how risks are rated | Security officer | 2d 12h | after plan
+  risk: Rate the risks with the owners | Security officer | 8d 54h | after asset, how
+  treat: Choose the measures | Security officer | 5d 32h | after risk
+  soa: Statement of which controls apply | Security officer | 3d 20h | after treat
+  accept: Remaining risks accepted | Managing director | milestone | after soa
+
+Measures
+  pol: Write the policies, short ones | Security officer | 10d 60h | after treat
+  tech: Close the technical gaps | System administrator | 30d 190h | after treat
+  supp: Check the important suppliers | Buyer | 12d 50h | after treat
+  hr: Rules for joining, moving and leaving | HR partner | 6d 32h | after treat
+  aware: Train everyone | Security officer | 8d 56h | after pol
+
+Proof
+  run: Collect evidence for two months | Security officer | 40d 70h | after pol, hr, accept
+  kpi: Key figures and incident records | Security officer | 5d 26h | after SS run+10
+  inner: Internal audit | Internal auditor | 6d 44h | after run, tech, supp, aware
+  fix: Correct the findings | Security officer | 8d 48h | after inner
+  top: Management review | Managing director | 1d 8h | after inner, kpi
+
+Certification
+  body: Book the certification body | Security officer | 5d 12h | after accept | !high
+  one: Audit of the documents | Security officer | 2d 20h | after top, body
+  two: Audit on site | Security officer | 4d 50h | after one+20, fix
+  got: Audit completed | Managing director | milestone | after two+10
+
+= security-awareness: Security awareness program
+People who recognize a scam and report it without fear, trained in short pieces through a year.
+words: phishing, training, social engineering, passwords, cyber security, human firewall
+field: Topic = Phishing, Passwords, Devices, Data, Visitors
+
+Start
+  base: Measure where we stand with a harmless test mail | Security officer | 4d 20h | Topic = Phishing
+  fair: Agree with HR: nobody is punished for a click | HR partner | 2d 8h | !high
+  goal: Goals: more reports, not only fewer clicks | Security officer | 1d 5h | after base, fair
+  ok: Program approved | IT director | milestone | after goal
+
+Prepare
+  butt: A button to report suspicious mail | System administrator | 3d 16h | after ok
+  who: Special groups: finance, assistants, IT | Security officer | 2d 10h | after ok
+  less: Six lessons of five minutes | Training designer | 12d 74h | after ok
+  start: Welcome lesson for new colleagues | Training designer | 3d 16h | after less
+
+First quarter
+  kick: Kickoff with a story that really happened | Security officer | 1d 8h | after butt, less
+  live: Program starts | IT director | milestone | after kick
+  l1: Lesson on scam mails | Security officer | 10d 20h | after live | Topic = Phishing
+  l2: Password manager for everyone | System administrator | 15d 60h | after l1 | Topic = Passwords
+  t1: Practice mail, then a friendly explanation | Security officer | 5d 14h | after l1+20 | Topic = Phishing
+
+Second quarter
+  l3: Lesson on phones and travel | Security officer | 10d 16h | after t1+10 | Topic = Devices
+  fin: Payment fraud exercise with finance | Security officer | 2d 14h | after t1, who | !high
+  l4: Lesson on sharing files | Security officer | 10d 16h | after l3+10 | Topic = Data
+  walk: Walk through the office: screens, doors, notes | Security officer | 1d 8h | after l4 | Topic = Visitors
+
+Review
+  t2: Second measurement | Security officer | 4d 16h | after l4, walk
+  sum: Compare reports and clicks with the start | Security officer | 2d 10h | after t2
+  thx: Thank those who reported most | IT director | 1d 3h | after sum
+  next: Topics for the next half year | Security officer | milestone | after sum, start, l2, fin
+
+= access-review: Review of access rights
+Finds out who can get into what, removes what is no longer needed, and keeps it that way.
+words: IAM, permissions, user accounts, least privilege, recertification, offboarding, audit
+field: System: text
+
+Collect
+  list: List systems with sensitive data | Security officer | 3d 16h
+  own: Name an owner for each system | Security officer | 2d 8h | after list
+  pull: Export accounts and rights | System administrator | 5d 32h | after own
+  hr: Match them with the list of employees | HR partner | 2d 12h | after pull
+  ghost: Lock accounts of people who left | System administrator | 1d 8h | after hr | !critical
+
+Admin rights first
+  adm: Review administrator and service accounts | Security officer | 4d 24h | after pull | !high
+  two: Second factor for all of them | System administrator | 4d 24h | after adm
+  key: Change shared passwords | System administrator | 3d 18h | after adm
+  safe: Administrator accounts cleaned up | Security officer | milestone | after two, key
+
+Everyone else
+  form: List for each manager that needs no manual | Security officer | 3d 16h | after hr
+  ask: Managers confirm or remove rights | Manager | 10d 70h | after form
+  chase: Remind, and remove what nobody confirms | Security officer | 5d 14h | after ask
+  cut: Remove the rights | System administrator | 6d 38h | after ask
+  oops: Restore quickly where something is missing | Service desk | 8d 20h | after SS cut
+
+Keep it clean
+  role: Standard rights for each job | Security officer | 8d 48h | after cut
+  join: Steps for joining, moving and leaving | HR partner | 4d 22h | after role
+  log: Keep the proof for the auditors | Security officer | 1d 6h | after chase, cut
+  done: Review signed off | IT director | milestone | after log, safe, ghost
+  cal: Repeat it twice a year | Security officer | 1d 2h | after done
+
+= incident-follow-up: Follow-up after a security incident
+What to do in the weeks after an attack was stopped: understand, repair, tell and learn.
+words: breach, incident response, ransomware, forensics, postmortem, cyber attack, recovery
+field: System: text
+
+First days
+  lead: One person leads, one person writes everything down | Incident lead | 1d 5h | !critical
+  keep: Save logs and images before anything is changed | Forensic analyst | 2d 20h | after lead | !critical
+  shut: Confirm that the attacker is out | Forensic analyst | 3d 28h | after SS keep+1
+  law: Clarify duties to report, and their deadlines | Legal counsel | 1d 6h | after lead | !critical
+  held: Incident contained | Incident lead | milestone | after shut
+
+Understand
+  line: Timeline from the first sign | Forensic analyst | 4d 30h | after held, keep
+  data: Which data was seen or taken | Forensic analyst | 4d 30h | after held, keep
+  root: How they got in, and why it worked | Forensic analyst | 3d 22h | after line
+
+Recover
+  clean: Rebuild affected systems from clean sources | System administrator | 6d 80h | after held
+  pass: Change passwords, keys and certificates | System administrator | 3d 34h | after held | !high
+  test: Check data restored from backup | System administrator | 3d 22h | after clean
+  watch: Watch closely for a month | Security analyst | 20d 60h | after clean
+  back: Normal operation again | IT director | milestone | after test, pass
+
+Tell
+  auth: Report to the authorities | Legal counsel | 1d 6h | after law | !critical
+  cust: Inform those affected, plainly | Head of communications | 3d 18h | after data
+  staff: Tell employees what happened | IT director | 1d 4h | after held
+  ins: Insurance and police report | Legal counsel | 3d 12h | after held
+
+Learn
+  meet: Review without blame | Incident lead | 1d 20h | after root, back
+  acts: Ten actions at most, with owners and dates | Incident lead | 1d 6h | after meet
+  do: Carry them out | System administrator | 20d 130h | after acts
+  drill: Practice the same case again | Incident lead | 1d 18h | after do
+  done: Incident closed | IT director | milestone | after drill, watch, cust, auth, ins, staff

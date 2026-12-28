@@ -63,6 +63,7 @@ function ToBeBilled({ org }: { org: string }) {
     >
       <DateInput
         label="Up to and including"
+        help="Everything older that was never exported is included too"
         value={through}
         onChange={(d) => {
           setMade(false);
@@ -133,7 +134,12 @@ function ToBeBilled({ org }: { org: string }) {
       )}
       <Problem>{problem}</Problem>
       <p role="status">{made && "Exported. Download it below."}</p>
-      <Button kind="primary" isDisabled={busy || chosen.length === 0} onPress={make}>
+      <Button
+        kind="primary"
+        tip="Makes a file that you download below. Nothing is sent to the client"
+        isDisabled={busy || chosen.length === 0}
+        onPress={make}
+      >
         Export for billing
       </Button>
     </Section>
@@ -185,6 +191,7 @@ function Before({ org }: { org: string }) {
                     kind="quiet"
                     isDisabled={busy}
                     aria-label={`Download ${name}`}
+                    tip="A CSV file with one line for each project and rate"
                     onPress={() => get(e, false)}
                   >
                     Download
@@ -193,12 +200,18 @@ function Before({ org }: { org: string }) {
                     kind="quiet"
                     isDisabled={busy}
                     aria-label={`Download every entry of ${name}`}
+                    tip="A CSV file with each entry and expense, who it was and the note"
                     onPress={() => get(e, true)}
                   >
                     Every entry
                   </Button>
                   {!e.cancelled_at && (
-                    <Button kind="quiet" aria-label={`Cancel ${name}`} onPress={() => setGoing(e)}>
+                    <Button
+                      kind="quiet"
+                      aria-label={`Cancel ${name}`}
+                      tip="Puts all that is in it back under To bill. The export stays in this list"
+                      onPress={() => setGoing(e)}
+                    >
                       Cancel
                     </Button>
                   )}

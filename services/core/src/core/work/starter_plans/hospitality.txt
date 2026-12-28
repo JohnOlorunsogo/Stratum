@@ -1,0 +1,192 @@
+Hospitality, food and travel
+
+= restaurant-opening: Open a restaurant
+Concept, kitchen, permits, menu and team, up to a calm first evening.
+words: cafe, bar, bistro, food business, gastronomy, franchise, coffee shop
+field: Supplier: text
+
+Concept
+  idea: Concept, guests and price level | Owner | 5d 28h
+  sums: Business plan with cost for each seat | Owner | 6d 36h | after idea
+  place: Find the premises and check the old permits | Owner | 25d 60h | after idea
+  signed: Lease signed | Owner | milestone | after place, sums
+
+Permits
+  talk: Early talk with the food and building offices | Owner | 5d 12h | after signed | !high | #Permit
+  apply: Apply for food, alcohol and terrace permits | Owner | 5d 24h | after talk | #Permit
+  granted: Permits granted | Owner | milestone | after apply+35 | #Permit
+
+Kitchen and dining room
+  plan: Kitchen plan with clean and dirty paths | Kitchen planner | 7d 44h | after signed
+  design: Design of the dining room | Interior designer | 8d 50h | after signed
+  build: Building work, ventilation and grease trap | Contractor | 35d 900h | after plan, design
+  gear: Order and install kitchen equipment | Kitchen planner | 6d 60h | after build, plan+30
+  furn: Furniture, lamps and tableware | Interior designer | 6d 44h | after build
+
+Menu
+  chef: Hire the head chef | Owner | 20d 40h | after signed
+  dish: Develop and cost the dishes | Head chef | 15d 100h | after chef
+  farm: Choose suppliers | Head chef | 8d 36h | after SS dish+5
+  menu: Print the menu with allergens | Restaurant manager | 5d 20h | after dish
+
+Team
+  crew: Hire kitchen and service staff | Restaurant manager | 20d 80h | after chef
+  hyg: Hygiene plan and training | Head chef | 4d 50h | after crew, gear | !high
+  till: Till, card payment and reservations | Restaurant manager | 6d 28h | after build
+
+Open
+  test: Two test evenings with friends | Head chef | 2d 90h | after hyg, menu, furn, till, farm, granted
+  tune: Shorten waiting times and the menu | Head chef | 3d 30h | after test
+  soft: Open quietly | Restaurant manager | milestone | after tune
+  first: First two weeks with fewer tables | Restaurant manager | 10d 300h | after soft
+  party: Opening party with press and neighbors | Owner | milestone | after first
+
+= menu-change: New seasonal menu
+Six to eight new dishes, tested, costed and known by everyone who serves them.
+words: restaurant, dishes, chef, recipes, food, cafe, kitchen
+field: Course = Starter, Main, Dessert, Drink
+field: Food cost percent: number
+
+Look back
+  best: Which dishes sold and which earned money | Restaurant manager | 1d 6h
+  season: What is in season, and at what price | Head chef | 2d 8h
+  frame: How many dishes stay, go and come | Head chef | 1d 4h | after best, season
+
+Develop
+  ideas: Ideas from the whole kitchen | Head chef | 2d 12h | after frame
+  cook1: Cook the starters | Cook | 2d 16h | after ideas | Course = Starter
+  cook2: Cook the mains | Cook | 3d 24h | after ideas | Course = Main
+  cook3: Cook the desserts | Pastry chef | 2d 16h | after ideas | Course = Dessert
+  drink: Match wines and drinks without alcohol | Sommelier | 3d 14h | after SS cook2+1 | Course = Drink
+  taste: Tasting with the team | Head chef | 1d 14h | after cook1, cook2, cook3, drink
+  pick: Dishes chosen | Head chef | milestone | after taste
+
+Fix
+  cost: Recipe cards with weights and cost | Sous chef | 3d 20h | after pick
+  allergy: List allergens for each dish | Sous chef | 1d 6h | after cost | !high
+  price: Set the prices | Restaurant manager | 1d 5h | after cost
+  buy: Agree quantities with suppliers | Sous chef | 3d 10h | after cost
+  prep: Plan the preparation for each station | Sous chef | 2d 10h | after pick
+
+Introduce
+  photo: Photograph the dishes | Photographer | 1d 8h | after pick
+  print: Menu, website and delivery apps | Restaurant manager | 4d 18h | after price, allergy, photo
+  learn: Service tastes and learns the dishes | Restaurant manager | 1d 20h | after price, allergy
+  trial: One quiet evening as a trial | Head chef | 1d 20h | after learn, prep, buy
+  start: New menu starts | Restaurant manager | milestone | after trial, print
+  watch: Look at sales and leftovers after two weeks | Restaurant manager | 1d 6h | after start+10
+
+= hotel-refurbishment: Refurbish a hotel floor by floor
+New rooms while the hotel stays open and guests still sleep.
+words: hotel renovation, rooms, resort, guest house, refurbishment, hospitality
+field: Floor: number
+
+Plan
+  read: Read guest reviews and repair logs | Hotel manager | 3d 14h
+  model: Concept for the new room | Interior designer | 8d 52h | after read
+  money: Compare cost with the higher room rate | Finance manager | 4d 24h | after model
+  order: Order of floors in the quiet season | Hotel manager | 2d 8h | after read
+  go: Investment approved | Owner | milestone | after money, order
+
+Sample room
+  build0: Build one sample room | Contractor | 12d 160h | after go
+  sleep: Guests and housekeeping test it | Hotel manager | 5d 16h | after build0
+  final: Final room standard | Interior designer | 3d 18h | after sleep
+  ok: Sample room approved | Owner | milestone | after final
+  buy: Order furniture, carpets and bathrooms | Buyer | 5d 26h | after ok | !high | #Long delivery
+
+Prepare the house
+  block: Block rooms and tell travel agents | Reservations manager | 3d 12h | after ok
+  noise: Quiet hours, separate lift and dust walls | Contractor | 3d 24h | after ok
+  tell: Tell guests before they arrive | Reservations manager | 2d 8h | after block
+
+First floor
+  out1: Clear and strip the first floor | Contractor | 4d 120h | after buy+40, noise, tell | Floor = 1
+  do1: Rebuild the first floor | Contractor | 20d 760h | after out1 | Floor = 1
+  in1: Furnish, clean and check each room | Housekeeping lead | 4d 90h | after do1 | Floor = 1
+  sell1: First floor on sale again | Hotel manager | milestone | after in1
+
+Second floor
+  out2: Clear and strip the second floor | Contractor | 4d 120h | after sell1 | Floor = 2
+  do2: Rebuild the second floor | Contractor | 18d 700h | after out2 | Floor = 2
+  in2: Furnish, clean and check the second floor | Housekeeping lead | 4d 90h | after do2 | Floor = 2
+  sell2: Second floor on sale again | Hotel manager | milestone | after in2
+
+Finish
+  photo: New photos and room descriptions | Marketing manager | 4d 24h | after sell1
+  rate: New prices | Reservations manager | 2d 10h | after photo
+  sue: Repair defects while the warranty runs | Contractor | 10d 60h | after sell2
+  back: Compare reviews and rates with before | Hotel manager | 2d 10h | after sell2+40
+
+= guided-tour: New guided tour
+A tour people can book, from the first walk of the route to steady departures.
+words: tourism, travel agency, tour operator, excursion, trip, sightseeing, travel package
+field: Stop: text
+field: Season: text
+
+Idea
+  who: Choose the travelers and what they come for | Product manager | 2d 10h
+  rival: Take two tours of competitors | Product manager | 2d 16h | after who
+  theme: Theme, length and price range | Product manager | 1d 5h | after rival
+  go: Idea approved | Managing director | milestone | after theme
+
+Route
+  desk: Draft the route | Tour designer | 3d 18h | after go
+  walk: Travel the route with a stopwatch | Tour designer | 3d 30h | after desk
+  risk: Safety, weather and emergency plan | Tour designer | 2d 12h | after walk | !high
+  wheel: Check access for people with limited mobility | Tour designer | 1d 6h | after walk
+  final: Final route | Tour designer | milestone | after risk, wheel
+
+Partners
+  beds: Contracts with hotels and restaurants | Contract manager | 12d 40h | after walk
+  bus: Contract with a bus company | Contract manager | 6d 16h | after walk
+  tick: Group tickets and entry times | Contract manager | 5d 14h | after walk
+  law: Check insurance, license and travel terms | Contract manager | 4d 16h | after go
+  sum: Calculate the price with minimum group size | Product manager | 2d 12h | after beds, bus, tick
+
+Guides
+  find: Find and choose guides | Operations manager | 10d 26h | after final
+  script: Guide book with stories, not only dates | Tour designer | 6d 38h | after final
+  train: Train the guides on the route | Tour designer | 2d 36h | after find, script
+
+Sell
+  text: Description, photos and map | Marketing manager | 5d 28h | after final
+  sale: Bookable on website and with partners | Marketing manager | milestone | after text, sum, law
+  test: Test tour with invited guests | Operations manager | 2d 40h | after train, sum
+  fix: Improve what bored or rushed them | Tour designer | 2d 12h | after test
+  first: First paying group | Operations manager | milestone | after fix, sale+20
+  talk: Read the first fifty reviews | Product manager | 2d 8h | after first+40
+
+= catering-job: Large catering order
+Food for several hundred guests in a place without a kitchen.
+words: banquet, buffet, event food, party service, caterer, wedding food
+field: Guests: number
+
+Win it
+  ask: Guests, budget, diets and style | Event chef | 1d 4h
+  offer: Offer with two menus | Event chef | 2d 12h | after ask
+  taste: Tasting with the client | Event chef | 1d 10h | after offer+3
+  ok: Order confirmed, deposit paid | Sales manager | milestone | after taste+3
+
+Plan
+  site: Visit the site: power, water, access | Operations manager | 1d 6h | after ok | !high
+  count: Quantities and shopping list | Event chef | 2d 12h | after ok
+  rent: Rent tables, glasses, ovens and cooling | Operations manager | 3d 12h | after site
+  staff: Book cooks and service staff | Operations manager | 6d 16h | after ok
+  prep: Preparation plan by day and hour | Event chef | 1d 7h | after count, site
+  hyg: Cooling chain and hygiene checklist | Event chef | 1d 5h | after prep
+  last: Final number of guests | Sales manager | milestone | after ok+12
+
+Produce
+  buy: Buy dry goods and drinks | Buyer | 2d 14h | after last, count
+  fresh: Buy fresh goods | Buyer | 1d 8h | after buy
+  cook: Prepare and cook ahead | Kitchen team | 2d 110h | after fresh, prep, hyg
+  pack: Pack by course, with labels for allergens | Kitchen team | 1d 24h | after cook
+
+Serve
+  load: Load, drive and set up | Operations manager | 1d 50h | after pack, rent, staff
+  event: Event day | Event chef | milestone | after load
+  strip: Clear, clean and return rented items | Operations manager | 1d 40h | after event
+  give: Give away or record what is left | Event chef | 1d 4h | after event
+  bill: Invoice and thank-you note | Sales manager | 1d 4h | after strip
+  sums: Compare cost with the offer | Event chef | 1d 4h | after bill

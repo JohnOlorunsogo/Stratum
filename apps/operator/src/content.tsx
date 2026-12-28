@@ -14,7 +14,11 @@ export function Content({ org }: { org: Detail }) {
   return (
     <Section title="Content">
       <p>You cannot see what is in it. An owner has to allow that, for a day at most.</p>
-      <Button isDisabled={org.status !== "active"} onPress={() => setAsking(true)}>
+      <Button
+        isDisabled={org.status !== "active"}
+        tip="Emails them what you write, with a link to where they can allow it"
+        onPress={() => setAsking(true)}
+      >
         Ask its owners
       </Button>
       <Because
@@ -66,12 +70,22 @@ function Looking({ org, until }: { org: Detail; until: string }) {
           value={table}
           choices={tables.map((t) => ({ id: t.name, text: t.name.replaceAll("_", " ") }))}
           onChange={setTable}
+          // An empty list does not open, and the press would be lost
+          isDisabled={tables.length === 0}
         />
         {about && <p className="quiet">{about}</p>}
-        <Area label="Reason" value={reason} onChange={setReason} maxLength={500} rows={2} />
+        <Area
+          label="Reason"
+          help="For our own log. The customer does not see it"
+          value={reason}
+          onChange={setReason}
+          maxLength={500}
+          rows={2}
+        />
       </div>
       <Problem>{problem}</Problem>
       <Button
+        tip="Their audit log records it before you see anything"
         isDisabled={busy || !table || reason.trim().length < SHORTEST}
         onPress={() =>
           table &&

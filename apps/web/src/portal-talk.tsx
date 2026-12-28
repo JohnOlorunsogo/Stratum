@@ -220,7 +220,11 @@ function Write({ org, project, label, open, to }: WriteProps) {
   };
   if (!writing)
     return (
-      <Button kind={open === "Reply" ? "quiet" : "plain"} onPress={() => setWriting(true)}>
+      <Button
+        kind={open === "Reply" ? "quiet" : "plain"}
+        tip="The team and everyone on your side can read what you write"
+        onPress={() => setWriting(true)}
+      >
         {open}
       </Button>
     );
@@ -253,10 +257,19 @@ function Write({ org, project, label, open, to }: WriteProps) {
       </Suspense>
       <Problem>{problem}</Problem>
       <div className="row">
-        <Button type="submit" kind="primary" isDisabled={busy || !ready}>
+        <Button
+          type="submit"
+          kind="primary"
+          tip="You can still change or delete your message later"
+          isDisabled={busy || !ready}
+        >
           Send
         </Button>
-        <Button kind="quiet" onPress={close}>
+        <Button
+          kind="quiet"
+          tip="Closes the box without sending. What you wrote is lost"
+          onPress={close}
+        >
           Discard
         </Button>
       </div>

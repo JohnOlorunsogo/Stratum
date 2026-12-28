@@ -116,15 +116,35 @@ function Decide({ org, inline = false }: { org: Detail; inline?: boolean }) {
       <div className="row">
         {org.status === "held" && (
           <>
-            <Button kind="primary" onPress={() => setDoing("approve")}>
+            <Button
+              kind="primary"
+              tip="Opens it at once. We ask for a reason first"
+              onPress={() => setDoing("approve")}
+            >
               Approve
             </Button>
-            <Button onPress={() => setDoing("refuse")}>Refuse</Button>
+            <Button
+              tip="It disappears for whoever made it. Cannot be taken back"
+              onPress={() => setDoing("refuse")}
+            >
+              Refuse
+            </Button>
           </>
         )}
-        {org.status === "active" && <Button onPress={() => setDoing("suspend")}>Suspend</Button>}
+        {org.status === "active" && (
+          <Button
+            tip="Closes it for everyone in it. Nothing is deleted"
+            onPress={() => setDoing("suspend")}
+          >
+            Suspend
+          </Button>
+        )}
         {org.status === "suspended" && (
-          <Button kind="primary" onPress={() => setDoing("reopen")}>
+          <Button
+            kind="primary"
+            tip="Everyone gets back in, and its owners get an email"
+            onPress={() => setDoing("reopen")}
+          >
             Open again
           </Button>
         )}
@@ -201,11 +221,17 @@ function OwnerLine({ org, owner }: { org: Detail; owner: Owner }) {
         <Button
           kind="quiet"
           aria-label={`Send a way back in to ${owner.name}`}
+          tip="For an owner who lost every way to sign in. Emails a link for 24 hours"
           onPress={() => setDoing("reset")}
         >
           Send a way back in
         </Button>
-        <Button kind="quiet" aria-label={`Unlock ${owner.name}`} onPress={() => setDoing("unlock")}>
+        <Button
+          kind="quiet"
+          aria-label={`Unlock ${owner.name}`}
+          tip="Only needed after another organization reset their sign-in"
+          onPress={() => setDoing("unlock")}
+        >
           Unlock
         </Button>
       </div>
@@ -291,7 +317,11 @@ function Limits({ org }: { org: Detail }) {
         />
       </div>
       {wrong && <p role="alert">Limits are whole numbers.</p>}
-      <Button isDisabled={wrong || (plan === "trial" && !ends)} onPress={() => setAsking(true)}>
+      <Button
+        tip="Counts at once. We ask for a reason first"
+        isDisabled={wrong || (plan === "trial" && !ends)}
+        onPress={() => setAsking(true)}
+      >
         Save plan and limits
       </Button>
       <Because

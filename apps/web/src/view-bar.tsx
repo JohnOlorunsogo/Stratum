@@ -108,7 +108,12 @@ export function ViewBar(props: Props) {
         />
         <Search value={look.q ?? ""} onChange={(q) => set({ q })} />
         <span className="filter-toggle" data-active={filters > 0 || undefined}>
-          <Button aria-expanded={open} aria-controls={panel} onPress={() => setOpen(!open)}>
+          <Button
+            aria-expanded={open}
+            aria-controls={panel}
+            tip="Changes only what you see. Save it as a view to use it again"
+            onPress={() => setOpen(!open)}
+          >
             <Glyph name="filter" size={16} />
             {filters > 0 ? `Filter and sort (${filters})` : "Filter and sort"}
           </Button>
@@ -131,6 +136,7 @@ export function ViewBar(props: Props) {
             />
             <PickSome
               label="Owner"
+              help="With Whoever is looking, everyone who opens the view finds their own tasks"
               none="Anyone"
               value={look.owner ?? []}
               choices={known(persons("No owner"), look.owner ?? [], "Someone who left")}
@@ -138,6 +144,7 @@ export function ViewBar(props: Props) {
             />
             <Pick
               label="Due"
+              help="This week is from today to Sunday. Overdue leaves out what is done or cancelled"
               value={look.due === NONE ? "undated" : (look.due ?? NONE)}
               choices={DUE}
               onChange={(due) =>
@@ -196,6 +203,7 @@ export function ViewBar(props: Props) {
               <>
                 <Pick
                   label="In order of"
+                  help="The plan is the order of the cards on the board, with subtasks under their task"
                   value={sort}
                   choices={known(
                     [
@@ -212,6 +220,7 @@ export function ViewBar(props: Props) {
                 {sort !== PLAN && (
                   <Pick
                     label="Direction"
+                    help="Tasks where it is empty come last, either way round"
                     value={way || "+"}
                     choices={[
                       { id: "+", text: "Lowest first" },
@@ -262,7 +271,11 @@ export function ViewBar(props: Props) {
           {count && narrows(look) && `${count[0]} of ${count[1]} tasks`}
         </p>
         {narrows(look) && (
-          <Button kind="quiet" onPress={() => onLook(withoutFilter(look))}>
+          <Button
+            kind="quiet"
+            tip="Shows every task again. Order, groups and columns stay"
+            onPress={() => onLook(withoutFilter(look))}
+          >
             Clear the filter
           </Button>
         )}
@@ -357,6 +370,11 @@ function Keeping({ org, view, show, look, saved, onView }: KeepingProps) {
       {may && changed && (
         <Button
           kind="quiet"
+          tip={
+            saved.shared
+              ? "Changes this view for everyone on the project"
+              : "Keeps what you see now in this view"
+          }
           isDisabled={busy}
           onPress={() => void run(async () => done(await put({ ...saved, settings }, {})))}
         >
@@ -364,16 +382,36 @@ function Keeping({ org, view, show, look, saved, onView }: KeepingProps) {
         </Button>
       )}
       {changed && (
-        <Button kind="quiet" onPress={() => setAsking("new")}>
+        <Button
+          kind="quiet"
+          tip="Keeps this filter, order, groups and columns under a name"
+          onPress={() => setAsking("new")}
+        >
           Save as a view
         </Button>
       )}
       {may && !changed && (
         <>
-          <Button kind="quiet" onPress={() => setAsking("edit")}>
+          <Button
+            kind="quiet"
+            tip={
+              shares
+                ? "Change its name, or whether everyone on the project sees it"
+                : "Only you see this view"
+            }
+            onPress={() => setAsking("edit")}
+          >
             Rename view
           </Button>
-          <Button kind="quiet" onPress={() => setAsking("remove")}>
+          <Button
+            kind="quiet"
+            tip={
+              saved.shared
+                ? "Removes it for everyone on the project. The tasks stay"
+                : "Removes only the view. The tasks stay"
+            }
+            onPress={() => setAsking("remove")}
+          >
             Delete view
           </Button>
         </>
@@ -437,7 +475,11 @@ function Naming(props: NamingProps) {
     <form className="stack" onSubmit={save}>
       <Field label="Name" value={name} onChange={setName} maxLength={60} autoFocus />
       {props.mayShare && (
-        <Check isSelected={shared} onChange={setShared}>
+        <Check
+          isSelected={shared}
+          onChange={setShared}
+          help="Only leads and managers can then change or delete it"
+        >
           Everyone on the project sees it
         </Check>
       )}

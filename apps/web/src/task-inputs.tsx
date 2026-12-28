@@ -9,6 +9,8 @@ export type Save = (from: Task, change: TaskChange) => Promise<boolean>;
 interface TypedProps<V> {
   label: string;
   hint?: string;
+  /** What it means or changes, behind a question mark beside the label. */
+  help?: string;
   /** Beside something unreadable. */
   wants?: string;
   maxLength: number;
@@ -23,7 +25,7 @@ interface TypedProps<V> {
 
 /** A value that is typed, and saved on leaving the box. */
 export function Typed<V extends string | number>(props: TypedProps<V>) {
-  const { label, hint, wants, maxLength, task, value, read, say, isDisabled, save } = props;
+  const { label, hint, help, wants, maxLength, task, value, read, say, isDisabled, save } = props;
   const now = value === null ? "" : say(value);
   const [typed, setTyped] = useState(now);
   // The task as it was when typing began. Saving against a newer one would hide a conflict
@@ -36,6 +38,7 @@ export function Typed<V extends string | number>(props: TypedProps<V>) {
     <Field
       label={label}
       {...(hint ? { hint } : {})}
+      {...(help ? { help } : {})}
       value={typed}
       onChange={(v) => {
         base.current ??= { task, value };

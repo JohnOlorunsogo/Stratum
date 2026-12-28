@@ -1,6 +1,6 @@
 /** Every project someone may open, and for administrators the ones closed to them. */
 import type { ClosedProject, Organization } from "@stratum/api-client";
-import { Button, Field, HealthMark, Pick } from "@stratum/ui";
+import { Button, Field, HealthMark, Pick, Tip } from "@stratum/ui";
 import { Glyph } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -55,9 +55,17 @@ export function Projects({ org }: { org: Organization }) {
   return (
     <Page title="Projects">
       <div className="filters">
-        <Field label="Find a project" value={typed} onChange={setTyped} maxLength={200} isSearch />
+        <Field
+          label="Find a project"
+          help="Part of a name, or the beginning of a code"
+          value={typed}
+          onChange={setTyped}
+          maxLength={200}
+          isSearch
+        />
         <Pick
           label="Status"
+          help="Archived projects are listed only when you choose Archived"
           value={status}
           choices={[
             { id: "any", text: "Any status" },
@@ -68,10 +76,12 @@ export function Projects({ org }: { org: Organization }) {
         />
       </div>
       <p className="more">
-        <Link to="/o/$org/import" params={{ org: org.id }} className="icon-link">
-          <Glyph name="upload" size={16} />
-          Import tasks from a spreadsheet
-        </Link>
+        <Tip text="Into projects you have, or new ones. You see what would happen before anything is saved">
+          <Link to="/o/$org/import" params={{ org: org.id }} className="icon-link">
+            <Glyph name="upload" size={16} />
+            Import tasks from a spreadsheet
+          </Link>
+        </Tip>
       </p>
       {!projects && <p role="status">Loading projects</p>}
       {projects?.length === 0 && (
@@ -173,6 +183,7 @@ function Deleted({ org }: { org: string }) {
             </div>
             <Button
               aria-label={`Restore ${p.name}`}
+              tip="Everyone who was on it has it back as it was"
               isDisabled={busy}
               onPress={() =>
                 void run(async () => {
@@ -230,7 +241,11 @@ function Closed({ org }: { org: string }) {
                 {p.leads.length > 0 ? `Led by ${p.leads.join(", ")}` : "No lead"}
               </p>
             </div>
-            <Button aria-label={`Take access to ${p.name}`} onPress={() => setTaking(p)}>
+            <Button
+              aria-label={`Take access to ${p.name}`}
+              tip="Makes you a lead. The other leads can see it, and it goes on the audit log"
+              onPress={() => setTaking(p)}
+            >
               Take access
             </Button>
           </li>

@@ -26,6 +26,7 @@ import { Button } from "./button.tsx";
 import { Dialog } from "./dialog.tsx";
 import { Field, Input } from "./fields.tsx";
 import { type Named, type RichTextDoc, safeLink } from "./rich-text.tsx";
+import { Around } from "./tip.tsx";
 
 const KEPT: Record<string, string[]> = {
   heading: ["level"],
@@ -114,15 +115,51 @@ export function Editor({ label, start, onChange, people }: EditorProps) {
     }),
   });
   const run = () => editor.chain().focus();
-  const tools: [keyof typeof on, string, ReactNode, () => void][] = [
-    ["bold", "Bold", <b key="b">B</b>, () => run().toggleBold().run()],
-    ["italic", "Italic", <i key="i">I</i>, () => run().toggleItalic().run()],
-    ["code", "Code", "<>", () => run().toggleCode().run()],
-    ["heading", "Heading", "H", () => run().toggleHeading({ level: 2 }).run()],
-    ["bullets", "Bulleted list", <Lines key="l" />, () => run().toggleBulletList().run()],
-    ["numbers", "Numbered list", <Numbers key="n" />, () => run().toggleOrderedList().run()],
-    ["quote", "Quote", "”", () => run().toggleBlockquote().run()],
-    ["link", "Link", <Chain key="c" />, () => setLinking(editor.getAttributes("link").href ?? "")],
+  const tools: [id: keyof typeof on, name: string, tip: string, ReactNode, () => void][] = [
+    ["bold", "Bold", "Bold, or type **words**", <b key="b">B</b>, () => run().toggleBold().run()],
+    [
+      "italic",
+      "Italic",
+      "Italic, or type *words*",
+      <i key="i">I</i>,
+      () => run().toggleItalic().run(),
+    ],
+    ["code", "Code", "Code, or type `words`", "<>", () => run().toggleCode().run()],
+    [
+      "heading",
+      "Heading",
+      "Heading, or begin a line with ## and a space",
+      "H",
+      () => run().toggleHeading({ level: 2 }).run(),
+    ],
+    [
+      "bullets",
+      "Bulleted list",
+      "Bulleted list, or begin a line with - and a space",
+      <Lines key="l" />,
+      () => run().toggleBulletList().run(),
+    ],
+    [
+      "numbers",
+      "Numbered list",
+      "Numbered list, or begin a line with 1. and a space",
+      <Numbers key="n" />,
+      () => run().toggleOrderedList().run(),
+    ],
+    [
+      "quote",
+      "Quote",
+      "Quote, or begin a line with > and a space",
+      "”",
+      () => run().toggleBlockquote().run(),
+    ],
+    [
+      "link",
+      "Link",
+      "Link. Choose the words first, or it shows the address",
+      <Chain key="c" />,
+      () => setLinking(editor.getAttributes("link").href ?? ""),
+    ],
   ];
   const wanted = linking?.trim() ?? "";
   const href = wanted && !/^[a-z]+:/i.test(wanted) ? `https://${wanted}` : wanted;
@@ -153,26 +190,29 @@ export function Editor({ label, start, onChange, people }: EditorProps) {
   return (
     <div className="editor">
       <Toolbar aria-label={`${label} formatting`} className="editor-tools">
-        {tools.map(([id, name, face, toggle]) => (
-          <ToggleButton
-            key={id}
-            aria-label={name}
-            className="editor-tool"
-            isSelected={on[id]}
-            onChange={toggle}
-          >
-            {face}
-          </ToggleButton>
+        {tools.map(([id, name, tip, face, toggle]) => (
+          <Around key={id} text={tip}>
+            <ToggleButton
+              aria-label={name}
+              className="editor-tool"
+              isSelected={on[id]}
+              onChange={toggle}
+            >
+              {face}
+            </ToggleButton>
+          </Around>
         ))}
         {people && (
-          <AriaButton
-            ref={at}
-            aria-label="Name someone"
-            className="editor-tool"
-            onPress={() => setNaming("pressed")}
-          >
-            @
-          </AriaButton>
+          <Around text="Name a person or a team, or type @. They are told of it">
+            <AriaButton
+              ref={at}
+              aria-label="Name someone"
+              className="editor-tool"
+              onPress={() => setNaming("pressed")}
+            >
+              @
+            </AriaButton>
+          </Around>
         )}
       </Toolbar>
       {people && (

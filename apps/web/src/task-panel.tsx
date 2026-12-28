@@ -198,6 +198,7 @@ export function TaskPanel(props: Props) {
           <Difference {...clash} names={names} />
           <div className="row">
             <Button
+              tip="Saves your version over theirs. The history keeps both"
               onPress={async () => {
                 const { current, change } = clash;
                 if (await save(current, change)) drafts.delete(task.id);
@@ -207,6 +208,7 @@ export function TaskPanel(props: Props) {
             </Button>
             <Button
               kind="quiet"
+              tip="Drops your change, and leaves the task as they saved it"
               onPress={() => {
                 setTitle(clash.current.title);
                 if ("description" in clash.change) drafts.delete(task.id);
@@ -245,6 +247,7 @@ export function TaskPanel(props: Props) {
           {
             id: "details",
             text: "Details",
+            tip: "What it is about, who does it, when, and what it waits for",
             content: (
               <>
                 <div className="panel-group">
@@ -288,6 +291,7 @@ export function TaskPanel(props: Props) {
                   <Owner {...{ task, people, me, nameOf }} isDisabled={!leads} save={save} />
                   <PickSome
                     label="Contributors"
+                    help="They help the owner. The task is in their My Work, and they may change it too"
                     none="Nobody"
                     value={task.contributor_ids}
                     choices={withFormer(
@@ -304,6 +308,7 @@ export function TaskPanel(props: Props) {
                     <Check
                       isSelected={task.milestone}
                       isDisabled={!leads}
+                      help="Shown as a diamond on the Gantt. It loses its start date and has no subtasks"
                       onChange={(milestone) =>
                         void save(task, milestone ? { milestone, start_on: null } : { milestone })
                       }
@@ -322,6 +327,7 @@ export function TaskPanel(props: Props) {
                     )}
                     <DateInput
                       label={task.milestone ? "Date" : "Due"}
+                      help="Leads and managers set dates. No other task moves. The Gantt shows what should"
                       value={task.due_on}
                       onChange={(due_on) => void save(task, { due_on })}
                       isDisabled={!leads}
@@ -334,6 +340,7 @@ export function TaskPanel(props: Props) {
                   <Typed
                     label="Estimate"
                     hint="Like 2h 30m or 1.5"
+                    help="How much work it is, not how long it may take. Time worked is compared with it"
                     wants="Write hours and minutes, like 2h 30m"
                     maxLength={20}
                     task={task}
@@ -367,7 +374,11 @@ export function TaskPanel(props: Props) {
                   </p>
                   {mayDelete && (
                     <div className="row panel-danger">
-                      <Button kind="quiet" onPress={() => setDeleting(true)}>
+                      <Button
+                        kind="quiet"
+                        tip="Goes to the project’s trash with its subtasks, for 30 days"
+                        onPress={() => setDeleting(true)}
+                      >
                         <Glyph name="trash" size={16} />
                         Delete task
                       </Button>
@@ -382,6 +393,7 @@ export function TaskPanel(props: Props) {
                 {
                   id: "time",
                   text: "Time",
+                  tip: "Time worked on this task, against its estimate",
                   content: (
                     <Suspense fallback={<p role="status">Loading the time</p>}>
                       <TaskTime {...{ org, view, task, me }} />
@@ -393,6 +405,7 @@ export function TaskPanel(props: Props) {
           {
             id: "files",
             text: "Files",
+            tip: "Files of this task. The project’s Files page has them too",
             content: (
               <Suspense fallback={<p role="status">Loading the files</p>}>
                 <TaskFiles org={org} view={view} task={task.id} />
@@ -402,6 +415,7 @@ export function TaskPanel(props: Props) {
           {
             id: "comments",
             text: "Comments",
+            tip: "Talk about this task. Type @ and a name to tell someone",
             content: (
               <Suspense fallback={<p role="status">Loading the comments</p>}>
                 <Talk {...{ org, view, me }} place={{ task_id: task.id }} at={comment} />
@@ -411,6 +425,7 @@ export function TaskPanel(props: Props) {
           {
             id: "history",
             text: "History",
+            tip: "Who changed what, when, and what it was before",
             content: <TaskHistory org={org} task={task} names={names} />,
           },
         ]}
@@ -460,6 +475,7 @@ function Owner({ task, people, nameOf, isDisabled, save }: OwnerProps) {
   return (
     <Pick
       label="Owner"
+      help="The one person who answers for the task. Leads and managers decide who"
       value={task.owner_id ?? NOBODY}
       choices={[
         { id: NOBODY, text: "No owner" },
@@ -495,6 +511,7 @@ function PartOf({ view, task, tasks, levels, save }: PartOfProps) {
   return (
     <Find
       label="Part of"
+      help="Makes this a subtask of another task. Tasks go three levels deep"
       hint="Empty when it stands on its own"
       value={task.parent_id}
       choices={choices}
@@ -553,7 +570,11 @@ function Description({ org, task, mayEdit, onSave }: DescriptionProps) {
           >
             Save description
           </Button>
-          <Button kind="quiet" onPress={stop}>
+          <Button
+            kind="quiet"
+            tip="Throws away what you wrote here since it was last saved"
+            onPress={stop}
+          >
             Discard
           </Button>
         </div>
@@ -567,6 +588,7 @@ function Description({ org, task, mayEdit, onSave }: DescriptionProps) {
         {mayEdit && (
           <Button
             kind="quiet"
+            tip="Words you have not saved wait here while you look at other tasks"
             onPress={() => {
               drafts.set(task.id, { from: detail, doc: detail.description });
               setEditing(true);
@@ -641,7 +663,11 @@ function Subtasks({ org, view, task, tasks, onOpen }: SubtaskProps) {
             maxLength={500}
             onChange={(e) => setTitle(e.target.value)}
           />
-          <Button type="submit" isDisabled={busy || !title.trim()}>
+          <Button
+            type="submit"
+            tip="Becomes a task of its own, with an owner, dates and a status"
+            isDisabled={busy || !title.trim()}
+          >
             Add
           </Button>
         </form>

@@ -60,6 +60,7 @@ function WorkingDays({ org, view }: { org: string; view: ProjectView }) {
     <Section title="Working days" about="The days the plan counts, and the holidays it skips.">
       <Pick
         label="Calendar"
+        help="Administrators keep the calendars, under Settings. Changing it here moves no task"
         value={view.calendar_id ?? USUAL}
         choices={[
           { id: USUAL, text: `The usual one, ${usual}` },
@@ -153,6 +154,7 @@ function Statuses({ org, view }: { org: string; view: ProjectView }) {
               <Button
                 kind="quiet"
                 aria-label={`Move ${s.name} up`}
+                tip="Earlier in the list, and further left on the board"
                 isDisabled={busy || i === 0}
                 onPress={() => move(i, -1)}
               >
@@ -161,6 +163,7 @@ function Statuses({ org, view }: { org: string; view: ProjectView }) {
               <Button
                 kind="quiet"
                 aria-label={`Move ${s.name} down`}
+                tip="Later in the list, and further right on the board"
                 isDisabled={busy || i === statuses.length - 1}
                 onPress={() => move(i, 1)}
               >
@@ -172,6 +175,7 @@ function Statuses({ org, view }: { org: string; view: ProjectView }) {
               <Button
                 kind="quiet"
                 aria-label={`Remove ${s.name}`}
+                tip="Asks first where its tasks should go"
                 onPress={() => {
                   const left = statuses.filter((x) => x.id !== s.id);
                   setMoveTo((left.find((x) => x.category === s.category) ?? left[0])?.id ?? "");
@@ -192,12 +196,17 @@ function Statuses({ org, view }: { org: string; view: ProjectView }) {
           <Field label="New status" value={name} onChange={setName} maxLength={60} />
           <Pick
             label="Kind"
+            help="What the status means, whatever it is called. It cannot be changed later"
             value={category}
             choices={Object.entries(KINDS).map(([id, [text]]) => ({ id: id as Category, text }))}
             onChange={setCategory}
           />
         </div>
-        <Button type="submit" isDisabled={busy || !name.trim()}>
+        <Button
+          type="submit"
+          tip="Takes its place after the last status of its kind"
+          isDisabled={busy || !name.trim()}
+        >
           Add status
         </Button>
       </form>
@@ -282,10 +291,20 @@ function Labels({ org, project, labels }: { org: string; project: string; labels
           <li key={l.id}>
             <span className="tag">{l.name}</span>
             <div className="row">
-              <Button kind="quiet" aria-label={`Rename ${l.name}`} onPress={() => setRenaming(l)}>
+              <Button
+                kind="quiet"
+                tip="Changes it on every task that has it"
+                aria-label={`Rename ${l.name}`}
+                onPress={() => setRenaming(l)}
+              >
                 Rename
               </Button>
-              <Button kind="quiet" aria-label={`Remove ${l.name}`} onPress={() => setGoing(l)}>
+              <Button
+                kind="quiet"
+                tip="Takes it off every task that has it. Asks first"
+                aria-label={`Remove ${l.name}`}
+                onPress={() => setGoing(l)}
+              >
                 Remove
               </Button>
             </div>
@@ -294,7 +313,11 @@ function Labels({ org, project, labels }: { org: string; project: string; labels
       </ul>
       <form className="inline-form" onSubmit={add}>
         <Field label="New label" value={name} onChange={setName} maxLength={50} />
-        <Button type="submit" isDisabled={busy || !name.trim()}>
+        <Button
+          type="submit"
+          tip="Everyone who can change a task can then put it on"
+          isDisabled={busy || !name.trim()}
+        >
           Add label
         </Button>
       </form>
@@ -375,6 +398,7 @@ function Ending({ org, view }: { org: string; view: ProjectView }) {
       >
         <div className="row">
           <Button
+            tip="Without comments, files, time, or tasks in the trash"
             isDisabled={busy}
             onPress={() =>
               void run(async () =>
@@ -405,6 +429,7 @@ function Ending({ org, view }: { org: string; view: ProjectView }) {
         <div className="row">
           {archived ? (
             <Button
+              tip="Everyone on the project can work on it again"
               isDisabled={busy}
               onPress={() =>
                 void run(async () => {
@@ -416,13 +441,23 @@ function Ending({ org, view }: { org: string; view: ProjectView }) {
               Take out of the archive
             </Button>
           ) : (
-            <Button onPress={() => setAsking("archive")}>Archive project</Button>
+            <Button
+              tip="A lead can take it out of the archive again"
+              onPress={() => setAsking("archive")}
+            >
+              Archive project
+            </Button>
           )}
         </div>
       </Section>
       <Section title="Delete" about="For something that should not exist.">
         <div className="row">
-          <Button onPress={() => setAsking("delete")}>Delete project</Button>
+          <Button
+            tip="Closes it to everyone. It can be restored for 30 days"
+            onPress={() => setAsking("delete")}
+          >
+            Delete project
+          </Button>
         </div>
       </Section>
       <Problem>{problem}</Problem>

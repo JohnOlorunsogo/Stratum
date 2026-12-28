@@ -1,0 +1,285 @@
+Marketing and sales
+
+= marketing-campaign: Marketing campaign
+One message across several channels, from the brief to a review of what it brought.
+words: advertising, promotion, integrated campaign, media plan, agency
+field: Channel = Search, Social, Email, Print, Outdoor, Radio
+
+Brief
+  brief: Write the brief: whom to reach, what they should do | Marketing manager | 2d 10h
+  past: Look at what earlier campaigns brought | Marketing analyst | 2d 10h | after SS brief
+  budget: Budget and targets approved | Marketing manager | milestone | after brief, past
+
+Idea
+  ideas: Work out two campaign ideas | Creative lead | 6d 44h | after budget
+  test: Show both to a small audience | Marketing analyst | 3d 14h | after ideas
+  idea: Idea chosen by the client | Marketing manager | milestone | after test
+  media: Media plan with dates and prices | Media planner | 4d 24h | after budget
+  book: Book the media | Media planner | 2d 10h | after media, idea | !high
+
+Make it
+  texts: Headlines and texts for every channel | Copywriter | 5d 32h | after idea
+  shoot: Photo and film shoot | Creative lead | 3d 40h | after idea+5
+  adapt: Adapt to all formats | Designer | 6d 42h | after texts, shoot
+  page: Landing page with a form | Web editor | 4d 26h | after texts
+  track: Set up tracking and check it counts right | Marketing analyst | 2d 10h | after page
+  sign: Everything approved for release | Marketing manager | milestone | after adapt, track
+
+Run
+  live: Campaign starts | Marketing manager | milestone | after sign, book
+  tune: Weekly look at results, and shift the budget | Media planner | 20d 40h | after live
+  mid: Swap the weakest ads halfway | Designer | 2d 14h | after live+10
+
+Learn
+  count: Compare results with the targets | Marketing analyst | 3d 18h | after tune
+  share: Write down what to repeat and what to drop | Marketing manager | 1d 6h | after count
+
+= product-launch: Product launch
+Product, prices, sales team and press ready on the same day.
+words: go to market, GTM, release, introduction, positioning
+statuses: Backlog=backlog, Ready=ready, In progress=active, Waiting for approval=active, Done=done, Cancelled=cancelled
+
+Position
+  buyers: Talk to eight buyers about why they would switch | Product marketer | 5d 28h
+  rival: Compare with the three closest competitors | Product marketer | 3d 16h
+  message: One page of messages | Product marketer | 2d 12h | after buyers, rival
+  price: Set prices and discounts | Product manager | 4d 18h | after buyers, rival
+  tier: Launch size and date agreed | Product marketer | milestone | after message, price
+
+Prepare sales
+  deck: Sales deck, price list and answers to objections | Product marketer | 5d 32h | after tier
+  crm: Add the product to quotes, orders and invoices | Sales operations | 4d 20h | after price
+  train: Train sales and support | Sales lead | 2d 16h | after deck
+  early: Five early customers who may be named | Sales lead | 15d 30h | after tier
+
+Prepare the market
+  story: Customer stories | Copywriter | 5d 28h | after SS early+10
+  web: Product pages and demo video | Web editor | 8d 52h | after tier
+  press: Brief press and analysts under embargo | PR manager | 5d 20h | after tier+8
+  posts: Emails, posts and ads | Copywriter | 5d 30h | after web
+
+Launch
+  check: Walk through every step as a customer would | Product marketer | 1d 6h | after web, crm, train | !high
+  go: Launch day | Product marketer | milestone | after check, story, press, posts
+  desk: Answer questions fast in the first week | Support lead | 5d 40h | after go
+  talk: Daily numbers for two weeks | Product marketer | 10d 10h | after go
+  look: Review after 30 days | Product marketer | 1d 6h | after go+20
+
+= seo-content: Search and content program
+Pages that people find when they search: repairs first, then a steady run of useful articles.
+words: SEO, search engine optimization, blog, keywords, Google, content marketing
+statuses: Ideas=backlog, Briefed=ready, Writing=active, In review=active, Published=done, Dropped=cancelled
+field: Search term: text
+field: Page: link
+
+Take stock
+  crawl: Crawl the site and list technical faults | SEO specialist | 2d 12h
+  rank: Pull search terms, positions and clicks | SEO specialist | 2d 10h
+  rivals: See which topics competitors win with | SEO specialist | 2d 12h | after rank
+  goals: Goals for three months agreed | Marketing manager | milestone | after crawl, rivals
+
+Repair
+  tech: Fix broken links, double pages and slow templates | Developer | 6d 38h | after goals
+  titles: Rewrite titles and descriptions of the top 30 pages | Copywriter | 4d 24h | after goals
+  prune: Merge or remove pages nobody reads | Web editor | 3d 16h | after goals
+
+Plan
+  group: Group search terms into topics | SEO specialist | 3d 18h | after goals
+  brief: Brief the first twelve articles | SEO specialist | 3d 18h | after group
+  cal: Calendar with an author for each | Web editor | 1d 5h | after brief
+
+Publish
+  month1: First four articles | Copywriter | 10d 56h | after cal
+  month2: Next four articles | Copywriter | 10d 56h | after month1
+  month3: Last four articles | Copywriter | 10d 56h | after month2
+  links: Link old pages to the new ones | Web editor | 20d 16h | after month1
+  outreach: Ask partners to link to the best pieces | PR manager | 15d 24h | after month1
+
+Review
+  check: Compare positions and inquiries with the start | SEO specialist | 2d 12h | after month3, tech, titles
+  next: Topics for the next quarter chosen | Marketing manager | milestone | after check
+
+= email-program: Email program
+Welcome series, newsletter and win-back emails that people signed up for and want to read.
+words: newsletter, automation, CRM, mailing list, drip, lifecycle
+
+Set up
+  list: Clean the list and check who agreed to emails | Email marketer | 3d 16h | !high
+  tool: Choose or tidy the sending tool | Email marketer | 3d 14h
+  send: Set up sender domain records | IT administrator | 1d 4h | after tool
+  prefs: Sign-up form and a page to change preferences | Web editor | 3d 16h | after tool
+
+Plan
+  journey: Map the emails a new subscriber gets | Email marketer | 2d 12h | after list
+  groups: Split the list into three or four groups | Email marketer | 1d 6h | after list
+  ok: Plan approved | Marketing manager | milestone | after journey, groups
+
+Make
+  tmpl: Two templates that work on phones and in dark mode | Designer | 4d 26h | after ok
+  welcome: Write the welcome series | Copywriter | 4d 24h | after ok
+  winback: Write the win-back series | Copywriter | 2d 12h | after welcome
+  build: Build the automatic emails | Email marketer | 4d 26h | after tmpl, welcome, winback, prefs
+  tests: Test in ten mail programs, with every link | Email marketer | 2d 10h | after build, send
+
+Send
+  warm: Start small and raise the number each day | Email marketer | 8d 10h | after tests
+  on: Automatic emails switched on | Email marketer | milestone | after warm
+  news1: First monthly newsletter | Copywriter | 4d 20h | after on
+  ab: Test two subject lines | Email marketer | 5d 6h | after news1
+  see: Report opens, clicks and people who left | Marketing manager | 1d 5h | after ab
+
+= paid-ads: Online ads account
+Search and social ads set up properly, then improved week by week.
+words: PPC, Google Ads, Meta, performance marketing, search ads, paid media
+
+Prepare
+  worth: Work out what a new customer may cost | Marketing manager | 1d 5h
+  audit: Go through the existing account | Ads specialist | 2d 14h
+  conv: Set up conversion tracking and consent | Ads specialist | 3d 16h | after audit | !high
+  terms: Research search terms and terms to exclude | Ads specialist | 3d 18h | after audit
+
+Build
+  struct: Campaigns, ad groups and budgets | Ads specialist | 3d 20h | after worth, terms
+  ads: Write the search ads | Copywriter | 3d 16h | after terms
+  visuals: Pictures and short videos for social ads | Designer | 5d 32h | after worth
+  pages: One landing page for each offer | Web editor | 6d 38h | after terms
+  ready: Ads and budgets approved by the client | Marketing manager | milestone | after struct, ads, visuals, pages, conv
+
+Run and improve
+  start: Ads go live | Ads specialist | milestone | after ready
+  daily: Check spending and rejected ads daily | Ads specialist | 5d 8h | after start
+  w2: Exclude wasteful search terms | Ads specialist | 5d 10h | after daily
+  w4: Test new ads against the best one | Copywriter | 10d 14h | after w2
+  bids: Move budget to what sells | Ads specialist | 5d 10h | after w4
+  report: First monthly report, with cost for each customer | Ads specialist | 1d 6h | after bids
+  decide: Decide whether to spend more, less or elsewhere | Marketing manager | 1d 3h | after report
+
+= press-announcement: Press announcement
+News that reaches the right journalists, with people ready to answer.
+words: PR, public relations, media relations, press release, embargo
+
+Prepare the news
+  angle: Find the angle that matters to outsiders | PR manager | 1d 5h
+  facts: Collect facts, figures and proof | PR manager | 2d 10h | after angle
+  release: Write the press release | PR manager | 2d 10h | after facts
+  quotes: Get quotes approved by those who say them | PR manager | 2d 5h | after release
+  legal: Legal check | Legal counsel | 2d 4h | after release
+  final: Release approved | Head of communications | milestone | after quotes, legal
+
+Prepare people
+  list: List of 30 journalists who cover this | PR assistant | 2d 12h | after angle
+  speak: Train the spokesperson | PR manager | 1d 6h | after facts
+  hard: Answers to the ten hardest questions | PR manager | 1d 6h | after facts | !high
+  kit: Photos, logos and background page | Designer | 3d 16h | after angle
+  inside: Tell employees before they read it elsewhere | Head of communications | 1d 3h | after final
+
+Announce
+  pre: Offer it to three journalists under embargo | PR manager | 3d 10h | after final, list, speak, hard
+  out: News is public | Head of communications | milestone | after pre, kit, inside
+  calls: Follow up by phone | PR assistant | 2d 12h | after out
+  talks: Interviews | Spokesperson | 3d 12h | after out
+
+Afterwards
+  clips: Collect the coverage and correct mistakes | PR assistant | 5d 8h | after out
+  thank: Thank journalists and offer the next story | PR manager | 1d 3h | after talks
+  sum: One-page summary of reach and tone | PR manager | 1d 5h | after clips
+
+= rebrand-rollout: Rebrand rollout
+A new name or look brought to every sign, screen and letter, all on one day.
+words: brand change, renaming, new logo, signage, switchover
+field: Where = Online, Print, Building, Vehicle, Legal
+
+Take stock
+  items: List everything that shows the old brand | Brand manager | 5d 30h
+  owners: Name an owner for each item | Brand manager | 2d 8h | after items
+  cost: Estimate cost, and decide what is used up first | Finance manager | 3d 14h | after items
+  date: Switch date agreed | Brand manager | milestone | after owners, cost
+
+Prepare
+  name: Register the name, domains and accounts | Legal counsel | 10d 24h | after items | !critical | Where = Legal
+  files: Logos and templates ready to download | Designer | 5d 30h | after date
+  site: Website and apps in the new look | Web editor | 15d 95h | after files | Where = Online
+  office: Letters, invoices and email signatures | Office manager | 6d 24h | after files | Where = Print
+  signs: Order signs for the buildings | Facilities manager | 20d 24h | after files | Where = Building
+  cars: Plan the new stickers for vehicles | Facilities manager | 10d 16h | after files | Where = Vehicle
+
+Tell people
+  staff: Show employees first, with the reasons | Brand manager | 2d 14h | after files
+  letter: Write to customers, suppliers and banks | Head of communications | 5d 22h | after date, name
+  care: Answers for the service team | Head of communications | 2d 10h | after letter
+
+Switch
+  test: Rehearse the switch of all online channels | Web editor | 1d 8h | after site
+  day: Switch day | Brand manager | milestone | after test, office, signs, staff, care
+  sweep: Walk through and hunt for the old logo | Brand manager | 5d 20h | after day
+  rest: Change what was left for later | Facilities manager | 15d 40h | after day, cars
+  close: Confirm the old brand is gone, and close the budget | Finance manager | 2d 8h | after sweep, rest
+
+= social-media-quarter: Social media quarter
+Three months of posts planned, made and answered, with a review at the end.
+words: Instagram, LinkedIn, TikTok, posts, community, content calendar
+statuses: Ideas=backlog, Ready to make=ready, In production=active, Waiting for approval=active, Posted=done, Dropped=cancelled
+field: Network = Instagram, LinkedIn, TikTok, YouTube, Facebook
+
+Plan
+  audit: See which posts worked last quarter, and why | Social media manager | 2d 10h
+  goal: Choose two goals and the networks that serve them | Marketing manager | 1d 4h | after audit
+  themes: Four recurring themes | Social media manager | 2d 10h | after goal
+  dates: Calendar with holidays, events and launches | Social media manager | 1d 6h | after themes
+  yes: Calendar approved | Marketing manager | milestone | after dates
+
+First month
+  shoot1: Film and photograph for the month | Content creator | 2d 16h | after yes
+  make1: Edit and write the posts | Content creator | 4d 28h | after shoot1
+  post1: Post and answer comments | Social media manager | 20d 40h | after make1
+
+Second month
+  shoot2: Film the second month | Content creator | 2d 16h | after shoot1+18
+  make2: Edit and write the second month | Content creator | 4d 28h | after shoot2
+  post2: Post and answer in month two | Social media manager | 20d 40h | after make2, post1
+  guest: A joint post with a partner or creator | Social media manager | 8d 14h | after SS post2
+
+Third month
+  shoot3: Film the third month | Content creator | 2d 16h | after shoot2+18
+  make3: Edit and write the third month | Content creator | 4d 28h | after shoot3
+  post3: Post and answer in month three | Social media manager | 20d 40h | after make3, post2
+
+Review
+  count: Compare reach, replies and visits with the goals | Social media manager | 2d 10h | after post3
+  keep: Themes for next quarter decided | Marketing manager | milestone | after count
+
+= tender-response: Bid for a contract
+From reading the tender to handing in on time, with reviews by people who did not write it.
+words: proposal, RFP, tender, quote, sales pitch, bid management
+field: Section: text
+field: Pages allowed: number
+
+Decide
+  read: Read all documents and mark every must | Bid manager | 1d 8h
+  win: Decide whether we can win and deliver it | Sales lead | 1d 3h | after read
+  go: Go or no go | Sales lead | milestone | after win
+
+Set up
+  plan: Outline with an author and page limit for each part | Bid manager | 1d 6h | after go
+  asks: Send questions to the buyer | Bid manager | 1d 4h | after go | !high
+    > There is usually one date for questions, and answers go to all bidders.
+  theme: Agree on the three reasons to choose us | Sales lead | 1d 6h | after go
+  proof: Collect references, certificates and résumés | Bid coordinator | 4d 18h | after plan
+
+Write
+  solve: Describe the solution and the team | Solution lead | 5d 34h | after plan, theme
+  sched: Schedule and risks | Solution lead | 2d 12h | after SS solve+2
+  price: Calculate the price | Finance manager | 4d 20h | after SS solve+2
+  sums: Write the summary last | Sales lead | 1d 6h | after solve, sched
+
+Review
+  red: Outsiders score it as the buyer would | Review team | 1d 16h | after sums, price, proof
+  mend: Mend the weak parts | Solution lead | 2d 14h | after red
+  sign: Price and risks approved | Managing director | milestone | after red
+  proofr: Proofread and check against the list of musts | Bid coordinator | 1d 8h | after mend, sign
+
+Hand in
+  send: Upload a day early | Bid manager | 1d 3h | after proofr | !critical
+  in: Bid handed in | Bid manager | milestone | after send
+  pitch: Rehearse the presentation | Sales lead | 2d 12h | after in
+  learn: Ask for feedback, won or lost | Bid manager | 1d 3h | after in+20

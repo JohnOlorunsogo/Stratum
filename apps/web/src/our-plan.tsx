@@ -20,7 +20,7 @@ import {
 } from "./plan-words.ts";
 import { surely } from "./prove.tsx";
 
-const planQuery = (org_id: string) =>
+export const planQuery = (org_id: string) =>
   queryOptions({
     queryKey: ["our-plan", org_id],
     queryFn: () => data(api.GET("/v1/orgs/{org_id}/plan", { params: { path: { org_id } } })),
@@ -228,6 +228,7 @@ function Choose({ org, plan }: { org: string; plan: PlanView }) {
       {!bought?.by_invoice && (
         <Pick
           label="Pay"
+          help="A year is paid in one go. Paying by invoice is only for a year"
           value={every}
           choices={(["year", "month"] as const).map((id) => ({ id, text: EVERY[id] }))}
           onChange={setEvery}
@@ -291,6 +292,11 @@ function Choose({ org, plan }: { org: string; plan: PlanView }) {
                     <p className="tag">Your plan</p>
                   ) : (
                     <Button
+                      tip={
+                        bought
+                          ? "Shows the new price and what changes before anything counts"
+                          : "You pay on a page of Stripe. We never see your card"
+                      }
                       kind={bought ? "plain" : "primary"}
                       isDisabled={busy}
                       onPress={() => {
@@ -375,6 +381,7 @@ function Paying({ org, plan, closed }: { org: string; plan: PlanView; closed?: b
       <Section title="Invoices and card" about="At Stripe, who takes the payments for us.">
         <Button
           isDisabled={busy}
+          tip="Your page at Stripe, with each invoice and the card that pays"
           onPress={() =>
             void run(async () => {
               const { url } = await surely(() =>
@@ -399,6 +406,7 @@ function Paying({ org, plan, closed }: { org: string; plan: PlanView; closed?: b
             {!closed && (
               <Button
                 isDisabled={busy}
+                tip="Takes back the cancelling. You pay again from the next period on"
                 onPress={() =>
                   void run(async () => {
                     await surely(() =>
@@ -413,7 +421,12 @@ function Paying({ org, plan, closed }: { org: string; plan: PlanView; closed?: b
             )}
           </>
         ) : (
-          <Button onPress={() => setEnding(true)}>Cancel the subscription</Button>
+          <Button
+            tip="No more is charged. What you paid for lasts to the end of its period"
+            onPress={() => setEnding(true)}
+          >
+            Cancel the subscription
+          </Button>
         )}
         <Sure
           title="Cancel the subscription?"

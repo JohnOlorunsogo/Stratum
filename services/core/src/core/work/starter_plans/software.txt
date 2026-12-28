@@ -1,0 +1,335 @@
+Software and product
+
+= web-app: Web application, first version
+From an idea to a first version that real customers use, in about four months.
+words: MVP, SaaS, startup, product, platform
+statuses: Backlog=backlog, Ready=ready, In progress=active, In review=active, Done=done, Cancelled=cancelled
+
+Shape
+  talk: Interview ten possible customers | Product manager | 7d 36h
+  problem: Write down the one problem to solve | Product manager | 1d 5h | after talk
+  flows: Sketch the main flows | Designer | 4d 26h | after problem
+  cut: Cut the scope to what the first customers need | Product manager | 2d 8h | after flows
+  scope: Scope agreed | Product manager | milestone | after cut
+
+Foundations
+  arch: Choose the architecture and write down why | Tech lead | 3d 18h | after problem
+  pipe: Repository, tests and automatic deployment | Tech lead | 4d 26h | after arch
+  design: Screens for the first version | Designer | 10d 64h | after scope
+  model: Data model | Tech lead | 3d 18h | after scope, arch
+
+Build
+  auth: Sign-up, sign-in and roles | Backend developer | 6d 40h | after pipe, model | #Backend
+  core: Main workflow
+    coreapi: API of the main workflow | Backend developer | 12d 84h | after auth | #Backend
+    coreui: Screens of the main workflow | Frontend developer | 15d 100h | after design, SS coreapi+3 | #Frontend
+  bill: Plans and payment | Backend developer | 6d 40h | after coreapi | #Backend
+  mail: Emails the product sends | Frontend developer | 3d 16h | after coreui | #Frontend
+
+Beta
+  watch: Error reports, logs and usage numbers | Tech lead | 3d 18h | after coreapi
+  test: Test the main workflow end to end | Tester | 5d 32h | after coreui, bill, mail
+  secure: Security review and backups tried out | Tech lead | 3d 20h | after bill | !high
+  beta: Beta with five friendly customers | Product manager | 10d 30h | after test, watch, secure
+  fix: Fix what the beta found | Frontend developer | 6d 40h | after FF beta+3
+
+Launch
+  terms: Terms, privacy notice and help pages | Product manager | 5d 24h | after test
+  launch: First version live | Product manager | milestone | after fix, terms
+  learn: Review the first month of use | Product manager | 2d 10h | after launch+20
+
+= mobile-app: Mobile app launch
+One app for iPhone and Android, through beta testing and store review.
+words: iOS, Android, app store, Play Store, phone, React Native, Flutter
+statuses: Backlog=backlog, Ready=ready, In progress=active, On a test device=active, Done=done, Cancelled=cancelled
+field: Platform = Both, iPhone, Android
+
+Define
+  jobs: List what people do on the go | Product manager | 3d 16h
+  wire: Wireframes and a clickable prototype | Designer | 6d 40h | after jobs
+  try: Try the prototype with six people | Designer | 3d 18h | after wire
+  scope: Screens of version 1.0 agreed | Product manager | milestone | after try
+
+Set up
+  accounts: Developer accounts and signing keys | Mobile developer | 4d 8h | after jobs | !high
+    > Company accounts can take weeks to verify, so apply on the first day.
+  skeleton: App skeleton that installs on both platforms | Mobile developer | 3d 20h | after scope, accounts | Platform = Both
+  visual: Visual design, icon and dark theme | Designer | 7d 46h | after scope
+
+Build
+  nav: Sign-in and navigation | Mobile developer | 5d 34h | after skeleton
+  main: Main screens | Mobile developer | 14d 96h | after nav, visual
+  offline: Keep working without a connection | Mobile developer | 5d 34h | after main
+  push: Push notifications | Backend developer | 4d 26h | after nav
+  api: API changes for the app | Backend developer | 8d 52h | after scope
+
+Test
+  devices: Test on old, small and large devices | Tester | 5d 34h | after offline, push, api
+  read: Check with VoiceOver, TalkBack and large text | Tester | 2d 14h | after main
+  beta: Beta through TestFlight and the Play test track | Product manager | 8d 24h | after devices, read
+  crash: Fix crashes and the top complaints | Mobile developer | 5d 34h | after beta
+
+Release
+  shots: Store texts, screenshots and privacy answers | Marketing manager | 4d 20h | after visual, main
+  submit: Submit to both stores | Mobile developer | 1d 4h | after crash, shots
+  wait: Store review | Product manager | 4d | after submit
+  live: App in both stores | Product manager | milestone | after wait
+  rollout: Widen the rollout step by step and watch crashes | Mobile developer | 5d 12h | after live
+
+= feature-release: Feature release
+One larger feature in an existing product, from the problem to a gradual rollout.
+words: sprint, agile, product increment, epic
+statuses: Backlog=backlog, Ready=ready, In progress=active, In review=active, Testing=active, Done=done, Cancelled=cancelled
+
+Understand
+  why: Write the one-page brief | Product manager | 2d 10h
+    > Who has the problem, how we know, how we will measure success, and what is out of scope.
+  data: Look at usage data and support tickets | Product manager | 2d 10h | after SS why
+  spike: Try the risky part in code | Developer | 2d 14h | after why
+  go: Go or no go | Product manager | milestone | after data, spike
+
+Design
+  flow: Design the flow, with empty and error states | Designer | 4d 26h | after go
+  check: Walk three customers through it | Designer | 2d 10h | after flow
+  slice: Split it into parts that ship alone | Tech lead | 1d 5h | after check
+
+Build
+  flag: Feature flag and events for measuring | Developer | 1d 6h | after slice
+  migrate: Database change that works with the old version | Developer | 2d 14h | after slice
+  back: Server side | Developer | 5d 34h | after migrate
+  front: User interface | Developer | 6d 40h | after flag, SS back+1
+
+Check
+  explore: Exploratory testing | Tester | 2d 14h | after back, front
+  load: Check speed with a large customer's data | Developer | 1d 7h | after back
+  bugs: Fix what testing found | Developer | 2d 14h | after explore, load
+
+Roll out
+  notes: Release notes and help article | Product manager | 2d 8h | after front
+  some: On for five percent of customers | Developer | 3d 6h | after bugs, notes
+  all: On for everyone | Product manager | milestone | after some
+  measure: Compare with the success measure | Product manager | 1d 5h | after all+10
+  clean: Remove the flag and the old code | Developer | 1d 6h | after measure
+
+= integration: Connect two systems
+Data that flows between two systems without copying by hand, and someone who notices when it stops.
+words: API, integration, sync, interface, webhook, middleware
+field: Direction = One way, Both ways
+
+Agree
+  flows: Map which data goes where, and who owns it | Business analyst | 3d 18h
+  volume: Count records and agree how fresh they must be | Business analyst | 1d 5h | after flows
+  access: Get test accounts and API documents | Integration developer | 5d 6h | after flows | !high
+  spec: Field mapping, with a rule for every mismatch | Business analyst | 4d 26h | after volume, access
+  signed: Mapping signed off by both owners | Project lead | milestone | after spec
+
+Build
+  conn: Sign-in, limits and retries | Integration developer | 3d 20h | after signed
+  out: Send new and changed records | Integration developer | 5d 34h | after conn
+  back: Receive answers and updates | Integration developer | 4d 28h | after out
+  twice: Handle the same record arriving twice | Integration developer | 2d 12h | after back
+  alarm: Alerts and a list of failed records | Integration developer | 2d 14h | after out
+
+Prove
+  sample: Run with a hundred real records | Business analyst | 2d 12h | after twice, alarm
+  break: Switch each side off and see it recover | Integration developer | 1d 8h | after sample
+  users: Test by the people who use both systems | Key user | 3d 16h | after sample
+
+Switch over
+  first: First full load | Integration developer | 1d 8h | after break, users
+  match: Compare totals on both sides | Business analyst | 1d 6h | after first | !high
+  live: Integration live | Project lead | milestone | after match
+  stop: Stop the manual copying and tell everyone | Project lead | 1d 3h | after live
+  watch: Look at failed records every day for two weeks | Business analyst | 10d 10h | after live
+
+= legacy-replacement: Replace an old system
+Moves users and data off an old system piece by piece, until it can be switched off.
+words: legacy, rewrite, modernization, migration, refactoring, strangler
+
+Know what is there
+  use: Find out which functions people really use | Business analyst | 6d 36h
+  hidden: List interfaces, reports and night jobs | Tech lead | 5d 30h
+  data: Judge the quality of the data | Data engineer | 4d 26h
+  keep: Decide what to rebuild, buy and drop | Product manager | 3d 16h | after use, hidden, data
+  plan: Order of moves agreed | Project lead | milestone | after keep
+
+Prepare
+  route: Put a switch in front that sends traffic to old or new | Tech lead | 6d 40h | after plan
+  same: Automatic comparison of old and new results | Tester | 5d 34h | after plan
+  clean: Clean up duplicates and dead records | Data engineer | 8d 48h | after plan
+
+Move the pieces
+  one: First piece, small and low risk
+    onebuild: Rebuild the first piece | Developer | 10d 70h | after route
+    onerun: Run old and new side by side | Tester | 5d 16h | after onebuild, same
+  two: Second piece, the busiest
+    twobuild: Rebuild the second piece | Developer | 15d 105h | after onerun
+    tworun: Side by side for a full month end | Tester | 20d 40h | after twobuild
+  three: What is left
+    threebuild: Rebuild what is left | Developer | 12d 84h | after twobuild
+    threerun: Side by side for two weeks | Tester | 10d 20h | after threebuild
+
+Move the data
+  dry: Two practice migrations, with a stopwatch | Data engineer | 6d 40h | after clean, tworun
+  train: Train the users | Trainer | 5d 30h | after threebuild
+  cut: Final migration over a weekend | Data engineer | 1d 16h | after dry, train, threerun | !critical
+  moved: Everyone works in the new system | Project lead | milestone | after cut
+
+Switch off
+  archive: Archive what must be kept, readable for years | Data engineer | 5d 30h | after moved
+  off: Switch the old system off | Tech lead | 1d 6h | after archive+15
+  cancel: Cancel licenses and hosting | Project lead | 1d 3h | after off
+
+= data-warehouse: Data warehouse and dashboards
+Numbers that agree with each other: sources connected, definitions written down, first dashboards.
+words: analytics, BI, business intelligence, reporting, ETL, data pipeline, metrics
+
+Questions first
+  ask: Collect the decisions people need numbers for | Data analyst | 4d 22h
+  define: Write one definition for each key figure | Data analyst | 3d 16h | after ask
+  sources: List sources, owners and personal data in them | Data engineer | 3d 16h | after ask
+  agreed: Definitions agreed with finance and sales | Data lead | milestone | after define
+
+Pipeline
+  store: Set up the warehouse and who may see what | Data engineer | 4d 26h | after sources
+  load: Load the first three sources | Data engineer | 8d 56h | after store
+  model: Model customers, orders and time | Analytics engineer | 7d 48h | after agreed, SS load+3
+  tests: Checks for missing, late and double rows | Analytics engineer | 3d 20h | after model, load
+  sched: Schedule it, with an alert when it fails | Data engineer | 2d 12h | after tests
+
+Dashboards
+  sketch: Sketch the dashboards on paper with users | Data analyst | 2d 12h | after agreed
+  build: Build the first three dashboards | Data analyst | 7d 46h | after sketch, tests
+  match: Match the totals with the books | Data analyst | 2d 14h | after build | !high
+  tune: Make slow pages fast | Analytics engineer | 2d 12h | after build
+
+Hand over
+  teach: Train each team on its own questions | Data analyst | 3d 16h | after match, tune
+  live: Dashboards replace the old spreadsheets | Data lead | milestone | after teach, sched
+  care: Decide who answers questions and approves changes | Data lead | 1d 4h | after live
+
+= machine-learning: Machine learning model
+From a question worth predicting to a model in use, with a check that it still works later.
+words: AI, artificial intelligence, prediction, data science, model training
+statuses: Backlog=backlog, Ready=ready, In progress=active, Evaluating=active, Done=done, Cancelled=cancelled
+
+Frame
+  decide: Define the decision the model will support | Product manager | 2d 10h
+  simple: Measure how well a simple rule does it today | Data scientist | 3d 18h | after decide
+  harm: List who could be harmed by wrong answers | Product manager | 2d 10h | after decide
+  bar: Agree how good is good enough | Product manager | milestone | after simple, harm
+
+Data
+  get: Collect the data and check we may use it | Data engineer | 6d 38h | after bar
+  label: Label examples, with two people on a sample | Labeling lead | 10d 90h | after get
+  split: Put a test set away that nobody trains on | Data scientist | 1d 4h | after label | !high
+  look: Look for gaps and skewed groups | Data scientist | 3d 18h | after label
+
+Model
+  base: Train a first plain model | Data scientist | 3d 20h | after split, look
+  improve: Improve features and compare models | Data scientist | 10d 66h | after base
+  errors: Read a hundred wrong answers one by one | Data scientist | 2d 14h | after improve
+  groups: Compare results between groups of people | Data scientist | 2d 12h | after improve
+  final: One run on the test set | Data scientist | 1d 5h | after errors, groups
+  pass: Model meets the bar | Product manager | milestone | after final
+
+Use
+  serve: Serve it behind an API, with a fallback | ML engineer | 6d 42h | after pass
+  shadow: Let it run silently next to people | ML engineer | 10d 20h | after serve
+  part: Use it for a tenth of the cases | Product manager | 10d 16h | after shadow
+  drift: Alert when inputs or results shift | ML engineer | 3d 20h | after serve
+  live: In full use | Product manager | milestone | after part, drift
+  card: Write down what it is for and where it fails | Data scientist | 2d 10h | after pass
+
+= video-game: Indie video game
+A small team's game from prototype to release, with a playable demo on the way.
+words: game development, Steam, Unity, Unreal, Godot, level design
+statuses: Ideas=backlog, Ready=ready, In progress=active, Playtesting=active, Done=done, Cut=cancelled
+field: Build: link
+
+Prototype
+  pitch: One-page pitch and three comparable games | Game designer | 3d 14h
+  toy: Playable prototype with gray boxes | Programmer | 12d 84h | after pitch
+  fun: Playtest with ten strangers | Game designer | 3d 18h | after toy
+  green: Decision to make the game | Producer | milestone | after fun
+
+Vertical slice
+  style: Art style and one finished scene | Artist | 12d 84h | after green
+  loop: Main loop, saving and settings | Programmer | 15d 105h | after green
+  sound: Sound direction and first track | Sound designer | 8d 40h | after style
+  slice: Twenty finished minutes of the game | Producer | 10d 160h | after style, loop, sound
+  page: Store page with trailer and wish list | Marketing manager | 6d 36h | after slice
+
+Production
+  levels: Build all levels | Game designer | 40d 280h | after slice
+  assets: Characters, objects and effects | Artist | 40d 280h | after slice
+  ai: Enemies and difficulty | Programmer | 25d 175h | after slice
+  music: Music and sound effects | Sound designer | 25d 120h | after SS levels+10
+  demo: Demo for a festival | Producer | 8d 80h | after SS levels+20, page
+  content: Everything is in the game | Producer | milestone | after levels, assets, ai, music
+
+Polish
+  balance: Weekly playtests and balancing | Game designer | 20d 110h | after content
+  bugs: Fix bugs, worst first | Programmer | 20d 140h | after content
+  langs: Translate into five languages | Localization lead | 12d 40h | after content
+  cert: Store and console checks | Producer | 8d 24h | after bugs, langs
+
+Release
+  keys: Send keys to press and creators | Marketing manager | 10d 30h | after SS cert
+  out: Release day | Producer | milestone | after cert, keys, balance
+  patch: First two patches | Programmer | 10d 60h | after out
+
+= product-discovery: Product discovery
+Four to five weeks to find out whether an idea is worth building, before anyone writes code.
+words: design sprint, validation, idea, opportunity, lean startup
+field: Confidence = Low, Medium, High
+
+Start with what we believe
+  map: Map assumptions and pick the three riskiest | Product manager | 1d 8h
+  exist: Read what research and support already know | Researcher | 2d 12h | after SS map
+  who: Define whom to talk to and book them | Researcher | 5d 16h | after map
+
+Listen
+  talks: Eight interviews about the last time it happened | Researcher | 5d 32h | after who, exist
+  others: Try the products people use instead | Designer | 2d 12h | after map
+  sort: Sort the findings with the whole team | Researcher | 1d 12h | after talks, others
+  focus: One problem chosen | Product manager | milestone | after sort
+
+Try solutions
+  sketch: Everyone sketches, then vote | Designer | 1d 16h | after focus
+  proto: Prototype the best two ideas | Designer | 4d 28h | after sketch
+  show: Show both to six people | Researcher | 2d 14h | after proto
+  door: Test demand with a page and a sign-up button | Marketing manager | 6d 16h | after sketch
+  can: Check what is technically possible | Tech lead | 3d 16h | after sketch
+
+Decide
+  size: Rough cost and value | Product manager | 2d 10h | after show, door, can
+  tell: Write a recommendation of two pages | Product manager | 1d 6h | after size
+  call: Build, change or drop | Product manager | milestone | after tell
+
+= accessibility-remediation: Make a website accessible
+Finds what keeps people with disabilities out of a site, fixes it in the right order, and keeps it so.
+words: WCAG, a11y, screen reader, inclusive, audit
+field: Severity = Blocks people, Makes it hard, Small
+
+Find
+  pages: Choose the pages and flows to test | Accessibility specialist | 1d 5h
+  auto: Automatic scan of all templates | Developer | 1d 5h | after pages
+  hand: Test by keyboard, zoom and screen reader | Accessibility specialist | 5d 34h | after pages
+  people: Sessions with four disabled users | Researcher | 5d 26h | after pages
+  list: One list, sorted by what blocks people | Accessibility specialist | 2d 10h | after auto, hand, people
+  order: Order of fixes agreed | Product manager | milestone | after list
+
+Fix
+  shared: Shared parts: menu, forms, dialogs | Developer | 8d 54h | after order | !high | Severity = Blocks people
+  color: Contrast and focus outlines | Designer | 3d 16h | after order | Severity = Makes it hard
+  text: Headings, link texts and image descriptions | Content editor | 6d 34h | after order | Severity = Makes it hard
+  media: Captions and transcripts | Content editor | 6d 30h | after order | Severity = Blocks people
+  docs: Replace or repair the PDF files | Content editor | 8d 40h | after text
+
+Prove and keep
+  retest: Test every fix again | Accessibility specialist | 4d 26h | after shared, color, text, media
+  guard: Add checks to the build | Developer | 2d 12h | after shared
+  teach: Teach designers, developers and editors | Accessibility specialist | 2d 12h | after retest
+  say: Publish a statement with a way to report problems | Product manager | 1d 5h | after retest, docs
+  done: Main flows usable by everyone tested | Product manager | milestone | after retest, guard, say

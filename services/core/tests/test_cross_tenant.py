@@ -4,6 +4,7 @@ A new endpoint without a case here fails `test_every_endpoint_is_covered`.
 """
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -287,6 +288,7 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     ),
     "DELETE /tasks/{task_id}/repeat": lambda o: on(f"/tasks/{o.series['id']}/repeat"),
     "GET /starters": None,
+    "GET /starters/{key}": None,
     "GET /templates": None,
     "POST /templates": lambda o: on("/templates", json={"name": "Taken over"} | as_template(o)),
     "GET /templates/{template_id}": lambda o: on(f"/templates/{o.template['id']}"),
@@ -499,6 +501,10 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "DELETE /notification-preferences/projects/{project_id}": lambda o: on(
         f"/notification-preferences/projects/{o.project['id']}"
     ),
+    "GET /dashboard": None,
+    "GET /dashboard/money": None,
+    "GET /dashboard/sharing": None,
+    "PATCH /dashboard/sharing": None,
     "GET /plan": None,
     "PUT /plan": None,
     "GET /plan/offers": None,
@@ -519,6 +525,9 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
 }
 BUY = {"json": {"plan": "team", "every": "month"}}
 PLAIN: dict[str, Call] = {
+    "GET /dashboard": {"params": {"today": datetime.now(UTC).date().isoformat()}},
+    "GET /dashboard/money": {"params": {"today": datetime.now(UTC).date().isoformat()}},
+    "PATCH /dashboard/sharing": {"json": {"hours": True}, "headers": {"If-Match": '"0"'}},
     "GET /pictures": {"params": {"ids": "0198c0de-0000-7000-8000-000000000001"}},
     "PUT /plan": BUY,
     "POST /plan/payment": BUY,
@@ -537,6 +546,7 @@ PLAIN: dict[str, Call] = {
     "GET /billing": {"params": {"through_on": "2026-03-31"}},
     "PATCH /timer": {"json": {"billable": False}, "headers": VERSION},
     "POST /timer/stop": {"json": {}},
+    "GET /starters/{key}": {"path": "/starters/advice"},
     "GET /weeks/{week_on}": {"path": "/weeks/2026-03-09"},
     "POST /weeks/{week_on}/submit": {"path": "/weeks/2026-03-09/submit"},
     "POST /weeks/{week_on}/withdraw": {"path": "/weeks/2026-03-02/withdraw"},

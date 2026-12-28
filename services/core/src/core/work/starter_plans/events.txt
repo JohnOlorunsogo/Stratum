@@ -1,0 +1,234 @@
+Events
+
+= conference: Conference
+A conference of one or two days with speakers, sponsors and a few hundred guests.
+words: congress, summit, symposium, meetup, event management, speakers
+statuses: Backlog=backlog, Ready=ready, In progress=active, Waiting for others=active, Done=done, Cancelled=cancelled
+field: Track = Main stage, Workshops, Side program
+field: Supplier: text
+
+Frame
+  goal: Goals, audience and size | Event lead | 2d 10h
+  money: Budget with a break-even point | Event lead | 3d 18h | after goal
+  venue: Visit three venues | Venue manager | 8d 36h | after goal
+  book: Venue and date booked | Event lead | milestone | after venue, money
+
+Program
+  call: Call for talks | Program lead | 20d 18h | after book
+  key: Invite the keynote speakers | Program lead | 15d 20h | after book | !high
+  pick: Choose the talks | Program lead | 6d 40h | after call
+  sched: Publish the schedule | Program lead | 4d 22h | after pick, key
+  care: Travel, slides and rehearsal with the speakers | Speaker manager | 25d 70h | after sched
+
+Sponsors and tickets
+  pack: Sponsor packages | Sponsorship manager | 3d 16h | after money
+  sell: Win sponsors | Sponsorship manager | 40d 120h | after pack, book
+  site: Website with ticket shop | Marketing manager | 8d 48h | after book
+  early: Early tickets on sale | Marketing manager | milestone | after site
+  promo: Promote it | Marketing manager | 50d 140h | after early
+
+Logistics
+  food: Catering, with diets | Venue manager | 8d 24h | after book+20
+  tech: Sound, light, streaming and recording | Technical lead | 8d 40h | after sched
+  team: Find and brief 25 helpers | Event lead | 15d 40h | after sched
+  safe: Safety and access plan | Venue manager | 5d 28h | after sched | !high
+  print: Badges, signs and program | Designer | 8d 44h | after care-8
+
+On site
+  build: Set up and rehearse | Technical lead | 1d 60h | after care, tech, team, safe, print, food, promo
+  open: Doors open | Event lead | milestone | after build
+  run: Conference | Event lead | 2d 320h | after open
+  down: Take down | Venue manager | 1d 50h | after run
+
+Afterwards
+  thank: Thank speakers, sponsors and helpers | Event lead | 2d 8h | after run
+  ask: Survey among the guests | Marketing manager | 5d 8h | after run
+  film: Publish the recordings | Technical lead | 10d 36h | after run
+  sums: Final accounts and lessons | Event lead | 5d 24h | after ask
+
+= wedding: Wedding
+A wedding day planned over about seven months, so that the couple can enjoy it.
+words: marriage, bride, groom, party, ceremony, celebration, wedding planner
+field: Vendor: text
+
+Big decisions
+  size: Number of guests and budget | Couple | 5d 8h
+  date: Two possible dates | Couple | 3d 3h | after size
+  place: Visit and book the venue | Couple | 15d 24h | after date
+  fixed: Date and venue fixed | Couple | milestone | after place
+  law: Find out which papers the registry office needs | Couple | 3d 4h | after fixed | !high
+
+Book early
+  photo: Book the photographer | Couple | 10d 8h | after fixed
+  music: Book band or DJ | Couple | 10d 8h | after fixed
+  cater: Tasting with the caterer | Couple | 15d 8h | after fixed
+  who: Ask witnesses and helpers | Couple | 5d 4h | after fixed
+  save: Send save-the-date cards | Couple | 5d 6h | after fixed
+
+Look and feel
+  dress: Choose dress and suit | Couple | 30d 20h | after fixed+20
+  rings: Choose the rings | Couple | 15d 6h | after fixed+40
+  flowers: Flowers and decoration | Wedding planner | 15d 14h | after fixed+40
+  cake: Order the cake | Wedding planner | 5d 4h | after cater+30
+
+Guests
+  invite: Send the invitations | Couple | 8d 12h | after fixed+60
+  beds: Reserve rooms for guests | Wedding planner | 5d 6h | after fixed+20
+  reply: Collect replies and diets | Wedding planner | 25d 10h | after invite
+  seat: Seating plan | Couple | 5d 6h | after reply
+
+Last weeks
+  fit: Last fitting | Couple | 2d 4h | after dress+50, rings
+  plan: Minute plan for the day | Wedding planner | 3d 8h | after seat
+  call: Confirm every vendor by phone | Wedding planner | 2d 5h | after plan, photo, music, flowers, cake, beds | !high
+  walk: Rehearsal | Couple | 1d 6h | after call, fit, who
+  day: Wedding day | Couple | milestone | after walk+1, law, save
+
+After
+  back: Return what was rented | Wedding planner | 2d 6h | after day
+  bills: Pay the last bills | Couple | 5d 4h | after day
+  thanks: Send thank-you cards with a photo | Couple | 20d 12h | after day
+
+= webinar: Webinar
+A live online talk with sign-ups, a rehearsal and a follow-up that is not a sales flood.
+words: online event, live stream, virtual event, zoom, lead generation
+
+Plan
+  topic: Choose one question the audience asks | Marketing manager | 1d 5h
+  who: Find speaker and host | Marketing manager | 3d 6h | after topic
+  date: Date and time fixed | Marketing manager | milestone | after who
+  flow: Outline: 25 minutes of talk, 15 of questions | Speaker | 2d 10h | after date
+
+Invite
+  page: Sign-up page and confirmation mail | Marketing assistant | 2d 12h | after date
+  mail1: First invitation | Marketing assistant | 1d 4h | after page
+  posts: Posts by the company and the speaker | Marketing assistant | 10d 10h | after page
+  mail2: Second invitation to those who did not open it | Marketing assistant | 1d 3h | after mail1+5
+
+Prepare
+  slides: Slides that read well on a phone | Speaker | 5d 26h | after flow
+  polls: Two polls and three starter questions | Host | 1d 3h | after flow
+  tech: Check platform, microphone and captions | Technician | 1d 5h | after date | !high
+  run: Full rehearsal with everyone | Host | 1d 6h | after slides, polls, tech
+  plan: Plan B if the line drops | Technician | 1d 3h | after run
+
+Live
+  nudge: Reminder a day and an hour before | Marketing assistant | 1d 2h | after run, mail2, posts
+  live: On air | Host | milestone | after nudge, plan
+  chat: Answer open questions in writing | Speaker | 2d 6h | after live
+
+Follow up
+  cut: Trim and publish the recording | Technician | 2d 8h | after live
+  send: Mail with recording and slides | Marketing assistant | 1d 3h | after cut
+  hand: Pass those who asked for contact to sales | Marketing manager | 1d 3h | after live
+  sum: Compare sign-ups, guests and results | Marketing manager | 1d 4h | after send, chat, hand
+
+= music-festival: Open-air festival
+Stages, permits, neighbors and weather: a weekend outdoors with thousands of guests.
+words: concert, live music, outdoor event, open air, street festival, party
+field: Stage = Main stage, Second stage, Family area
+
+Basics
+  idea: Concept, size and dates | Festival director | 5d 28h
+  site: Agree on the site with its owner | Festival director | 15d 36h | after idea
+  money: Budget with a bad-weather case | Finance manager | 6d 36h | after idea
+  go: Decision to go ahead | Festival director | milestone | after site, money
+
+Permits and safety
+  plan: Safety plan with crowd numbers and exits | Safety manager | 12d 80h | after go | !critical | #Safety
+  office: Hand in all permit applications | Production manager | 8d 46h | after plan | #Permit
+  round: Meeting with police, fire service and medics | Safety manager | 2d 24h | after office+15 | #Safety
+  near: Talk to the neighbors about noise and traffic | Community manager | 10d 24h | after go
+  permit: Permit received | Production manager | milestone | after round+20 | #Permit
+
+Program
+  acts: Book the headliners | Booker | 30d 90h | after go
+  local: Book local bands | Booker | 20d 50h | after SS acts+15
+  riders: Technical and hotel needs of the artists | Stage manager | 15d 50h | after acts, local
+
+Money in
+  spons: Win sponsors | Sponsorship manager | 40d 120h | after go
+  sale: Ticket sales start | Marketing manager | milestone | after acts
+  promo: Promotion | Marketing manager | 45d 180h | after sale
+  stalls: Choose food and market stalls | Vendor manager | 20d 60h | after go+20
+
+Production
+  tech: Order stages, sound, light and power | Production manager | 20d 70h | after acts, plan
+  loos: Order toilets, water, fences and waste | Production manager | 10d 36h | after plan
+  crew: Hire crew and 150 volunteers | Volunteer coordinator | 35d 110h | after sale
+  build: Build the site | Production manager | 5d 420h | after tech, loos, crew, permit, riders, promo, stalls, spons
+  check: Final safety walk with the authorities | Safety manager | 1d 16h | after build | !critical | #Safety
+
+Weekend and after
+  open: Gates open | Festival director | milestone | after check, near
+  run: Festival days | Production manager | 2d 900h | after open
+  clean: Take down and clean the site | Production manager | 4d 320h | after run
+  pay: Settle with artists, stalls and suppliers | Finance manager | 10d 50h | after run
+  talk: Review with authorities and neighbors | Festival director | 2d 16h | after clean+5
+
+= company-retreat: Company retreat
+Two or three days away for the whole team, with time to work, eat and walk.
+words: offsite, team building, away days, all hands, team event, kick-off
+
+Shape
+  why: What should be different afterwards | Managing director | 1d 4h
+  ask: Ask the team for wishes, limits and dates | Office manager | 3d 6h | after why
+  money: Budget approved | Managing director | milestone | after why
+  date: Fix the date | Office manager | 1d 2h | after ask, money
+
+Book
+  place: Compare three places | Office manager | 5d 16h | after date
+  sign: Book rooms, meeting space and meals | Office manager | 2d 5h | after place
+  ride: Travel for everyone | Office manager | 4d 10h | after sign
+  fun: One activity that nobody has to be fit for | Office manager | 3d 6h | after sign
+
+Program
+  topics: Choose three topics for the work sessions | Managing director | 2d 8h | after ask
+  hosts: Find a host for each session | Facilitator | 2d 5h | after topics
+  plan: Program with free time in it | Facilitator | 2d 10h | after hosts, sign
+  prep: Hosts prepare their sessions | Session host | 5d 24h | after plan
+  mail: Mail with program, rooms and packing list | Office manager | 1d 3h | after plan, ride, fun
+  cover: Decide who answers customers meanwhile | Operations manager | 2d 5h | after date
+
+Go
+  day: Everyone arrives | Office manager | milestone | after prep, mail, cover
+  run: Retreat | Facilitator | 2d 48h | after day
+  notes: Photos and decisions on one page | Facilitator | 2d 6h | after run
+  acts: Follow up on the decisions | Managing director | 20d 20h | after notes
+  ask2: Ask what to repeat | Office manager | 3d 4h | after run
+  bills: Settle the bills | Office manager | 3d 4h | after run
+
+= award-ceremony: Awards evening
+An evening that honors people, from the call for entries to the last taxi.
+words: gala, prize, award show, nominations, jury, ceremony, black tie
+field: Category: text
+
+Set up
+  cats: Categories and judging rules | Award lead | 3d 18h
+  jury: Invite an independent jury | Award lead | 8d 18h | after cats
+  room: Book hall, stage and caterer | Event manager | 8d 28h | after cats
+  open: Entries open | Award lead | milestone | after jury, room
+
+Entries
+  form: Entry form and web page | Web editor | 4d 24h | after cats
+  call: Call for entries | Marketing manager | 25d 50h | after open, form
+  sort: Check entries against the rules | Award coordinator | 4d 26h | after call
+  judge1: Jury chooses the shortlist | Jury chair | 8d 60h | after sort
+  short: Publish the shortlist | Marketing manager | 2d 10h | after judge1
+  judge2: Jury meets and decides | Jury chair | 1d 30h | after short+5
+  secret: Winners decided, and kept secret | Award lead | milestone | after judge2 | !high
+
+Evening
+  script: Script and running order | Show director | 5d 34h | after short
+  host: Book host and music | Show director | 8d 16h | after open
+  prize: Order and engrave the trophies | Award coordinator | 10d 12h | after judge2
+  guests: Invitations, tables and dress code | Event manager | 12d 40h | after short
+  films: Short film about each nominee | Video producer | 12d 90h | after short
+  tryout: Rehearse with light, sound and names | Show director | 1d 24h | after script, host, films, prize, guests
+  show: Awards evening | Show director | milestone | after tryout, secret
+
+After
+  press: Photos and winners to the press the same night | Marketing manager | 1d 10h | after show
+  thank: Thank jury and sponsors | Award lead | 2d 8h | after show
+  use: Kit for winners with logo and texts | Marketing manager | 3d 14h | after show
+  sums: Final accounts | Event manager | 4d 18h | after show

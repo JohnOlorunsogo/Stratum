@@ -89,6 +89,7 @@ export function TimeLines(props: LinesProps) {
                 <Button
                   kind="quiet"
                   aria-label={`Correct ${words}`}
+                  tip="Approved time stays. The difference is added beside it, for approval"
                   onPress={() => setOpen({ entry: e, how: "correct" })}
                 >
                   Correct

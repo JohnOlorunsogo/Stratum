@@ -1,6 +1,6 @@
 export { Button, type ButtonProps, FileButton } from "./button.tsx";
 export { Find, PickMany, PickSome } from "./choose.tsx";
-export { Dialog } from "./dialog.tsx";
+export { Dialog, Drawer } from "./dialog.tsx";
 export { Face, initialsOf } from "./face.tsx";
 export {
   Area,
@@ -34,3 +34,5 @@ export {
   withNames,
 } from "./rich-text.tsx";
 export { DropArea, Progress } from "./sending.tsx";
+export { Segments, Switch } from "./switch.tsx";
+export { Help, Point, Tip } from "./tip.tsx";

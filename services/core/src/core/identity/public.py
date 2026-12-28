@@ -19,6 +19,7 @@ from core.identity import (
     buying,
     closing,
     exporting,
+    firm,
     guests,
     mails,
     pictures,
@@ -28,6 +29,7 @@ from core.identity import (
     teams,
 )
 from core.identity.addresses import Email, count_invitation, slow_mail_to
+from core.identity.firm import FirmPeople, ToDo, WaysIn
 from core.identity.former import ACCOUNT_DELETED
 from core.identity.guests import GUEST_JOINED, GuestInvitation
 from core.identity.mails import MAIL_REQUESTED, Mail, letter
@@ -66,6 +68,7 @@ __all__ = [
     "TEAM_ENDED",
     "CurrentUser",
     "Email",
+    "FirmPeople",
     "GuestInvitation",
     "InOrg",
     "Mail",
@@ -74,6 +77,8 @@ __all__ = [
     "PushAddress",
     "Recently",
     "Session",
+    "ToDo",
+    "WaysIn",
     "account_copy",
     "begin_closing",
     "closed_organizations",
@@ -82,6 +87,9 @@ __all__ = [
     "ensure_recent",
     "ensure_strong",
     "find_mail",
+    "firm_people",
+    "firm_sign_in",
+    "firm_to_do",
     "forget_sso",
     "guest_addresses",
     "guest_invitations",
@@ -369,6 +377,22 @@ async def head_count(run: Runtime, org_id: UUID) -> tuple[int, int]:
     """Those who work here, and guests."""
     async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         return await standing.count(tx)
+
+
+async def firm_people(run: Runtime, org_id: UUID) -> FirmPeople:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await firm.people(tx)
+
+
+async def firm_sign_in(run: Runtime, org_id: UUID) -> WaysIn:
+    """Show it only to who administers the organization. The same goes for the next one."""
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await firm.sign_in(tx)
+
+
+async def firm_to_do(run: Runtime, org_id: UUID) -> list[ToDo]:
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await firm.to_do(tx)
 
 
 async def set_plan(

@@ -2,10 +2,12 @@ import {
   CORE_HEIGHT,
   CORE_WIDTH,
   type CoreLayers,
+  layoutApart,
   layoutSlabs,
   MARK_PATHS,
   type Material,
   SLAB_CX,
+  SLAB_WIDTH,
   slabPaths,
 } from "@stratum/shared/core-shape";
 import { type CSSProperties, useId, useState } from "react";
@@ -164,6 +166,58 @@ export function Core({
           gradId={`${uid}-${slab.key}`}
           rimId={rimId}
           settleIndex={animating ? index : undefined}
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** The same four slabs pulled apart. Its place gives the height, and `layoutApart` says where each
+ * layer is, for the words beside it. */
+export function CoreApart({ layers }: { layers: CoreLayers }) {
+  const uid = useId();
+  const rimId = `${uid}-rim`;
+  const { slabs, height } = layoutApart(layers);
+  const margin = 9;
+  return (
+    <svg
+      viewBox={`${SLAB_CX - SLAB_WIDTH / 2 - margin} 0 ${SLAB_WIDTH + 2 * margin} ${height}`}
+      preserveAspectRatio="xMaxYMin meet"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={rimId} x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#ffffff" stopOpacity={0.95} />
+          <stop offset="0.5" stopColor="#ffffff" stopOpacity={0.1} />
+          <stop offset="1" stopColor="#ffffff" stopOpacity={0.55} />
+        </linearGradient>
+        {slabs.map((slab) => (
+          <linearGradient key={slab.key} id={`${uid}-${slab.key}`} x1="0" y1="0" x2="1" y2="1">
+            <stop stopColor={slab.colors[0]} />
+            <stop offset="1" stopColor={slab.colors[1]} />
+          </linearGradient>
+        ))}
+      </defs>
+      <ellipse
+        cx={SLAB_CX}
+        cy={height - 40}
+        rx={118}
+        ry={26}
+        fill="#12234a"
+        opacity={0.16}
+        style={{ filter: "blur(14px)" }}
+      />
+      {/* From the bottom up, so each lies over the one below it */}
+      {slabs.toReversed().map((slab) => (
+        <Slab
+          key={slab.key}
+          cy={slab.cy}
+          t={slab.t}
+          colors={slab.colors}
+          opacity={slab.opacity}
+          ghost={slab.ghost}
+          gradId={`${uid}-${slab.key}`}
+          rimId={rimId}
         />
       ))}
     </svg>

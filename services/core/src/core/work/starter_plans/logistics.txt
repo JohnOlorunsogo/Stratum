@@ -1,0 +1,183 @@
+Logistics and supply chain
+
+= warehouse-move: Move a warehouse
+Stock, racks and people moved while orders still leave every day.
+words: distribution center, fulfillment, relocation, storage, racking, logistics
+field: Stock group = Fast, Medium, Slow, Oversize
+
+Plan
+  count: Measure stock, orders and space needed | Logistics manager | 6d 38h
+  layout: Layout of the new warehouse | Warehouse planner | 8d 52h | after count
+  how: Decide: all at once or group by group | Logistics manager | 2d 10h | after count
+  ok: Move plan approved | Operations director | milestone | after layout, how
+
+New warehouse
+  racks: Order racks and trucks | Warehouse planner | 4d 18h | after ok | !high | #Long delivery
+  net: Network, scanners and label printers | IT lead | 10d 56h | after ok
+  mount: Install and inspect the racks | Rack supplier | 10d 220h | after racks+30 | #Safety
+  mark: Mark places and paths | Warehouse team | 4d 60h | after mount
+  test: Test the system with real orders | IT lead | 3d 26h | after mark, net
+
+Get stock ready
+  sell: Sell off or scrap dead stock | Logistics manager | 15d 40h | after ok
+  less: Order less for the weeks before the move | Buyer | 10d 16h | after ok
+  cust: Tell customers and carriers the dates | Customer service lead | 3d 12h | after ok
+  safe: Safety training in the new building | Safety officer | 2d 50h | after mark | #Safety
+
+Move
+  go: Clear to move | Logistics manager | milestone | after test, sell, less, cust, safe
+  slow: Move slow items | Warehouse team | 4d 260h | after go | Stock group = Slow
+  mid: Move medium items | Warehouse team | 4d 260h | after slow | Stock group = Medium
+  fast: Move fast items over a weekend | Warehouse team | 2d 220h | after mid | !critical | Stock group = Fast
+  big: Move oversize items | Transport company | 2d 60h | after SS mid+2 | Stock group = Oversize
+  count2: Count each place after filling it | Inventory manager | 11d 90h | after SS slow, FF fast+1
+  ship: First orders leave from the new place | Logistics manager | milestone | after fast
+
+Settle
+  help: Extra people for the first two weeks | Logistics manager | 10d 200h | after ship
+  empty: Clear, repair and hand back the old building | Warehouse team | 10d 160h | after ship, big
+  kpi: Back to normal shipping speed | Operations director | milestone | after help, count2
+  sum: Compare cost and time with the plan | Logistics manager | 2d 10h | after kpi, empty
+
+= office-move: Move an office
+Everybody works on Friday in the old place and on Monday in the new one.
+words: relocation, moving company, change of address, moving day, workplace
+field: Department: text
+
+Plan
+  team: One move contact in each department | Office manager | 2d 5h
+  list: List furniture: take, sell, throw away | Office manager | 4d 22h | after team
+  seat: Seating plan for the new office | Office manager | 4d 18h | after team
+  date: Moving weekend fixed | Managing director | milestone | after list
+
+Order
+  van: Compare three moving companies | Office manager | 5d 14h | after date
+  line: Order the internet line | IT lead | 2d 4h | after date | !critical | #Long delivery
+  keys: Keys, cards and alarm for the new place | Office manager | 4d 10h | after date
+  sell: Sell or give away old furniture | Office manager | 12d 20h | after list
+
+Tell
+  addr: List everyone who needs the new address | Office assistant | 3d 14h | after date
+  post: Mail forwarding, bank, tax and authorities | Office assistant | 5d 14h | after addr
+  site: Website, maps, letterhead and invoices | Marketing manager | 4d 18h | after addr
+  cust: Tell customers and suppliers | Office assistant | 3d 10h | after addr+10
+
+Get ready
+  net: Set up network, printers and meeting rooms | IT lead | 4d 34h | after line+30, keys
+  test: Test ten desks from end to end | IT lead | 1d 8h | after net
+  pack: Everyone packs, with colored labels by room | Office manager | 3d 90h | after seat, van, test
+  back: Last backup before the servers move | IT lead | 1d 5h | after test | !high
+
+Moving weekend
+  move: Move | Moving company | 2d 160h | after pack, back
+  it: Set up desks and screens | IT lead | 1d 30h | after move
+  open: First day in the new office | Office manager | milestone | after it, post, site, cust
+  desk: Help desk at the entrance for a week | Office manager | 5d 24h | after open
+  old: Clean and hand back the old office | Office manager | 4d 30h | after move, sell
+  dep: Get the deposit back | Finance manager | 10d 4h | after old
+
+= supplier-onboarding: Bring in a new supplier
+A second source found, tested and connected before the first one lets you down.
+words: vendor, sourcing, procurement, purchasing, supply base, qualification
+field: Part or material: text
+
+Why and what
+  need: Write down quantities, quality and target price | Buyer | 3d 16h
+  risk: Decide what must never fail | Quality engineer | 1d 6h | after need
+  long: Find twelve possible suppliers | Buyer | 6d 28h | after need
+  rfq: Ask for offers | Buyer | 10d 14h | after long, risk
+
+Choose
+  comp: Compare total cost with freight and duty | Buyer | 3d 18h | after rfq
+  fin: Check finances and references | Finance manager | 3d 14h | after rfq
+  visit: Visit two suppliers on site | Quality engineer | 4d 40h | after comp
+  code: Check working conditions and environment | Sustainability manager | 4d 20h | after SS visit | !high
+  pick: Supplier chosen | Head of purchasing | milestone | after visit, code, fin
+
+Prove
+  samp: Order samples | Buyer | 12d 6h | after pick
+  test: Test the samples | Quality engineer | 5d 36h | after samp
+  run: Trial batch in our own production | Production engineer | 4d 36h | after test
+  free: Released by quality | Quality engineer | milestone | after run
+
+Agree
+  cont: Contract with delivery times and penalties | Lawyer | 10d 28h | after pick
+  pack: Packaging and labels | Logistics lead | 3d 14h | after samp
+  edi: Set up orders and invoices in the system | IT lead | 6d 30h | after pick
+  sign: Contract signed | Head of purchasing | milestone | after cont, free
+
+Start
+  first: First regular order | Buyer | 2d 5h | after sign, edi, pack
+  check: Check every delivery for the first month | Quality engineer | 20d 40h | after first+10
+  split: Decide how orders are shared between suppliers | Head of purchasing | 1d 5h | after check
+  talk: First review with the supplier | Buyer | 1d 6h | after split
+
+= fleet-renewal: Renew the vehicle fleet
+New vehicles, perhaps electric, chosen by how they are really driven.
+words: vans, trucks, cars, electric vehicles, leasing, transport, fleet management
+field: Vehicle type = Car, Van, Truck
+field: Plate: text
+
+Look at use
+  data: Distances, loads and idle time for each vehicle | Fleet manager | 5d 28h
+  drive: Ride along with three drivers | Fleet manager | 3d 22h | after SS data
+  who: Who needs a vehicle, and who could share | Fleet manager | 3d 14h | after data, drive
+  elec: Which routes an electric vehicle can do | Energy consultant | 3d 18h | after data
+  plan: Number and types agreed | Operations director | milestone | after who, elec
+
+Choose
+  tender: Offers for buying and leasing | Buyer | 12d 34h | after plan
+  test: Drivers test three models | Driver | 5d 50h | after plan+5
+  tco: Total cost over the whole life | Finance manager | 3d 20h | after tender
+  fund: Apply for grants before ordering | Finance manager | 6d 20h | after tender | !high
+  pick: Models chosen | Operations director | milestone | after test, tco, fund
+
+Charging
+  power: Check the power supply at the depot | Electrician | 3d 16h | after plan
+  post: Install the charging points | Electrician | 12d 140h | after power+20, pick
+  card: Cards for charging and fuel on the road | Fleet manager | 3d 8h | after pick
+
+Change over
+  order: Order the vehicles | Buyer | 2d 8h | after pick | #Long delivery
+  fit: Shelves, lettering and tracking | Workshop | 10d 120h | after order+60
+  safe: Insurance, registration and first safety check | Fleet manager | 4d 20h | after fit
+  teach: Train the drivers | Driver trainer | 3d 40h | after fit, card, post
+  first: First vehicles on the road | Fleet manager | milestone | after safe, teach
+  rest: Swap the rest in three groups | Fleet manager | 15d 70h | after first+10
+  sell: Sell or return the old vehicles | Fleet manager | 15d 40h | after rest
+  see: Compare real cost with the calculation | Finance manager | 2d 12h | after first+60
+
+= product-import: Import a product
+A product bought abroad that arrives on time, cleared by customs and allowed on the market.
+words: customs, shipping, freight, container, sourcing, tariff, overseas, trade
+field: Customs code: text
+field: Container: text
+
+Before you buy
+  code: Find the customs code and duty | Trade specialist | 2d 10h
+  law: Which rules, tests and labels apply here | Compliance manager | 4d 22h | after code | !critical
+  sums: Landed cost for each piece | Buyer | 2d 12h | after code
+  go: Decision to import | Managing director | milestone | after law, sums
+
+Order
+  terms: Agree who pays and who carries the risk where | Buyer | 3d 14h | after go
+  pay: Payment terms, or a letter of credit | Finance manager | 4d 14h | after go
+  test: Tests at a laboratory | Compliance manager | 15d 16h | after go
+  order: Order placed | Buyer | milestone | after terms, pay, test
+  make: Supplier produces | Buyer | 30d 12h | after order
+  insp: Inspection before loading | Quality inspector | 2d 16h | after make | !high
+
+Ship
+  book: Book freight and insurance | Freight forwarder | 3d 10h | after order+15
+  docs: Invoice, packing list and certificate of origin | Trade specialist | 3d 14h | after insp
+  load: Goods loaded | Freight forwarder | milestone | after insp+3, book, docs
+  sea: On the way | Freight forwarder | 25d 6h | after load
+  track: Prepare customs entry while it travels | Trade specialist | 3d 12h | after load+15
+
+Arrive
+  clear: Customs clearance | Trade specialist | 3d 14h | after sea, track
+  truck: Transport to the warehouse | Freight forwarder | 2d 6h | after clear
+  check: Count and check the goods | Warehouse team | 2d 24h | after truck
+  claim: Report damage within the deadline | Trade specialist | 1d 4h | after check | !high
+  sale: On sale | Buyer | milestone | after check
+  real: Compare landed cost with the estimate | Buyer | 1d 6h | after claim+5

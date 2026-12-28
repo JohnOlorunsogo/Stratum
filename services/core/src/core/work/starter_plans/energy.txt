@@ -1,0 +1,191 @@
+Energy and environment
+
+= rooftop-solar: Solar panels on a roof
+A solar system on a business or public building, from the roof check to the first power.
+words: photovoltaic, PV, renewable energy, solar power, battery, installation
+field: Roof area: text
+
+Check
+  roof: Check roof, load and remaining life | Structural engineer | 4d 24h
+  use: Read power use by the hour | Energy engineer | 2d 10h
+  shade: Measure shade and lay out the panels | Energy engineer | 3d 18h | after roof
+  sums: Yield, cost and years to pay back | Energy engineer | 2d 14h | after use, shade
+  go: Investment approved | Building owner | milestone | after sums
+
+Permits and grid
+  grid: Apply for the grid connection | Project manager | 5d 16h | after go | !critical | #Permit
+  build: Clarify building permit and fire rules | Project manager | 6d 18h | after go | #Permit
+  yes: Grid operator agrees | Project manager | milestone | after grid+30 | #Permit
+  money: Grants, loan and insurance | Finance manager | 10d 26h | after go
+
+Order
+  bids: Compare three installers | Project manager | 10d 28h | after go
+  plan: Detailed electrical plan | Electrician | 5d 34h | after bids
+  order: Order panels, inverter and battery | Installer | 2d 8h | after bids, yes, money | #Long delivery
+
+Install
+  scaf: Scaffolding and fall protection | Installer | 2d 40h | after order+25, build | #Safety
+  rails: Mount rails and seal the roof | Installer | 3d 80h | after scaf
+  panels: Mount the panels | Installer | 4d 110h | after rails
+  cables: Cables, inverter and battery | Electrician | 4d 70h | after plan, SS panels+2
+  test: Measure and record every string | Electrician | 1d 12h | after panels, cables | #Safety
+
+Switch on
+  meter: Grid operator changes the meter | Grid operator | 5d 4h | after test+5
+  on: First power | Project manager | milestone | after meter
+  reg: Register the system | Project manager | 1d 5h | after on | !high
+  watch: Set up monitoring and alarms | Energy engineer | 1d 6h | after on
+  care: Cleaning and service plan | Building owner | 1d 4h | after on
+  year: Compare yield with the forecast | Energy engineer | 1d 6h | after on+60
+
+= ev-charging: Charging stations for electric cars
+Charging points at a workplace, shop or housing block, with fair billing.
+words: EV, electric vehicle, wallbox, e-mobility, parking, charger
+field: Parking space: text
+
+Need
+  ask: Ask employees, tenants or customers | Project manager | 5d 16h
+  count: How many points now, and in five years | Energy engineer | 2d 12h | after ask
+  power: Check the spare power of the building | Electrician | 2d 14h | after ask
+  idea: Concept with load management | Energy engineer | 4d 26h | after count, power
+  go: Concept and budget approved | Building owner | milestone | after idea
+
+Prepare
+  grid: Report to or apply at the grid operator | Electrician | 15d 10h | after go | !high | #Permit
+  grant: Apply for grants | Project manager | 5d 16h | after go
+  who: Choose the operator and billing service | Project manager | 7d 24h | after go
+  price: Set prices and parking rules | Building owner | 2d 8h | after who
+  bids: Compare installers | Project manager | 8d 22h | after go
+  order: Order the stations | Project manager | 1d 4h | after bids, grant, grid | #Long delivery
+
+Build
+  dig: Trenches, foundations and cables | Civil crew | 6d 160h | after order+10
+  panel: Extend the electrical panel | Electrician | 3d 40h | after order+10
+  set: Mount and connect the stations | Electrician | 3d 50h | after dig, panel, order+30
+  fire: Fire safety and access without steps | Building owner | 1d 6h | after set | #Safety
+  test: Test with five different cars | Electrician | 1d 10h | after set
+  sign: Mark spaces, signs and lights | Civil crew | 1d 14h | after set
+
+Open
+  bill: Test payment and billing | Project manager | 2d 10h | after test, price
+  open: Stations open | Project manager | milestone | after bill, fire, sign
+  tell: Short guide for users | Project manager | 1d 5h | after bill
+  see: Look at use and faults after three months | Energy engineer | 1d 6h | after open+60
+  more: Decide on the next points | Building owner | 1d 3h | after see
+
+= energy-retrofit: Energy retrofit of a building
+Less heat and power lost: measured first, improved in the right order, measured again.
+words: insulation, energy audit, heat pump, efficiency, refurbishment, heating, decarbonization
+field: Measure = Envelope, Heating, Ventilation, Lighting, Controls
+
+Measure
+  bills: Collect three years of energy bills | Building manager | 3d 12h
+  walk: Walk through with a thermal camera | Energy auditor | 2d 16h | after bills
+  ask: Ask users where it is cold, hot or stuffy | Building manager | 4d 12h
+  model: Energy model of the building | Energy auditor | 6d 42h | after bills, walk
+  list: Measures with saving, cost and order | Energy auditor | 4d 26h | after model, ask
+  go: Package of measures approved | Building owner | milestone | after list
+
+Prepare
+  grant: Apply for grants before signing anything | Project manager | 10d 32h | after go | !critical
+  plan: Detailed design | Energy engineer | 15d 105h | after go
+  bids: Tender the trades | Project manager | 15d 44h | after plan
+  yes: Grant confirmed | Project manager | milestone | after grant+30
+  users: Plan the work around the users | Building manager | 4d 18h | after bids
+
+Quick wins
+  led: Change to LED lights with sensors | Electrician | 6d 80h | after go+10 | Measure = Lighting
+  ctrl: Correct heating times and curves | Building manager | 2d 12h | after go | Measure = Controls
+
+Main work
+  start: Work starts | Project manager | milestone | after yes, users
+  skin: Insulate roof and walls | Facade crew | 30d 1100h | after start | Measure = Envelope
+  win: Replace the windows | Window installer | 12d 260h | after SS skin+5 | Measure = Envelope
+  heat: Replace the heating with a heat pump | Heating installer | 15d 260h | after skin | Measure = Heating
+  air: Ventilation with heat recovery | Ventilation installer | 12d 220h | after win | Measure = Ventilation
+
+Make it work
+  tight: Test for air leaks | Energy auditor | 1d 10h | after skin, win, air
+  bal: Balance and set the systems | Energy engineer | 4d 30h | after heat, air
+  teach: Show users and caretaker how it works | Energy engineer | 1d 8h | after bal
+  done: Works accepted | Building owner | milestone | after tight, bal, teach
+  first: Compare the first winter with the model | Energy auditor | 3d 18h | after done+120
+
+= carbon-footprint: Carbon footprint of a company
+First footprint and a plan to shrink it, with numbers others can check.
+words: sustainability, greenhouse gas, CO2, climate, ESG, emissions, net zero, reporting
+field: Scope = 1, 2, 3
+field: Source: link
+
+Scope
+  why: Agree what the numbers will be used for | Sustainability manager | 1d 5h
+  edge: Which sites and activities count | Sustainability manager | 2d 12h | after why
+  year: Choose the base year | Sustainability manager | 1d 2h | after edge
+  ok: Boundaries approved | Managing director | milestone | after year
+
+Collect
+  fuel: Fuel, gas and refrigerants | Facilities manager | 5d 22h | after ok | Scope = 1
+  power: Electricity and district heat | Facilities manager | 4d 16h | after ok | Scope = 2
+  buy: Purchased goods | Buyer | 10d 44h | after ok | Scope = 3
+  move: Freight, travel and commuting | Office manager | 8d 32h | after ok | Scope = 3
+  waste: Waste and water | Facilities manager | 3d 10h | after ok | Scope = 3
+  gaps: Fill gaps with estimates, and mark them | Sustainability analyst | 4d 24h | after fuel, power, buy, move, waste
+
+Do the sums
+  factor: Choose emission factors and note the source | Sustainability analyst | 3d 18h | after ok+4
+  calc: Calculate | Sustainability analyst | 4d 28h | after gaps, factor
+  check: Someone else checks the sums | Controller | 2d 14h | after calc | !high
+  first: Footprint final | Sustainability manager | milestone | after check
+
+Plan to reduce
+  hot: Workshop on the five largest sources | Sustainability manager | 1d 18h | after first
+  cost: Cost and effect of each measure | Sustainability analyst | 5d 32h | after hot
+  goal: Targets approved | Managing director | milestone | after cost+3
+  own: Name an owner and a date for each measure | Sustainability manager | 2d 8h | after goal
+
+Tell
+  rep: Write the report, with its limits | Sustainability manager | 6d 36h | after first, goal
+  ext: Outside check | External verifier | 8d 26h | after rep
+  out: Report published | Managing director | milestone | after ext
+  next: Collect data monthly from now on | Sustainability analyst | 3d 16h | after out
+
+= wind-farm: Wind farm development
+Years of site work, permits and grid questions, laid out before the first foundation.
+words: renewable energy, turbine, wind power, onshore, energy project, developer
+field: Turbine: number
+field: Land owner: text
+
+Site
+  map: Map wind, distances and protected areas | Site analyst | 10d 66h
+  land: Lease options with the land owners | Land manager | 60d 180h | after map
+  talk: First talks with the communities | Community manager | 40d 90h | after map | !high
+  secure: Site secured | Project developer | milestone | after land, talk
+
+Studies
+  mast: Put up the measuring mast | Wind engineer | 10d 80h | after secure
+  wind: Measure wind for a year | Wind engineer | 250d 60h | after mast
+  birds: Survey birds and bats through the seasons | Ecologist | 220d 400h | after secure | #Permit
+  noise: Sound and shadow studies | Site analyst | 25d 110h | after secure+120 | #Permit
+  grid: Grid study and application | Grid engineer | 60d 160h | after secure | !critical
+
+Design and permit
+  lay: Turbine layout | Wind engineer | 25d 150h | after noise, SS wind+130
+  eia: Environmental report | Ecologist | 50d 300h | after birds, noise | #Permit
+  file: Permit application handed in | Project developer | milestone | after eia, lay+10 | #Permit
+  hear: Public hearing | Project developer | 5d 60h | after file+60 | #Permit
+  yes: Permit granted | Project developer | milestone | after hear+100 | #Permit
+
+Contracts
+  yieldr: Independent yield report | Wind engineer | 25d 110h | after wind, lay
+  sale: Contract or auction for the power | Commercial manager | 60d 180h | after yes
+  turb: Contract for the turbines | Commercial manager | 70d 220h | after yes
+  bank: Financing | Finance manager | 80d 320h | after yes, yieldr
+  close: Financing complete | Finance manager | milestone | after bank, sale, turb
+
+Build
+  road: Roads, crane pads and foundations | Site manager | 70d 2400h | after close
+  cable: Cables and substation | Grid engineer | 80d 1800h | after close, grid
+  up: Put up the turbines | Site manager | 50d 2200h | after road+20
+  test: Commissioning and trial run | Wind engineer | 30d 400h | after up, cable
+  on: Wind farm in operation | Project developer | milestone | after test
+  plant: Plant and restore nature areas | Ecologist | 30d 300h | after up

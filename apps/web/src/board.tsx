@@ -95,11 +95,16 @@ export function TaskBoard({ view, org, tasks, me, nameOf, realNameOf, onOpen }: 
           />
           <div className="row">
             <Button
+              tip="Moves the card to the column you chose after all"
               onPress={() => void move(clash.current, clash.change.status_id as string, undefined)}
             >
               Use mine
             </Button>
-            <Button kind="quiet" onPress={() => setClash(null)}>
+            <Button
+              kind="quiet"
+              tip="Leaves the card in the column they chose"
+              onPress={() => setClash(null)}
+            >
               Keep theirs
             </Button>
           </div>

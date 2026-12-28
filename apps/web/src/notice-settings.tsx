@@ -114,6 +114,7 @@ function OwnProjects({ org, now }: { org: string; now: PreferencesView }) {
             isDisabled={busy}
             onPress={() => void run(() => forgetForProject(org, p.project_id))}
             aria-label={`Same as all projects: ${p.name}`}
+            tip="Forgets what you chose for this project"
           >
             Same as all projects
           </Button>
@@ -123,6 +124,7 @@ function OwnProjects({ org, now }: { org: string; now: PreferencesView }) {
         // Empty again once a project is picked
         key={now.projects.length}
         label="Choose for a project"
+        help="It begins with what you chose for all projects. Then tick what should differ"
         value={null}
         choices={others.map((p) => ({ id: p.id, text: `${p.code} ${p.name}` }))}
         onChange={(id) => id && void run(() => saveForProject(org, id, now.kinds))}
@@ -163,7 +165,11 @@ function Times({ org, now }: { org: string; now: PreferencesView }) {
       title="When email and phone notifications come"
       about="Notifications in the app always appear at once. Your phone hears within seconds, if you signed in to the Stratum app there. Email waits five minutes. Both leave out what you have read by then."
     >
-      <Check isSelected={daily} onChange={setDaily}>
+      <Check
+        isSelected={daily}
+        onChange={setDaily}
+        help="Only for email. Your phone still hears of each thing as it happens"
+      >
         One email a day, with everything in it
       </Check>
       {daily && <TimeInput label="Send it at" value={at} onChange={setAt} />}
@@ -188,6 +194,7 @@ function Times({ org, now }: { org: string; now: PreferencesView }) {
       )}
       <Problem>{problem}</Problem>
       <Button
+        tip="Only the times wait for this. What you tick above is saved at once"
         isDisabled={busy || same || !zone || (quiet && from === to)}
         onPress={() => void run(() => savePreferences(org, now, wanted))}
       >

@@ -2,6 +2,7 @@
 import { data, type EntryView, ifMatch, newKey, type Task } from "@stratum/api-client";
 import { today } from "@stratum/shared/day";
 import { readDuration, sayDuration } from "@stratum/shared/duration";
+import { LONGEST_NOTE } from "@stratum/shared/limits";
 import { Button, Check, DateInput, Dialog, Field, Find } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
@@ -36,8 +37,18 @@ function TimeFields(p: TimeFieldsProps) {
         error={p.time && !fits(readDuration(p.time)) ? WANTS : null}
         maxLength={20}
       />
-      <Field label="Note" value={p.note} onChange={p.onNote} maxLength={2000} />
-      <Check isSelected={p.billable} onChange={p.onBillable}>
+      <Field
+        label="Note"
+        help="Your approvers read it, and it goes into the detailed billing file"
+        value={p.note}
+        onChange={p.onNote}
+        maxLength={LONGEST_NOTE}
+      />
+      <Check
+        help="Untick it for time the client does not pay for. The hours still count"
+        isSelected={p.billable}
+        onChange={p.onBillable}
+      >
         Billable to the client
       </Check>
     </>
@@ -143,7 +154,12 @@ export function LogTime({ org, on, day, onSaved }: LogProps) {
     <>
       <form className="stack" onSubmit={submit} aria-label="Log time">
         {!on && <On {...{ org, project, task }} onProject={setProject} onTask={setTask} />}
-        <DateInput label="Day" value={worked} onChange={setWorked} />
+        <DateInput
+          label="Day"
+          help="Today or earlier. Time cannot be written down ahead"
+          value={worked}
+          onChange={setWorked}
+        />
         <TimeFields
           {...{ time, note, billable }}
           onTime={setTime}
@@ -155,11 +171,13 @@ export function LogTime({ org, on, day, onSaved }: LogProps) {
           <Button
             type="submit"
             kind="primary"
+            tip="Adds it to your week. You can change it until you submit the week"
             isDisabled={busy || !project || !worked || !fits(seconds)}
           >
             Save time
           </Button>
           <Button
+            tip="Counts from now on. A timer that already runs is stopped and saved first"
             isDisabled={busy || !project}
             onPress={() =>
               void run(async () => {
@@ -337,7 +355,14 @@ export function CorrectTime({ org, entry, onDone }: ChangeProps) {
       <Check isSelected={billable} onChange={setBillable}>
         Billable to the client
       </Check>
-      <Field label="Reason" value={why} onChange={setWhy} maxLength={2000} isRequired />
+      <Field
+        label="Reason"
+        help="Stays with the correction, for whoever approves it"
+        value={why}
+        onChange={setWhy}
+        maxLength={LONGEST_NOTE}
+        isRequired
+      />
       <Problem>{problem}</Problem>
       <div className="row">
         <Button type="submit" kind="primary" isDisabled={busy || !ready}>

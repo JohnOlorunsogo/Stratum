@@ -1,0 +1,163 @@
+Healthcare
+
+= clinic-opening: Open a clinic
+Rooms, staff, equipment and systems ready for the first patient on the first day.
+words: medical practice, doctor, dental practice, physiotherapy, surgery, health center
+
+Plan
+  need: Decide services, opening hours and patient numbers | Clinic director | 5d 28h
+  money: Budget and financing | Finance manager | 8d 40h | after need
+  place: Find and sign the premises | Clinic director | 20d 40h | after need
+  signed: Lease signed | Clinic director | milestone | after place, money
+  list: List permits and registrations, with their deadlines | Compliance lead | 4d 22h | after need | !high
+
+Rooms
+  flow: Floor plan with patient and staff paths | Architect | 8d 50h | after signed
+  build: Building work | Contractor | 40d 900h | after flow+10
+  clean: Hand-washing, waste and sterilization areas fitted | Contractor | 8d 100h | after FF build
+  signs: Signs, waiting room and access without steps | Clinic manager | 6d 36h | after build
+
+Equipment and systems
+  gear: Order medical equipment | Clinic manager | 5d 26h | after flow | #Long delivery
+  test: Install and test equipment | Equipment supplier | 5d 50h | after gear+40, build
+  records: Set up patient records and booking | IT lead | 15d 80h | after signed
+  pay: Billing and insurer contracts | Finance manager | 30d 50h | after signed
+  store: Order supplies and fill the stock | Clinic manager | 5d 24h | after build
+
+People
+  hire: Recruit doctors, nurses and reception | Clinic director | 40d 90h | after signed
+  apply: Hand in permits and registrations | Compliance lead | 10d 40h | after list, signed | #Permit
+  rules: Write the working procedures | Lead nurse | 12d 64h | after SS hire+20
+  train: Train the team on systems and emergencies | Lead nurse | 5d 80h | after hire+10, records, rules
+
+Open
+  play: Play through a full day with test patients | Lead nurse | 1d 30h | after train, test, store
+  visit: Inspections done and permits in hand | Compliance lead | milestone | after apply+30, test, clean | #Permit
+  soft: Open with half the appointments | Clinic manager | 5d 40h | after play, visit, signs, pay
+  full: Full opening hours | Clinic director | milestone | after soft
+
+= patient-records: Electronic patient records
+A new records system for a hospital or practice group, department by department.
+words: EHR, EMR, hospital information system, medical software, digital health
+field: Department = Emergency, Wards, Outpatients, Laboratory, Pharmacy
+
+Prepare
+  board: Steering group with doctors, nurses and IT | Program manager | 3d 16h
+  walk: Follow patients through each department | Clinical analyst | 10d 70h | after board
+  want: Requirements and must-haves for safety | Clinical analyst | 6d 40h | after walk
+  scope: Scope and order of departments agreed | Program manager | milestone | after want
+
+Set up
+  build: Configure forms, orders and lists | System specialist | 30d 210h | after scope
+  link: Connect laboratory, imaging and pharmacy | Integration engineer | 25d 170h | after scope
+  roles: Who may see and change what | Privacy officer | 6d 36h | after scope | !high
+  move: Practice moving old records | Data engineer | 15d 100h | after SS build+15
+
+Test
+  cases: Test with real clinical stories | Clinical analyst | 10d 80h | after build, link, roles
+  doubt: Clinical safety review | Chief medical officer | 4d 24h | after cases | !critical
+  down: Practice working on paper when it is down | Ward manager | 2d 24h | after cases
+  ok: Cleared to start | Chief medical officer | milestone | after doubt, down, move
+
+Train
+  champ: Train one key user in each department | Trainer | 5d 60h | after build
+  all: Train everyone, close to their start date | Trainer | 15d 260h | after champ, cases
+
+Go live
+  first: First department starts | Program manager | milestone | after ok, all
+  floor: Helpers on the floor day and night | Trainer | 10d 240h | after first
+  fix: Fix and adjust | System specialist | 10d 80h | after SS floor+2
+  rest: Remaining departments | Program manager | 30d 300h | after floor, fix
+  done: Old system read-only | Program manager | milestone | after rest
+  value: Measure time and errors against before | Clinical analyst | 5d 32h | after done+20
+
+= vaccination-clinic: Vaccination or screening days
+Temporary clinic days for a town, school or company: booked, staffed and safely run.
+words: public health, immunization, flu shots, screening, outreach, community health
+field: Site: text
+
+Plan
+  who: Decide whom to reach and how many | Health coordinator | 2d 12h
+  sites: Choose sites with access and parking | Logistics lead | 4d 20h | after who
+  lead: Medical lead and standing instructions in place | Medical lead | 5d 16h | after who | !critical
+  dates: Dates and sites confirmed | Health coordinator | milestone | after sites, lead
+
+Prepare
+  staff: Schedule vaccinators and helpers | Health coordinator | 5d 24h | after dates
+  order: Order vaccines, supplies and sharps boxes | Pharmacist | 3d 10h | after dates | !high
+  cold: Plan cooling, transport and temperature logs | Pharmacist | 3d 14h | after order
+  book: Open the booking line and web page | Communications officer | 4d 20h | after dates
+  tell: Invite people in the languages they read | Communications officer | 8d 40h | after book
+  forms: Consent and record forms | Medical lead | 3d 12h | after dates
+  train: Brief the team, with the emergency drill | Medical lead | 1d 24h | after staff, forms, cold
+
+Run
+  setup: Set up entry, waiting, booths and rest area | Logistics lead | 1d 24h | after train, tell, order+8
+  open: First clinic day | Health coordinator | milestone | after setup
+  days: Run the clinic days | Medical lead | 6d 380h | after setup
+  daily: Count doses and enter records every evening | Pharmacist | 6d 18h | after SS days
+
+Afterwards
+  back: Return or dispose of what is left | Pharmacist | 2d 8h | after days
+  miss: Second chance for those who missed it | Health coordinator | 5d 40h | after days+5
+  report: Report on reach and lessons | Health coordinator | 3d 16h | after miss, daily
+
+= ward-improvement: Improve care on a ward
+A small, tested change to one problem on a ward, such as falls or late discharges.
+words: quality improvement, PDSA, patient safety, hospital, nursing, falls
+field: Test cycle: number
+
+Choose
+  data: Look at incidents and waiting times | Improvement nurse | 3d 16h
+  aim: One aim with a number and a date | Ward manager | 1d 4h | after data
+  team: Team of nurse, doctor, therapist and a patient | Ward manager | 2d 6h | after aim
+  ok: Aim agreed with the hospital | Ward manager | milestone | after team
+
+Understand
+  watch: Watch the process on three shifts | Improvement nurse | 3d 24h | after ok
+  ask: Ask patients and families | Improvement nurse | 4d 14h | after ok
+  why: Draw what leads to the problem | Improvement nurse | 1d 10h | after watch, ask
+  base: Chart of the last weeks as a baseline | Data analyst | 3d 14h | after ok
+
+Test small
+  one: Try one change with one nurse for one day | Improvement nurse | 2d 12h | after why, base | Test cycle = 1
+  two: Adjust and try it for one shift team | Improvement nurse | 5d 20h | after one | Test cycle = 2
+  three: Adjust and try it on the whole ward | Ward manager | 10d 36h | after two | Test cycle = 3
+  chart: Keep the chart up to date | Data analyst | 17d 12h | after SS one, FF three
+
+Keep
+  std: Write the new routine on one page | Improvement nurse | 2d 10h | after three
+  new: Add it to the training of new staff | Ward manager | 2d 8h | after std
+  held: Aim reached and held for a month | Ward manager | milestone | after std+20, chart
+  tell: Show other wards what worked | Ward manager | 2d 10h | after held
+
+= medical-equipment: Replace medical equipment
+A fleet of old devices replaced without a day on which patients go without.
+words: hospital, biomedical engineering, infusion pumps, monitors, imaging, procurement
+field: Department: text
+
+Need
+  stock: List devices, ages and faults | Biomedical engineer | 5d 32h
+  ask: Ask clinicians what they need | Lead nurse | 5d 24h | after SS stock+2
+  spec: Specification and number of devices | Biomedical engineer | 4d 24h | after stock, ask
+  funds: Funding approved | Finance manager | milestone | after spec
+
+Choose
+  tender: Ask for offers | Buyer | 20d 36h | after funds
+  trial: Try two devices on a ward | Lead nurse | 10d 50h | after tender
+  total: Compare total cost with service and consumables | Finance manager | 3d 18h | after tender
+  pick: Device chosen | Buyer | milestone | after trial, total
+
+Prepare
+  order: Order, with delivery in batches | Buyer | 2d 8h | after pick
+  net: Connect to network and patient records | IT lead | 10d 56h | after pick
+  check: Acceptance test for each device | Biomedical engineer | 8d 60h | after order+30 | !high
+  teach: Train users, and sign them off | Trainer | 10d 110h | after order+25
+  care: Service plan and spare parts | Biomedical engineer | 3d 16h | after order
+
+Swap
+  first: First ward changes over | Lead nurse | 2d 30h | after check, teach, net
+  hear: Collect problems for a week | Lead nurse | 5d 14h | after first
+  rest: Change over the other wards | Lead nurse | 15d 150h | after hear
+  wipe: Erase data and dispose of old devices | Biomedical engineer | 6d 34h | after rest
+  done: All departments on the new devices | Biomedical engineer | milestone | after rest, care

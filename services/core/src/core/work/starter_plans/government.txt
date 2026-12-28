@@ -1,0 +1,224 @@
+Government and public sector
+
+= public-consultation: Public consultation
+Asks residents early enough that their answers can still change the plan.
+words: citizen participation, engagement, city, municipality, hearing, town hall, council
+field: Neighborhood: text
+
+Frame
+  open: Write down what is open and what is already decided | Project lead | 3d 16h | !high
+  who: List who is affected, and who is seldom heard | Participation officer | 3d 16h | after open
+  how: Choose the formats: meeting, online, street | Participation officer | 2d 10h | after who
+  ok: Process approved by the council | Project lead | milestone | after how+10
+
+Prepare
+  plain: Explain the plan in plain words and drawings | Communications officer | 6d 36h | after ok
+  lang: Translate, and make it accessible | Communications officer | 4d 18h | after plain
+  site: Online form with a map | Web editor | 6d 34h | after plain
+  rooms: Rooms that everyone can reach, with child care | Participation officer | 4d 12h | after ok
+  inv: Invite by letter, posters and local groups | Communications officer | 8d 26h | after lang
+
+Listen
+  start: Consultation begins | Project lead | milestone | after site, rooms, inv
+  eve: Two public meetings | Participation officer | 6d 50h | after start+5
+  street: Stand at the market, school and bus stop | Participation officer | 10d 60h | after start
+  groups: Talks with groups who do not come to meetings | Participation officer | 12d 50h | after start
+  web: Online answers come in | Web editor | 25d 16h | after start
+  end: Consultation closed | Project lead | milestone | after eve, street, groups, web
+
+Weigh
+  sort: Sort all comments by topic | Policy analyst | 8d 52h | after end
+  reply: Answer each topic: taken up or not, and why | Project lead | 8d 50h | after sort
+  plan: Change the plan | Project lead | 10d 60h | after SS reply+4
+
+Report back
+  rep: Report with all comments and answers | Policy analyst | 5d 32h | after reply, plan
+  vote: Council decides | Project lead | milestone | after rep+15
+  back: Tell everyone who took part what changed | Communications officer | 3d 14h | after vote | !high
+  learn: Who was missing, and what to do next time | Participation officer | 2d 10h | after vote
+
+= public-tender: Public procurement
+A purchase by a public body, from the need to the award, with every step on file.
+words: tender, RFP, government contract, purchasing, bidding, authority, sourcing
+field: File number: text
+
+Need
+  need: Describe the need, not the product | Project lead | 4d 24h
+  look: Talk to the market openly, and record it | Procurement officer | 8d 30h | after need
+  value: Estimate the value | Procurement officer | 2d 10h | after look
+  funds: Funds confirmed | Budget officer | milestone | after value
+
+Documents
+  way: Choose the procedure | Procurement officer | 2d 10h | after value | !high
+  spec: Specification that several bidders can meet | Project lead | 8d 50h | after look
+  crit: Criteria and weights for the award | Procurement officer | 4d 22h | after spec
+  cont: Draft contract | Legal officer | 6d 32h | after spec
+  legal: Legal check of the whole file | Legal officer | 4d 22h | after way, crit, cont
+  free: Documents released | Head of department | milestone | after legal, funds
+
+Bidding
+  pub: Publish | Procurement officer | 1d 4h | after free
+  ask: Answer questions, the same for everyone | Procurement officer | 15d 22h | after pub
+  wait: Time for bids | Procurement officer | 25d | after pub
+  shut: Deadline for bids | Procurement officer | milestone | after wait, ask
+
+Evaluation
+  form: Check that the bids are complete | Procurement officer | 3d 18h | after shut
+  each: Three people score alone, then compare | Evaluation panel | 6d 66h | after form
+  demo: Presentations by the best three | Evaluation panel | 3d 30h | after each
+  note: Write down the reasons for each score | Procurement officer | 3d 18h | after demo | !high
+
+Award
+  dec: Award decision | Head of department | milestone | after note+3
+  info: Tell the other bidders, with reasons | Procurement officer | 1d 6h | after dec
+  still: Standstill period | Procurement officer | 10d | after info
+  sign: Contract signed | Head of department | milestone | after still
+  tell: Publish the award | Procurement officer | 1d 4h | after sign
+  hand: Hand over to the contract manager | Procurement officer | 1d 6h | after sign
+
+= policy-development: Develop a policy
+From a problem to a policy that has been tested, agreed and prepared for use.
+words: regulation, legislation, strategy, ministry, public policy, white paper, impact assessment
+
+Problem
+  facts: Collect facts and numbers about the problem | Policy analyst | 8d 52h
+  other: See how five other places deal with it | Policy analyst | 6d 38h | after SS facts+2
+  who: Talk to those affected and those who enforce | Policy lead | 8d 44h | after SS facts+2
+  paper: Problem paper on three pages | Policy lead | 3d 18h | after facts, other, who
+  agree: Problem and goal agreed | Department head | milestone | after paper
+
+Options
+  opts: Work out four options, one of them doing nothing | Policy analyst | 6d 40h | after agree
+  cost: Cost for public offices, firms and people | Economist | 8d 52h | after opts
+  side: Look for side effects | Policy analyst | 4d 24h | after opts
+  law: Check against existing law | Legal officer | 6d 34h | after opts
+  try: Play ten real cases through each option | Policy lead | 3d 26h | after opts
+  pick: Option chosen | Department head | milestone | after cost, side, law, try
+
+Draft
+  text: Draft the text | Legal officer | 10d 64h | after pick
+  depts: Comments from other departments | Policy lead | 15d 28h | after text
+  pub: Comments from the public | Policy lead | 25d 34h | after text
+  final: Final text with reasons | Legal officer | 8d 50h | after depts, pub
+
+Decide and prepare
+  cab: Paper for the decision makers | Policy lead | 3d 18h | after final
+  yes: Policy adopted | Department head | milestone | after cab+20
+  guide: Guide and forms for the offices | Policy analyst | 10d 60h | after final
+  train: Train those who apply it | Policy lead | 8d 60h | after guide, yes
+  tell: Explain it to the public | Communications officer | 6d 32h | after yes
+  start: Policy takes effect | Department head | milestone | after train, tell
+  check: Look at the effect after half a year | Economist | 8d 46h | after start+120
+
+= playground-renewal: Renew a playground or park
+A public place planned with those who use it, children included.
+words: park, public space, recreation, city, municipality, green space, urban planning
+field: Equipment: text
+
+Look
+  safe: Inspect the old equipment and close what is unsafe | Safety inspector | 2d 12h | !critical | #Safety
+  watch: Watch who uses the place, at different hours | Landscape architect | 5d 20h
+  kids: Workshop with children | Landscape architect | 1d 14h | after watch
+  adult: Meeting with parents, older people and neighbors | Project lead | 1d 10h | after watch
+  brief: Goals and budget agreed | Project lead | milestone | after safe, kids, adult
+
+Design
+  draw: Two designs as models | Landscape architect | 8d 52h | after brief
+  vote: Children and neighbors comment | Project lead | 3d 14h | after draw
+  final: Final design with shade, seats and access for all | Landscape architect | 7d 46h | after vote
+  care: Cost of care for each year | Parks manager | 2d 10h | after final
+  ok: Design approved by the council | Project lead | milestone | after final+10, care
+
+Buy
+  gear: Tender the equipment | Procurement officer | 20d 32h | after ok | #Long delivery
+  work: Tender the building work | Procurement officer | 20d 32h | after ok
+  tell: Tell residents how long it will be closed | Communications officer | 2d 8h | after work
+
+Build
+  shut: Close the site | Parks manager | milestone | after tell
+  out: Remove old equipment, protect the trees | Contractor | 5d 110h | after shut
+  earth: Ground, paths and drains | Contractor | 10d 280h | after out
+  set: Install the equipment | Contractor | 7d 180h | after earth, gear+30
+  soft: Safety surfaces | Contractor | 5d 110h | after set
+  green: Plant trees and sow | Parks crew | 5d 120h | after soft
+
+Open
+  test: Independent safety inspection | Safety inspector | 1d 10h | after soft | !critical | #Safety
+  fest: Opening party | Project lead | milestone | after test, green+15
+  list: Inspection plan for the staff | Parks manager | 2d 10h | after test
+  look: Visit after one summer | Landscape architect | 1d 8h | after fest+60
+
+= emergency-exercise: Emergency exercise
+A full practice of an emergency plan, with a scenario, observers and honest lessons.
+words: disaster, crisis management, drill, evacuation, fire service, civil protection, preparedness
+field: Agency: text
+
+Plan
+  aim: Choose what to test: alarm, command or evacuation | Exercise lead | 2d 12h
+  who: Invite agencies, hospitals and companies | Exercise lead | 5d 18h | after aim
+  read: Check the present emergency plan | Planning officer | 3d 18h | after aim
+  ok: Goals, date and size agreed | Exercise lead | milestone | after who, read
+
+Scenario
+  story: Write the scenario and its turns | Planning officer | 6d 40h | after ok
+  cards: Role cards and messages for the players | Planning officer | 5d 32h | after story
+  site: Choose the site and get its owner's consent | Logistics lead | 6d 20h | after ok
+  watch: Observers with a checklist each | Exercise lead | 4d 20h | after story
+
+Safety
+  stop: A word that stops the exercise at once | Safety officer | 1d 3h | after story | !critical | #Safety
+  real: Keep enough crews free for real calls | Operations lead | 3d 14h | after ok | !critical | #Safety
+  risk: Risk assessment for the exercise itself | Safety officer | 2d 14h | after site | #Safety
+  near: Tell residents and media, so nobody is frightened | Communications officer | 4d 16h | after site
+
+Warm up
+  table: Run it on paper with the leaders | Exercise lead | 1d 28h | after cards
+  fix: Fix the gaps it showed | Planning officer | 4d 24h | after table
+  act: Find 40 people to play the injured | Logistics lead | 10d 24h | after ok
+  brief: Brief players and observers | Exercise lead | 1d 20h | after fix, act, watch, stop, risk, near, real
+
+Exercise
+  go: Exercise day | Exercise lead | milestone | after brief+1
+  hot: Talk while memories are fresh | Exercise lead | 1d 30h | after go
+
+Learn
+  sum: Collect the observers' notes | Planning officer | 4d 24h | after hot
+  rep: Report: what worked, what failed | Exercise lead | 6d 36h | after sum
+  plan: Change the emergency plan | Planning officer | 10d 56h | after rep
+  open: Every action closed or dated | Exercise lead | milestone | after plan+40
+
+= digital-public-service: Put a public service online
+A form or permit that people can finish by themselves on a phone, with help for those who cannot.
+words: e-government, digital transformation, citizen portal, online form, municipality, GovTech
+statuses: Backlog=backlog, Ready=ready, In progress=active, In test=active, Done=done, Cancelled=cancelled
+
+Understand
+  sit: Sit next to clerks for two days | Service designer | 2d 16h
+  use: Interview ten people who applied last month | Service designer | 6d 30h
+  law: Which questions and signatures the law requires | Legal officer | 5d 26h
+  cut: Strike out every question nobody uses | Service owner | 3d 16h | after sit, use, law | !high
+  goal: Goals agreed: time, errors and share online | Service owner | milestone | after cut
+
+Prototype
+  flow: Prototype the whole path | Service designer | 6d 40h | after goal
+  test1: Test it with eight people, some with disabilities | Service designer | 4d 26h | after flow
+  words: Plain language, checked by outsiders | Content designer | 5d 30h | after test1
+
+Build
+  form: Build the form with saving halfway | Developer | 12d 84h | after test1
+  id: Connect sign-in and payment | Developer | 8d 54h | after goal
+  back: Send the data straight to the case system | Developer | 10d 68h | after id
+  priv: Privacy and security review | Privacy officer | 6d 32h | after form | !critical
+  acc: Accessibility test | Accessibility specialist | 4d 24h | after form, words
+
+Try
+  staff: Train the clerks and the phone line | Service owner | 3d 30h | after back
+  beta: Open for one district | Service owner | milestone | after form, back, priv, acc, staff
+  watch: Watch where people give up | Service designer | 15d 34h | after beta
+  fix: Improve every week | Developer | 15d 80h | after SS watch+2
+
+Open to all
+  live: Online for everyone | Service owner | milestone | after watch, fix
+  tell: Links from letters, website and front desk | Content designer | 3d 14h | after live
+  help: Help by phone and in person stays | Service owner | 2d 10h | after live
+  sum: Publish how fast it is now | Service owner | 2d 10h | after live+40

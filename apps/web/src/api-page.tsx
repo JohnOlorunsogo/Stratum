@@ -1,5 +1,5 @@
 /** How programs work with Stratum. Open to anyone: whoever writes one reads it first. */
-import { SearchInput } from "@stratum/ui";
+import { SearchInput, Tip } from "@stratum/ui";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
@@ -93,13 +93,20 @@ export function ApiPage() {
         <p className="quiet">
           How people sign in, who belongs to the organization, its plan and its keys are for people
           only. The same list for machines is at{" "}
-          <a href="/v1/openapi.json">
-            <span className="code">/v1/openapi.json</span>
-          </a>
+          <Tip text="An OpenAPI description, for tools that make a client from it">
+            <a href="/v1/openapi.json">
+              <span className="code">/v1/openapi.json</span>
+            </a>
+          </Tip>
           .
         </p>
         <div className="narrow api-find">
-          <SearchInput label="Find" value={typed} onChange={setTyped} />
+          <SearchInput
+            label="Find"
+            help="Looks at what a request does, its method and its address"
+            value={typed}
+            onChange={setTyped}
+          />
         </div>
         {isError && <p role="alert">The list did not load. Open the page again.</p>}
         {!found && !isError && <p role="status">Loading the list</p>}

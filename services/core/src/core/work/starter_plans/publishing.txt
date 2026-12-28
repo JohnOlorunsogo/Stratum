@@ -1,0 +1,185 @@
+Publishing and writing
+
+= book: Publish a book
+From the finished manuscript to the bookshop, through editing, design, print and launch.
+words: novel, nonfiction, author, publisher, self-publishing, manuscript, editing
+statuses: Backlog=backlog, Ready=ready, In progress=active, With the author=active, Done=done, Cancelled=cancelled
+field: Chapter: number
+
+Contract and plan
+  sign: Contract with the author signed | Publisher | 5d 14h
+  plan: Print run, price and date | Publisher | 3d 14h | after sign
+  text: Manuscript complete | Author | milestone | after sign
+
+Editing
+  big: Structural edit | Editor | 15d 90h | after text
+  back1: Author revises | Author | 20d 110h | after big
+  line: Line edit | Editor | 12d 76h | after back1
+  back2: Author answers the questions | Author | 7d 34h | after line
+  copy: Copy edit | Copy editor | 10d 64h | after back2
+  rights: Permission for quotes and pictures | Editorial assistant | 25d 36h | after big | !high
+
+Design
+  cover: Three covers | Cover designer | 10d 48h | after big
+  chosen: Cover chosen with sales | Publisher | milestone | after cover
+  blurb: Back cover text and author photo | Editor | 3d 14h | after chosen
+  set: Typeset the pages | Typesetter | 8d 52h | after copy, rights
+  proof: Two rounds of proofs | Proofreader | 12d 70h | after set
+  index: Index | Indexer | 6d 36h | after SS proof+4
+
+Make
+  final: Pages go to the printer | Production manager | milestone | after proof, index, blurb
+  ebook: E-book | Production manager | 5d 30h | after final
+  print: Print and bind | Production manager | 20d 10h | after final
+  ship: Ship to the warehouse | Production manager | 5d 6h | after print
+
+Launch
+  data: Title data to shops and catalogs | Editorial assistant | 2d 10h | after chosen, plan
+  early: Advance copies to reviewers | Publicist | 10d 30h | after proof
+  tour: Readings and interviews | Publicist | 25d 60h | after early
+  out: Publication day | Publisher | milestone | after ship+20, ebook, data
+  watch: Watch sales, and decide on a reprint | Publisher | 20d 14h | after out
+
+= magazine-issue: Magazine issue
+One issue from the first editorial meeting to the newsstand, with ads and pages in step.
+words: editorial, journalism, print, periodical, editor in chief, customer magazine
+statuses: Ideas=backlog, Assigned=ready, Writing=active, Editing=active, Layout=active, Ready to print=done, Killed=cancelled
+field: Pages: number
+field: Section = Cover story, News, Features, Culture, Service
+
+Plan
+  meet: Editorial meeting | Editor in chief | 1d 14h
+  map: Page plan with ads | Managing editor | 2d 12h | after meet
+  give: Assign the stories, with length and date | Managing editor | 2d 10h | after map
+  cover: Choose the cover story | Editor in chief | milestone | after meet
+
+Stories
+  main: Report and write the cover story | Reporter | 12d 80h | after cover, give | Section = Cover story
+  feat: Write the features | Reporter | 10d 120h | after give | Section = Features
+  news: News pages | Reporter | 4d 40h | after give+8 | Section = News
+  serv: Service pages and calendar | Editorial assistant | 5d 28h | after give | Section = Service
+  pics: Photos and illustrations | Photo editor | 12d 70h | after give
+  ads: Close the ad pages | Advertising manager | 12d 60h | after map
+
+Edit
+  edit: Edit the texts | Editor | 8d 70h | after SS feat+5, FF main+2
+  facts: Check the facts | Fact checker | 6d 44h | after FF edit+1 | !high
+  heads: Headlines, leads and captions | Editor | 4d 24h | after edit
+
+Pages
+  lay: Lay out the pages | Designer | 9d 70h | after pics, SS edit+3
+  front: Cover | Designer | 4d 24h | after pics, cover
+  read: Final proofs | Proofreader | 3d 30h | after lay, heads, facts, news, serv
+  ok: Released by the editor in chief | Editor in chief | milestone | after read, front, ads
+
+Out
+  print: Print | Production manager | 5d 8h | after ok
+  mail: Copies to subscribers and shops | Production manager | 4d 8h | after print
+  sale: On sale | Managing editor | milestone | after mail
+  web: Publish stories online in turn | Web editor | 15d 36h | after sale
+  crit: Issue review with the whole team | Editor in chief | 1d 12h | after sale+2
+
+= white-paper: White paper
+A solid paper of 15 to 20 pages that experts respect and others can follow.
+words: report, thought leadership, whitepaper, study, B2B content, ebook
+
+Plan
+  claim: One claim worth 20 pages | Project lead | 2d 10h
+  who: Readers, and what they know already | Project lead | 1d 4h | after claim
+  toc: Outline with the proof for each point | Author | 2d 12h | after who
+  ok: Outline approved | Project lead | milestone | after toc
+
+Research
+  read: Read studies and statistics | Author | 5d 32h | after ok
+  talk: Interview three experts | Author | 6d 20h | after ok
+  case: Two case examples, released by the customers | Project lead | 8d 20h | after ok | !high
+
+Write
+  draft: First draft | Author | 8d 54h | after read, talk
+  exp: Expert reads for mistakes | Expert reviewer | 5d 12h | after draft
+  lay: Outsider reads for clarity | Editor | 3d 12h | after draft
+  second: Second draft, a fifth shorter | Author | 4d 26h | after exp, lay, case
+  sum: Summary on one page | Author | 1d 6h | after second
+  final: Text final | Project lead | milestone | after sum
+
+Design
+  charts: Charts that work without the text | Designer | 4d 26h | after draft
+  set: Layout, readable on screens and on paper | Designer | 5d 32h | after final, charts
+  tag: Accessible PDF | Designer | 1d 6h | after set
+  proof: Proofread the layout | Proofreader | 2d 10h | after set
+
+Publish
+  page: Web page with the main points | Web editor | 3d 16h | after sum
+  out: Paper published | Project lead | milestone | after tag, proof, page
+  talk2: Turn it into a talk and five posts | Author | 5d 24h | after out
+  send: Send it personally to 30 people | Project lead | 2d 8h | after out
+
+= translation-project: Translation into several languages
+A manual, site or book in several languages, with one glossary and native reviewers.
+words: localization, translator, multilingual, l10n, interpreting, language
+statuses: Backlog=backlog, Ready=ready, Translating=active, In review=active, Delivered=done, Cancelled=cancelled
+field: Language: text
+field: Words: number
+
+Prepare
+  count: Count words and repetitions | Project manager | 1d 4h
+  clean: Clean up the source text | Editor | 3d 18h | after count
+    > Every unclear sentence costs once per language.
+  offer: Offer accepted | Project manager | milestone | after count+3
+  gloss: Glossary and style guide | Lead linguist | 4d 24h | after clean, offer
+  terms: Client approves the glossary | Client contact | 3d 5h | after gloss | !high
+  team: Assign a translator and a reviewer to each language | Project manager | 2d 8h | after offer
+
+Translate
+  pilot: Translate a sample of five pages | Translator | 2d 40h | after terms, team
+  see: Client's offices comment on the sample | Client contact | 3d 12h | after pilot
+  main: Translate the rest | Translator | 15d 400h | after see
+  qa: Answer questions from all translators in one list | Lead linguist | 15d 24h | after SS main
+
+Review
+  rev: Second linguist reviews | Reviewer | 10d 200h | after FF main+3
+  check: Automatic checks of numbers, tags and terms | Localization engineer | 2d 14h | after rev, qa
+  lay: Put it in the layout | Localization engineer | 6d 60h | after check
+  eye: Read it in its final place | Reviewer | 4d 60h | after lay | !high
+  fix: Last corrections | Localization engineer | 2d 18h | after eye
+
+Deliver
+  send: All languages delivered | Project manager | milestone | after fix
+  memory: Save translation memory and glossary | Localization engineer | 1d 5h | after send
+  after: Collect feedback from the countries | Project manager | 10d 10h | after send
+  update: Agree how later changes are translated | Project manager | 1d 4h | after after
+
+= documentation: Product documentation
+Manual or help center that answers the questions people really have.
+words: technical writing, user manual, help center, knowledge base, docs, instructions
+statuses: Backlog=backlog, Ready=ready, Writing=active, In review=active, Published=done, Dropped=cancelled
+field: Kind = Tutorial, How-to, Reference, Explanation
+
+Find out
+  tick: Sort 200 support questions by topic | Technical writer | 3d 20h
+  see: Watch four users look for an answer | Technical writer | 2d 14h
+  old: Rate the existing pages: keep, fix, delete | Technical writer | 3d 18h | after tick
+  plan: Structure agreed | Product manager | milestone | after see, old
+
+Set up
+  tool: Choose the tool and the publishing steps | Technical writer | 3d 16h | after plan
+  style: Style guide on two pages | Editor | 2d 12h | after plan
+  form: A pattern for each kind of page | Technical writer | 2d 12h | after style
+
+Write
+  start: Getting started, in ten minutes | Technical writer | 3d 20h | after form, tool | !high | Kind = Tutorial
+  how: The twenty most needed how-tos | Technical writer | 12d 84h | after start | Kind = How-to
+  ref: Reference for settings and errors | Developer | 8d 44h | after form | Kind = Reference
+  why: Explain the ideas behind it | Technical writer | 4d 24h | after how | Kind = Explanation
+  pics: Screenshots and short clips | Technical writer | 5d 28h | after SS how+4
+
+Check
+  tech: Developers check for mistakes | Developer | 5d 24h | after how, ref
+  follow: New people follow the steps without help | Tester | 3d 20h | after how, pics
+  fix: Work in the findings | Technical writer | 4d 26h | after tech, follow, why
+
+Publish
+  move: Redirect old addresses | Developer | 1d 6h | after fix
+  live: Documentation live | Product manager | milestone | after move
+  search: See what people search for and do not find | Technical writer | 2d 10h | after live+20
+  habit: Make docs part of every release | Product manager | 1d 4h | after live

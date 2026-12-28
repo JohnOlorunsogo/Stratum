@@ -1,7 +1,7 @@
 """What other parts may use from the work module."""
 
 from collections.abc import Awaitable, Callable, Collection
-from datetime import date
+from datetime import date, timedelta
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -13,8 +13,9 @@ from core.kit.errors import Problem, not_found
 from core.kit.events import Envelope
 from core.kit.mine import Mine, mine
 from core.kit.runtime import Runtime
-from core.work import grants, members, portal, projects, tasks
+from core.work import calendars, firm, grants, members, portal, projects, tasks
 from core.work.base import Stale, work
+from core.work.firm import Milestone, Standing, Turn, WeekOfWork
 from core.work.happenings import PROJECT_CHANGED, PROJECT_PURGED, TASK_PURGED
 from core.work.portal import ClientItem, ClientProject
 from core.work.taking import TAKING
@@ -26,9 +27,15 @@ __all__ = [
     "TASK_PURGED",
     "ClientItem",
     "ClientProject",
+    "Days",
     "DueTask",
+    "Firm",
+    "Milestone",
     "ProjectFacts",
+    "Standing",
     "TaskFacts",
+    "Turn",
+    "WeekOfWork",
     "about_person",
     "approvers",
     "client_items",
@@ -36,7 +43,9 @@ __all__ = [
     "client_projects",
     "client_sees",
     "clients_on",
+    "days_of",
     "due_tasks",
+    "firm_of",
     "has_clients",
     "last_event_number",
     "leaders",
@@ -48,6 +57,7 @@ __all__ = [
     "share_milestone",
     "task_facts",
     "task_people",
+    "without_lead",
 ]  # fmt: skip
 
 
@@ -261,6 +271,74 @@ async def due_tasks(
             org=org_id, who=user_id, first=first, last=last,
         )  # fmt: skip
     return [DueTask.model_validate(r, from_attributes=True) for r in rows]
+
+
+class Firm(BaseModel):
+    """How the projects someone may see stand together."""
+
+    # Every project they may see, archived ones too
+    ids: set[UUID]
+    # Of those that go on
+    projects: list[Standing]
+    weeks: list[WeekOfWork]
+    milestones: list[Milestone]
+    turns: list[Turn]
+    # How many go on that they may not see
+    left_out: int
+
+
+async def firm_of(
+    run: Runtime,
+    org: OrgContext,
+    today: date,
+    *,
+    weeks: tuple[date, date],
+    ahead: tuple[date, date],
+) -> Firm:
+    ids = await projects_of(run, org)
+    async with work(run, org) as tx:
+        counted, by_week = await firm.counts(tx, ids, today, *weeks)
+        standings = await firm.standings(tx, ids, counted)
+        going_on = [p.id for p in standings]
+        return Firm(
+            ids=ids, projects=standings,
+            weeks=by_week,
+            milestones=await firm.milestones(tx, going_on, *ahead),
+            turns=await firm.turns(tx, going_on),
+            left_out=len(await firm.going_on(tx) - ids),
+        )  # fmt: skip
+
+
+async def without_lead(run: Runtime, org: OrgContext) -> int:
+    async with work(run, org) as tx:
+        return await firm.without_lead(tx)
+
+
+class Days(BaseModel):
+    """The working days of the organization in some time, and who is away on them."""
+
+    # Each with the holiday on it, if it is one
+    days: dict[date, str | None]
+    away: dict[UUID, set[date]]
+
+
+async def days_of(
+    run: Runtime, org_id: UUID, people: Collection[UUID], first: date, last: date
+) -> Days:
+    async with run.db.transaction(Module.WORK, org_id=org_id) as tx:
+        calendar = await calendars.usual(tx)
+        gone = await calendars.away(tx, people)
+    weekdays = calendar.weekdays if calendar else range(5)
+    holidays = {h.day: h.name for h in calendar.holidays} if calendar else {}
+    every = (first + timedelta(days=n) for n in range((last - first).days + 1))
+    days = {d: holidays.get(d) for d in every if d.weekday() in weekdays}
+    return Days(
+        days=days,
+        away={
+            who: {d for d in days if any(a <= d <= b for a, b in spans)}
+            for who, spans in gone.items()
+        },
+    )
 
 
 async def client_names(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, str]:

@@ -86,7 +86,14 @@ export function Teams({ org }: { org: Organization }) {
           </tbody>
         </table>
       )}
-      {administers && <Button onPress={() => setOpen("new")}>New team</Button>}
+      {administers && (
+        <Button
+          tip="Can be added to a project as a whole, in one role"
+          onPress={() => setOpen("new")}
+        >
+          New team
+        </Button>
+      )}
       <Dialog
         title={open === "new" ? "New team" : (open?.name ?? "")}
         isOpen={open !== null}
@@ -171,12 +178,14 @@ function Edit({ org, team, people, onDone }: EditProps) {
       <Field label="Name" value={name} onChange={setName} maxLength={100} isRequired />
       <PickMany
         label="Members"
+        help="Whoever you add gets every project the team is on, in the role of the team"
         value={members}
         choices={people.map((p) => ({ id: p.user_id, text: p.name }))}
         onChange={setMembers}
       />
       <Pick
         label="Team lead"
+        help="Shown in the list of teams. It gives no extra rights"
         value={lead_id ?? NOBODY}
         choices={[
           { id: NOBODY, text: "None" },

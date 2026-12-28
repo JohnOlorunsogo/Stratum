@@ -1,0 +1,193 @@
+People and HR
+
+= hire-someone: Hire for a role
+From the reason for the role to a signed contract, with the same fair questions for everyone.
+words: recruiting, recruitment, job opening, vacancy, interview, talent acquisition
+statuses: Backlog=backlog, Ready=ready, In progress=active, Waiting for candidate=active, Done=done, Cancelled=cancelled
+
+Define
+  why: Agree on the outcomes for the first year | Hiring manager | 1d 5h
+  must: Split must-haves from nice-to-haves | Hiring manager | 1d 3h | after why
+  pay: Salary range approved | HR partner | milestone | after must
+  score: Scorecard with questions for each interviewer | HR partner | 2d 10h | after must
+
+Find
+  ad: Write the job ad in plain words | HR partner | 1d 5h | after pay
+  post: Publish, and ask the team for names | Recruiter | 1d 4h | after ad
+  search: Contact 40 suitable people | Recruiter | 10d 40h | after post
+  sift: Answer every application within three days | Recruiter | 14d 24h | after SS search
+
+Choose
+  call: Short phone calls | Recruiter | 8d 20h | after SS search+5
+  talk: First interviews with the scorecard | Hiring manager | 6d 20h | after score, SS call+4
+  task: Work sample of two hours at most | Hiring manager | 5d 14h | after SS talk+3
+  meet: Final talks with the team | Team member | 3d 14h | after talk, task, call
+  decide: Compare notes, then decide | Hiring manager | 1d 4h | after meet, sift
+  refs: Call two references | HR partner | 2d 4h | after decide
+
+Agree
+  offer: Make the offer by phone, then in writing | Hiring manager | 1d 3h | after refs
+  sign: Contract signed | HR partner | milestone | after offer+5
+  no: Tell the others, with a reason | Recruiter | 2d 6h | after sign | !high
+  ready: Hand over to onboarding | HR partner | 1d 3h | after sign
+
+= onboarding: Onboard a new colleague
+Everything ready on day one, first results in month one, and an honest talk after three months.
+words: new hire, new employee, starter, first day, induction, probation
+
+Before day one
+  tell: Tell the team who is coming, and why | Manager | 1d 1h
+  kit: Order laptop, phone and access card | IT support | 5d 5h | after tell
+  acc: Create accounts with only the access needed | IT support | 2d 4h | after kit
+  buddy: Choose a buddy | Manager | 1d 1h | after tell
+  papers: Contract, tax and bank papers complete | HR partner | 4d 4h | after tell
+  plan: Write the plan for the first 30 days | Manager | 2d 5h | after tell
+
+First week
+  day1: First day | Manager | milestone | after acc, buddy, papers, plan
+  hi: Welcome, tour and lunch with the team | Buddy | 1d 5h | after day1
+  tools: Set up tools together | Buddy | 2d 6h | after hi
+  safe: Safety and privacy training | HR partner | 1d 4h | after hi
+  meet: Meet the five people they will need most | New colleague | 4d 8h | after hi
+  first: Finish one small real task | New colleague | 3d 16h | after tools
+  talk1: Talk at the end of the week | Manager | 1d 2h | after meet, first, safe
+
+First month
+  watch: Join a customer call or site visit | Buddy | 3d 8h | after talk1
+  own: Take over the first own area | New colleague | 12d 80h | after talk1
+  fresh: Write down what looked odd with fresh eyes | New colleague | 2d 4h | after own
+  day30: Talk after 30 days | Manager | 1d 2h | after own, watch
+
+Settled
+  goals: Agree goals for the next two months | Manager | 1d 3h | after day30
+  work: Work toward the goals | New colleague | 35d 200h | after goals
+  day90: Talk after 90 days, in both directions | Manager | 1d 3h | after work
+  stay: End of onboarding | HR partner | milestone | after day90, fresh
+
+= performance-reviews: Performance review round
+Reviews across a company that are fair, on time and lead to something.
+words: appraisal, feedback, annual review, calibration, 360, promotion, talent
+
+Prepare
+  learn: Ask what annoyed people last time | HR partner | 3d 12h
+  form: Shorten the form | HR partner | 2d 10h | after learn
+  dates: Dates agreed with the management | HR director | milestone | after form
+  tool: Set up the tool with the right managers | HR systems specialist | 4d 20h | after form
+  brief: Train managers with examples of good and vague feedback | HR partner | 4d 26h | after dates
+
+Write
+  self: Everyone writes about their own work | Employee | 8d 160h | after tool, dates
+  peers: Feedback from colleagues | Employee | 8d 80h | after SS self
+  mgr: Managers write their reviews | Manager | 10d 160h | after self, peers, brief
+  nudge: Remind politely, twice | HR partner | 15d 6h | after SS self+3
+
+Compare
+  cal: Managers compare their ratings in groups | HR partner | 3d 40h | after mgr | !high
+  gaps: Check results for bias between groups | HR director | 2d 12h | after cal
+  pay: Decide raises and promotions | HR director | 4d 24h | after gaps
+  ok: Results approved | Managing director | milestone | after pay
+
+Talk
+  talks: Every employee has a talk | Manager | 10d 150h | after ok
+  goals: Goals and one thing to learn | Employee | 5d 60h | after SS talks+5
+  letters: Letters about pay | HR partner | 4d 18h | after talks
+
+Finish
+  payr: Changes in payroll | HR systems specialist | 2d 10h | after letters
+  train: Collect training wishes into a plan | HR partner | 4d 20h | after goals
+  done: Round finished | HR director | milestone | after payr, train
+
+= employee-handbook: Employee handbook
+One handbook people actually look things up in, checked and kept up to date.
+words: policies, company rules, staff manual, remote work, vacation policy
+field: Chapter: text
+
+Collect
+  find: Gather all rules, old mails and unwritten habits | HR partner | 4d 24h
+  asks: Count what people ask HR most often | HR partner | 2d 8h | after SS find
+  toc: Table of contents, one owner per chapter | HR partner | 1d 6h | after find, asks
+  ok: Contents agreed | HR director | milestone | after toc
+
+Write
+  work: Hours, vacation and sick leave | HR partner | 4d 24h | after ok
+  remote: Working from home and abroad | HR partner | 3d 18h | after ok
+  money: Pay, expenses and benefits | Payroll specialist | 4d 20h | after ok
+  how: How we treat each other, and where to report problems | HR director | 4d 22h | after ok | !high
+  safe: Safety, data and devices | IT lead | 3d 16h | after ok
+
+Check
+  plain: One editor makes it plain and short | Editor | 5d 32h | after work, remote, money, how, safe
+  law: Lawyer checks it against labor law | Lawyer | 6d 24h | after plain
+  reps: Employee representatives comment | Employee representative | 8d 16h | after plain
+  test: Ten people look up an answer | HR partner | 2d 8h | after plain
+  final: Handbook approved | Managing director | milestone | after law, reps, test
+
+Publish
+  site: Searchable page on the intranet | IT lead | 4d 22h | after final
+  tell: Introduce it in team meetings | Manager | 5d 16h | after site
+  sign: Record that everyone has read it | HR partner | 10d 10h | after tell
+  keep: Set a yearly date for each chapter | HR partner | 1d 3h | after site
+
+= engagement-survey: Employee survey
+Asks how people are doing, shares the results, and changes a few things they notice.
+words: engagement, satisfaction, pulse, culture, feedback, eNPS
+
+Prepare
+  why: Decide what we are ready to change | HR director | 2d 8h
+  qs: At most 25 questions, some the same as last time | HR partner | 3d 16h | after why
+  anon: Rules that keep answers anonymous | HR partner | 1d 6h | after qs | !high
+  reps: Agree with employee representatives | HR director | 5d 8h | after anon
+  tool: Set up and test on a phone | HR partner | 2d 10h | after anon
+  go: Survey released | HR director | milestone | after reps, tool
+
+Ask
+  invite: Invitation from the managing director | Managing director | 1d 2h | after go
+  open: Survey open | HR partner | 10d 6h | after invite
+  shift: Make time and devices for people without a desk | Operations manager | 10d 14h | after SS open
+  closed: Survey closed | HR partner | milestone | after open, shift
+
+Understand
+  sums: Results for teams of eight or more | HR analyst | 4d 24h | after closed
+  text: Sort the comments by topic | HR analyst | 4d 26h | after closed
+  boss: Discuss with the management | HR director | 1d 8h | after sums, text
+  all: Show everyone the results, good and bad | Managing director | 1d 6h | after boss
+
+Act
+  teams: Each team picks one thing | Manager | 10d 60h | after all
+  three: Company picks three things, with owners | HR director | 5d 18h | after all
+  do: Make the changes | Manager | 40d 160h | after teams, three
+  said: You said, we did | HR partner | 2d 10h | after do
+  pulse: Five questions to see whether it helped | HR partner | 5d 10h | after said
+  done: Next survey date set | HR director | milestone | after pulse
+
+= workplace-reorganization: Reorganize a department
+New teams and roles, prepared quietly, announced clearly and settled with care.
+words: restructuring, org chart, change management, transformation, merger of teams
+
+Think it through
+  why: Write down the problem in one page | Head of department | 2d 10h
+  now: Map who does what today | HR partner | 5d 28h | after why
+  opts: Three options for the structure | Head of department | 4d 24h | after now
+  test: Play five typical cases through each option | Head of department | 2d 14h | after opts
+  pick: Structure decided | Managing director | milestone | after test
+
+Prepare
+  roles: Role descriptions | HR partner | 6d 36h | after pick
+  law: Check contracts, notice and consultation duties | Employment lawyer | 5d 24h | after pick | !critical
+  reps: Consult employee representatives | HR partner | 15d 30h | after law
+  names: Proposal for who goes where | Head of department | 5d 28h | after roles
+  mgrs: Prepare the team leads for hard questions | HR partner | 2d 16h | after names
+  story: Message with reasons and dates | Communications officer | 3d 14h | after pick
+
+Announce
+  solo: Talk first to those affected most | Head of department | 2d 20h | after reps, mgrs, story
+  day: Announced to everyone | Head of department | milestone | after solo
+  each: Talk with every person within a week | Team lead | 5d 60h | after day
+  open: Open hour for questions, weekly | Head of department | 20d 10h | after day
+
+Change over
+  move: Hand over open work | Team lead | 10d 90h | after each
+  sys: Change systems, cost centers and mailing lists | HR systems specialist | 5d 26h | after each
+  start: New structure starts | Head of department | milestone | after move, sys
+  meet: New teams agree how they work together | Team lead | 5d 50h | after start
+  look: Check after three months | HR partner | 4d 22h | after start+55

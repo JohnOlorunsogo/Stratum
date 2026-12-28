@@ -37,7 +37,12 @@ export function PasskeyButton({ confirm, onDone }: Goal) {
   };
   return (
     <div className="prove-wide">
-      <Button kind="primary" isDisabled={busy} onPress={() => void run(use)}>
+      <Button
+        kind="primary"
+        isDisabled={busy}
+        tip="Your device asks for your fingerprint, face or PIN"
+        onPress={() => void run(use)}
+      >
         {busy ? "Waiting for your device…" : "Use a passkey"}
       </Button>
       <Problem>{problem}</Problem>
@@ -110,12 +115,26 @@ export function PasswordForm({ confirm, onDone, email }: Goal & { email?: string
         />
       )}
       <Problem>{problem}</Problem>
-      <Button type="submit" isDisabled={busy}>
+      <Button
+        type="submit"
+        isDisabled={busy}
+        tip={
+          flow === null
+            ? "Next we ask for a code from your authenticator app"
+            : "Each code works only once"
+        }
+      >
         {flow === null ? "Continue with password" : "Check code"}
       </Button>
     </form>
   );
 }
+
+const PROVIDER_TIPS = {
+  sign_in: "You sign in on their page and come back here",
+  link: "You sign in there once. After that it opens this account",
+  confirm: "They ask you to sign in again, then you come back here",
+};
 
 interface ProviderProps {
   only?: Provider[];
@@ -139,7 +158,12 @@ export function ProviderButtons({ only, purpose, back }: ProviderProps) {
     <>
       <div className="row">
         {shown.map((p) => (
-          <Button key={p} isDisabled={busy} onPress={() => void run(() => go(p))}>
+          <Button
+            key={p}
+            isDisabled={busy}
+            tip={PROVIDER_TIPS[purpose]}
+            onPress={() => void run(() => go(p))}
+          >
             {purpose === "link" ? `Add ${PROVIDERS[p]}` : `Continue with ${PROVIDERS[p]}`}
           </Button>
         ))}
@@ -165,7 +189,12 @@ export function SsoButton(props: { org: string; name: string; again?: boolean; k
   };
   return (
     <>
-      <Button kind={kind} isDisabled={busy} onPress={() => void run(go)}>
+      <Button
+        kind={kind}
+        isDisabled={busy}
+        tip="Opens the sign-in page of the organization, then brings you back"
+        onPress={() => void run(go)}
+      >
         Continue through {name}
       </Button>
       <Problem>{problem}</Problem>
@@ -188,7 +217,11 @@ function FirstOwnWay({ email }: { email: string }) {
         password. It opens everything that your organization’s sign-in does not.
       </p>
       <Problem>{problem}</Problem>
-      <Button isDisabled={busy || sent} onPress={() => void run(send)}>
+      <Button
+        isDisabled={busy || sent}
+        tip="The link lets you set up a passkey or password of your own"
+        onPress={() => void run(send)}
+      >
         Email me a link
       </Button>
       <p role="status">{sent && `On its way to ${email}`}</p>

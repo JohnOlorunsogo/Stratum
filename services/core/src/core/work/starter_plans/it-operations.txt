@@ -1,0 +1,225 @@
+IT operations
+
+= cloud-migration: Move to the cloud
+Applications moved in waves, with costs watched and a way back at every step.
+words: AWS, Azure, Google Cloud, hosting, data center, infrastructure, migration
+field: Application: text
+field: How = Move as it is, Change a little, Rebuild, Buy, Switch off
+
+Assess
+  list: List applications, servers and who depends on them | Infrastructure engineer | 8d 52h
+  how: Decide for each application how it moves | Cloud architect | 5d 34h | after list
+  cost: Compare cost over three years | IT controller | 4d 24h | after how
+  law: Clarify where data may be stored | Security engineer | 4d 20h | after list
+  go: Plan approved | IT director | milestone | after cost, law
+
+Prepare the ground
+  acc: Accounts, roles and network | Cloud architect | 8d 56h | after go
+  code: Infrastructure as code | Infrastructure engineer | 8d 56h | after SS acc+3
+  safe: Logging, backup and security baseline | Security engineer | 6d 40h | after acc | !high
+  bill: Budgets and cost alerts | IT controller | 2d 8h | after acc
+  learn: Train the team | Cloud architect | 5d 60h | after go
+
+First wave: small and harmless
+  w1: Move three small applications | Infrastructure engineer | 8d 56h | after code, safe, learn, bill
+  w1t: Test speed, backup and the way back | Infrastructure engineer | 4d 28h | after w1
+  w1ok: First wave accepted | IT director | milestone | after w1t
+
+Second wave: business applications
+  db: Practice moving the databases | Database administrator | 6d 42h | after w1ok
+  w2: Move the business applications | Infrastructure engineer | 15d 110h | after db
+  w2t: Users test their daily work | Key user | 5d 40h | after w2
+
+Third wave: the critical ones
+  play: Rehearse the switch with a stopwatch | Infrastructure engineer | 3d 30h | after w2t
+  w3: Move the critical applications at night | Infrastructure engineer | 5d 60h | after play | !critical
+  w3ok: Everything runs in the cloud | IT director | milestone | after w3+5
+
+Tidy up
+  size: Cut oversized machines | IT controller | 5d 28h | after w3ok+15
+  off: Switch off old servers and wipe the disks | Infrastructure engineer | 8d 46h | after w3ok+20
+  end: Cancel data center and maintenance contracts | IT controller | 2d 8h | after off
+  doc: Update the runbooks | Infrastructure engineer | 5d 32h | after w3ok
+
+= network-refresh: Office network refresh
+New switches, Wi-Fi and firewall without anybody noticing more than a short pause.
+words: wifi, wireless, LAN, switches, cabling, firewall, router, connectivity
+field: Floor: text
+
+Survey
+  map: Draw the network as it really is | Network engineer | 4d 28h
+  air: Measure Wi-Fi in every room | Network engineer | 3d 20h | after SS map
+  gripe: Ask where the connection drops | Service desk | 2d 8h
+  need: Count devices now and in three years | Network engineer | 1d 6h | after map
+
+Design
+  plan: Design with guest and device networks apart | Network engineer | 5d 34h | after map, air, gripe, need
+  check: Security review of the design | Security engineer | 2d 12h | after plan
+  ok: Design and budget approved | IT director | milestone | after check
+  order: Order the equipment | Buyer | 2d 8h | after ok | !high | #Long delivery
+
+Prepare
+  conf: Prepare and label the devices on a bench | Network engineer | 5d 36h | after order+25
+  cable: Test and repair the cabling | Cabling crew | 6d 90h | after ok
+  back: Save the old settings | Network engineer | 1d 5h | after conf
+  tell: Tell each floor its evening | Service desk | 1d 4h | after conf
+
+Change over
+  pilot: Change one floor | Network engineer | 1d 12h | after conf, cable, back, tell
+  week: Watch it for a week | Network engineer | 5d 10h | after pilot
+  rest: Change the other floors, one each evening | Network engineer | 6d 66h | after week
+  wall: Change the firewall on a weekend | Security engineer | 1d 14h | after rest | !critical
+  done: All floors on the new network | IT director | milestone | after wall
+
+Close
+  air2: Measure the Wi-Fi again | Network engineer | 2d 14h | after done
+  mon: Monitoring and alarms | Network engineer | 3d 18h | after done
+  doc: Drawings, passwords and spare parts in place | Network engineer | 3d 18h | after done
+  old: Wipe and recycle the old devices | Service desk | 3d 14h | after done+10
+
+= laptop-rollout: Laptop rollout
+Several hundred new computers, handed over in half an hour each with nothing lost.
+words: PC refresh, device replacement, Windows, Mac, endpoint, workplace, hardware
+field: Department: text
+field: Serial number: text
+
+Choose
+  who: Three user groups with their needs | Workplace engineer | 3d 16h
+  test: Try two models with ten users | Workplace engineer | 10d 34h | after who
+  pick: Models chosen | IT director | milestone | after test
+  buy: Order, with spares | Buyer | 3d 10h | after pick | #Long delivery
+
+Prepare
+  img: Automatic setup without touching each device | Workplace engineer | 10d 68h | after pick
+  apps: Test the 40 most used programs | Workplace engineer | 8d 50h | after SS img+4
+  disk: Encryption, updates and theft lock | Security engineer | 4d 24h | after SS img+4 | !high
+  move: How files and settings come along | Workplace engineer | 4d 26h | after img
+  stock: Inventory list with owner and serial number | Asset manager | 3d 16h | after buy
+
+Pilot
+  p1: Pilot with 20 people from every department | Service desk | 5d 40h | after apps, disk, move, buy+20
+  fix: Fix what bothered them | Workplace engineer | 4d 28h | after p1
+  go: Rollout released | IT director | milestone | after fix
+
+Rollout
+  plan: Appointments by department | Service desk | 3d 14h | after go, stock
+  tell: Mail with three steps to prepare | Service desk | 1d 3h | after plan
+  half: First half | Service desk | 10d 180h | after tell
+  rest: Second half | Service desk | 10d 180h | after half
+  away: Those on leave or abroad | Service desk | 10d 34h | after rest
+
+Old devices
+  back: Collect and count the old devices | Asset manager | 22d 50h | after SS half
+  wipe: Wipe them, with a certificate | Asset manager | 8d 40h | after back | !critical
+  give: Sell, donate or recycle | Asset manager | 5d 18h | after wipe
+  done: Rollout complete | IT director | milestone | after away, give
+
+= email-migration: Move email to a new system
+Mailboxes, calendars and shared folders moved over, with no mail lost on the way.
+words: Microsoft 365, Exchange, Google Workspace, Outlook, Gmail, mailbox, calendar
+field: Group: text
+
+Prepare
+  list: Count mailboxes, sizes and shared ones | Mail administrator | 2d 14h
+  apps: Find printers and programs that send mail | Mail administrator | 3d 18h | after list | !high
+  keep: Clarify archive and retention duties | Compliance lead | 3d 14h | after list
+  plan: Plan approved | IT director | milestone | after apps, keep
+
+Set up
+  new: Set up the new system and sign-in | Mail administrator | 5d 34h | after plan
+  dom: Sender records for the domain | Mail administrator | 1d 6h | after new
+  spam: Spam and malware rules | Security engineer | 2d 14h | after new
+  both: Let old and new work side by side | Mail administrator | 3d 20h | after new
+
+Pilot
+  it: Move the IT team first | Mail administrator | 2d 12h | after dom, spam, both
+  test: Test calendars, phones and shared boxes | Service desk | 4d 22h | after it
+  p2: Move 30 people from all departments | Mail administrator | 3d 18h | after test
+  ok: Pilot passed | IT director | milestone | after p2+3
+
+Teach
+  guide: Guide with pictures: phone, calendar, folders | Service desk | 3d 18h | after test
+  tell: Tell each group its date a week before | Service desk | 2d 6h | after ok
+  class: Short lessons online | Trainer | 5d 24h | after guide, SS tell
+
+Move
+  pre: Copy old mail ahead in the background | Mail administrator | 10d 24h | after ok
+  waves: Move groups evening by evening | Mail administrator | 8d 60h | after pre, class
+  desk: Double the help desk in the mornings | Service desk | 9d 100h | after SS waves
+  mx: Send all incoming mail to the new system | Mail administrator | 1d 8h | after waves | !critical
+  done: Everyone moved | IT director | milestone | after mx
+
+Close
+  late: Look for mail still arriving in the old system | Mail administrator | 10d 10h | after done
+  off: Switch the old system off | Mail administrator | 2d 10h | after late
+
+= disaster-recovery-test: Disaster recovery test
+Proves that systems really come back from the backups, and how long it takes.
+words: business continuity, BCP, DR, backup, restore, failover, resilience, outage
+field: Allowed downtime in hours: number
+field: Measured downtime in hours: number
+
+Prepare
+  rank: Rank systems by how long the business can wait | Continuity manager | 4d 24h
+  goal: Allowed downtime agreed for each system | Continuity manager | milestone | after rank
+  doc: Check that recovery steps are written down | System administrator | 6d 40h | after goal
+  dep: Order in which systems must start | System administrator | 3d 18h | after goal
+  copy: Check that backups exist, and one is offline | System administrator | 2d 12h | after goal | !critical
+
+Small tests
+  file: Restore single files | System administrator | 1d 5h | after copy
+  db: Restore one database, and compare it | Database administrator | 2d 14h | after copy
+  gap: Close the gaps found | System administrator | 5d 32h | after file, db, doc
+
+Plan the big test
+  story: Choose the scenario | Continuity manager | 1d 5h | after goal
+  date: Agree a weekend with the business | Continuity manager | 2d 6h | after story
+  roles: Who leads, who restores, who writes it down | Continuity manager | 1d 4h | after date
+  stop: Decide when to stop | IT director | 1d 3h | after roles | !high
+  tell: Tell customers and suppliers | Service desk | 2d 6h | after date
+
+Test
+  go: Test begins | Continuity manager | milestone | after gap, dep, stop, tell
+  up: Start the systems at the second site | System administrator | 1d 50h | after go
+  use: Business users check their work | Key user | 1d 24h | after up
+  back: Return to normal | System administrator | 1d 30h | after use
+
+Learn
+  time: Compare measured and allowed downtime | Continuity manager | 1d 6h | after back
+  rep: Report with a list of actions | Continuity manager | 3d 18h | after time
+  fix: Carry out the actions | System administrator | 15d 80h | after rep
+  end: Next test date set | IT director | milestone | after fix
+
+= service-desk-setup: Set up a service desk
+One place for all IT questions, with clear times and answers people can find alone.
+words: help desk, ticketing, ITIL, ITSM, support, Jira Service Management, ServiceNow
+field: Request type: text
+
+Understand
+  count: Count calls, mails and visits for two weeks | Service desk lead | 10d 24h
+  top: Find the twenty most frequent requests | Service desk lead | 2d 10h | after count
+  want: Ask departments what fast means to them | Service desk lead | 4d 16h | after SS count
+
+Design
+  cat: List of services in words users know | Service desk lead | 3d 18h | after top
+  time: Agree response times by urgency | IT director | 2d 10h | after want, top
+  path: Who takes over when the desk is stuck | Service desk lead | 2d 12h | after cat
+  ok: Service desk concept approved | IT director | milestone | after time, path
+
+Tool
+  pick: Choose the ticket tool | Service desk lead | 5d 28h | after ok
+  set: Set up forms, queues and mails | Tool administrator | 7d 46h | after pick
+  link: Connect sign-in, inventory and phone | Tool administrator | 5d 34h | after pick
+  know: Write answers to the top twenty | Support agent | 8d 48h | after ok
+
+People
+  roster: Roster and backup for absences | Service desk lead | 2d 8h | after ok
+  train: Practice difficult calls and the tool | Service desk lead | 3d 40h | after set, know
+
+Start
+  pilot: Pilot with one department | Support agent | 10d 80h | after train, link, roster
+  tune: Remove forms nobody understands | Tool administrator | 3d 20h | after pilot
+  tell: Announce the one number and address | Service desk lead | 2d 8h | after pilot
+  live: Service desk open for all | IT director | milestone | after tune, tell
+  old: Close old mailboxes and side doors | Tool administrator | 5d 14h | after live+10
+  look: Review the first month with numbers | Service desk lead | 2d 12h | after live+20

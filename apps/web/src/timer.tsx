@@ -66,10 +66,18 @@ export function RailTimer({ org }: { org: string }) {
       </p>
       <Problem>{problem}</Problem>
       <div className="row">
-        <Button isDisabled={busy} onPress={() => (long() ? setEnding("stop") : void stop())}>
+        <Button
+          isDisabled={busy}
+          tip="Saves what it counted, in whole minutes, on the day it was started"
+          onPress={() => (long() ? setEnding("stop") : void stop())}
+        >
           Stop timer
         </Button>
-        <Button kind="quiet" onPress={() => setEnding("discard")}>
+        <Button
+          kind="quiet"
+          tip="Ends the timer without saving any time. You are asked first"
+          onPress={() => setEnding("discard")}
+        >
           Discard
         </Button>
       </div>
