@@ -425,6 +425,51 @@
   width: 84px;
   color: var(--ink-3);
 }
+/* A word on a button never breaks. Where four columns do not fit, role and sign-in go below */
+.list .col-end :where(.button) {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .people-list :where(thead th:nth-child(n + 2)) {
+    display: none;
+  }
+  .people-list :where(tbody tr) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 12px 8px 12px 16px;
+  }
+  .people-list tbody tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .list.people-list tbody tr > :is(td, th) {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .people-list tbody th {
+    grid-column: 1 / 3;
+  }
+  .people-list tbody td {
+    grid-row: 2;
+    margin-top: 8px;
+  }
+  .people-list tbody td:nth-child(2) {
+    margin-left: 42px;
+  }
+  .people-list tbody .col-role {
+    grid-column: 1 / -1;
+  }
+  .list.people-list tbody td:nth-child(3) {
+    padding-left: 12px;
+  }
+  .people-list tbody .col-end {
+    grid-row: 1;
+    grid-column: 3;
+    width: auto;
+    margin-top: 0;
+  }
+}
 .member-lead {
   display: flex;
   align-items: center;

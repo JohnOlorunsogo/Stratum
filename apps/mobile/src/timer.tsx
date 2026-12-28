@@ -5,7 +5,7 @@ import { readDuration, sayDuration } from "@stratum/shared/duration";
 import { LONG, ranFor } from "@stratum/shared/weeks";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Alert, View } from "react-native";
+import { Alert, useWindowDimensions, View } from "react-native";
 import { useAction } from "./action.ts";
 import { api, queries } from "./api.ts";
 import { EDGE, SPACE, useColors } from "./look.ts";
@@ -39,6 +39,9 @@ export async function stopTimer(org_id: string, seconds?: number): Promise<void>
 
 export const ranLong = (timer: TimerView) => ranFor(timer.started_at, Date.now()) >= LONG;
 
+/** The bar stays over the page, so its text grows to twice its size and not further. */
+const GROWS = 2;
+
 function Running({ since }: { since: string }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -47,7 +50,7 @@ function Running({ since }: { since: string }) {
   }, []);
   const secs = ranFor(since, now);
   return (
-    <Words strong style={{ fontVariant: ["tabular-nums"] }}>
+    <Words strong maxFontSizeMultiplier={GROWS} style={{ fontVariant: ["tabular-nums"] }}>
       {sayDuration(Math.floor(secs / 60) * 60)}
     </Words>
   );
@@ -64,6 +67,8 @@ export function TimerBar({ org }: { org: string }) {
   const { data: timer } = useQuery(timerQuery(org));
   const [asking, setAsking] = useState(false);
   const { busy, problem, run } = useAction();
+  // With large text the buttons take the whole width, so they go under the words
+  const large = useWindowDimensions().fontScale > 1.3;
   if (!timer) return null;
   const discard = () =>
     Alert.alert("Discard this timer?", "The time it counted is not saved.", [
@@ -78,6 +83,21 @@ export function TimerBar({ org }: { org: string }) {
           }),
       },
     ]);
+  const buttons = (
+    <>
+      <Button kind="quiet" disabled={busy} label="Discard timer" grows={GROWS} onPress={discard}>
+        Discard
+      </Button>
+      <Button
+        disabled={busy}
+        label="Stop timer"
+        grows={GROWS}
+        onPress={() => (ranLong(timer) ? setAsking(true) : void run(() => stopTimer(org)))}
+      >
+        Stop
+      </Button>
+    </>
+  );
   return (
     <View style={{ paddingHorizontal: SPACE.base, paddingBottom: SPACE.base }}>
       <View
@@ -103,21 +123,13 @@ export function TimerBar({ org }: { org: string }) {
           />
           <View style={{ flex: 1 }}>
             <Running since={timer.started_at} />
-            <Note numberOfLines={1}>
+            <Note numberOfLines={large ? 2 : 1} maxFontSizeMultiplier={GROWS}>
               {timer.org_id === org ? subjectOf(timer) : "In another organization"}
             </Note>
           </View>
-          <Button kind="quiet" disabled={busy} label="Discard timer" onPress={discard}>
-            Discard
-          </Button>
-          <Button
-            disabled={busy}
-            label="Stop timer"
-            onPress={() => (ranLong(timer) ? setAsking(true) : void run(() => stopTimer(org)))}
-          >
-            Stop
-          </Button>
+          {!large && buttons}
         </View>
+        {large && <Row>{buttons}</Row>}
         <Problem>{problem}</Problem>
         <Below title="How long was it really?" open={asking} onClose={() => setAsking(false)}>
           <HowLong

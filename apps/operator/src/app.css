@@ -144,7 +144,7 @@ h1[tabindex="-1"]:focus {
   background: var(--line);
   color: var(--ink);
 }
-.head nav a[aria-current="page"] {
+.head nav a:is([aria-current="page"], [data-active]) {
   background: var(--raised);
   box-shadow: var(--edge-raised);
   color: var(--ink);

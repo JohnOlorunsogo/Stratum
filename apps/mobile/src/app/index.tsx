@@ -11,7 +11,7 @@ import { read } from "../keep.ts";
 import { RADIUS, SPACE } from "../look.ts";
 import { meQuery } from "../queries.ts";
 import { signIn, useStanding } from "../session.ts";
-import { Button, Empty, Heading, Problem, Room, Screen, Waiting, Words } from "../ui.tsx";
+import { Button, Empty, Problem, Room, Screen, Waiting, Words } from "../ui.tsx";
 
 export default function Index() {
   return useStanding() === "in" ? <Home /> : <SignIn />;
@@ -53,7 +53,10 @@ function SignIn() {
             <View style={{ gap: SPACE.small }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.base }}>
                 <Mark size={30} />
-                <Heading size="title">Stratum</Heading>
+                {/* A name beside its mark: larger than this it does not fit on the line */}
+                <Words size="title" strong accessibilityRole="header" maxFontSizeMultiplier={2}>
+                  Stratum
+                </Words>
               </View>
               <Words tone="ink2">Your work, your hours and what waits for your answer.</Words>
             </View>

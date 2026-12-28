@@ -4,7 +4,7 @@ import { isMonday, mondayOf, plusDays } from "@stratum/shared/weeks";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useId, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Alert, Pressable, useWindowDimensions, View } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop, Line as SvgLine } from "react-native-svg";
 import { useAction } from "../../../../action.ts";
 import { api, queries } from "../../../../api.ts";
@@ -86,21 +86,33 @@ export default function Time() {
   const week = isMonday(asked) ? asked : thisWeek;
   const show = (monday: string) => router.setParams({ week: monday });
   const found = useQuery(weekQuery(org, week));
+  // With large text the week needs the whole width, and the arrows go under it
+  const large = useWindowDimensions().fontScale > 1.5;
   const [adding, setAdding] = useState(false);
   const [entry, setEntry] = useState<EntryView | null>(null);
   const days = Array.from({ length: 7 }, (_, n) => plusDays(week, n));
   return (
     <Screen onRefresh={() => found.refetch()}>
       <View style={{ gap: SPACE.small }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
+        {large && <Heading>{span(week)}</Heading>}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: SPACE.small,
+          }}
+        >
           <RoundChevron
             direction="left"
             label="Week before"
             onPress={() => show(plusDays(week, -7))}
           />
-          <View style={{ flex: 1, alignItems: "center" }}>
-            <Heading>{span(week)}</Heading>
-          </View>
+          {!large && (
+            <View style={{ flex: 1, alignItems: "center" }}>
+              <Heading>{span(week)}</Heading>
+            </View>
+          )}
           <RoundChevron
             direction="right"
             label="Week after"
@@ -207,8 +219,8 @@ function Ruler({ week, days, now }: { week: Week; days: string[]; now: string })
   const billable = total(week.entries.filter((e) => e.billable));
   return (
     <View style={{ gap: SPACE.base }}>
-      <View style={{ position: "relative" }}>
-        <View style={{ flexDirection: "row", gap: 6 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
+        <View style={{ flex: 1, flexDirection: "row", gap: 6 }}>
           {days.map((d, i) => {
             const barH = high(by[i] as number);
             return (
@@ -275,6 +287,19 @@ function Ruler({ week, days, now }: { week: Week; days: string[]; now: string })
               </View>
             );
           })}
+        </View>
+        <View
+          aria-hidden
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={{ height: HIGH, justifyContent: "flex-start" }}
+        >
+          <Note
+            maxFontSizeMultiplier={GROWS}
+            style={{ marginTop: Math.max(0, markY - 8), fontVariant: ["tabular-nums"] }}
+          >
+            8h
+          </Note>
         </View>
       </View>
       <View style={{ gap: 2 }}>

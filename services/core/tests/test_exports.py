@@ -268,6 +268,9 @@ async def test_a_long_table_never_lies_in_memory_whole(
 async def test_it_goes_after_a_week_or_when_removed(world: World) -> None:
     org = await world.org("Gone")
     relay = create_async_engine(settings().relay_database_url)
+    # A test database kept for over a week holds expired exports from earlier runs.
+    while await exports.forget_old(relay, world.run):
+        pass
     first = await asked(org)
     await work(world)
     key = exports.key_of(org.id, first)  # type: ignore[arg-type]

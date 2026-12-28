@@ -11,6 +11,7 @@ import {
   Link,
   Outlet,
   RouterProvider,
+  useRouterState,
 } from "@tanstack/react-router";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -56,6 +57,9 @@ function Inside() {
 
 function Head({ name, until }: { name: string; until: string }) {
   const { run } = useAction();
+  const onOrg = useRouterState({
+    select: (s) => s.location.pathname.startsWith("/organizations/"),
+  });
   return (
     <header className="head">
       <p className="mark">
@@ -63,7 +67,7 @@ function Head({ name, until }: { name: string; until: string }) {
         <span>Stratum operators</span>
       </p>
       <nav aria-label="Console">
-        <Link to="/" activeOptions={{ exact: true }}>
+        <Link to="/" activeOptions={{ exact: true }} data-active={onOrg ? "" : undefined}>
           <Glyph name="organizations" size={16} />
           <span>Organizations</span>
         </Link>

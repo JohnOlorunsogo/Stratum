@@ -1,5 +1,6 @@
 """CLI-4, 5 and 8, and the gate of the phase: a test on every field that the portal returns."""
 
+import re
 from typing import Any
 
 from tests.test_approvals import answer, client, wanted
@@ -98,7 +99,8 @@ async def test_every_field(world: World) -> None:
         for thread in page["items"]:
             assert set(thread) == COMMENT | {"replies"}
     answers = [view, *talk, await ask(org, kim, "/portal/projects")]
-    text = str(answers)
+    # Without the ids: one of a few thousand has such a number in it by chance
+    text = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "", str(answers))
     # Names of everything internal, hours, rates, costs, estimates and labels
     for hidden in ("SECRET", "987654", "12345", "5550", "7770", "Hidden cost", "Hidden label",
                    "Hidden cause", "Hidden series", "WEB", "off_track", "estimate", "amount",

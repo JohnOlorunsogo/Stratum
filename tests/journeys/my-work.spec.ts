@@ -46,6 +46,8 @@ test("My Work follows what others give, move and finish", async ({ browser }) =>
   await ben.getByRole("link", { name: "My Work" }).click();
   await expect(work(ben, "Overdue", title)).toContainText("In progress");
 
+  // Two who change one field at once are asked which it should be. Here the second has seen the first
+  await expect(ada.getByRole("button", { name: /Status/ })).toContainText("In progress");
   await pick(ada, /Status/, "Done");
   await expect(ben.getByText(title)).toHaveCount(0);
 });
