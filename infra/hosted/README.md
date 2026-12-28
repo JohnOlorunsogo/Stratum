@@ -5,13 +5,13 @@ of memory, 100 GB of disk or more, and Docker with Compose 2.30 or later.
 
 ## What you need first
 
-| What                                         | For                                                                            |
-| -------------------------------------------- | ------------------------------------------------------------------------------ |
-| A name, such as `app.example.com`            | It, `files.` and `sso.` before it must lead to the server (A and AAAA records) |
-| An email provider that takes SMTP            | Sign-up links, notices, alarms. Set SPF, DKIM and DMARC as it says             |
-| Storage that speaks S3, with another company | Backups. See "A place for backups"                                             |
-| A disk that the provider encrypts            | The database and the files lie on it as they are                               |
-| Ports 80 and 443 open, all others closed     | 443 also for UDP                                                               |
+| What                                         | For                                                                    |
+| -------------------------------------------- | ---------------------------------------------------------------------- |
+| A name, such as `app.example.com`            | It, and two more for files and single sign-on. See "The way in"        |
+| An email provider that takes SMTP            | Sign-up links, notices, alarms. Set SPF, DKIM and DMARC as it says     |
+| Storage that speaks S3, with another company | Backups. See "A place for backups"                                     |
+| A disk that the provider encrypts            | The database and the files lie on it as they are                       |
+| A Cloudflare Tunnel                          | People come in through it, so no port has to be open. See "The way in" |
 
 ## Start
 
@@ -28,6 +28,25 @@ docker compose up -d --build --wait
 
 Then sign up at your address. For more settings, such as Google, Microsoft, Stripe and phones, write
 them into `extra.env`, which `prepare.sh` made too. `services/core/.env.example` lists them.
+
+### The way in
+
+`compose.override.yaml` closes all ports and starts `cloudflared`, which reaches out to Cloudflare.
+Docker Compose reads that file by itself. In the Cloudflare dashboard:
+
+1. Make a tunnel and put its token into `.env` as `CF_TUNNEL_TOKEN`
+2. Give it three public hostnames: `APP_HOST`, `FILES_HOST` and `SSO_HOST` as they are in `.env`. Each
+   leads to `https://web:443`
+3. For each, under TLS, turn on **No TLS Verify** and **Match SNI to Host**. Without the second, every
+   request fails: Caddy has no certificate for the name `web`
+
+The free certificate of Cloudflare covers `app.example.com` but not `files.app.example.com`, which is
+what `prepare.sh` writes. Choose names one level deep in `.env` before the first start, such as
+`files-app.example.com` and `sso-app.example.com`, or pay for Advanced Certificate Manager.
+
+**Without Cloudflare**: delete `compose.override.yaml`, let all three names lead to the server (A and
+AAAA records), and open ports 80 and 443, 443 also for UDP. The override also gives the database
+memory for a server with 128 GB, so look at that part on a smaller one.
 
 ### A place for backups
 
@@ -61,8 +80,10 @@ docker compose exec operator python -m core.operator add you@example.com "Your N
 Open a tunnel from your computer, then the link that the command printed:
 
 ```bash
-ssh -L 8002:localhost:8002 you@app.example.com
+ssh -L 8002:localhost:8002 you@SERVER
 ```
+
+`SERVER` is its address in your own network or on Tailscale: SSH does not come through the tunnel.
 
 `ssh -L 9090:localhost:9090` shows the measurements and which alarms are on in the same way.
 
@@ -73,6 +94,30 @@ git pull && ./update.sh
 ```
 
 People go on working meanwhile. If a new version fails before it takes over, the old one stays.
+
+### By itself
+
+`.github/workflows/deploy.yaml` does this for each commit on `main` once `check` has passed for it. It
+reaches the server over Tailscale. Start the server by hand once before, from a clone in `~/stratum`:
+changes made to tracked files there are lost at the next deploy. The user it signs in as must be
+allowed to use Docker, which is as good as root. It needs these secrets in GitHub:
+
+| Secret                                  | What it is                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------ |
+| `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | A Tailscale OAuth client that may write `auth_keys`, with the tag `tag:ci`           |
+| `DEPLOY_HOST`, `DEPLOY_USER`            | The Tailscale address of the server, and who to sign in as                           |
+| `DEPLOY_SSH_KEY`                        | A private key for this alone, without a passphrase. Its public half is on the server |
+| `DEPLOY_KNOWN_HOSTS`                    | What the command below prints on the server, with `HOST` the same as `DEPLOY_HOST`   |
+
+```bash
+echo "HOST $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+```
+
+The access rules of Tailscale must let `tag:ci` reach the server on port 22, and nothing else.
+
+Starting the workflow by hand deploys the newest `main` without waiting for `check`.
+
+### Back to an older one
 
 To go back, check out the version before and run `./update.sh` again. The database keeps its changes:
 the rule for writing them is that they only add, so the version before still works. Nothing checks

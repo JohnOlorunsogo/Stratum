@@ -1,0 +1,33 @@
+# For a server of our own with 128 GB of memory, which people reach through a Cloudflare Tunnel.
+# Docker Compose merges this file automatically alongside compose.yaml, including in update.sh.
+services:
+  web:
+    # Nothing listens on the host LAN; cloudflared reaches web:443 over the front network
+    ports: !reset []
+    environment:
+      TLS: "tls internal"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    # --protocol http2 uses TCP/443 so a firewall that drops UDP does not break the tunnel
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "run"]
+    environment:
+      TUNNEL_TOKEN: "${CF_TUNNEL_TOKEN:?Fill in the token of the Cloudflare Tunnel in .env}"
+    networks: [front]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      web: { condition: service_started }
+
+  postgres:
+    command:
+      - postgres
+      - -cmax_connections=200 # must match backup/aside.sh
+      - -cshared_buffers=4GB
+      - -ceffective_cache_size=16GB
+      - -cwork_mem=16MB
+      - -cmaintenance_work_mem=512MB
+      - -cpassword_encryption=scram-sha-256
+      - -carchive_mode=on
+      - -carchive_timeout=60
+      - -carchive_command=pgbackrest archive-push %p

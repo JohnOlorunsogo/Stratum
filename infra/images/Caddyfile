@@ -1,5 +1,9 @@
 {
 	admin off
+	servers {
+		trusted_proxies static 172.30.10.128/25 fd5e:7a7a:10:0:1::/80
+		client_ip_headers CF-Connecting-IP
+	}
 }
 # Hosted on one server, the files and single sign-on have addresses of their own beside this one
 import /etc/caddy/sites/*.caddy
@@ -26,6 +30,9 @@ import /etc/caddy/sites/*.caddy
 	}
 	handle /v1/* {
 		reverse_proxy {$CORE_UPSTREAM} {
+			# Core believes the last address in the list. Behind a tunnel that would be the tunnel's
+			# own, the same for everyone, so it gets the visitor's alone
+			header_up X-Forwarded-For {client_ip}
 			# While it restarts, a request waits a moment instead of failing
 			lb_try_duration 5s
 		}
