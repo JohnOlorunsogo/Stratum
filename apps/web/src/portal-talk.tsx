@@ -58,6 +58,9 @@ interface TalkProps {
 export function PortalTalk({ org, view, place, at }: TalkProps) {
   const list = useInfiniteQuery(talkQuery(org, view.id, place));
   const threads = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const pictures = new Map(
+    list.data?.pages.flatMap((p) => p.pictures.map((one) => [one.user_id, one.picture])),
+  );
   const there = !at || threads.some((t) => t.id === at || t.replies.some((r) => r.id === at));
   const { hasNextPage, isFetching, fetchNextPage } = list;
   useEffect(() => {
@@ -79,7 +82,7 @@ export function PortalTalk({ org, view, place, at }: TalkProps) {
       <ol className="threads" aria-label="Messages">
         {threads.map((t) => (
           <li key={t.id}>
-            <Thread {...shared} thread={t} at={at} writes={writes} />
+            <Thread {...shared} thread={t} at={at} writes={writes} pictures={pictures} />
           </li>
         ))}
       </ol>
@@ -101,17 +104,29 @@ interface ThreadProps extends SharedProps {
   thread: PortalThread;
   at: string | undefined;
   writes: boolean;
+  /** Of those who wrote something, by their id. */
+  pictures: Map<string, string>;
 }
 
-function Thread({ thread, at, writes, ...shared }: ThreadProps) {
+function Thread({ thread, at, writes, pictures, ...shared }: ThreadProps) {
   return (
     <article className="thread" aria-label={`Message by ${thread.author || "someone"}`}>
-      <One {...shared} message={thread} isTarget={at === thread.id} />
+      <One
+        {...shared}
+        message={thread}
+        isTarget={at === thread.id}
+        picture={pictures.get(thread.author_id)}
+      />
       {thread.replies.length > 0 && (
         <ol className="replies" aria-label="Replies">
           {thread.replies.map((r) => (
             <li key={r.id}>
-              <One {...shared} message={r} isTarget={at === r.id} />
+              <One
+                {...shared}
+                message={r}
+                isTarget={at === r.id}
+                picture={pictures.get(r.author_id)}
+              />
             </li>
           ))}
         </ol>
@@ -126,9 +141,10 @@ function Thread({ thread, at, writes, ...shared }: ThreadProps) {
 interface OneProps extends SharedProps {
   message: PortalComment;
   isTarget: boolean;
+  picture: string | undefined;
 }
 
-function One({ org, project, message: m, isTarget }: OneProps) {
+function One({ org, project, message: m, isTarget, picture }: OneProps) {
   const [doing, setDoing] = useState<"edit" | "delete" | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -138,7 +154,7 @@ function One({ org, project, message: m, isTarget }: OneProps) {
   return (
     <div className="comment" ref={box} tabIndex={-1} data-target={isTarget || undefined}>
       <div className="comment-head">
-        <Face name={who} size={30} />
+        <Face name={who} size={30} picture={picture} />
         <p className="comment-by">
           <strong>{who}</strong>{" "}
           <span className="quiet">

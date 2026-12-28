@@ -15,6 +15,7 @@ import { TimeOff } from "./calendars.tsx";
 import { api, membersQuery, meQuery, queries } from "./data.ts";
 import { ROLES } from "./organizations.tsx";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
+import { PersonFace } from "./person-face.tsx";
 import { surely } from "./prove.tsx";
 
 const invitationsQuery = (org_id: string) =>
@@ -154,7 +155,7 @@ function MemberTable({ org }: { org: Organization }) {
             <tr key={m.user_id}>
               <th scope="row">
                 <div className="member-lead">
-                  <Face name={m.name} size={30} />
+                  <PersonFace id={m.user_id} name={m.name} />
                   <div>
                     <span className="title">{m.name}</span>
                     {m.user_id === me.user.id && " (you)"}

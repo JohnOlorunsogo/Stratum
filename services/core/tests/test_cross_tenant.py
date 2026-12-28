@@ -54,6 +54,8 @@ NOT_TENANT = {
             "PUT /v1/me/push-address",
             "DELETE /v1/me/push-address",
             "PATCH /v1/me",
+            "PUT /v1/me/picture",
+            "DELETE /v1/me/picture",
             "GET /v1/me/copy",
             "POST /v1/me/deletion",
             "GET /v1/me/methods",
@@ -100,6 +102,8 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "PATCH ": None,
     "GET /members": None,
     "GET /people": None,
+    # Leaves out whoever is not here: test_pictures.py
+    "GET /pictures": None,
     "PATCH /members/{user_id}": lambda o: on(
         f"/members/{o.member.id}", json={"extras": ["billing"]}, headers=VERSION
     ),
@@ -515,6 +519,7 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
 }
 BUY = {"json": {"plan": "team", "every": "month"}}
 PLAIN: dict[str, Call] = {
+    "GET /pictures": {"params": {"ids": "0198c0de-0000-7000-8000-000000000001"}},
     "PUT /plan": BUY,
     "POST /plan/payment": BUY,
     # What the other organization has too

@@ -15,6 +15,16 @@ html {
   display: grid;
   gap: 16px;
 }
+.your-picture {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.your-picture-side {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;

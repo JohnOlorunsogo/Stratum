@@ -1,6 +1,6 @@
 """Draws a document as pictures. Runs as a process of its own:
 
-    python -I -m core.file.draw pdf|picture <document >pictures
+    python -I -m core.kit.draw pdf|picture|face <document >pictures
 
 It reads what strangers made, so it gets no settings, no keys, little memory and little time. Only
 pictures come out of it. Imports nothing of the app."""
@@ -14,6 +14,8 @@ import warnings
 MOST_PAGES = 20
 # Enough for a sharp page on a large screen
 WIDTH, HEIGHT = 1600, 2200
+# A person's picture is a small square. This is sharp at the largest it is shown
+FACE = 192
 
 
 def _limit() -> None:
@@ -31,11 +33,14 @@ def _limit() -> None:
     lower(resource.RLIMIT_FSIZE, 0)
 
 
-def _saved(image: object) -> tuple[bytes, int, int]:
+def _saved(image: object, *, square: int | None = None) -> tuple[bytes, int, int]:
     from PIL import Image, ImageOps
 
     assert isinstance(image, Image.Image)  # noqa: S101
     image = ImageOps.exif_transpose(image)
+    if square:
+        # Its middle
+        image = ImageOps.fit(image.convert("RGBA"), (square, square))
     image.thumbnail((WIDTH, HEIGHT))
     if image.mode not in ("RGB", "RGBA"):
         image = image.convert("RGBA" if "transparency" in image.info else "RGB")
@@ -47,7 +52,7 @@ def _saved(image: object) -> tuple[bytes, int, int]:
     return out.getvalue(), *clean.size
 
 
-def picture(raw: bytes) -> list[tuple[bytes, int, int]]:
+def picture(raw: bytes, *, square: int | None = None) -> list[tuple[bytes, int, int]]:
     from PIL import Image
 
     warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -55,7 +60,11 @@ def picture(raw: bytes) -> list[tuple[bytes, int, int]]:
     with Image.open(io.BytesIO(raw), formats=kinds) as image:
         image.draft("RGB", (WIDTH, HEIGHT))
         image.load()
-        return [_saved(image)]
+        return [_saved(image, square=square)]
+
+
+def face(raw: bytes) -> list[tuple[bytes, int, int]]:
+    return picture(raw, square=FACE)
 
 
 def pdf(raw: bytes) -> list[tuple[bytes, int, int]]:
@@ -75,7 +84,7 @@ def pdf(raw: bytes) -> list[tuple[bytes, int, int]]:
 def main() -> None:
     _limit()
     raw = sys.stdin.buffer.read()
-    drawn = {"pdf": pdf, "picture": picture}[sys.argv[1]](raw)
+    drawn = {"pdf": pdf, "picture": picture, "face": face}[sys.argv[1]](raw)
     sizes = [{"bytes": len(b), "width": w, "height": h} for b, w, h in drawn]
     sys.stdout.buffer.write(json.dumps(sizes).encode() + b"\n")
     for b, _, _ in drawn:

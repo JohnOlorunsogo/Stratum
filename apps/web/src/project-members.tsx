@@ -1,6 +1,6 @@
 /** Who is on a project, and in which role. */
 import { data, ifMatch, newKey, type ProjectMember, type RoleChange } from "@stratum/api-client";
-import { Button, Face, Find, Pick } from "@stratum/ui";
+import { Button, Find, Pick } from "@stratum/ui";
 import { Glyph } from "@stratum/ui/art";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -17,6 +17,7 @@ import {
   useLiveProject,
 } from "./data.ts";
 import { Problem, Section, Sure, when } from "./parts.tsx";
+import { PersonFace } from "./person-face.tsx";
 import { Loading, ProjectHead } from "./project.tsx";
 
 type StaffRole = RoleChange["role"];
@@ -76,7 +77,7 @@ export function ProjectMembers({ org, project }: { org: string; project: string 
                       <Glyph name="teams" size={18} />
                     </span>
                   ) : (
-                    <Face name={m.name} size={30} />
+                    <PersonFace id={m.principal_id} name={m.name} />
                   )}
                   <div>
                     <span className="title">{m.name}</span>

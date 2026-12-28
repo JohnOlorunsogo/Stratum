@@ -1,6 +1,6 @@
 /** Every project someone may open, and for administrators the ones closed to them. */
 import type { ClosedProject, Organization } from "@stratum/api-client";
-import { Button, Face, Field, HealthMark, Pick } from "@stratum/ui";
+import { Button, Field, HealthMark, Pick } from "@stratum/ui";
 import { Glyph } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -17,6 +17,7 @@ import {
   queries,
 } from "./data.ts";
 import { Empty, Page, Problem, Section, Sure, when } from "./parts.tsx";
+import { PersonFace } from "./person-face.tsx";
 import { nameIn } from "./project.tsx";
 import { surely } from "./prove.tsx";
 
@@ -128,7 +129,7 @@ export function Projects({ org }: { org: Organization }) {
                   <td className="col-from col-lead">
                     {lead ? (
                       <span className="cell-person">
-                        <Face name={lead} size={24} />
+                        <PersonFace id={p.lead_id} name={lead} size={24} />
                         <span>{lead}</span>
                       </span>
                     ) : (

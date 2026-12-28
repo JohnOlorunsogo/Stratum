@@ -12,10 +12,10 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { useAction } from "./action.ts";
 import { api, queries } from "./api.ts";
-import { Face } from "./art.tsx";
 import { Compose } from "./compose.tsx";
 import { when } from "./days.ts";
 import { EDGE, RADIUS, SPACE, useColors } from "./look.ts";
+import { PersonFace } from "./person-face.tsx";
 import { commentsQuery } from "./queries.ts";
 import { RichText } from "./rich.tsx";
 import { Button, Loading, Note, Notice, Pick, Problem, Row, Words } from "./ui.tsx";
@@ -253,7 +253,7 @@ function Comment({ org, comment: c, me, named, at, reload, badge }: CommentProps
       ]}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.small }}>
-        <Face name={c.author || "Someone"} size={30} />
+        <PersonFace id={c.author_id} name={c.author || "Someone"} />
         <View style={{ flex: 1 }}>
           <Note>
             <Note strong tone="ink">

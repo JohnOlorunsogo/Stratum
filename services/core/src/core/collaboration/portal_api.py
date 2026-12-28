@@ -18,7 +18,15 @@ from core.collaboration.base import About, Matter, Repeatable, Version, talk
 from core.collaboration.comments import Comment, Stale
 from core.collaboration.happenings import Standing
 from core.file.public import SharedFile, open_shared, picture_shared, shared_files
-from core.identity.public import InOrg, OrgContext, names, org_name, roles_of
+from core.identity.public import (
+    InOrg,
+    OrgContext,
+    PersonPicture,
+    names,
+    org_name,
+    pictures_of,
+    roles_of,
+)
 from core.kit.api import Body, Limit, Page, conflict, decode_cursor, encode_cursor, etag
 from core.kit.errors import Problem, not_found
 from core.kit.rich_text import Message, mentioned
@@ -93,6 +101,7 @@ class PortalNamed(BaseModel):
 class PortalComment(BaseModel):
     id: UUID
     author: str
+    author_id: UUID
     # Whether a client wrote it
     by_client: bool
     # Null once deleted
@@ -106,6 +115,11 @@ class PortalComment(BaseModel):
 
 class PortalThread(PortalComment):
     replies: list[PortalComment]
+
+
+class PortalTalk(Page[PortalThread]):
+    # Of those who wrote what is on this page, and have one
+    pictures: list[PersonPicture]
 
 
 def _nobody(body: dict[str, Any]) -> dict[str, Any]:
@@ -316,7 +330,7 @@ async def _views(
     )
     return [
         PortalComment(
-            id=c.id, author=people.get(c.author_id, ""),
+            id=c.id, author=people.get(c.author_id, ""), author_id=c.author_id,
             by_client=roles.get(c.author_id) == "guest", body=c.body,
             named=[
                 PortalNamed(id=i, name=people[i])
@@ -334,7 +348,7 @@ async def _views(
 async def list_portal_comments(
     project_id: UUID, org: InOrg, run: Run, task_id: UUID | None = None,
     file_id: UUID | None = None, limit: Limit = 50, cursor: str | None = None,
-) -> Page[PortalThread]:  # fmt: skip
+) -> PortalTalk:  # fmt: skip
     """The newest threads first, about the project unless you say what about. Threads of the team
     among themselves are not here."""
     if task_id and file_id:
@@ -348,11 +362,15 @@ async def list_portal_comments(
             tx, about, about_id, limit + 1, before, audience="client", project_id=project_id
         )
     page = roots[:limit]
-    views = await _views(run, org, [*page, *replies], acting=acting and not project.archived)
+    views, pictures = await asyncio.gather(
+        _views(run, org, [*page, *replies], acting=acting and not project.archived),
+        pictures_of(run, org.org_id, {c.author_id for c in (*page, *replies)}),
+    )
     under: dict[UUID | None, list[PortalComment]] = {}
     for c, v in zip(replies, views[len(page) :], strict=True):
         under.setdefault(c.reply_to, []).append(v)
-    return Page(
+    return PortalTalk(
+        pictures=pictures,
         items=[
             PortalThread(**v.model_dump(), replies=under.get(v.id, [])) for v in views[: len(page)]
         ],

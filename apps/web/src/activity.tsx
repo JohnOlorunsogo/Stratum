@@ -1,6 +1,6 @@
 /** What people say about a project as a whole, and what happened in it. */
 import type { HappeningView, ProjectView } from "@stratum/api-client";
-import { Button, Face, Pick } from "@stratum/ui";
+import { Button, Pick } from "@stratum/ui";
 import { Mark } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -8,6 +8,7 @@ import { useState } from "react";
 import { sayDone, TOPICS, type TopicChoice } from "./activity-words.ts";
 import { meQuery, projectPeopleQuery, projectQuery, useLiveProject } from "./data.ts";
 import { Empty, Section, when } from "./parts.tsx";
+import { PersonFace } from "./person-face.tsx";
 import { Loading, ProjectHead } from "./project.tsx";
 import { Talk } from "./talk.tsx";
 import { activityQuery } from "./talk-data.ts";
@@ -108,7 +109,7 @@ export function Happenings({ org, items, me, codeOf, nameOf }: HappeningsProps) 
             {h.actor_id === null ? (
               <Mark size={24} />
             ) : (
-              <Face name={h.actor || "Someone"} size={24} />
+              <PersonFace id={h.actor_id} name={h.actor || "Someone"} size={24} />
             )}
           </span>
           <div className="history-body">

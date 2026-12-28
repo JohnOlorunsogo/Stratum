@@ -4,10 +4,10 @@ from contextlib import AbstractAsyncContextManager
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 
-from core.identity import guests, joining, organizations, teams
+from core.identity import guests, joining, organizations, pictures, teams
 from core.identity.addresses import Email, an_email, count_invitation, slow_mail_to
 from core.identity.auth_api import Name
 from core.identity.joining import Domain, Invitation, InvitedRole, Joining, JoinRequest
@@ -18,6 +18,7 @@ from core.identity.organizations import (
     Organization,
     OrganizationDetail,
 )
+from core.identity.pictures import PersonPicture
 from core.identity.public import InOrg, OrgContext, Recently, Session, ensure_recent
 from core.identity.sessions import User
 from core.kit import sheets
@@ -138,6 +139,16 @@ async def list_members(org: InOrg, run: Run) -> list[Member]:
     await run.authz.require_read(org.user_id, "can_list_people", f"organization:{org.org_id}")
     async with inside(run, org) as tx:
         return await organizations.members(tx)
+
+
+@router.get(f"{ORG}/pictures", operation_id="listPictures")
+async def list_pictures(
+    org: InOrg, run: Run, ids: Annotated[list[UUID], Query(min_length=1, max_length=50)]
+) -> list[PersonPicture]:
+    """Of these people, those who are here and have one."""
+    await run.authz.require_read(org.user_id, "can_list_people", f"organization:{org.org_id}")
+    async with inside(run, org) as tx:
+        return await pictures.of(tx, ids)
 
 
 @router.get(f"{ORG}/people", operation_id="listPeople")

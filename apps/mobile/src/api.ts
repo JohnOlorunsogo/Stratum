@@ -36,14 +36,19 @@ export async function signOut(): Promise<void> {
   await leave();
 }
 
+/** What else must go when a session ends or another begins. */
+export const alsoForget = new Set<() => void>();
+
 /** When a session ends, however it ends, nothing it loaded stays behind. */
 export function forgetAll(): void {
+  for (const also of alsoForget) also();
   queries.clear();
   dropDrafts();
   void dismissAllNotificationsAsync();
 }
 
 beforeOpening(() => {
+  for (const also of alsoForget) also();
   dropDrafts();
   void dismissAllNotificationsAsync();
   queries.removeQueries({ type: "inactive" });

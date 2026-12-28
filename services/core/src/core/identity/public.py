@@ -21,6 +21,7 @@ from core.identity import (
     exporting,
     guests,
     mails,
+    pictures,
     sessions,
     sso,
     standing,
@@ -38,6 +39,7 @@ from core.identity.organizations import (
     Organization,
     of_person,
 )
+from core.identity.pictures import PersonPicture
 from core.identity.sessions import SESSION_ENDED, Need, OrgRole, SignedIn, User
 from core.identity.taking import TAKING
 from core.identity.teams import TEAM_CHANGED, TEAM_ENDED
@@ -68,6 +70,7 @@ __all__ = [
     "InOrg",
     "Mail",
     "OrgContext",
+    "PersonPicture",
     "PushAddress",
     "Recently",
     "Session",
@@ -92,6 +95,7 @@ __all__ = [
     "needs_session",
     "org_for_access",
     "org_name",
+    "pictures_of",
     "push_addresses",
     "remind_of_closing",
     "roles_of",
@@ -508,6 +512,14 @@ async def names(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID,
     return {r.id: r.name for r in rows}
 
 
+async def pictures_of(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> list[PersonPicture]:
+    """Ask first whether the reader may see these people."""
+    if not ids:
+        return []
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return await pictures.of(tx, ids)
+
+
 async def members_by_email(run: Runtime, org_id: UUID, emails: Collection[str]) -> dict[str, UUID]:
     """Those of these addresses that belong to a member now, in small letters. Show nobody who
     could not see the people anyway which addresses are missing."""
@@ -599,6 +611,11 @@ _ACCOUNT = {
     "account": (
         "SELECT id, email, name, locale, time_zone, created_at FROM identity.user_account"
         " WHERE id = :who"
+    ),
+    "picture": (
+        "SELECT 'image/webp' AS kind, translate(encode(image, 'base64'), E'\\n', '') AS base64,"
+        " changed_at"
+        " FROM identity.picture WHERE user_id = :who"
     ),
     "ways_to_sign_in": (
         "SELECT kind, name, created_at, last_used_at FROM identity.credential"

@@ -280,7 +280,14 @@ export function Core({
 }
 
 /** A person's or organization's initials on a uniform rounded glass tile. */
-export function Face({ name, size = 30 }: { name: string; size?: 24 | 26 | 30 | 40 }) {
+interface FaceProps {
+  name: string;
+  size?: 24 | 26 | 30 | 40;
+  /** Its address. Without one, their initials. */
+  picture?: string | null | undefined;
+}
+
+export function Face({ name, size = 30, picture }: FaceProps) {
   const colors = useColors();
   const radius = size >= 40 ? RADIUS.card : size >= 30 ? RADIUS.control : 7;
   const fontSize = size >= 40 ? 15 : size >= 30 ? 12 : 10;
@@ -297,19 +304,24 @@ export function Face({ name, size = 30 }: { name: string; size?: 24 | 26 | 30 | 
         borderColor: colors.line,
         alignItems: "center",
         justifyContent: "center",
+        overflow: "hidden",
       }}
     >
-      <Text
-        allowFontScaling={false}
-        style={{
-          color: colors.accent,
-          fontFamily: STRONG,
-          fontSize,
-          letterSpacing: 0.3,
-        }}
-      >
-        {initialsOf(name)}
-      </Text>
+      {picture ? (
+        <Image source={{ uri: picture }} style={{ width: size, height: size }} />
+      ) : (
+        <Text
+          allowFontScaling={false}
+          style={{
+            color: colors.accent,
+            fontFamily: STRONG,
+            fontSize,
+            letterSpacing: 0.3,
+          }}
+        >
+          {initialsOf(name)}
+        </Text>
+      )}
     </View>
   );
 }

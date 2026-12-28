@@ -19,6 +19,7 @@ the rest.
 | Table | Fields | Purpose | How long |
 | --- | --- | --- | --- |
 | identity.user_account | id, email, name, locale, time_zone | To sign in, be recognized by colleagues, and see one's own time | Account |
+| identity.picture | user_id, image, changed_at | A picture that the person may add. Colleagues see it, and clients they write to. Drawn anew, so nothing hidden in the file is kept | Until they remove it, or Account |
 | identity.credential | user_id, name, external_id, last_used_at | Passkeys, password, code app and accounts elsewhere. Secrets are hashed or encrypted | Account |
 | identity.recovery_code | user_id, used_at | To get back in. Only hashes | Account |
 | identity.session | user_id, device, ip, phone, started_at, refreshed_at | To show where someone is signed in, and end it | 90 days |

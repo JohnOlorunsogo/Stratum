@@ -74,9 +74,15 @@ export default function More() {
       </Section>
       <Section title="Account">
         <Sheet>
-          <Line first glyph="account">
-            <Words>{me?.user.name}</Words>
-            <Note>{me?.user.email}</Note>
+          <Line first opens onPress={() => void openBrowserAsync(`${SERVER}/account`)}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.base }}>
+              <Face name={me?.user.name ?? ""} size={40} picture={me?.picture} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Words strong>{me?.user.name}</Words>
+                <Note>{me?.user.email}</Note>
+              </View>
+            </View>
+            <Note>Your name, picture and ways to sign in are on the web</Note>
           </Line>
           <Line glyph="sign-out" glyphTone="danger" onPress={leave}>
             <Words tone="danger">Sign out</Words>

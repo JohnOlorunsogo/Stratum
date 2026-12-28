@@ -663,6 +663,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set My Picture
+         * @description Everyone in their organizations sees it, and clients where the person writes to them.
+         */
+        put: operations["setMyPicture"];
+        post?: never;
+        /** Remove My Picture */
+        delete: operations["removeMyPicture"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/push-address": {
         parameters: {
             query?: never;
@@ -2076,6 +2097,26 @@ export interface paths {
          * @description Members with their email and how well their account is protected.
          */
         get: operations["listPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pictures
+         * @description Of these people, those who are here and have one.
+         */
+        get: operations["listPictures"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5703,6 +5744,8 @@ export interface components {
             organizations: components["schemas"]["Organization"][];
             /** Own */
             own: boolean;
+            /** Picture */
+            picture: string | null;
             /** Recent */
             recent: boolean;
             /** Strong */
@@ -5820,6 +5863,11 @@ export interface components {
              * @description None: only what the dependencies ask for
              */
             moves: components["schemas"]["Move"][];
+        };
+        /** MyPicture */
+        MyPicture: {
+            /** Picture */
+            picture: string;
         };
         /** Named */
         Named: {
@@ -6038,6 +6086,14 @@ export interface components {
         NewPassword: {
             /** Password */
             password: string;
+        };
+        /** NewPicture */
+        NewPicture: {
+            /**
+             * Picture
+             * @description The file, in base64
+             */
+            picture: string;
         };
         /** NewProject */
         NewProject: {
@@ -6637,13 +6693,6 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
-        /** Page[PortalThread] */
-        Page_PortalThread_: {
-            /** Items */
-            items: components["schemas"]["PortalThread"][];
-            /** Next Cursor */
-            next_cursor: string | null;
-        };
         /** Page[Project] */
         Page_Project_: {
             /** Items */
@@ -6740,6 +6789,16 @@ export interface components {
         Person: {
             /** Name */
             name: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** PersonPicture */
+        PersonPicture: {
+            /** Picture */
+            picture: string;
             /**
              * User Id
              * Format: uuid
@@ -6937,6 +6996,11 @@ export interface components {
         PortalComment: {
             /** Author */
             author: string;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
             /** Body */
             body: {
                 [key: string]: unknown;
@@ -7067,10 +7131,24 @@ export interface components {
             /** Task Id */
             task_id?: string | null;
         };
+        /** PortalTalk */
+        PortalTalk: {
+            /** Items */
+            items: components["schemas"]["PortalThread"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Pictures */
+            pictures: components["schemas"]["PersonPicture"][];
+        };
         /** PortalThread */
         PortalThread: {
             /** Author */
             author: string;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
             /** Body */
             body: {
                 [key: string]: unknown;
@@ -9467,6 +9545,7 @@ export type MethodInfo = components['schemas']['MethodInfo'];
 export type Methods = components['schemas']['Methods'];
 export type Move = components['schemas']['Move'];
 export type Moves = components['schemas']['Moves'];
+export type MyPicture = components['schemas']['MyPicture'];
 export type Named = components['schemas']['Named'];
 export type NewApproval = components['schemas']['NewApproval'];
 export type NewBudget = components['schemas']['NewBudget'];
@@ -9483,6 +9562,7 @@ export type NewName = components['schemas']['NewName'];
 export type NewOrganization = components['schemas']['NewOrganization'];
 export type NewOwner = components['schemas']['NewOwner'];
 export type NewPassword = components['schemas']['NewPassword'];
+export type NewPicture = components['schemas']['NewPicture'];
 export type NewProject = components['schemas']['NewProject'];
 export type NewRate = components['schemas']['NewRate'];
 export type NewRateCard = components['schemas']['NewRateCard'];
@@ -9523,7 +9603,6 @@ export type PageFoundTask = components['schemas']['Page_FoundTask_'];
 export type PageHappeningView = components['schemas']['Page_HappeningView_'];
 export type PageMemberDetail = components['schemas']['Page_MemberDetail_'];
 export type PageNoticeView = components['schemas']['Page_NoticeView_'];
-export type PagePortalThread = components['schemas']['Page_PortalThread_'];
 export type PageProject = components['schemas']['Page_Project_'];
 export type PageRecentView = components['schemas']['Page_RecentView_'];
 export type PageSheetView = components['schemas']['Page_SheetView_'];
@@ -9535,6 +9614,7 @@ export type Part = components['schemas']['Part'];
 export type PartLink = components['schemas']['PartLink'];
 export type PasskeyOffer = components['schemas']['PasskeyOffer'];
 export type Person = components['schemas']['Person'];
+export type PersonPicture = components['schemas']['PersonPicture'];
 export type PersonRole = components['schemas']['PersonRole'];
 export type PersonRoles = components['schemas']['PersonRoles'];
 export type PhoneCode = components['schemas']['PhoneCode'];
@@ -9557,6 +9637,7 @@ export type PortalProject = components['schemas']['PortalProject'];
 export type PortalProjects = components['schemas']['PortalProjects'];
 export type PortalRound = components['schemas']['PortalRound'];
 export type PortalSay = components['schemas']['PortalSay'];
+export type PortalTalk = components['schemas']['PortalTalk'];
 export type PortalThread = components['schemas']['PortalThread'];
 export type PortalView = components['schemas']['PortalView'];
 export type PreferencesChange = components['schemas']['PreferencesChange'];
@@ -10773,6 +10854,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    setMyPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPicture"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPicture"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeMyPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -14048,6 +14180,39 @@ export interface operations {
             };
         };
     };
+    listPictures: {
+        parameters: {
+            query: {
+                ids: string[];
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPicture"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getOurPlan: {
         parameters: {
             query?: never;
@@ -14416,7 +14581,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_PortalThread_"];
+                    "application/json": components["schemas"]["PortalTalk"];
                 };
             };
             /** @description Validation Error */

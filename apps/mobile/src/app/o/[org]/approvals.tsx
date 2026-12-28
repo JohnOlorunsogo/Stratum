@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
-import { Face } from "../../../art.tsx";
 import { span } from "../../../days.ts";
 import { sayTime } from "../../../entries.tsx";
 import { useHere } from "../../../here.ts";
 import { SPACE } from "../../../look.ts";
+import { PersonFace } from "../../../person-face.tsx";
 import { sheetsQuery } from "../../../queries.ts";
 import { Empty, Line, Note, Screen, Sheet, Waiting, Words } from "../../../ui.tsx";
 
@@ -37,7 +37,7 @@ export default function Approvals() {
               onPress={() => router.push(`/o/${org}/sheet/${s.id}` as "/")}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.base }}>
-                <Face name={s.person} size={30} />
+                <PersonFace id={s.user_id} name={s.person} />
                 <View style={{ flex: 1, gap: SPACE.hair }}>
                   <Words strong>
                     {s.person}, {s.project?.name}
