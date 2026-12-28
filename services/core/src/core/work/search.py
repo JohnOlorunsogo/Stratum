@@ -71,23 +71,28 @@ async def tasks(
     """Found by title or number first, then by description, the newest first. Ask the permission
     engine before showing any."""
     numbered = _NUMBERED.fullmatch(q)
+    # Nobody can tell the database how many tasks have a word. Joined to the projects, it expects a
+    # few and compares each task with each project. So the projects are a list here, joined last
     rows = await tx.all(
         "WITH places AS MATERIALIZED (SELECT p.id, p.code, p.name FROM work.project p"  # noqa: S608
         f"   WHERE p.org_id = :org AND p.deleted_at IS NULL AND {MAY_SEE}),"
         " sought AS MATERIALIZED (SELECT kit.sought(:q) AS q),"
-        " found AS MATERIALIZED (SELECT t.id, p.code, p.name,"
+        " found AS MATERIALIZED (SELECT t.id, t.project_id,"
         "    ts_filter(t.words, '{a}') @@ (SELECT q FROM sought)"
         "      OR coalesce(t.number = :number, false) AS named"
-        "   FROM work.task t JOIN places p ON p.id = t.project_id"
-        "   WHERE t.org_id = :org AND t.deleted_at IS NULL"
+        "   FROM work.task t WHERE t.org_id = :org AND t.deleted_at IS NULL"
+        "     AND t.project_id = ANY(ARRAY(SELECT id FROM places))"
         "     AND (t.words @@ (SELECT q FROM sought)"
-        "       OR (t.number = CAST(:number AS integer) AND p.code = upper(:code)))),"
+        "       OR (t.number = CAST(:number AS integer)"
+        "         AND t.project_id = ANY(ARRAY("
+        "           SELECT id FROM places WHERE code = upper(:code)))))),"
         " next AS MATERIALIZED (SELECT * FROM found"
         "   WHERE CAST(:id AS uuid) IS NULL OR (named, id) < (:named, CAST(:id AS uuid))"
         "   ORDER BY named DESC, id DESC LIMIT :limit)"
-        " SELECT t.id, t.project_id, n.code, n.name, n.named, t.number, t.title, t.description,"
+        " SELECT t.id, t.project_id, p.code, p.name, n.named, t.number, t.title, t.description,"
         "   jsonb_build_object('id', w.id, 'name', w.name, 'category', w.category) AS status"
-        " FROM next n JOIN work.task t ON t.org_id = :org AND t.id = n.id"
+        " FROM next n JOIN places p ON p.id = n.project_id"
+        " JOIN work.task t ON t.org_id = :org AND t.id = n.id"
         " JOIN work.workflow_status w ON w.org_id = :org AND w.id = t.status_id"
         " ORDER BY n.named DESC, t.id DESC",
         org=org_of(tx), q=q, person=tx.user_id, teams=list(teams), open=open_too, limit=limit,

@@ -65,7 +65,14 @@ async def test_50_000_tasks(world: World) -> None:
     # A real database does this by itself, within a minute
     owner = create_engine(settings().owner_database_url, isolation_level="AUTOCOMMIT")
     with owner.connect() as conn:
-        conn.execute(text("ANALYZE work.task, work.change, collaboration.comment"))
+        # All that it reads, and tidied too, since both change how it searches. What is left out, it
+        # does itself in the middle of what is timed
+        conn.execute(
+            text(
+                "VACUUM (ANALYZE) work.project, work.project_member, work.workflow_status,"
+                " work.task, work.change, collaboration.comment"
+            )
+        )
     owner.dispose()
 
     def project() -> str:
@@ -121,6 +128,9 @@ async def test_50_000_tasks(world: World) -> None:
     for limit, calls in ((200, reads), (300, writes)):
         for name, call in calls.items():
             took.clear()
+            # On new connections, as after each few minutes of use. A used one may have settled on
+            # a good plan for the same statement, and would hide a bad one
+            await world.run.db.engine.dispose()
             for _ in range(ROUNDS):
                 r = await call()
                 assert r.status_code in (200, 201), (name, r.text)
