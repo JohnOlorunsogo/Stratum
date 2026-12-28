@@ -1,0 +1,65 @@
+# Brings the server to what is on main, once `check` has passed for that very commit.
+# By hand (workflow_dispatch) it does not wait for `check`: for when the server must have it now
+name: deploy
+on:
+  workflow_run:
+    workflows: [check]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+# It needs nothing from GitHub: the server fetches the code itself
+permissions: {}
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # `check` runs for pull requests too, and a fork may call its branch main
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Deploy via SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          # The server's own key: infra/hosted/README.md says how to get it
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          : "${KNOWN_HOSTS:?Set the secret DEPLOY_KNOWN_HOSTS to the host key of the server}"
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 \
+            -o ConnectionAttempts=5 -o ServerAliveInterval=30 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "bash -s -- $COMMIT" <<'EOF'
+          set -euo pipefail
+          deploy() {
+            cd ~/stratum
+            git fetch origin main
+            if ! git merge-base --is-ancestor "$1" origin/main; then
+              echo "$1 is not on main" >&2
+              exit 1
+            fi
+            # An old check that somebody runs again must not take the server back
+            if [ "$(git rev-parse HEAD)" != "$1" ] && git merge-base --is-ancestor "$1" HEAD; then
+              echo "The server is past $1 already"
+              exit 0
+            fi
+            git reset --hard "$1"
+            ./infra/hosted/update.sh
+          }
+          deploy "$1" < /dev/null
+          EOF
