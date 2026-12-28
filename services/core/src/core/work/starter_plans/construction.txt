@@ -1,0 +1,265 @@
+Construction
+
+= house-build: Build a house
+A single-family house from the building permit to moving in, trade by trade.
+words: home construction, contractor, new build, residential, builder
+statuses: Backlog=backlog, Ready=ready, On site=active, To inspect=active, Done=done, Cancelled=cancelled
+field: Contractor: text
+
+Before the first dig
+  permit: Hand in the permit application | Architect | 5d 30h | #Permit
+  wait: Wait for the permit | Architect | 40d | after permit | #Permit
+  granted: Building permit granted | Architect | milestone | after wait | #Permit
+  bids: Compare bids for all trades | Site manager | 15d 50h | after permit
+  soil: Soil report | Surveyor | 8d 16h | after permit
+  setup: Fence, power, water and access road | Site manager | 5d 60h | after granted, bids
+
+Shell
+  dig: Dig the foundation pit and lay drains | Groundworks crew | 8d 160h | after setup, soil
+  slab: Foundation and slab | Concrete crew | 10d 240h | after dig
+  cure: Let the concrete harden | Site manager | 10d | after slab
+  walls: Walls and ceilings | Masonry crew | 30d 960h | after cure
+  frame: Roof frame | Carpenter | 6d 180h | after walls
+  tiles: Roof covering and gutters | Roofer | 8d 200h | after frame
+  windows: Windows and front door | Window installer | 4d 90h | after frame
+    > Order right after the permit. Made-to-measure windows often take ten weeks.
+  tight: House is weathertight | Site manager | milestone | after tiles, windows
+
+Inside
+  pipes: Pipes, drains and heating lines | Plumber | 12d 190h | after tight | #Inspection
+  wires: Cables and sockets | Electrician | 10d 160h | after tight | #Inspection
+  hidden: Inspect everything before it is covered | Site manager | 1d 6h | after pipes, wires | !high | #Inspection
+  plaster: Plaster the walls | Plasterer | 10d 240h | after hidden
+  screed: Lay the screed | Floor layer | 4d 90h | after plaster
+  dry: Drying time | Site manager | 20d | after screed
+  tile: Tiles in kitchen and bathrooms | Tiler | 10d 160h | after dry
+  floors: Floors and doors | Floor layer | 8d 130h | after tile
+  paint: Paint | Painter | 8d 150h | after SS floors+3
+  fit: Baths, switches and boiler | Plumber | 6d 90h | after tile, SS paint+3
+
+Outside and handover
+  facade: Insulate and render the facade | Facade crew | 20d 520h | after tight
+  yard: Driveway, terrace and drains | Groundworks crew | 10d 220h | after facade
+  snag: Walk through and list defects | Site manager | 2d 12h | after fit, paint, yard | #Inspection
+  repair: Repair the defects | Site manager | 8d 90h | after snag
+  accept: Final inspection passed | Site manager | milestone | after repair | #Inspection
+  keys: Keys and documents to the owners | Site manager | 1d 5h | after accept
+
+= home-extension: Home extension
+One or two more rooms on a house that people keep living in.
+words: annex, addition, conservatory, loft, building work, residential
+field: Contractor: text
+
+Plan
+  measure: Measure the house and check the foundations | Architect | 3d 18h
+  draw: Design with floor plan and views | Architect | 8d 50h | after measure
+  neigh: Show the neighbors the plans | Homeowner | 2d 4h | after draw
+  like: Design approved by the homeowner | Homeowner | milestone | after draw
+  static: Structural calculations | Structural engineer | 6d 34h | after like
+  permit: Permit application, and wait for the answer | Architect | 30d 20h | after like | #Permit
+  build: Permission to build | Architect | milestone | after permit, static | #Permit
+
+Choose
+  bids: Ask three builders for a price | Homeowner | 12d 14h | after static
+  sign: Sign with the builder and agree payment steps | Homeowner | 2d 5h | after bids, build
+  order: Order windows and roof glass | Builder | 2d 6h | after sign | !high
+
+Build
+  dig: Foundations and drains | Builder | 8d 180h | after sign+5
+  walls: Walls | Builder | 10d 260h | after dig+3
+  roof: Roof structure and covering | Roofer | 7d 170h | after walls
+  glass: Install the windows | Builder | 2d 40h | after roof, order+30
+  through: Break through to the house, with dust walls | Builder | 3d 70h | after glass
+    > Move furniture out of the next room and switch off power and heating there first.
+
+Finish
+  first: First round of cables and pipes | Electrician | 4d 60h | after glass
+  plaster: Insulation, plasterboard and plaster | Builder | 7d 160h | after first, through
+  floor: Floor and underfloor heating | Floor layer | 5d 90h | after plaster
+  second: Sockets, lights and radiators | Electrician | 3d 40h | after floor
+  paint: Paint | Painter | 4d 60h | after floor
+  check: Building inspector visits | Architect | 1d 4h | after second, paint | #Inspection
+  snag: Defects repaired | Builder | 4d 40h | after check
+  done: Extension in use | Homeowner | milestone | after snag
+
+= kitchen-renovation: Kitchen renovation
+Six to eight weeks without a kitchen at most, if the orders go out in time.
+words: remodel, refit, cabinets, home improvement, bathroom
+
+Decide
+  wish: List what bothers you and what must stay | Homeowner | 2d 4h
+  measure: Measure walls, windows, pipes and sockets | Kitchen planner | 1d 5h | after wish
+  layout: Two layouts with prices | Kitchen planner | 5d 24h | after measure
+  chosen: Layout and budget settled | Homeowner | milestone | after layout
+
+Order
+  cab: Order cabinets | Kitchen planner | 1d 3h | after chosen | !high | #Long delivery
+  arrive: Cabinets arrive | Kitchen planner | milestone | after cab+30 | #Long delivery
+  app: Order appliances, sink and tap | Homeowner | 2d 4h | after chosen
+  tiles: Choose tiles, floor and paint | Homeowner | 4d 8h | after chosen
+  trades: Book plumber, electrician and tiler | Kitchen fitter | 3d 6h | after chosen
+
+Clear out
+  temp: Set up a small kitchen in another room | Homeowner | 1d 6h | after trades+16
+  out: Take out the old kitchen | Kitchen fitter | 2d 30h | after temp
+  skip: Take rubble and old appliances away | Kitchen fitter | 1d 8h | after out
+
+Behind the walls
+  pipes: Move water and drain pipes | Plumber | 2d 16h | after skip
+  wires: New circuits and sockets | Electrician | 3d 22h | after skip
+  walls: Close and plaster the walls | Plasterer | 3d 24h | after pipes, wires
+  floor: Lay the floor | Tiler | 3d 24h | after walls+2, tiles
+
+Put it in
+  fit: Fit the cabinets | Kitchen fitter | 4d 60h | after floor, arrive
+  top: Measure, cut and fit the worktop | Stonemason | 8d 20h | after fit
+  splash: Tile behind the worktop | Tiler | 2d 14h | after top
+  join: Connect water, gas and appliances | Plumber | 1d 8h | after top, app
+  paint: Paint | Painter | 2d 16h | after splash
+  cook: First meal in the new kitchen | Homeowner | milestone | after join, paint
+
+= office-fit-out: Office fit-out
+An empty floor becomes a working office, with landlord, network and furniture on one schedule.
+words: workplace, commercial interior, tenant improvement, refurbishment, open plan
+field: Contractor: text
+
+Brief
+  count: Count people, rooms and quiet places needed | Workplace lead | 4d 22h
+  lease: Read the lease for what the landlord allows | Workplace lead | 1d 5h
+  test: Test layout to scale | Interior architect | 5d 32h | after count, lease
+  layout: Layout approved by the tenant | Client contact | milestone | after test
+
+Design
+  draw: Drawings for walls, ceilings and light | Interior architect | 10d 66h | after layout
+  tech: Ventilation, power and fire safety design | Building services engineer | 10d 64h | after layout
+  net: Plan network, meeting rooms and door access | IT lead | 6d 34h | after layout
+  land: Landlord's consent | Workplace lead | 10d 6h | after draw | #Approval
+  price: Tender and choose the contractor | Project manager | 15d 44h | after draw, tech
+
+Order early
+  furn: Choose and order furniture | Workplace lead | 8d 30h | after layout | !high | #Long delivery
+  line: Order the internet line | IT lead | 2d 4h | after layout | !critical | #Long delivery
+  glass: Order glass walls | Project manager | 2d 6h | after price | #Long delivery
+
+Build
+  begin: Site opens | Project manager | milestone | after price, land
+  strip: Remove what is not needed | Contractor | 4d 120h | after begin
+  walls: Walls and doors | Contractor | 10d 380h | after strip
+  above: Ducts and cables above the ceiling | Contractor | 12d 420h | after strip
+  ceil: Ceilings and lights | Contractor | 8d 260h | after above, walls
+  finish: Paint and carpet | Contractor | 8d 240h | after ceil
+  part: Install glass walls | Contractor | 4d 90h | after finish, glass+25
+
+Open
+  desks: Deliver and assemble furniture | Workplace lead | 4d 110h | after part, furn+40
+  it: Network, screens and access cards | IT lead | 5d 60h | after finish, line+45
+  fire: Fire safety check | Building services engineer | 2d 12h | after part | !high | #Approval
+  snag: List and repair defects | Project manager | 5d 60h | after desks, it
+  open: First working day | Workplace lead | milestone | after snag, fire
+
+= roof-replacement: Roof replacement
+Old covering off, new one on, and the house never open to the rain overnight.
+words: roofing, re-roofing, tiles, shingles, insulation, storm damage
+
+Inspect
+  climb: Inspect covering, battens and timber | Roofer | 1d 6h
+  hazard: Test old material for asbestos | Laboratory contact | 5d 4h | after climb | !high | #Safety
+  measure: Measure the roof and draw the openings | Roofer | 1d 5h | after climb
+  offer: Offer with options for insulation | Estimator | 3d 14h | after measure, hazard
+  yes: Offer accepted | Homeowner | milestone | after offer
+
+Prepare
+  rules: Ask whether a permit or grant applies | Homeowner | 5d 5h | after yes
+  order: Order covering, membrane and windows | Estimator | 1d 4h | after yes
+  scaf: Put up scaffolding and safety nets | Scaffolder | 2d 40h | after order+15, rules | #Safety
+  skip: Place containers and cover the garden | Roofer | 1d 6h | after scaf
+
+First side
+  off1: Strip the first side | Roofer | 2d 60h | after skip
+  wood1: Repair timber on the first side | Carpenter | 2d 30h | after off1
+  skin1: Insulation, membrane and battens on the first side | Roofer | 3d 80h | after wood1
+  tile1: Cover the first side | Roofer | 3d 80h | after skin1
+
+Second side
+  off2: Strip the second side | Roofer | 2d 60h | after skin1
+  wood2: Repair timber on the second side | Carpenter | 2d 30h | after off2
+  skin2: Insulation, membrane and battens on the second side | Roofer | 3d 80h | after wood2, tile1
+  tile2: Cover the second side | Roofer | 3d 80h | after skin2
+
+Close
+  metal: Chimney, valleys and gutters | Metalworker | 4d 60h | after tile2
+  rain: Check for leaks with water | Roofer | 1d 6h | after metal
+  accepted: Roof accepted | Homeowner | milestone | after rain
+  down: Take the scaffolding down and clean up | Scaffolder | 2d 36h | after accepted
+  papers: Hand over warranty and photos | Estimator | 1d 3h | after accepted
+
+= road-resurfacing: Road resurfacing
+New asphalt on a road that stays open, with detours, neighbors and weather in the plan.
+words: civil engineering, asphalt, paving, highway, street, infrastructure
+field: Section = North, Middle, South
+
+Design
+  core: Take cores and survey the surface | Materials engineer | 5d 40h
+  drain: Check drains and manholes | Survey crew | 4d 50h
+  utils: Ask utilities about their own plans | Project engineer | 10d 14h | !high
+    > Nobody wants the road opened again a month later.
+  design: Design layers and slopes | Project engineer | 8d 52h | after core, drain, utils
+  approve: Design approved by the road owner | Project engineer | milestone | after design
+
+Procure and prepare
+  tender: Tender the work | Contract manager | 20d 40h | after approve
+  traffic: Traffic plan with detours and bus stops | Traffic planner | 8d 46h | after approve
+  permit: Traffic order from the authority | Traffic planner | 15d 6h | after traffic
+  tell: Letters to residents and shops | Communications officer | 4d 16h | after permit
+  signs: Put up signs and barriers | Traffic crew | 2d 40h | after tender, tell
+
+Works
+  start: Road works begin | Site manager | milestone | after signs
+  curbs: Repair curbs, drains and manholes | Civil crew | 10d 400h | after start
+  mill1: Mill and pave the north section | Paving crew | 4d 220h | after curbs | Section = North
+  mill2: Mill and pave the middle section | Paving crew | 4d 220h | after mill1 | Section = Middle
+  mill3: Mill and pave the south section | Paving crew | 4d 220h | after mill2 | Section = South
+  dens: Test density and evenness of each section | Materials engineer | 10d 30h | after SS mill1+2, FF mill3+1
+  spare: Days kept for rain | Site manager | 4d | after mill3
+
+Open again
+  lines: Road markings and signs | Marking crew | 3d 60h | after spare, dens
+  safe: Safety audit by day and by night | Traffic planner | 1d 10h | after lines
+  open: Road fully open | Site manager | milestone | after safe
+  docs: As-built drawings and test results | Project engineer | 8d 36h | after open
+  final: Final measurement and invoice | Contract manager | 8d 30h | after docs
+
+= demolition: Building demolition
+Taken down safely and sorted for reuse, from the survey to a level, clean site.
+words: teardown, deconstruction, dismantling, site clearance, wrecking
+
+Investigate
+  papers: Collect old drawings and permits | Project manager | 4d 20h
+  haz: Survey for asbestos, lead and tanks | Hazard surveyor | 6d 44h | after papers | !critical | #Safety
+  near: Record the state of neighboring buildings | Surveyor | 4d 28h | after papers
+  reuse: List what can be sold or reused | Project manager | 3d 18h | after SS haz
+
+Prepare
+  method: Method statement and safety plan | Safety manager | 5d 34h | after haz, near | #Safety
+  permit: Demolition permit | Project manager | 25d 14h | after method | #Permit
+  cut: Have gas, water, power and data cut off | Project manager | 15d 16h | after method | !critical | #Safety
+  confirmed: Written proof that everything is cut off | Safety manager | milestone | after cut | #Safety
+  tell: Tell neighbors about dates, noise and dust | Project manager | 3d 10h | after permit
+
+Strip out
+  fence: Fence, scaffolding and dust screens | Demolition crew | 4d 120h | after tell, confirmed
+  remove: Remove hazardous material | Licensed removal crew | 10d 380h | after fence | #Safety
+  clear: Clearance measured and signed | Hazard surveyor | milestone | after remove | #Safety
+  soft: Take out doors, cables and anything reusable | Demolition crew | 8d 320h | after clear, reuse
+
+Take down
+  down: Take the structure down from the top | Demolition crew | 15d 720h | after soft
+  watch: Watch vibration and dust next door | Surveyor | 15d 40h | after SS down
+  sort: Sort and crush the rubble | Demolition crew | 10d 300h | after FF down+3
+  found: Break out the foundations | Demolition crew | 8d 300h | after down
+
+Leave it clean
+  soil: Take soil samples | Surveyor | 5d 14h | after found
+  fill: Fill, compact and level | Groundworks crew | 5d 150h | after soil, sort
+  proof: File the waste records | Project manager | 3d 14h | after sort
+  over: Site handed over | Project manager | milestone | after fill, proof

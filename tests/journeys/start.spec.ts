@@ -32,11 +32,11 @@ test("from signing up to a dated plan with a team", async ({ browser }) => {
   await finishWithPasskey(designer, "Dora Designer");
 
   await lead.getByRole("link", { name: "Templates" }).click();
-  await expect(lead.getByRole("heading", { name: "No templates yet" })).toBeVisible();
-  await expect(lead.getByRole("link", { name: "New website" })).toBeVisible();
+  await expect(lead.getByRole("heading", { name: "None of your own yet" })).toBeVisible();
   await noProblems(lead, "templates before there are any");
   await shot(lead, "templates-none");
-  await lead.getByRole("link", { name: "New website" }).click();
+  await lead.getByRole("searchbox", { name: "Find a template" }).fill("homepage");
+  await lead.getByRole("link", { name: "Start a project from New website" }).click();
   await expect(lead.getByRole("status").filter({ hasText: "23 tasks" })).toContainText("4 roles");
   await lead.getByLabel("Project name").fill("Harvest");
   await lead.getByLabel("Start", { exact: true }).fill("2031-03-03");

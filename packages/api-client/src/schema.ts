@@ -1187,6 +1187,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard
+         * @description How the organization stands. Counts only projects the caller may open.
+         */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/dashboard/money": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard Money
+         * @description Apart from the rest, because it takes longer to add up. Owners see the budgets of all
+         *     projects they may open, and administrators what the owners let them see.
+         */
+        get: operations["getDashboardMoney"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/dashboard/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sharing */
+        get: operations["getDashboardSharing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Sharing
+         * @description What administrators see. It holds from the next time they open their dashboard.
+         */
+        patch: operations["changeDashboardSharing"];
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/deleted-projects": {
         parameters: {
             query?: never;
@@ -3377,6 +3439,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/starters/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Starter
+         * @description One of them, with its tasks.
+         */
+        get: operations["getStarter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/support-access": {
         parameters: {
             query?: never;
@@ -4178,6 +4260,22 @@ export interface components {
              */
             renews_at: string;
         };
+        /** BudgetUse */
+        BudgetUse: {
+            /** Amount Minor */
+            amount_minor: number | null;
+            /** Currency */
+            currency: string | null;
+            /** Percent */
+            percent: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Used Minor */
+            used_minor: number | null;
+        };
         /** BudgetView */
         BudgetView: {
             /** Amount Minor */
@@ -4359,6 +4457,17 @@ export interface components {
             name: string;
             /** Version */
             version: number;
+        };
+        /** ClientBill */
+        ClientBill: {
+            /** Amount Minor */
+            amount_minor: number;
+            /** Client */
+            client: string | null;
+            /** Client Id */
+            client_id: string | null;
+            /** Currency */
+            currency: string;
         };
         /**
          * ClientChange
@@ -4630,12 +4739,54 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * Dashboard
+         * @description A part that is null is not shared with administrators, or not on the page of owners.
+         */
+        Dashboard: {
+            hours: components["schemas"]["Hours"] | null;
+            /** Left Out */
+            left_out: number;
+            /** Milestones */
+            milestones: components["schemas"]["Milestone"][] | null;
+            /** People */
+            people: number;
+            presence: components["schemas"]["Presence"] | null;
+            /** Projects */
+            projects: components["schemas"]["ProjectLine"][] | null;
+            sign_in: components["schemas"]["WaysIn"] | null;
+            /** Timesheets */
+            timesheets: components["schemas"]["TeamSheets"][] | null;
+            /** To Do */
+            to_do: components["schemas"]["ToDo"][] | null;
+            /** Waiting */
+            waiting: components["schemas"]["WaitingClient"][] | null;
+            /** Weeks */
+            weeks: components["schemas"]["WeekOfWork"][] | null;
+        };
+        /** DashboardMoney */
+        DashboardMoney: {
+            /** Budgets */
+            budgets: components["schemas"]["BudgetUse"][] | null;
+            /** To Bill */
+            to_bill: components["schemas"]["ClientBill"][] | null;
+        };
         /** Dates */
         Dates: {
             /** Due On */
             due_on: string | null;
             /** Start On */
             start_on: string | null;
+        };
+        /** Day */
+        Day: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Holiday */
+            holiday: string | null;
         };
         /** Decision */
         Decision: {
@@ -5415,6 +5566,25 @@ export interface components {
             /** Regions */
             regions: string[];
         };
+        /** Hours */
+        Hours: {
+            /** Billable Seconds */
+            billable_seconds: number;
+            /**
+             * First On
+             * Format: date
+             */
+            first_on: string;
+            /**
+             * Last On
+             * Format: date
+             */
+            last_on: string;
+            /** Other Seconds */
+            other_seconds: number;
+            /** Teams */
+            teams: components["schemas"]["TeamHours"][];
+        };
         /** How */
         How: {
             /**
@@ -5832,6 +6002,32 @@ export interface components {
             items: components["schemas"]["MethodInfo"][];
             /** Recovery Codes Left */
             recovery_codes_left: number;
+        };
+        /** Milestone */
+        Milestone: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Needs Approval */
+            needs_approval: boolean;
+            /** Number */
+            number: number;
+            /** Project */
+            project: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Title */
+            title: string;
         };
         /**
          * Move
@@ -7242,6 +7438,13 @@ export interface components {
             /** Zone */
             zone: string;
         };
+        /** Presence */
+        Presence: {
+            /** Days */
+            days: components["schemas"]["Day"][];
+            /** Teams */
+            teams: components["schemas"]["TeamPresence"][];
+        };
         /** Preview */
         Preview: {
             /** Columns */
@@ -7437,6 +7640,35 @@ export interface components {
             items: components["schemas"]["ExpenseView"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** ProjectLine */
+        ProjectLine: {
+            /** Client */
+            client: string | null;
+            /** Gone */
+            gone: number | null;
+            /** Health */
+            health: ("on_track" | "at_risk" | "off_track") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Late */
+            late: number;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "active" | "on_hold" | "completed";
+            /** Tasks */
+            tasks: number;
+            /** Tasks Done */
+            tasks_done: number;
+            /** Waiting */
+            waiting: number;
         };
         /** ProjectMember */
         ProjectMember: {
@@ -8097,6 +8329,118 @@ export interface components {
             /** Size */
             size: number;
         };
+        /** SharingChange */
+        SharingChange: {
+            /**
+             * Budgets
+             * @default off
+             * @enum {string}
+             */
+            budgets?: "off" | "percent" | "amounts";
+            /**
+             * Hours
+             * @default false
+             */
+            hours?: boolean;
+            /**
+             * Milestones
+             * @default true
+             */
+            milestones?: boolean;
+            /**
+             * Presence
+             * @default true
+             */
+            presence?: boolean;
+            /**
+             * Projects
+             * @default true
+             */
+            projects?: boolean;
+            /**
+             * Sign In
+             * @default true
+             */
+            sign_in?: boolean;
+            /**
+             * Timesheets
+             * @default true
+             */
+            timesheets?: boolean;
+            /**
+             * To Bill
+             * @default false
+             */
+            to_bill?: boolean;
+            /**
+             * Waiting
+             * @default false
+             */
+            waiting?: boolean;
+            /**
+             * Weeks
+             * @default true
+             */
+            weeks?: boolean;
+        };
+        /** SharingView */
+        SharingView: {
+            /** Administrators */
+            administrators: number;
+            /**
+             * Budgets
+             * @default off
+             * @enum {string}
+             */
+            budgets: "off" | "percent" | "amounts";
+            /**
+             * Hours
+             * @default false
+             */
+            hours: boolean;
+            /**
+             * Milestones
+             * @default true
+             */
+            milestones: boolean;
+            /**
+             * Presence
+             * @default true
+             */
+            presence: boolean;
+            /**
+             * Projects
+             * @default true
+             */
+            projects: boolean;
+            /**
+             * Sign In
+             * @default true
+             */
+            sign_in: boolean;
+            /**
+             * Timesheets
+             * @default true
+             */
+            timesheets: boolean;
+            /**
+             * To Bill
+             * @default false
+             */
+            to_bill: boolean;
+            /** Version */
+            version: number;
+            /**
+             * Waiting
+             * @default false
+             */
+            waiting: boolean;
+            /**
+             * Weeks
+             * @default true
+             */
+            weeks: boolean;
+        };
         /** SheetDetail */
         SheetDetail: {
             /** Billable Seconds */
@@ -8279,6 +8623,8 @@ export interface components {
         };
         /** Starter */
         Starter: {
+            /** Category */
+            category: string;
             /** Description */
             description: string;
             /** Key */
@@ -8286,6 +8632,35 @@ export interface components {
             /** Name */
             name: string;
             outline: components["schemas"]["Outline"];
+            /** Words */
+            words: string[];
+        };
+        /** StarterDetail */
+        StarterDetail: {
+            /** Category */
+            category: string;
+            /** Description */
+            description: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            outline: components["schemas"]["Outline"];
+            /** Tasks */
+            tasks: components["schemas"]["StarterTask"][];
+            /** Words */
+            words: string[];
+        };
+        /** StarterTask */
+        StarterTask: {
+            /** Days */
+            days: number | null;
+            /** Level */
+            level: number;
+            /** Role */
+            role: string | null;
+            /** Title */
+            title: string;
         };
         /** Status */
         Status: {
@@ -8694,6 +9069,41 @@ export interface components {
              */
             name?: string;
         };
+        /** TeamHours */
+        TeamHours: {
+            /** Available Seconds */
+            available_seconds: number;
+            /** Billable Seconds */
+            billable_seconds: number;
+            /** Other Seconds */
+            other_seconds: number;
+            /** People */
+            people: number;
+            /** Team */
+            team: string | null;
+        };
+        /** TeamPresence */
+        TeamPresence: {
+            /** Here */
+            here: number[];
+            /** People */
+            people: number;
+            /** Team */
+            team: string | null;
+        };
+        /** TeamSheets */
+        TeamSheets: {
+            /** Approved */
+            approved: number;
+            /** No Time */
+            no_time: number;
+            /** Not Sent */
+            not_sent: number;
+            /** Submitted */
+            submitted: number;
+            /** Team */
+            team: string | null;
+        };
         /** Template */
         Template: {
             /**
@@ -8943,6 +9353,21 @@ export interface components {
             /** Items */
             items: components["schemas"]["ToBill"][];
         };
+        /**
+         * ToDo
+         * @description Something an administrator should see to.
+         */
+        ToDo: {
+            /** At */
+            at?: string | null;
+            /** Count */
+            count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "join_requests" | "invitations" | "locked" | "weak" | "api_keys" | "no_lead";
+        };
         /** Total */
         Total: {
             /** Amount Minor */
@@ -9165,6 +9590,20 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** WaitingClient */
+        WaitingClient: {
+            /** Client */
+            client: string | null;
+            /** Client Id */
+            client_id: string | null;
+            /** Count */
+            count: number;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
         /**
          * Ways
          * @description Where a kind of notice goes.
@@ -9189,12 +9628,40 @@ export interface components {
              */
             push?: boolean | null;
         };
+        /**
+         * WaysIn
+         * @description How many people get in with what is best of theirs.
+         */
+        WaysIn: {
+            /** App */
+            app: number;
+            /** Passkey */
+            passkey: number;
+            /** Required */
+            required: boolean;
+            /** Single Sign On */
+            single_sign_on: number;
+            /** Weak */
+            weak: number;
+        };
         /** Week */
         Week: {
             /** Entries */
             entries: components["schemas"]["EntryView"][];
             /** Timesheets */
             timesheets: components["schemas"]["SheetView"][];
+            /**
+             * Week On
+             * Format: date
+             */
+            week_on: string;
+        };
+        /** WeekOfWork */
+        WeekOfWork: {
+            /** Added */
+            added: number;
+            /** Finished */
+            finished: number;
             /**
              * Week On
              * Format: date
@@ -9442,6 +9909,7 @@ export type Baseline = components['schemas']['Baseline'];
 export type BaselineItem = components['schemas']['BaselineItem'];
 export type Beside = components['schemas']['Beside'];
 export type Bought = components['schemas']['Bought'];
+export type BudgetUse = components['schemas']['BudgetUse'];
 export type BudgetView = components['schemas']['BudgetView'];
 export type BulkChange = components['schemas']['BulkChange'];
 export type BulkEdit = components['schemas']['BulkEdit'];
@@ -9450,6 +9918,7 @@ export type BulkValues = components['schemas']['BulkValues'];
 export type CalendarValues = components['schemas']['CalendarValues'];
 export type Change = components['schemas']['Change'];
 export type Client = components['schemas']['Client'];
+export type ClientBill = components['schemas']['ClientBill'];
 export type ClientChange = components['schemas']['ClientChange'];
 export type ClientItem = components['schemas']['ClientItem'];
 export type ClientPerson = components['schemas']['ClientPerson'];
@@ -9467,7 +9936,10 @@ export type Contact = components['schemas']['Contact'];
 export type Corrected = components['schemas']['Corrected'];
 export type Correction = components['schemas']['Correction'];
 export type CustomField = components['schemas']['CustomField'];
+export type Dashboard = components['schemas']['Dashboard'];
+export type DashboardMoney = components['schemas']['DashboardMoney'];
 export type Dates = components['schemas']['Dates'];
+export type Day = components['schemas']['Day'];
 export type Decision = components['schemas']['Decision'];
 export type DeletedProject = components['schemas']['DeletedProject'];
 export type Dependency = components['schemas']['Dependency'];
@@ -9510,6 +9982,7 @@ export type HttpValidationError = components['schemas']['HTTPValidationError'];
 export type HappeningView = components['schemas']['HappeningView'];
 export type Holiday = components['schemas']['Holiday'];
 export type HolidayCountry = components['schemas']['HolidayCountry'];
+export type Hours = components['schemas']['Hours'];
 export type How = components['schemas']['How'];
 export type Import = components['schemas']['Import'];
 export type ImportFile = components['schemas']['ImportFile'];
@@ -9543,6 +10016,7 @@ export type MemberChange = components['schemas']['MemberChange'];
 export type MemberDetail = components['schemas']['MemberDetail'];
 export type MethodInfo = components['schemas']['MethodInfo'];
 export type Methods = components['schemas']['Methods'];
+export type Milestone = components['schemas']['Milestone'];
 export type Move = components['schemas']['Move'];
 export type Moves = components['schemas']['Moves'];
 export type MyPicture = components['schemas']['MyPicture'];
@@ -9642,6 +10116,7 @@ export type PortalThread = components['schemas']['PortalThread'];
 export type PortalView = components['schemas']['PortalView'];
 export type PreferencesChange = components['schemas']['PreferencesChange'];
 export type PreferencesView = components['schemas']['PreferencesView'];
+export type Presence = components['schemas']['Presence'];
 export type Preview = components['schemas']['Preview'];
 export type Price = components['schemas']['Price'];
 export type Project = components['schemas']['Project'];
@@ -9650,6 +10125,7 @@ export type ProjectChoice = components['schemas']['ProjectChoice'];
 export type ProjectClients = components['schemas']['ProjectClients'];
 export type ProjectDetail = components['schemas']['ProjectDetail'];
 export type ProjectExpenses = components['schemas']['ProjectExpenses'];
+export type ProjectLine = components['schemas']['ProjectLine'];
 export type ProjectMember = components['schemas']['ProjectMember'];
 export type ProjectMembers = components['schemas']['ProjectMembers'];
 export type ProjectName = components['schemas']['ProjectName'];
@@ -9688,6 +10164,8 @@ export type SeenColumn = components['schemas']['SeenColumn'];
 export type SessionInfo = components['schemas']['SessionInfo'];
 export type Settings = components['schemas']['Settings'];
 export type SharedFile = components['schemas']['SharedFile'];
+export type SharingChange = components['schemas']['SharingChange'];
+export type SharingView = components['schemas']['SharingView'];
 export type SheetDetail = components['schemas']['SheetDetail'];
 export type SheetView = components['schemas']['SheetView'];
 export type Shift = components['schemas']['Shift'];
@@ -9697,6 +10175,8 @@ export type Skipped = components['schemas']['Skipped'];
 export type SsoChange = components['schemas']['SsoChange'];
 export type StartProvider = components['schemas']['StartProvider'];
 export type Starter = components['schemas']['Starter'];
+export type StarterDetail = components['schemas']['StarterDetail'];
+export type StarterTask = components['schemas']['StarterTask'];
 export type Status = components['schemas']['Status'];
 export type StatusMatch = components['schemas']['StatusMatch'];
 export type StatusName = components['schemas']['StatusName'];
@@ -9716,6 +10196,9 @@ export type TaskPage = components['schemas']['TaskPage'];
 export type Team = components['schemas']['Team'];
 export type TeamBody = components['schemas']['TeamBody'];
 export type TeamChange = components['schemas']['TeamChange'];
+export type TeamHours = components['schemas']['TeamHours'];
+export type TeamPresence = components['schemas']['TeamPresence'];
+export type TeamSheets = components['schemas']['TeamSheets'];
 export type Template = components['schemas']['Template'];
 export type TemplateDetail = components['schemas']['TemplateDetail'];
 export type TemplateValues = components['schemas']['TemplateValues'];
@@ -9730,6 +10213,7 @@ export type TimerState = components['schemas']['TimerState'];
 export type TimerView = components['schemas']['TimerView'];
 export type ToBill = components['schemas']['ToBill'];
 export type ToBillList = components['schemas']['ToBillList'];
+export type ToDo = components['schemas']['ToDo'];
 export type Total = components['schemas']['Total'];
 export type Trashed = components['schemas']['Trashed'];
 export type Trouble = components['schemas']['Trouble'];
@@ -9744,9 +10228,12 @@ export type Value = components['schemas']['Value'];
 export type VersionView = components['schemas']['VersionView'];
 export type View = components['schemas']['View'];
 export type Waited = components['schemas']['Waited'];
+export type WaitingClient = components['schemas']['WaitingClient'];
 export type Ways = components['schemas']['Ways'];
 export type WaysChange = components['schemas']['WaysChange'];
+export type WaysIn = components['schemas']['WaysIn'];
 export type Week = components['schemas']['Week'];
+export type WeekOfWork = components['schemas']['WeekOfWork'];
 export type Welcome = components['schemas']['Welcome'];
 export type WholeExport = components['schemas']['WholeExport'];
 export type Word = components['schemas']['Word'];
@@ -12044,6 +12531,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommentHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query: {
+                /** @description Where the reader is */
+                today: string;
+                /** @description For owners: only what they share with administrators */
+                as_administrator?: boolean;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getDashboardMoney: {
+        parameters: {
+            query: {
+                /** @description Where the reader is */
+                today: string;
+                /** @description For owners: only what they share with administrators */
+                as_administrator?: boolean;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardMoney"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getDashboardSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeDashboardSharing: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharingView"];
                 };
             };
             /** @description Validation Error */
@@ -17078,6 +17705,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Starter"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getStarter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterDetail"];
                 };
             };
             /** @description Validation Error */

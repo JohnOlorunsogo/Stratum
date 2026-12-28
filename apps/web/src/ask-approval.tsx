@@ -72,7 +72,12 @@ function Ask({ org, project, what, name, onClose }: Omit<Props, "isOpen">) {
         maxLength={2000}
         rows={3}
       />
-      <DateInput label="Answer wanted by" value={by} onChange={setBy} />
+      <DateInput
+        label="Answer wanted by"
+        help="The client sees this day beside the question. No reminder is sent"
+        value={by}
+        onChange={setBy}
+      />
       {nobody ? (
         <Notice tone="problem">
           <p>

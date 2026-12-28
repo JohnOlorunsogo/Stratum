@@ -1,0 +1,253 @@
+Personal and small teams
+
+= move-home: Move to a new home
+Everything from giving notice to the last box, for a household that has other things to do too.
+words: moving, relocation, apartment, house move, packing, address change
+field: Room: text
+
+As soon as you know
+  end: Give notice for the old home | Household | 1d 1h | !critical
+  date: Fix the moving day | Household | 1d 2h | after end
+  off: Take days off work | Household | 1d 1h | after date
+  how: Movers or friends with a van | Household | 5d 5h | after date
+  sort: Sort one room each weekend | Household | 25d 30h | after date
+
+Tell everyone
+  net: Order internet for the new home | Household | 2d 2h | after date | !high
+  power: Move or cancel power, water and insurance | Household | 5d 4h | after date
+  post: Mail forwarding | Household | 1d 1h | after date+15
+  addr: Bank, employer, doctor, subscriptions | Household | 8d 5h | after date+10
+  kids: Register school or day care | Household | 5d 4h | after date
+
+New home
+  plan: Measure the rooms and plan the furniture | Household | 2d 5h | after date
+  paint: Paint and clean while it is empty | Helpers | 4d 30h | after plan+20
+  lamps: Lamps, curtain rails and locks | Helpers | 2d 8h | after paint
+
+Pack
+  box: Get boxes, tape and blankets | Household | 1d 2h | after sort-10
+  first: Pack what you rarely use | Household | 8d 14h | after box
+  last: Pack the kitchen and bedrooms | Household | 3d 14h | after first, sort
+  bag: Bag for the first night, papers and chargers | Household | 1d 2h | after SS last+1
+  food: Food and drinks for the helpers | Household | 1d 2h | after last
+
+Move
+  day: Moving day | Household | milestone | after last, bag, food, how, off, lamps, net
+  beds: Put up beds and connect the kitchen | Helpers | 1d 12h | after day
+  old: Clean the old home and photograph it | Household | 2d 9h | after day
+  keys: Hand over keys and read the meters | Household | 1d 2h | after old, power
+  reg: Register the new address | Household | 1d 2h | after day
+  cash: Get the deposit back | Household | 20d 1h | after keys
+
+= family-vacation: Plan a trip
+A longer vacation from the idea to the photos, with nothing important forgotten.
+words: vacation, travel, holiday, journey, itinerary, road trip, flight
+
+Decide
+  wish: Everyone says one thing they want to do | Travelers | 1d 2h
+  cost: Set a budget | Trip planner | 1d 2h | after wish
+  where: Compare two places by weather, price and travel time | Trip planner | 4d 6h | after wish
+  go: Place and dates fixed | Trip planner | milestone | after cost, where
+
+Book
+  pass: Check passports and visas | Trip planner | 2d 2h | after go | !critical
+  leave: Ask for the days off | Travelers | 2d 1h | after go
+  fly: Book travel | Trip planner | 3d 4h | after pass, leave
+  bed: Book places to stay | Trip planner | 5d 6h | after fly
+  car: Book a car or train passes | Trip planner | 2d 2h | after fly
+  ins: Health and cancellation insurance | Trip planner | 1d 1h | after fly
+
+Prepare
+  shots: Ask the doctor about vaccinations | Travelers | 10d 3h | after go | !high
+  route: Rough plan with free days | Trip planner | 5d 6h | after bed
+  tick: Reserve what sells out | Trip planner | 2d 3h | after route
+  home: Someone for plants, pets and mail | Travelers | 3d 2h | after go
+  pay: Cards, cash and a copy of the papers | Trip planner | 2d 2h | after fly
+
+Last week
+  list: Packing list | Travelers | 1d 1h | after route, car
+  wash: Wash, pack and weigh the bags | Travelers | 2d 6h | after list, tick
+  app: Tickets and maps on the phone, offline too | Trip planner | 1d 1h | after tick, ins
+  off: Departure | Travelers | milestone | after wash, app, home, pay, shots
+  trip: On the road | Travelers | 10d | after off
+  pics: Choose the best fifty photos | Travelers | 5d 5h | after trip
+  sums: Share the costs | Trip planner | 1d 1h | after trip
+
+= home-garden: Redo the garden at home
+A backyard replanned over a season, one weekend job at a time.
+words: backyard, yard, lawn, patio, DIY, landscaping, plants, balcony
+field: Bed: text
+
+Look
+  sit: Note where the sun is in the morning, noon and evening | Gardener | 3d 2h
+  want: List what the garden is for | Household | 1d 2h
+  size: Measure it and draw it to scale | Gardener | 1d 3h | after sit
+  soil: Simple soil test | Gardener | 1d 1h | after sit
+  plan: Plan with paths, seats and beds | Gardener | 3d 6h | after want, size, soil
+  ok: Everyone at home agrees | Household | milestone | after plan
+
+Prepare
+  ask: Ask about buried pipes and the fence line | Household | 3d 2h | after ok | !high
+  buy: Compare prices for stone, wood and soil | Gardener | 3d 4h | after ok
+  tool: Borrow or rent tools | Gardener | 2d 2h | after ok
+  out: Take out old shrubs and concrete | Helpers | 2d 16h | after ask, tool
+
+Build
+  path: Lay the path | Helpers | 3d 20h | after out, buy
+  deck: Build the terrace | Helpers | 5d 36h | after path
+  hose: Water tap, rain barrel and hose | Gardener | 1d 5h | after path
+  bed: Dig the beds and add compost | Gardener | 3d 16h | after path
+  lamp: Low lights on a timer | Gardener | 1d 4h | after deck
+
+Plant
+  tree: Plant a tree and the shrubs | Gardener | 1d 6h | after bed
+  flow: Plant perennials in groups | Gardener | 2d 9h | after tree
+  lawn: Sow the lawn | Gardener | 1d 4h | after flow, lamp
+  wet: Water every evening | Household | 20d 10h | after lawn, hose
+  bbq: First evening on the terrace | Household | milestone | after deck, lamp, wet
+  bulb: Plant bulbs for spring | Gardener | 1d 3h | after wet+40
+
+= small-team-quarter: Small team quarter
+Thirteen weeks for a team of three to eight: few goals, short check-ins, a real ending.
+words: OKR, sprint, planning, goals, startup, side project, team planning
+statuses: Later=backlog, Next=ready, Now=active, Done=done, Dropped=cancelled
+field: Goal: text
+
+Choose
+  look: Look at what was left from last quarter | Team lead | 1d 4h
+  ideas: Everyone brings two ideas | Team member | 2d 8h | after SS look
+  pick: Pick three goals, and write down what waits | Team lead | 1d 10h | after look, ideas
+  sure: Goals fixed | Team lead | milestone | after pick
+  cut: Split each goal into pieces of a week | Team member | 2d 14h | after sure
+
+Weeks 1 to 4
+  a1: Goal one: first usable result | Team member | 15d 110h | after cut
+  b1: Goal two: find out what is unclear | Team member | 10d 50h | after cut
+  demo1: Show each other what is done | Team lead | 1d 6h | after a1, b1
+
+Weeks 5 to 8
+  a2: Goal one: finish | Team member | 10d 70h | after demo1
+  b2: Goal two: build | Team member | 15d 100h | after demo1
+  mid: Halfway: drop or shrink what will not fit | Team lead | 1d 5h | after a2 | !high
+  demo2: Second show, with a guest from outside | Team lead | 1d 6h | after b2, mid
+
+Weeks 9 to 12
+  b3: Goal two: finish | Team member | 10d 70h | after demo2
+  c1: Goal three | Team member | 15d 100h | after demo2
+  fix: Days for repairs and small wishes | Team member | 4d 50h | after b3
+
+End
+  demo3: Last show, open to everyone | Team lead | milestone | after c1, fix
+  retro: What to keep, stop and try | Team lead | 1d 8h | after demo3
+  party: Celebrate | Team member | 1d 6h | after demo3
+  idea: Notes for the next quarter | Team lead | 1d 3h | after retro
+
+= job-search: Find a new job
+A search that stays organized over about ten weeks: papers, people, applications and talks.
+words: career, application, resume, CV, cover letter, interview, job hunting
+statuses: Backlog=backlog, Ready=ready, In progress=active, Waiting for an answer=active, Done=done, Dropped=cancelled
+field: Company: text
+field: Ad: link
+
+Know what you want
+  good: List tasks that gave you energy, and those that did not | Applicant | 2d 4h
+  must: Musts: pay, place, hours | Applicant | 1d 2h | after good
+  kind: Three kinds of jobs to look for | Applicant | 1d 2h | after must
+  aim: Direction clear | Applicant | milestone | after kind
+
+Papers
+  cv: Résumé with results, on two pages | Applicant | 4d 10h | after aim
+  two: Two people read it critically | Friend | 3d 3h | after cv
+  web: Online profile with the same facts | Applicant | 1d 3h | after two
+  let: Cover letter that can be adapted | Applicant | 2d 5h | after two
+  refs: Ask three people to be references | Applicant | 3d 2h | after aim
+
+Search
+  list: List of 25 companies | Applicant | 4d 8h | after aim
+  tell: Coffee or a call with ten people you know | Applicant | 12d 12h | after aim | !high
+  alert: Job alerts | Applicant | 1d 1h | after kind
+  apply: Three good applications each week | Applicant | 25d 40h | after web, let, list, alert
+  ask: Follow up after ten days | Applicant | 25d 5h | after SS apply+8
+
+Talk
+  story: Practice five stories out loud | Applicant | 3d 6h | after let
+  meet: Interviews | Applicant | 20d 24h | after SS apply+12, story
+  note: Write down questions right after each talk | Applicant | 20d 5h | after SS meet
+  thx: Thank-you note the next day | Applicant | 20d 3h | after SS meet
+
+Decide
+  offer: Offer received | Applicant | milestone | after meet, refs, tell
+  pay: Negotiate | Applicant | 2d 3h | after offer
+  sign: Sign first, then resign | Applicant | 2d 2h | after pay | !critical
+  end: Good handover at the old job | Applicant | 10d 40h | after sign
+
+= exam-preparation: Study for an exam
+Eight weeks from the list of topics to the exam, with repeats built in.
+words: studying, learning, test, certificate, university, school, revision, study plan
+field: Topic: text
+field: How sure = Shaky, Fair, Solid
+
+Overview
+  form: Find out form, length and allowed aids | Student | 1d 2h
+  old: Try an old exam without studying | Student | 1d 3h | after form
+  list: List all topics, and rate how sure you are | Student | 1d 2h | after old
+  weeks: Spread the topics over the weeks | Student | 1d 2h | after list
+  start: Plan stands | Student | milestone | after weeks
+
+Learn
+  t1: The hardest topics first | Student | 8d 26h | after start | !high | How sure = Shaky
+  card: Cards with questions, made while reading | Student | 20d 10h | after SS t1
+  t2: Middle topics | Student | 7d 22h | after t1 | How sure = Fair
+  t3: Topics you nearly know | Student | 5d 12h | after t2 | How sure = Solid
+  rep: Twenty minutes of old cards every day | Student | 28d 10h | after SS t1+3
+  mate: Explain one topic to someone each week | Study partner | 20d 6h | after SS t1+4
+
+Practice
+  ex1: First practice exam with a clock | Student | 1d 4h | after t3
+  gaps: Work on the gaps | Student | 4d 14h | after ex1
+  ex2: Second practice exam | Student | 1d 4h | after gaps
+  ask: Ask teacher or group what is still open | Student | 1d 2h | after ex2
+  sum: One page for each topic | Student | 3d 9h | after ex2, card
+
+Last days
+  easy: Only repeat, nothing new | Student | 2d 5h | after sum, ask, rep, mate
+  bag: Check route, papers and pens | Student | 1d 1h | after sum
+  exam: Exam | Student | milestone | after easy, bag
+  rest: Take a day off | Student | 1d | after exam
+  look: Note what helped, for next time | Student | 1d 1h | after rest
+
+= decluttering: Declutter the house
+Room by room in six weeks, with a fixed way out for everything that leaves.
+words: tidy, cleaning, organizing, minimalism, garage, attic, household, spring cleaning
+field: Way out = Sell, Give away, Repair, Recycle, Trash
+field: Room: text
+
+Start small
+  why: Decide what the rooms should be for | Household | 1d 1h
+  exit: Four boxes: sell, give away, repair, trash | Household | 1d 1h | after why
+  pic: Take photos of every room | Household | 1d 1h | after why
+  draw: One drawer, to see how it feels | Household | 1d 1h | after exit
+
+Rooms
+  bath: Bathroom and medicine | Household | 1d 3h | after draw
+  kit: Kitchen and food | Household | 2d 7h | after bath
+  wear: Clothes, all on one pile | Household | 2d 7h | after kit
+  live: Living room, books and films | Household | 2d 6h | after wear
+  kids: Toys, together with the children | Household | 2d 5h | after live
+  half: Halfway | Household | milestone | after kids
+
+Difficult things
+  file: Papers: keep, scan or shred | Household | 3d 9h | after half | !high
+  cell: Basement, attic and garage | Household | 4d 18h | after file
+  keep: Letters, photos and keepsakes last | Household | 2d 6h | after cell
+
+Out of the house
+  sell: Put twenty things online | Household | 5d 6h | after half
+  give: Take a load to the charity shop | Household | 1d 2h | after cell
+  dump: Trip to the recycling yard | Household | 1d 3h | after cell
+  mend: Repair it this week, or let it go | Household | 5d 4h | after half
+
+Keep it
+  spot: A place for everything that stays | Household | 3d 7h | after keep
+  rule: One thing in, one thing out | Household | 1d 1h | after spot
+  done: Compare with the first photos | Household | milestone | after spot, sell, give, dump, mend, pic

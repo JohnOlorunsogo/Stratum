@@ -75,7 +75,12 @@ function Adding({ org, view, where, children }: AddFilesProps) {
       }}
     >
       <div className="row">
-        <FileButton many kind="primary" onPick={(f) => add([f])}>
+        <FileButton
+          many
+          kind="primary"
+          tip="Each is checked for viruses first. Then everyone who can open the project can open it"
+          onPick={(f) => add([f])}
+        >
           Add files
         </FileButton>
         <span className="quiet">or drop them here. Up to 5 GB each</span>
@@ -304,6 +309,7 @@ function OneFile({ org, view, id, me, at }: OneFileProps) {
             {current !== null && (
               <Button
                 kind="primary"
+                tip="Saves the newest version that passed the virus check"
                 isDisabled={busy}
                 onPress={() => void run(() => save(org, file, current))}
               >
@@ -312,17 +318,28 @@ function OneFile({ org, view, id, me, at }: OneFileProps) {
               </Button>
             )}
             {mayAdd(view) && (
-              <FileButton onPick={(f) => upload(org, view.id, { file_id: file.id }, [f])}>
+              <FileButton
+                tip="Earlier versions stay. The client does not see the new one until you share it"
+                onPick={(f) => upload(org, view.id, { file_id: file.id }, [f])}
+              >
                 Add a version
               </FileButton>
             )}
             {file.may_change && (
-              <Button kind="quiet" onPress={() => setDoing("rename")}>
+              <Button
+                kind="quiet"
+                tip="Its name, and the task it belongs to"
+                onPress={() => setDoing("rename")}
+              >
                 Change
               </Button>
             )}
             {file.may_delete && (
-              <Button kind="quiet" onPress={() => setDoing("delete")}>
+              <Button
+                kind="quiet"
+                tip="For good, with all its versions. Asks first"
+                onPress={() => setDoing("delete")}
+              >
                 Delete
               </Button>
             )}
@@ -470,6 +487,11 @@ function Versions({ org, view, file, number, onShow }: VersionsProps) {
                   <Button
                     kind="quiet"
                     aria-label={`${v.shared_at ? "Stop sharing" : "Share"} version ${v.number}`}
+                    tip={
+                      v.shared_at
+                        ? "Clients can no longer open this version"
+                        : "Every client on the project can open exactly this version"
+                    }
                     isDisabled={busy}
                     onPress={() => void share(v)}
                   >
@@ -478,6 +500,7 @@ function Versions({ org, view, file, number, onShow }: VersionsProps) {
                   <Button
                     kind="quiet"
                     aria-label={`Ask for approval of version ${v.number}`}
+                    tip="Shares this version too, and writes to every client on the project"
                     onPress={() => setAsking(v.number)}
                   >
                     Ask for approval
@@ -488,6 +511,7 @@ function Versions({ org, view, file, number, onShow }: VersionsProps) {
                 <Button
                   kind="quiet"
                   aria-label={`Show version ${v.number}`}
+                  tip="Puts this version in the preview"
                   onPress={() => onShow(v.number)}
                 >
                   Show
@@ -552,6 +576,7 @@ function EditFile({ org, file, onDone }: { org: string; file: FileView; onDone: 
       {tasks.data && (
         <Find
           label="With task"
+          help="It is listed with that task too, and stays among the files of the project"
           value={task}
           choices={[
             { id: NO_TASK, text: "No task" },

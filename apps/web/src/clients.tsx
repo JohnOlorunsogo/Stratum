@@ -32,7 +32,12 @@ export function Clients({ org }: { org: string }) {
     <Page title="Clients">
       <div className="filters">
         <Field label="Find a client" value={typed} onChange={setTyped} maxLength={200} isSearch />
-        <Button onPress={() => setAdding(true)}>New client</Button>
+        <Button
+          tip="Adds a company you work for. All your colleagues see it"
+          onPress={() => setAdding(true)}
+        >
+          New client
+        </Button>
       </div>
       {!found && <p role="status">Loading clients</p>}
       {found?.length === 0 && (
@@ -121,9 +126,18 @@ export function ClientPage({ org, client: id }: { org: Organization; client: str
           </div>
           {client.may_change ? (
             <div className="row">
-              <Button onPress={() => setEditing(true)}>Change client</Button>
+              <Button
+                tip="Its name, its currency and whom to talk to there"
+                onPress={() => setEditing(true)}
+              >
+                Change client
+              </Button>
               {administers && (
-                <Button kind="quiet" onPress={() => setGoing(true)}>
+                <Button
+                  kind="quiet"
+                  tip="Works only when no project is for this client any more"
+                  onPress={() => setGoing(true)}
+                >
                   Remove client
                 </Button>
               )}
@@ -283,12 +297,22 @@ function Edit({ org, client, onDone }: EditProps) {
   return (
     <form onSubmit={submit} className="stack">
       <Field label="Name" value={name} onChange={setName} maxLength={200} isRequired />
-      <Find label="Currency" value={currency} choices={CURRENCIES} onChange={setCurrency} />
+      <Find
+        label="Currency"
+        help="What this client pays in. Budgets and rates of its projects begin with it"
+        value={currency}
+        choices={CURRENCIES}
+        onChange={setCurrency}
+      />
       {contacts.map((c, i) => (
         <fieldset key={c.key} className="contact">
           <legend>Contact {i + 1}</legend>
           <Field
             label="Contact name"
+            // Once is enough: every contact works the same
+            {...(i === 0
+              ? { help: "For your own address book. Adding someone here does not write to them" }
+              : {})}
             value={c.name}
             onChange={(v) => set(c.key, { name: v })}
             maxLength={200}
@@ -297,6 +321,11 @@ function Edit({ org, client, onDone }: EditProps) {
           <div className="pair">
             <Field
               label="Email"
+              {...(i === 0
+                ? {
+                    help: "With an address, a project lead can invite them to a project with one press",
+                  }
+                : {})}
               type="email"
               value={c.email}
               onChange={(v) => set(c.key, { email: v })}

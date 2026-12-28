@@ -81,7 +81,13 @@ function Name({ org }: { org: OrganizationDetail }) {
   return (
     <Section title="Name">
       <form onSubmit={submit} className="stack">
-        <Field label="Organization name" value={name} onChange={setName} maxLength={200} />
+        <Field
+          label="Organization name"
+          help="Members and clients see it, on screen and in emails"
+          value={name}
+          onChange={setName}
+          maxLength={200}
+        />
         <Problem>{problem}</Problem>
         <Button type="submit" isDisabled={busy || !name.trim() || name.trim() === org.name}>
           Save name
@@ -120,12 +126,14 @@ function Rules({ org }: { org: OrganizationDetail }) {
       </Check>
       <Pick
         label="Sign in again after"
+        help="Counts from the last time someone proved it was them, also while they work"
         value={longest}
         choices={order.map((id) => ({ id, text: lengths[id] as string }))}
         onChange={setLongest}
       />
       <Problem>{problem}</Problem>
       <Button
+        tip="They count at once, also for people who are working now"
         isDisabled={busy || (strong === org.require_second_factor && longest === now)}
         onPress={() =>
           void run(() =>
@@ -191,7 +199,7 @@ function Domains({ org }: { org: string }) {
           isRequired
         />
         <Problem>{problem}</Problem>
-        <Button type="submit" isDisabled={busy}>
+        <Button type="submit" tip="Next we show a record that proves it is yours" isDisabled={busy}>
           Add domain
         </Button>
       </form>
@@ -251,7 +259,11 @@ function DomainBlock({ org, domain }: { org: string; domain: Domain }) {
             <dt>Value</dt>
             <dd className="code">{domain.record_value}</dd>
           </dl>
-          <Button isDisabled={busy} onPress={() => void run(verify)}>
+          <Button
+            isDisabled={busy}
+            tip="Looks it up now. Keep the record afterwards, we check it every week"
+            onPress={() => void run(verify)}
+          >
             Check the record
           </Button>
         </>
@@ -259,6 +271,7 @@ function DomainBlock({ org, domain }: { org: string; domain: Domain }) {
       {domain.verified && (
         <Pick
           label={`People with an address at ${domain.name}`}
+          help="Whoever joins becomes a member and takes a place in your plan"
           value={domain.joining}
           choices={(Object.keys(JOINING) as Domain["joining"][]).map((id) => ({
             id,

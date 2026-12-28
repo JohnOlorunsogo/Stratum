@@ -44,7 +44,11 @@ export function WholeExports({ org }: { org: string }) {
           ))}
         </ul>
       )}
-      <Button isDisabled={!found || shown.some(under)} onPress={() => setAsking(true)}>
+      <Button
+        isDisabled={!found || shown.some(under)}
+        tip="Made in the background. You get an email when it is ready"
+        onPress={() => setAsking(true)}
+      >
         Export everything
       </Button>
       <Sure
@@ -113,7 +117,11 @@ function Line({ org, made, reload }: { org: string; made: WholeExport; reload: (
       </div>
       <div className="row">
         {made.state === "ready" && (
-          <Button isDisabled={busy} onPress={() => void run(fetchIt)}>
+          <Button
+            isDisabled={busy}
+            tip="The audit log records who downloaded it"
+            onPress={() => void run(fetchIt)}
+          >
             Download
           </Button>
         )}

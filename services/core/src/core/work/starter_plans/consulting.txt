@@ -1,0 +1,158 @@
+Consulting and strategy
+
+= advice: Consulting engagement
+A question answered in about six weeks: evidence, options, a recommendation and next steps.
+words: consultant, advisory, study, recommendation, management consulting
+
+Frame
+  kick: Kickoff with the client | Project lead | 1d 3h
+  ask: Agree on the question and the plan | Project lead | 2d 10h | after kick
+  docs: Ask for data and documents | Analyst | 1d 4h | after kick
+
+Find out
+  talk: Interview people involved | Consultant | 6d 36h | after ask
+  data: Analyze the data | Analyst | 7d 44h | after ask, docs
+  first: Share first findings | Project lead | 1d 6h | after talk, data
+
+Recommend
+  opts: Work out the options | Consultant | 4d 28h | after first
+  cost: Estimate cost and benefit | Analyst | 3d 20h | after opts
+  draft: Draft the report | Consultant | 4d 28h | after cost
+  review: Client review of the draft | Project lead | 3d 4h | after draft
+
+Close
+  finish: Finish the report | Consultant | 2d 14h | after review
+  board: Present to the board | Project lead | milestone | after finish
+  next: Plan the next steps with the client | Project lead | 2d 8h | after board
+
+= process-improvement: Improve an office process
+One process, such as invoices or applications, made faster by those who work in it.
+words: BPM, workflow, process mapping, efficiency, automation, business process, lean office
+
+Pick
+  pain: Collect complaints, waiting times and volumes | Process consultant | 4d 22h
+  pick: Choose one process with a clear start and end | Client sponsor | 1d 4h | after pain
+  goal: Target agreed with the client | Client sponsor | milestone | after pick
+
+See
+  map: Map the process with those who do it | Process consultant | 2d 28h | after goal
+  walk: Follow ten real cases from start to end | Business analyst | 5d 32h | after map
+  time: Measure working time and waiting time | Business analyst | 3d 18h | after SS walk+2
+  show: Show the findings to the team | Process consultant | 1d 10h | after walk, time
+
+Redesign
+  why: Find the causes of waiting and errors | Process consultant | 2d 16h | after show
+  new: Draw the new process: fewer hands, fewer checks | Process consultant | 3d 26h | after why
+  rule: Decide who may decide what alone | Client sponsor | 2d 8h | after new
+  tool: Forms and small automations | Business analyst | 8d 50h | after new
+  ok: New process approved by the client | Client sponsor | milestone | after rule
+
+Try
+  pilot: Pilot with one team | Team lead | 10d 60h | after ok, tool
+  count: Compare time and errors with before | Business analyst | 2d 12h | after pilot
+  tune: Adjust | Process consultant | 2d 14h | after count
+
+Roll out
+  teach: Train the other teams | Team lead | 5d 44h | after tune
+  live: New process everywhere | Client sponsor | milestone | after teach
+  own: Hand over to a process owner, with three key figures | Process consultant | 1d 7h | after live
+  look: Visit after two months | Process consultant | 1d 8h | after own+40
+
+= digital-strategy: Digital strategy
+Where digital tools really help the business, in which order, and what it takes.
+words: digital transformation, roadmap, IT strategy, technology, innovation, digitalization
+field: Horizon = Now, Next, Later
+
+Where we stand
+  goals: Understand the business goals | Strategy lead | 3d 18h
+  talk: Interviews in all departments | Consultant | 8d 50h | after goals
+  tech: Take stock of systems and data | IT architect | 8d 52h | after goals
+  cust: Follow three customers through all channels | Consultant | 5d 30h | after goals
+  skill: Skills and capacity of the team | Consultant | 3d 18h | after SS talk+3
+  pic: Picture of today agreed | Client sponsor | milestone | after talk, tech, cust, skill
+
+Where to go
+  look: Look at others, also outside the industry | Analyst | 4d 26h | after goals
+  shop: Workshop: what we want customers to say in three years | Strategy lead | 1d 20h | after pic, look
+  ideas: List of possible projects | Consultant | 3d 20h | after shop
+  size: Value, effort and risk for each | Analyst | 5d 34h | after ideas
+
+How to get there
+  pick: Choose at most five to begin with | Client sponsor | 1d 8h | after size
+  map: Roadmap: now, next and later | Strategy lead | 3d 20h | after pick
+  arch: What must be in place first | IT architect | 4d 26h | after pick
+  org: Roles, budget and how decisions are made | Strategy lead | 3d 18h | after map
+  money: Business case | Analyst | 4d 26h | after map, arch
+  paper: Strategy on ten pages | Strategy lead | 4d 26h | after org, money
+  board: Strategy approved by the board | Client sponsor | milestone | after paper+3
+
+Begin
+  tell: Explain it to all employees | Client sponsor | 3d 16h | after board
+  first: Start the first project within a month | Project lead | 10d 40h | after board
+  beat: Review the roadmap each quarter | Strategy lead | 1d 5h | after first+40
+
+= merger-integration: Integration after a merger
+Two companies become one, with customers and key people kept through the first hundred days.
+words: PMI, post-merger, M&A, acquisition, day one, synergy, carve-out
+field: Work stream = People, Customers, Finance, IT, Operations
+
+Before closing
+  team: Integration office and work streams | Integration lead | 4d 22h
+  must: What stays separate, what is joined, and when | Integration lead | 5d 32h | after team
+  key: Name key people and customers at risk | HR partner | 3d 18h | after team | !critical | Work stream = People
+  day1: Checklist for day one | Integration lead | 5d 32h | after must
+  talk: Messages for staff, customers and suppliers | Communications officer | 6d 38h | after must
+  shut: Closing: one company | Managing director | milestone | after day1, talk, key
+
+First week
+  hi: Leaders meet all teams in person | Managing director | 3d 40h | after shut
+  call: Call the 50 largest customers | Sales lead | 5d 40h | after shut | !high | Work stream = Customers
+  mail: Shared directory, mail and calendar | IT lead | 5d 34h | after shut | Work stream = IT
+  cash: Shared bank and approval rules | Finance director | 4d 26h | after shut | Work stream = Finance
+
+First hundred days
+  org: Decide the new structure | Managing director | 15d 60h | after hi | Work stream = People
+  stay: Agreements with key people | HR partner | 10d 40h | after key, shut | !high | Work stream = People
+  offer: One price list and product range | Sales lead | 25d 110h | after call | Work stream = Customers
+  books: One chart of accounts and reporting | Finance director | 30d 140h | after cash | Work stream = Finance
+  sys: Plan for the systems | IT lead | 25d 120h | after mail | Work stream = IT
+  best: Choose the better way for each main process | Operations manager | 30d 150h | after shut | Work stream = Operations
+  way: Workshops on how we work together | HR partner | 20d 70h | after org | Work stream = People
+  d100: Hundred days reviewed | Integration lead | milestone | after stay, offer, books, sys, best, way
+
+Finish
+  move: Move systems and sites together | IT lead | 90d 600h | after d100 | Work stream = IT
+  save: Track savings and costs | Finance director | 90d 60h | after d100 | Work stream = Finance
+  poll: Ask employees how it is going | HR partner | 5d 26h | after d100+30 | Work stream = People
+  end: Integration closed | Managing director | milestone | after move, save, poll
+
+= strategy-retreat: Strategy workshop
+Two days that end in decisions, with the thinking done before and the work planned after.
+words: offsite, planning, OKR, goals, vision, leadership, facilitation, annual planning
+
+Before
+  goal: Which decisions must be made at the end | Facilitator | 1d 6h
+  talk: Short talks with everyone taking part | Facilitator | 5d 18h | after goal
+  num: Facts on five pages: market, money, customers | Analyst | 5d 30h | after goal
+  look: Rate last year's goals honestly | Managing director | 2d 10h | after goal
+  room: Room away from the office | Office manager | 3d 6h | after goal
+  plan: Agenda with method and time for each block | Facilitator | 2d 14h | after talk
+  read: Everyone has read the material | Participant | 3d 24h | after num, look, plan
+
+Workshop
+  start: Workshop begins | Facilitator | milestone | after read, room
+  d1: Day one: where we stand, and what we could do | Facilitator | 1d 80h | after start
+  d2: Day two: choose, and say what we stop | Facilitator | 1d 80h | after d1
+  dec: Three to five priorities decided | Managing director | milestone | after d2
+
+After
+  note: Notes and decisions within a day | Facilitator | 1d 6h | after dec | !high
+  goals: One measurable goal for each priority | Managing director | 3d 18h | after note
+  own: Owner, budget and first step for each goal | Managing director | 3d 16h | after goals
+  stop: End or pause what no longer fits | Managing director | 5d 16h | after note
+  tell: Tell all teams, with room for questions | Managing director | 3d 14h | after own
+  team: Teams set their own goals | Team lead | 8d 50h | after tell
+
+Stay on it
+  mon: Short monthly review | Managing director | 60d 12h | after team
+  half: Look back after a quarter: keep or change | Facilitator | milestone | after mon, stop

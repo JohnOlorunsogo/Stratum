@@ -628,6 +628,61 @@
         "title": "Bought",
         "type": "object"
       },
+      "BudgetUse": {
+        "properties": {
+          "amount_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Minor"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "used_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Minor"
+          }
+        },
+        "required": [
+          "project_id",
+          "percent",
+          "currency",
+          "used_minor",
+          "amount_minor"
+        ],
+        "title": "BudgetUse",
+        "type": "object"
+      },
       "BudgetView": {
         "properties": {
           "amount_minor": {
@@ -1084,6 +1139,49 @@
           "version"
         ],
         "title": "Client",
+        "type": "object"
+      },
+      "ClientBill": {
+        "properties": {
+          "amount_minor": {
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "client",
+          "currency",
+          "amount_minor"
+        ],
+        "title": "ClientBill",
         "type": "object"
       },
       "ClientChange": {
@@ -1784,6 +1882,186 @@
         "title": "CustomField",
         "type": "object"
       },
+      "Dashboard": {
+        "description": "A part that is null is not shared with administrators, or not on the page of owners.",
+        "properties": {
+          "hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hours"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "milestones": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Milestone"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Milestones"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "presence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Presence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projects": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProjectLine"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projects"
+          },
+          "sign_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaysIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timesheets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TeamSheets"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timesheets"
+          },
+          "to_do": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ToDo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Do"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WaitingClient"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting"
+          },
+          "weeks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WeekOfWork"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weeks"
+          }
+        },
+        "required": [
+          "people",
+          "left_out",
+          "to_do",
+          "presence",
+          "sign_in",
+          "timesheets",
+          "hours",
+          "projects",
+          "weeks",
+          "milestones",
+          "waiting"
+        ],
+        "title": "Dashboard",
+        "type": "object"
+      },
+      "DashboardMoney": {
+        "properties": {
+          "budgets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BudgetUse"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budgets"
+          },
+          "to_bill": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClientBill"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Bill"
+          }
+        },
+        "required": [
+          "budgets",
+          "to_bill"
+        ],
+        "title": "DashboardMoney",
+        "type": "object"
+      },
       "Dates": {
         "properties": {
           "due_on": {
@@ -1816,6 +2094,32 @@
           "due_on"
         ],
         "title": "Dates",
+        "type": "object"
+      },
+      "Day": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "holiday": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holiday"
+          }
+        },
+        "required": [
+          "day",
+          "holiday"
+        ],
+        "title": "Day",
         "type": "object"
       },
       "Decision": {
@@ -3744,6 +4048,44 @@
         "title": "HolidayCountry",
         "type": "object"
       },
+      "Hours": {
+        "properties": {
+          "billable_seconds": {
+            "title": "Billable Seconds",
+            "type": "integer"
+          },
+          "first_on": {
+            "format": "date",
+            "title": "First On",
+            "type": "string"
+          },
+          "last_on": {
+            "format": "date",
+            "title": "Last On",
+            "type": "string"
+          },
+          "other_seconds": {
+            "title": "Other Seconds",
+            "type": "integer"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamHours"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "first_on",
+          "last_on",
+          "billable_seconds",
+          "other_seconds",
+          "teams"
+        ],
+        "title": "Hours",
+        "type": "object"
+      },
       "How": {
         "additionalProperties": false,
         "properties": {
@@ -4810,6 +5152,52 @@
           "recovery_codes_left"
         ],
         "title": "Methods",
+        "type": "object"
+      },
+      "Milestone": {
+        "properties": {
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "needs_approval": {
+            "title": "Needs Approval",
+            "type": "boolean"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "project_id",
+          "project",
+          "due_on",
+          "needs_approval"
+        ],
+        "title": "Milestone",
         "type": "object"
       },
       "Move": {
@@ -8801,6 +9189,30 @@
         "title": "PreferencesView",
         "type": "object"
       },
+      "Presence": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamPresence"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "teams"
+        ],
+        "title": "Presence",
+        "type": "object"
+      },
       "Preview": {
         "properties": {
           "columns": {
@@ -9443,6 +9855,97 @@
           "currency"
         ],
         "title": "ProjectExpenses",
+        "type": "object"
+      },
+      "ProjectLine": {
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "gone": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gone"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "enum": [
+                  "on_track",
+                  "at_risk",
+                  "off_track"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "late": {
+            "title": "Late",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "active",
+              "on_hold",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          },
+          "tasks_done": {
+            "title": "Tasks Done",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "client",
+          "status",
+          "health",
+          "gone",
+          "tasks",
+          "tasks_done",
+          "late",
+          "waiting"
+        ],
+        "title": "ProjectLine",
         "type": "object"
       },
       "ProjectMember": {
@@ -11287,6 +11790,151 @@
         "title": "SharedFile",
         "type": "object"
       },
+      "SharingChange": {
+        "additionalProperties": false,
+        "properties": {
+          "budgets": {
+            "default": "off",
+            "enum": [
+              "off",
+              "percent",
+              "amounts"
+            ],
+            "title": "Budgets",
+            "type": "string"
+          },
+          "hours": {
+            "default": false,
+            "title": "Hours",
+            "type": "boolean"
+          },
+          "milestones": {
+            "default": true,
+            "title": "Milestones",
+            "type": "boolean"
+          },
+          "presence": {
+            "default": true,
+            "title": "Presence",
+            "type": "boolean"
+          },
+          "projects": {
+            "default": true,
+            "title": "Projects",
+            "type": "boolean"
+          },
+          "sign_in": {
+            "default": true,
+            "title": "Sign In",
+            "type": "boolean"
+          },
+          "timesheets": {
+            "default": true,
+            "title": "Timesheets",
+            "type": "boolean"
+          },
+          "to_bill": {
+            "default": false,
+            "title": "To Bill",
+            "type": "boolean"
+          },
+          "waiting": {
+            "default": false,
+            "title": "Waiting",
+            "type": "boolean"
+          },
+          "weeks": {
+            "default": true,
+            "title": "Weeks",
+            "type": "boolean"
+          }
+        },
+        "title": "SharingChange",
+        "type": "object"
+      },
+      "SharingView": {
+        "properties": {
+          "administrators": {
+            "title": "Administrators",
+            "type": "integer"
+          },
+          "budgets": {
+            "default": "off",
+            "enum": [
+              "off",
+              "percent",
+              "amounts"
+            ],
+            "title": "Budgets",
+            "type": "string"
+          },
+          "hours": {
+            "default": false,
+            "title": "Hours",
+            "type": "boolean"
+          },
+          "milestones": {
+            "default": true,
+            "title": "Milestones",
+            "type": "boolean"
+          },
+          "presence": {
+            "default": true,
+            "title": "Presence",
+            "type": "boolean"
+          },
+          "projects": {
+            "default": true,
+            "title": "Projects",
+            "type": "boolean"
+          },
+          "sign_in": {
+            "default": true,
+            "title": "Sign In",
+            "type": "boolean"
+          },
+          "timesheets": {
+            "default": true,
+            "title": "Timesheets",
+            "type": "boolean"
+          },
+          "to_bill": {
+            "default": false,
+            "title": "To Bill",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "waiting": {
+            "default": false,
+            "title": "Waiting",
+            "type": "boolean"
+          },
+          "weeks": {
+            "default": true,
+            "title": "Weeks",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "presence",
+          "sign_in",
+          "timesheets",
+          "hours",
+          "projects",
+          "weeks",
+          "milestones",
+          "waiting",
+          "budgets",
+          "to_bill",
+          "version",
+          "administrators"
+        ],
+        "title": "SharingView",
+        "type": "object"
+      },
       "SheetDetail": {
         "properties": {
           "billable_seconds": {
@@ -11718,6 +12366,10 @@
       },
       "Starter": {
         "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -11732,15 +12384,114 @@
           },
           "outline": {
             "$ref": "#/components/schemas/Outline"
+          },
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words",
+            "type": "array"
           }
         },
         "required": [
           "key",
           "name",
           "description",
+          "category",
+          "words",
           "outline"
         ],
         "title": "Starter",
+        "type": "object"
+      },
+      "StarterDetail": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outline": {
+            "$ref": "#/components/schemas/Outline"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/StarterTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "category",
+          "words",
+          "outline",
+          "tasks"
+        ],
+        "title": "StarterDetail",
+        "type": "object"
+      },
+      "StarterTask": {
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "level",
+          "role",
+          "days"
+        ],
+        "title": "StarterTask",
         "type": "object"
       },
       "Status": {
@@ -12936,6 +13687,119 @@
         "title": "TeamChange",
         "type": "object"
       },
+      "TeamHours": {
+        "properties": {
+          "available_seconds": {
+            "title": "Available Seconds",
+            "type": "integer"
+          },
+          "billable_seconds": {
+            "title": "Billable Seconds",
+            "type": "integer"
+          },
+          "other_seconds": {
+            "title": "Other Seconds",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          }
+        },
+        "required": [
+          "team",
+          "people",
+          "billable_seconds",
+          "other_seconds",
+          "available_seconds"
+        ],
+        "title": "TeamHours",
+        "type": "object"
+      },
+      "TeamPresence": {
+        "properties": {
+          "here": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Here",
+            "type": "array"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          }
+        },
+        "required": [
+          "team",
+          "people",
+          "here"
+        ],
+        "title": "TeamPresence",
+        "type": "object"
+      },
+      "TeamSheets": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "no_time": {
+            "title": "No Time",
+            "type": "integer"
+          },
+          "not_sent": {
+            "title": "Not Sent",
+            "type": "integer"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "integer"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team"
+          }
+        },
+        "required": [
+          "team",
+          "approved",
+          "submitted",
+          "not_sent",
+          "no_time"
+        ],
+        "title": "TeamSheets",
+        "type": "object"
+      },
       "Template": {
         "properties": {
           "created_by": {
@@ -13588,6 +14452,45 @@
         "title": "ToBillList",
         "type": "object"
       },
+      "ToDo": {
+        "description": "Something an administrator should see to.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "join_requests",
+              "invitations",
+              "locked",
+              "weak",
+              "api_keys",
+              "no_lead"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ],
+        "title": "ToDo",
+        "type": "object"
+      },
       "Total": {
         "properties": {
           "amount_minor": {
@@ -14115,6 +15018,50 @@
         "title": "Waited",
         "type": "object"
       },
+      "WaitingClient": {
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "client",
+          "count",
+          "since"
+        ],
+        "title": "WaitingClient",
+        "type": "object"
+      },
       "Ways": {
         "description": "Where a kind of notice goes.",
         "properties": {
@@ -14170,6 +15117,40 @@
         "title": "WaysChange",
         "type": "object"
       },
+      "WaysIn": {
+        "description": "How many people get in with what is best of theirs.",
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "integer"
+          },
+          "passkey": {
+            "title": "Passkey",
+            "type": "integer"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "single_sign_on": {
+            "title": "Single Sign On",
+            "type": "integer"
+          },
+          "weak": {
+            "title": "Weak",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "passkey",
+          "app",
+          "single_sign_on",
+          "weak",
+          "required"
+        ],
+        "title": "WaysIn",
+        "type": "object"
+      },
       "Week": {
         "properties": {
           "entries": {
@@ -14198,6 +15179,30 @@
           "timesheets"
         ],
         "title": "Week",
+        "type": "object"
+      },
+      "WeekOfWork": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "finished": {
+            "title": "Finished",
+            "type": "integer"
+          },
+          "week_on": {
+            "format": "date",
+            "title": "Week On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_on",
+          "finished",
+          "added"
+        ],
+        "title": "WeekOfWork",
         "type": "object"
       },
       "Welcome": {
@@ -18480,6 +19485,273 @@
         "summary": "List Comment Versions",
         "tags": [
           "collaboration"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/dashboard": {
+      "get": {
+        "description": "How the organization stands. Counts only projects the caller may open.",
+        "operationId": "getDashboard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Where the reader is",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "Where the reader is",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For owners: only what they share with administrators",
+            "in": "query",
+            "name": "as_administrator",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "For owners: only what they share with administrators",
+              "title": "As Administrator",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "Get Dashboard",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/dashboard/money": {
+      "get": {
+        "description": "Apart from the rest, because it takes longer to add up. Owners see the budgets of all\nprojects they may open, and administrators what the owners let them see.",
+        "operationId": "getDashboardMoney",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Where the reader is",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "Where the reader is",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For owners: only what they share with administrators",
+            "in": "query",
+            "name": "as_administrator",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "For owners: only what they share with administrators",
+              "title": "As Administrator",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardMoney"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "Get Dashboard Money",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/dashboard/sharing": {
+      "get": {
+        "operationId": "getDashboardSharing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "Get Sharing",
+        "tags": [
+          "dashboard"
+        ]
+      },
+      "patch": {
+        "description": "What administrators see. It holds from the next time they open their dashboard.",
+        "operationId": "changeDashboardSharing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharingChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "Change Sharing",
+        "tags": [
+          "dashboard"
         ]
       }
     },
@@ -28617,6 +29889,64 @@
           }
         ],
         "summary": "List Starters",
+        "tags": [
+          "work"
+        ]
+      }
+    },
+    "/v1/orgs/{org_id}/starters/{key}": {
+      "get": {
+        "description": "One of them, with its tasks.",
+        "operationId": "getStarter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarterDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "summary": "Get Starter",
         "tags": [
           "work"
         ]

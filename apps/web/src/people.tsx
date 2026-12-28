@@ -82,6 +82,7 @@ function Requests({ org }: { org: string }) {
             <div className="row">
               <Button
                 aria-label={`Let ${r.name} in`}
+                tip="They become a member and get an email"
                 isDisabled={busy}
                 onPress={() => void run(() => decide(r.id, true))}
               >
@@ -90,6 +91,7 @@ function Requests({ org }: { org: string }) {
               <Button
                 kind="quiet"
                 aria-label={`Refuse ${r.name}`}
+                tip="Nothing opens to them. You can still invite them later"
                 isDisabled={busy}
                 onPress={() => void run(() => decide(r.id, false))}
               >
@@ -256,6 +258,13 @@ function TakesOver({ path, heir, onChange }: TakesOverProps) {
   );
 }
 
+const STEP_TIPS: Record<Step, string> = {
+  remove: "You choose who takes over their open tasks first",
+  owner: "There is a step to confirm. You stay on as an administrator",
+  reset: "For someone who lost every way to sign in. Emails them a link",
+  unlock: "They were closed out after a reset by another organization",
+};
+
 function Manage(props: { org: Organization; member: MemberDetail; onDone: () => void }) {
   const { org, member, onDone } = props;
   const [role, setRole] = useState(member.role);
@@ -365,6 +374,7 @@ function Manage(props: { org: Organization; member: MemberDetail; onDone: () => 
         <div className="panel-group">
           <Pick
             label="Role"
+            help="Administrators run people, teams and settings. Only owners can make owners"
             value={role as Exclude<typeof role, "guest">}
             choices={roles.map((r) => ({ id: r, text: ROLES[r] }))}
             onChange={setRole}
@@ -396,7 +406,7 @@ function Manage(props: { org: Organization; member: MemberDetail; onDone: () => 
       </details>
       <div className="row dialog-more">
         {offered.map((s) => (
-          <Button key={s} kind="quiet" onPress={() => setStep(s)}>
+          <Button key={s} kind="quiet" tip={STEP_TIPS[s]} onPress={() => setStep(s)}>
             {steps[s].button}
           </Button>
         ))}
@@ -445,6 +455,7 @@ function InviteOne({ org }: { org: Organization }) {
         <Field label="Email" type="email" value={email} onChange={setEmail} isRequired />
         <Pick
           label="Role"
+          help="You can change it later. Clients are invited from a project, not here"
           value={role}
           choices={roles.map((r) => ({ id: r, text: ROLES[r] }))}
           onChange={setRole}
@@ -456,7 +467,12 @@ function InviteOne({ org }: { org: Organization }) {
           <p>Invitation sent to {sent}</p>
         </Notice>
       )}
-      <Button type="submit" kind="primary" isDisabled={busy}>
+      <Button
+        type="submit"
+        kind="primary"
+        tip="The link works for 7 days, and only for this address"
+        isDisabled={busy}
+      >
         Send invitation
       </Button>
     </form>
@@ -493,6 +509,7 @@ function InviteMany({ org }: { org: string }) {
       </p>
       <FileButton
         accept={[".csv", "text/csv"]}
+        tip="Sends the invitations at once, then shows which lines did not work"
         isDisabled={busy}
         onPick={(file) => void run(() => send(file))}
       >
@@ -553,6 +570,7 @@ function Invitations({ org: { id: org, role } }: { org: Organization }) {
               {(role === "owner" || i.role !== "owner") && (
                 <Button
                   aria-label={`Send again to ${i.email}`}
+                  tip="Another email, and 7 more days to use it"
                   isDisabled={busy}
                   onPress={() => void run(() => resend(i.id))}
                 >

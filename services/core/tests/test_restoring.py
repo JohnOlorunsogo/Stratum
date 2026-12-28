@@ -17,12 +17,14 @@ from core.kit.db import Module
 from core.restoring import KEPT, SCHEMAS, restore
 from core.work import members
 from core.work.leaving import Leavers
+from tests.conftest import WORKER
 from tests.test_audit import catch_up
 from tests.test_closing import close
 from tests.world import Org, World, audited, letters
 
 COMPOSE = Path(__file__).parents[3] / "infra/compose/compose.yaml"
-ASIDE = "aside_of_tests"
+# One for each process, because the tests may run in several at once
+ASIDE = f"aside_of_tests_{WORKER}"
 
 
 def shell(script: str) -> None:

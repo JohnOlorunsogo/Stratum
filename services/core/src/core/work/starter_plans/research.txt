@@ -1,0 +1,219 @@
+Research and science
+
+= grant-application: Grant application
+A proposal in by the deadline, with partners, budget and signatures all in place.
+words: funding, research proposal, NIH, Horizon Europe, foundation, principal investigator
+field: Funder: text
+
+Decide
+  call: Read the call and the scoring rules | Principal investigator | 1d 7h
+  fit: Talk to the funder's contact | Principal investigator | 2d 4h | after call
+  go: Decision to apply | Principal investigator | milestone | after fit
+
+Shape
+  idea: One-page summary | Principal investigator | 3d 18h | after go
+  others: Ask partners, with a clear part for each | Principal investigator | 5d 14h | after idea
+  aims: Aims and hypotheses | Principal investigator | 3d 20h | after idea
+  office: Tell the research office about the plan | Research coordinator | 1d 2h | after go | !high
+
+Write
+  state: State of the field | Postdoc | 5d 32h | after aims
+  method: Methods, work packages and risks | Postdoc | 7d 46h | after aims
+  impact: Why it matters, and for whom | Principal investigator | 3d 18h | after aims
+  data: Data management and ethics section | Research coordinator | 3d 16h | after method
+  gantt: Schedule and milestones | Research coordinator | 2d 10h | after method
+
+Money and papers
+  budget: Budget with reasons for each item | Grants officer | 5d 28h | after others, method
+  letters: Letters from partners | Research coordinator | 10d 10h | after others
+  cvs: Résumés and publication lists | Research coordinator | 4d 14h | after others
+
+Polish
+  red: Two colleagues outside the field read it | Internal reviewer | 5d 14h | after state, impact, gantt, data
+  edit: Rewrite after their comments | Principal investigator | 4d 28h | after red
+  sign: Signed by the institution | Grants officer | milestone | after budget, edit
+  send: Hand in two days early | Research coordinator | 1d 5h | after sign, letters, cvs | !critical
+  in: Application submitted | Principal investigator | milestone | after send
+
+= survey-study: Survey study
+A questionnaire that measures what it should, from the question to the report.
+words: questionnaire, social research, poll, statistics, quantitative, market research
+field: Data set: link
+
+Design
+  ask: Research question and hypotheses | Lead researcher | 3d 16h
+  lit: Look for questions others have tested | Research assistant | 5d 30h | after ask
+  sample: Whom to ask and how many | Statistician | 3d 16h | after ask
+  plan: Analysis plan, written before the data | Statistician | 2d 12h | after sample
+  ethics: Ethics application, if needed | Lead researcher | 15d 14h | after sample | #Approval
+
+Questionnaire
+  draft: Draft questions | Lead researcher | 4d 24h | after lit
+  think: Six people fill it in, thinking aloud | Research assistant | 3d 18h | after draft
+  revise: Revise the questions | Lead researcher | 2d 12h | after think
+  prog: Build the online form and test every path | Research assistant | 3d 18h | after revise
+  pilot: Pilot with 50 people | Research assistant | 5d 14h | after prog, ethics
+  ready: Questionnaire frozen | Lead researcher | milestone | after pilot, plan
+
+Field
+  start: Invite the sample | Research assistant | 1d 6h | after ready
+  field: Answers come in | Research assistant | 15d 16h | after start
+  remind: Two reminders | Research assistant | 8d 4h | after SS field+5
+  shut: Survey closed | Lead researcher | milestone | after field, remind
+
+Analyze
+  clean: Clean the data and document every step | Statistician | 4d 26h | after shut
+  weight: Weight the answers | Statistician | 2d 12h | after clean
+  stat: Run the planned analysis | Statistician | 5d 34h | after weight
+  charts: Tables and charts | Research assistant | 3d 18h | after stat
+
+Report
+  write: Write the report | Lead researcher | 8d 50h | after stat
+  check: Someone else recalculates the key figures | Research assistant | 2d 14h | after charts | !high
+  out: Report and data published | Lead researcher | milestone | after write, check
+
+= lab-experiment: Laboratory study
+A series of experiments with controls, repeats and a clean record of all of it.
+words: biology, chemistry, wet lab, assay, experiment, bench, science
+field: Sample batch: text
+field: Protocol: link
+
+Plan
+  read: Read what is known | Doctoral researcher | 8d 50h
+  ask: One question, with the controls it needs | Principal investigator | 2d 10h | after read
+  size: How many samples and repeats | Statistician | 2d 10h | after ask
+  safe: Safety and ethics papers | Lab manager | 10d 20h | after ask | #Safety
+  plan: Study plan agreed | Principal investigator | milestone | after size
+
+Set up
+  order: Order reagents and samples | Lab manager | 10d 12h | after plan | !high
+  method: Get the method to work | Doctoral researcher | 15d 105h | after plan, order-5
+  calib: Calibrate the instruments | Lab technician | 3d 18h | after order
+  sop: Write the protocol, step by step | Doctoral researcher | 2d 12h | after method
+
+Experiments
+  pilot: Pilot run | Doctoral researcher | 5d 36h | after sop, calib, safe
+  look: Go through the pilot together | Principal investigator | 1d 6h | after pilot
+  run1: First full run | Doctoral researcher | 8d 60h | after look
+  run2: Second run with a new batch | Doctoral researcher | 8d 60h | after run1
+  run3: Third run, by someone else | Lab technician | 8d 60h | after run2
+  data: All data collected | Principal investigator | milestone | after run3
+
+Analyze
+  back: Store raw data in two places | Lab technician | 1d 4h | after data
+  stat: Statistics as planned | Doctoral researcher | 6d 42h | after data
+  figs: Figures | Doctoral researcher | 4d 28h | after stat
+
+Publish
+  draft: Draft the paper | Doctoral researcher | 15d 100h | after figs
+  all: All authors read it | Principal investigator | 8d 24h | after draft
+  send: Sent to a journal | Principal investigator | milestone | after all+3
+  review: Answer the reviewers | Doctoral researcher | 15d 80h | after send+40
+
+= literature-review: Systematic literature review
+Every relevant study found, judged and summed up in a way others can repeat.
+words: meta-analysis, evidence synthesis, PRISMA, scoping review, bibliography
+field: Decision = Include, Exclude, Unsure
+
+Protocol
+  ask: Question, and what counts as relevant | Lead reviewer | 3d 16h
+  prior: Check that nobody has just done it | Second reviewer | 2d 10h | after ask
+  terms: Build the search with a librarian | Librarian | 4d 18h | after ask
+  proto: Write and register the protocol | Lead reviewer | 4d 24h | after prior, terms
+  reg: Protocol registered | Lead reviewer | milestone | after proto
+
+Search
+  run: Search all databases on one day | Librarian | 1d 7h | after reg
+  dup: Merge results and remove doubles | Second reviewer | 2d 10h | after run
+  gray: Look for reports and unpublished studies | Second reviewer | 4d 22h | after run
+
+Select
+  train: Both reviewers try the same 50 | Lead reviewer | 1d 10h | after dup
+  title: Screen titles and summaries, twice | Second reviewer | 10d 100h | after train, gray
+  get: Get the full texts | Librarian | 5d 16h | after title
+  full: Read the full texts, twice | Lead reviewer | 10d 110h | after get
+  set: Final set of studies | Lead reviewer | milestone | after full
+
+Extract
+  form: Test the extraction form on five studies | Second reviewer | 2d 14h | after set
+  data: Extract the data | Second reviewer | 8d 80h | after form
+  bias: Judge the risk of bias | Lead reviewer | 5d 40h | after form
+  mails: Ask authors for missing numbers | Second reviewer | 10d 8h | after SS data+3
+
+Write
+  sum: Sum up the results, with a meta-analysis if they allow | Statistician | 6d 42h | after data, bias
+  text: Write the review | Lead reviewer | 12d 78h | after sum, mails
+  again: Repeat the search for new studies | Librarian | 2d 12h | after SS text+8 | !high
+  out: Submitted to a journal | Lead reviewer | milestone | after text, again
+
+= field-season: Field research season
+A season outdoors, with permits, equipment and data that all make it home.
+words: expedition, ecology, geology, archaeology, excavation, monitoring, fieldwork
+field: Field site: text
+
+Prepare
+  ask: What to measure, where and how often | Field lead | 4d 24h
+  permits: Permits from land owners and authorities | Field lead | 30d 24h | after ask | !critical | #Permit
+  team: Choose the team and check first aid skills | Field lead | 8d 20h | after ask
+  gear: List, order and test equipment | Field technician | 15d 60h | after ask
+  forms: Data sheets and a naming rule for samples | Data manager | 4d 22h | after ask
+  safe: Safety plan with contacts and evacuation | Field lead | 3d 18h | after team | #Safety
+  ready: Permits in hand, ready to leave | Field lead | milestone | after permits, gear, forms, safe
+
+Set up
+  book: Book travel, vehicles and beds | Field technician | 5d 18h | after permits
+  go: Travel and set up camp | Field lead | 3d 70h | after ready, book
+  locals: Meet local people and guides | Field lead | 1d 8h | after go
+  try: Two days of practice, to measure alike | Field lead | 2d 50h | after locals
+
+Season
+  one: First round of sites | Field team | 10d 300h | after try
+  check: Check data and mend equipment | Data manager | 2d 24h | after one
+  two: Second round of sites | Field team | 10d 300h | after check
+  copy: Copy data to two places every evening | Data manager | 22d 22h | after SS one, FF two | !high
+  spare: Days kept for bad weather | Field lead | 3d | after two
+  end: Last measurement | Field lead | milestone | after spare
+
+Home again
+  pack: Pack up, leave no trace, travel home | Field team | 3d 80h | after end
+  lab: Samples to the laboratory | Field technician | 5d 30h | after pack
+  clean: Clean and describe the data | Data manager | 8d 54h | after pack, copy
+  give: Report to the land owners | Field lead | 4d 22h | after clean
+  store: Data in the archive | Data manager | milestone | after clean, lab+20
+
+= thesis: Thesis
+A bachelor's, master's or doctoral chapter plan, with room for feedback and printing.
+words: dissertation, student, university, master, academic writing, paper
+
+Topic
+  read: Read around the topic | Student | 8d 44h
+  meet: Agree on the question with the supervisor | Student | 1d 3h | after read
+  expose: Proposal of three to five pages | Student | 5d 28h | after meet
+  ok: Topic registered | Supervisor | milestone | after expose+3
+
+Foundation
+  lit: Read deeply and take notes in one place | Student | 12d 72h | after ok
+  theory: Write the theory chapter | Student | 8d 48h | after lit
+  method: Decide on the method and write it down | Student | 5d 30h | after SS theory+3
+  fb1: Supervisor reads two chapters | Supervisor | 5d 6h | after theory, method
+
+Own research
+  tool: Prepare interviews, survey or experiment | Student | 5d 30h | after method
+  collect: Collect the data | Student | 15d 80h | after tool, fb1
+  analyze: Analyze the data | Student | 10d 64h | after collect
+
+Write
+  results: Results chapter | Student | 6d 38h | after analyze
+  discuss: Discussion | Student | 5d 32h | after results
+  intro: Introduction and conclusion | Student | 4d 26h | after discuss
+  draft: Full draft done | Student | milestone | after intro
+  fb2: Supervisor reads the draft | Supervisor | 8d 10h | after draft
+
+Finish
+  revise: Revise | Student | 6d 40h | after fb2
+  refs: Check every source and quotation | Student | 2d 12h | after revise | !high
+  proof: Someone else proofreads | Proofreader | 4d 16h | after revise
+  form: Layout, lists and page numbers | Student | 2d 12h | after refs, proof
+  print: Print and bind | Student | 2d 3h | after form
+  in: Thesis handed in | Student | milestone | after print
+  talk: Prepare the defense | Student | 5d 28h | after in+15

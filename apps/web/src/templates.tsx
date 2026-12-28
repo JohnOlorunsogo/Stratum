@@ -9,7 +9,7 @@ import {
   type ProjectView,
   type Template,
 } from "@stratum/api-client";
-import { Area, Button, Dialog, Field, Pick } from "@stratum/ui";
+import { Area, Button, Dialog, Field, Pick, Tip } from "@stratum/ui";
 import { Glyph } from "@stratum/ui/art";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -18,22 +18,13 @@ import { useAction, useVersion } from "./action.ts";
 import { api, membersQuery, meQuery, queries } from "./data.ts";
 import { Empty, Page, Problem, Section, Sure, when } from "./parts.tsx";
 import { nameIn } from "./project.tsx";
+import { count, sayOutline } from "./starter-words.ts";
+import { Starters } from "./starters.tsx";
 
 export const templatesQuery = (org_id: string) =>
   queryOptions({
     queryKey: ["templates", org_id],
     queryFn: () => data(api.GET("/v1/orgs/{org_id}/templates", { params: { path: { org_id } } })),
-  });
-
-/** Goes before the key of one, where templates of the organization have their id. */
-export const STARTER = "starter:";
-
-/** Plans that come with Stratum. They change only when it does. */
-export const startersQuery = (org_id: string) =>
-  queryOptions({
-    queryKey: ["starters", org_id],
-    queryFn: () => data(api.GET("/v1/orgs/{org_id}/starters", { params: { path: { org_id } } })),
-    staleTime: Number.POSITIVE_INFINITY,
   });
 
 export const templateQuery = (org_id: string, template_id: string) =>
@@ -61,33 +52,7 @@ export const outlineQuery = (org_id: string, project_id: string) =>
   });
 
 const reload = (org: string) => queries.invalidateQueries({ queryKey: ["templates", org] });
-const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-
-export function sayOutline(o: Outline): string {
-  const days = o.days ? ` over ${count(o.days, "working day")}` : "";
-  return `${count(o.tasks, "task")}${days}, ${count(o.roles.length, "role")}`;
-}
-
-/** "start with a plan for a new website, a brand identity or ..." */
-function Starters({ org }: { org: string }) {
-  const { data: starters = [] } = useQuery(startersQuery(org));
-  return (
-    <>
-      start with one that comes with Stratum:{" "}
-      {starters.map((s, i) => (
-        <span key={s.key}>
-          {i > 0 && (i === starters.length - 1 ? " or " : ", ")}
-          <Link to="/o/$org/new-project" params={{ org }} search={{ template: STARTER + s.key }}>
-            {s.name}
-          </Link>
-        </span>
-      ))}
-      .
-    </>
-  );
-}
-
-export function Templates({ org }: { org: Organization }) {
+export function Templates({ org, field }: { org: Organization; field: string | undefined }) {
   const { data: me } = useSuspenseQuery(meQuery);
   const { data: list, error } = useQuery(templatesQuery(org.id));
   const { data: members } = useQuery(membersQuery(org.id));
@@ -101,17 +66,16 @@ export function Templates({ org }: { org: Organization }) {
     <Page title="Templates">
       {!list && <p role="status">Loading templates</p>}
       {list?.length === 0 && (
-        <Empty scene="templates-none" title="No templates yet">
-          <p>Open a project that went well, then its overview, and save it as a template.</p>
-          {creates && (
-            <p>
-              Until then, <Starters org={org.id} />
-            </p>
-          )}
-        </Empty>
+        <>
+          <Starters org={org.id} field={field} creates={creates} />
+          <Empty scene="templates-none" title="None of your own yet">
+            <p>Open a project that went well, then its overview, and save it as a template.</p>
+          </Empty>
+        </>
       )}
       {list && list.length > 0 && (
         <>
+          <h2 className="starters-title">Your own</h2>
           <p className="more">
             To change one, start a project from it, change that, and save it as the next version.
             Projects made before stay as they are.
@@ -134,18 +98,21 @@ export function Templates({ org }: { org: Organization }) {
                   </div>
                   <div className="row">
                     {creates && (
-                      <Link
-                        to="/o/$org/new-project"
-                        params={{ org: org.id }}
-                        search={{ template: t.id }}
-                        aria-label={`Start a project from ${t.name}`}
-                      >
-                        Start a project
-                      </Link>
+                      <Tip text="Opens the form with its newest version chosen. Nothing is made yet">
+                        <Link
+                          to="/o/$org/new-project"
+                          params={{ org: org.id }}
+                          search={{ template: t.id }}
+                          aria-label={`Start a project from ${t.name}`}
+                        >
+                          Start a project
+                        </Link>
+                      </Tip>
                     )}
                     <Button
                       kind="quiet"
                       aria-label={`Versions of ${t.name}`}
+                      tip="Who saved each one, what it holds, and a project from an older one"
                       onPress={() => setReading(t)}
                     >
                       Versions
@@ -155,6 +122,7 @@ export function Templates({ org }: { org: Organization }) {
                         <Button
                           kind="quiet"
                           aria-label={`Rename ${t.name}`}
+                          tip="Its name and what it is for. Its tasks change only with a new version"
                           onPress={() => setEditing(t)}
                         >
                           Rename
@@ -162,6 +130,7 @@ export function Templates({ org }: { org: Organization }) {
                         <Button
                           kind="quiet"
                           aria-label={`Remove ${t.name}`}
+                          tip="Takes it away for everyone, with all its versions. Asks first"
                           onPress={() => setGoing(t)}
                         >
                           Remove
@@ -173,6 +142,7 @@ export function Templates({ org }: { org: Organization }) {
               ))}
             </ul>
           </div>
+          <Starters org={org.id} field={field} creates={creates} />
         </>
       )}
       <Dialog
@@ -283,7 +253,13 @@ function Rename({
   return (
     <div className="stack">
       <Field label="Name" value={name} onChange={setName} maxLength={200} autoFocus />
-      <Area label="What it is for" value={description} onChange={setDescription} maxLength={5000} />
+      <Area
+        label="What it is for"
+        help="Shown under its name. Its words also find it when someone starts a project"
+        value={description}
+        onChange={setDescription}
+        maxLength={5000}
+      />
       <Problem>{problem}</Problem>
       <div className="row">
         <Button kind="primary" isDisabled={busy || !name.trim()} onPress={() => void save()}>
@@ -318,12 +294,18 @@ export function Again({ org, view }: { org: Organization; view: ProjectView }) {
       )}
       <div className="row">
         {creates && (
-          <Link to="/o/$org/new-project" params={{ org: org.id }} search={{ copy: view.id }}>
-            Copy this project
-          </Link>
+          <Tip text="Opens the form for a new project. This one stays as it is">
+            <Link to="/o/$org/new-project" params={{ org: org.id }} search={{ copy: view.id }}>
+              Copy this project
+            </Link>
+          </Tip>
         )}
         {leads && (
-          <Button isDisabled={!outline} onPress={() => setSaving(true)}>
+          <Button
+            tip="Keeps its tasks for everyone to start from, with roles instead of names"
+            isDisabled={!outline}
+            onPress={() => setSaving(true)}
+          >
             Save as template
           </Button>
         )}
@@ -400,6 +382,7 @@ function SaveTemplate({ org, view, outline, onClose }: SaveProps) {
       {next && (
         <Pick
           label="Save it as"
+          help="A new version comes on top. Earlier ones, and projects made from them, stay"
           value={kind}
           choices={[
             { id: "next", text: `Version ${next.newest.number + 1} of ${next.name}` },
@@ -413,6 +396,7 @@ function SaveTemplate({ org, view, outline, onClose }: SaveProps) {
           <Field label="Template name" value={name} onChange={setName} maxLength={200} autoFocus />
           <Area
             label="What it is for"
+            help="Shown under its name. Its words also find it when someone starts a project"
             value={description}
             onChange={setDescription}
             maxLength={5000}

@@ -228,6 +228,7 @@ function Add({ org, project, here, onDone }: AddProps) {
           <Find
             key={round}
             label="Person or team"
+            help="A team counts as one: whoever joins or leaves it gains or loses the role with it"
             value={who}
             choices={choices}
             onChange={setWho}
@@ -235,7 +236,12 @@ function Add({ org, project, here, onDone }: AddProps) {
           <Pick label="Role" value={role} choices={CHOICES} onChange={setRole} />
         </div>
         <Problem>{problem}</Problem>
-        <Button type="submit" kind="primary" isDisabled={busy || !who}>
+        <Button
+          type="submit"
+          kind="primary"
+          tip="They can open the project at once. Stratum does not write to them about it"
+          isDisabled={busy || !who}
+        >
           Add to project
         </Button>
       </form>

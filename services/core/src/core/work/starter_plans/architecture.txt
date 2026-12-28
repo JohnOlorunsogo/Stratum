@@ -1,0 +1,179 @@
+Architecture and interiors
+
+= building-design: Building design
+From the first sketch to drawings a contractor can price, with a permit on the way.
+words: architect, schematic design, planning permission, blueprint, tender documents
+statuses: Backlog=backlog, Ready=ready, Drawing=active, Being checked=active, Issued=done, Cancelled=cancelled
+field: Drawing number: text
+
+Brief and site
+  visit: Visit the site, take photos and measurements | Project architect | 2d 14h
+  brief: Write the brief with rooms and areas | Project architect | 4d 24h | after SS visit
+  rules: Check zoning, heights and setbacks | Project architect | 3d 18h | after visit
+  survey: Order the land survey and soil report | Project architect | 10d 6h | after visit
+
+Concept
+  model: Three volumes as models | Design architect | 6d 44h | after brief, rules
+  pick: Client picks a direction | Principal | milestone | after model
+  plan: Floor plans, sections and views | Design architect | 10d 72h | after pick, survey
+  cost1: First cost estimate | Cost consultant | 4d 22h | after plan
+  concept: Concept approved | Principal | milestone | after cost1
+
+Developed design
+  struct: Structural concept | Structural engineer | 8d 52h | after concept
+  serv: Heating, ventilation and electrical concept | Building services engineer | 8d 52h | after concept
+  mats: Materials, windows and facade | Design architect | 8d 54h | after concept
+  clash: Bring all disciplines together and clear clashes | Project architect | 4d 28h | after struct, serv, mats
+  cost2: Second cost estimate | Cost consultant | 4d 24h | after clash
+
+Permit
+  forms: Permit drawings and forms | Project architect | 10d 68h | after clash
+  file: Permit application handed in | Principal | milestone | after forms, cost2
+  answer: Answer questions from the authority | Project architect | 40d 30h | after file
+
+For the builder
+  detail: Construction details | Technical architect | 20d 140h | after file
+  spec: Describe materials and work for each trade | Technical architect | 12d 80h | after SS detail+8
+  check: Someone else checks the whole set | Principal | 3d 20h | after detail, spec
+  out: Tender documents issued | Project architect | milestone | after check, answer
+  bids: Compare bids and recommend a builder | Cost consultant | 15d 46h | after out
+
+= interior-design: Interior design
+A home, shop or practice from mood to the last lamp, with orders tracked by room.
+words: decorator, furnishing, styling, decoration, furniture, room
+field: Room = Living, Kitchen, Bedroom, Bathroom, Hall, Office
+field: Supplier: text
+
+Get to know it
+  meet: Walk through and talk about habits | Interior designer | 1d 5h
+  measure: Measure and photograph every room | Design assistant | 1d 7h | after meet
+  budget: Budget by room | Interior designer | 1d 5h | after meet
+
+Concept
+  mood: Mood, colors and materials | Interior designer | 4d 26h | after measure, budget
+  plan: Furniture plan to scale | Interior designer | 3d 20h | after measure
+  see: Present with samples to touch | Interior designer | 1d 5h | after mood, plan
+  yes: Concept approved by the client | Client contact | milestone | after see
+
+Detail
+  light: Lighting plan | Lighting designer | 4d 24h | after yes
+  joinery: Drawings for built-in furniture | Interior designer | 5d 34h | after yes
+  list: List of every item, with price and delivery time | Design assistant | 4d 26h | after yes
+  ok: Order list approved by the client | Client contact | milestone | after light, joinery, list
+
+Order
+  long: Order what takes longest | Design assistant | 2d 8h | after ok | !high
+  rest: Order everything else | Design assistant | 3d 14h | after long
+  track: Track deliveries and check for damage | Design assistant | 30d 24h | after long
+
+Put it in place
+  wall: Paint, wallpaper and floors | Decorator | 8d 120h | after ok+10
+  cab: Fit the built-in furniture | Joiner | 4d 60h | after wall, long+25
+  lamps: Install the lights | Electrician | 2d 16h | after wall, light
+  place: Place furniture, curtains and art | Interior designer | 3d 40h | after cab, lamps, track
+  shoot: Photograph the finished rooms | Photographer | 1d 6h | after place
+  over: Handover with care instructions | Interior designer | milestone | after place
+
+= landscape-design: Landscape design
+An outdoor space designed with its soil, water and seasons, and planted at the right time.
+words: garden design, park, planting plan, outdoor, landscaping, courtyard
+
+Read the place
+  survey: Survey levels, trees and boundaries | Surveyor | 3d 22h
+  soil: Test the soil and watch where water stands | Landscape architect | 5d 16h | after SS survey
+  people: Ask who will use it, and when | Landscape architect | 2d 10h
+  sun: Map sun, shade and wind | Landscape architect | 1d 6h | after survey
+
+Design
+  idea: Two concepts with sketches | Landscape architect | 6d 42h | after soil, people, sun
+  one: One concept chosen | Client contact | milestone | after idea
+  plan: Plan with paths, levels and drains | Landscape architect | 7d 48h | after one
+  plants: Planting plan for all four seasons | Planting designer | 5d 34h | after one
+  care: Work out how much care it needs each year | Planting designer | 1d 6h | after plants
+  cost: Cost estimate | Landscape architect | 2d 12h | after plan, plants
+  approved: Design approved by the client | Client contact | milestone | after cost, care
+
+Prepare
+  bids: Get prices from three contractors | Landscape architect | 10d 16h | after approved
+  grow: Reserve plants at the nursery | Planting designer | 2d 8h | after approved | !high
+  trees: Protect the trees that stay | Landscape contractor | 1d 10h | after bids
+
+Build
+  earth: Shape the ground and lay drains | Landscape contractor | 6d 200h | after trees
+  hard: Paths, walls and seating | Landscape contractor | 12d 420h | after earth
+  lines: Watering and lighting | Landscape contractor | 4d 90h | after SS hard+6
+  top: Spread and improve the topsoil | Landscape contractor | 3d 80h | after hard, lines
+  plant: Plant trees, shrubs and perennials | Landscape contractor | 5d 160h | after top, grow
+  lawn: Sow or lay the lawn | Landscape contractor | 2d 40h | after plant
+
+Look after it
+  water: Water and weed through the first weeks | Landscape contractor | 20d 60h | after lawn
+  dead: Replace what did not take | Planting designer | 3d 20h | after water
+  over: Garden handed over with a care calendar | Landscape architect | milestone | after dead
+
+= feasibility-study: Site feasibility study
+What could stand on this piece of land, what it would cost, and what could stop it.
+words: development appraisal, massing, zoning, site analysis, options
+
+Facts
+  title: Check ownership, easements and debts on the land | Property lawyer | 5d 20h
+  zone: What the zoning allows | Planning consultant | 4d 24h
+  ground: Desk study of soil, flood and old uses | Geotechnical engineer | 6d 36h
+  roads: Access, traffic and utilities | Civil engineer | 5d 30h
+  gaps: Workshop: what could stop the project | Project architect | 1d 12h | after title, zone, ground, roads | !high
+
+Options
+  small: Option A, what is allowed today | Project architect | 4d 28h | after gaps
+  large: Option B, with a zoning change | Project architect | 4d 28h | after gaps
+  mix: Option C, reuse what stands there | Project architect | 4d 28h | after gaps
+  talk: Informal talk with the planning office | Planning consultant | 5d 8h | after small, large, mix
+
+Numbers
+  cost: Construction cost of each option | Cost consultant | 4d 26h | after small, large, mix
+  market: Rents and prices nearby | Market analyst | 4d 24h | after gaps
+  sums: Return and sensitivity | Market analyst | 3d 20h | after cost, market
+  time: Rough schedule with approvals | Project architect | 1d 8h | after talk
+
+Advice
+  draft: Report with drawings and a clear ranking | Project architect | 5d 34h | after sums, time
+  review: Client reads the draft | Client contact | 4d 6h | after draft
+  final: Final report | Project architect | 2d 12h | after review
+  decide: Client decides how to go on | Client contact | milestone | after final
+
+= heritage-restoration: Restore a historic building
+Careful repair of a protected building, with records of what was found and what was done.
+words: conservation, listed building, monument, preservation, renovation
+field: Building part = Roof, Facade, Structure, Interior, Windows
+
+Record
+  archive: Search archives for plans and photos | Building historian | 8d 48h
+  scan: Measure and scan the building | Surveyor | 6d 44h
+  damage: Map the damage, stone by stone | Conservator | 10d 72h | after scan
+  paint: Uncover and date the paint layers | Conservator | 6d 42h | after scan
+  worth: Write down what makes it valuable | Building historian | 4d 26h | after archive, paint
+
+Agree
+  concept: Repair concept: keep, repair, replace | Conservation architect | 8d 54h | after damage, worth
+  office: Walk the site with the heritage office | Conservation architect | 2d 10h | after concept
+  consent: Consent, with its conditions | Conservation architect | 30d 24h | after office | #Approval
+  grant: Apply for grants before work begins | Project manager | 12d 40h | after concept | !high
+  free: Consent and funding in place | Project manager | milestone | after consent, grant+20 | #Approval
+
+Trial
+  crafts: Find craftspeople with references | Project manager | 12d 30h | after free
+  sample: Trial areas for cleaning and mortar | Conservator | 6d 40h | after crafts
+  seen: Trial areas accepted | Conservation architect | milestone | after sample | #Approval
+
+Repair
+  scaf: Scaffolding and weather protection | Scaffolder | 5d 150h | after seen
+  beams: Repair the timber structure | Carpenter | 20d 520h | after scaf | Building part = Structure
+  roof: Repair the roof with old and matching tiles | Roofer | 15d 420h | after SS beams+10 | Building part = Roof
+  stone: Clean and repair the facade | Stonemason | 30d 760h | after scaf | Building part = Facade
+  win: Repair the old windows in the workshop | Joiner | 25d 320h | after seen | Building part = Windows
+  rooms: Plaster, floors and paint inside | Conservator | 25d 520h | after roof | Building part = Interior
+
+Finish
+  back: Put the windows back | Joiner | 4d 60h | after win, stone
+  walk: Final visit with the heritage office | Conservation architect | 1d 8h | after rooms, back | #Approval
+  docs: Record of all work, with photos | Conservation architect | 10d 54h | after walk
+  open: Building open again | Project manager | milestone | after walk

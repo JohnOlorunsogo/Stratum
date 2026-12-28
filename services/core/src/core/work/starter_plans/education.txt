@@ -1,0 +1,204 @@
+Education and training
+
+= online-course: Online course
+A course people finish: planned from what they should be able to do, then filmed, tested and launched.
+words: e-learning, training, video course, instructional design, MOOC, tutorial
+statuses: Ideas=backlog, Ready=ready, Writing=active, Recording=active, In review=active, Done=done, Dropped=cancelled
+field: Module: number
+
+Plan
+  who: Talk to five future learners | Course lead | 3d 14h
+  able: Write what learners can do at the end | Course lead | 2d 10h | after who
+  exam: Design the final task first | Course lead | 2d 12h | after able
+  map: Modules and lessons | Instructional designer | 3d 20h | after exam
+  ok: Course plan approved | Course lead | milestone | after map
+
+Pilot module
+  s1: Script for module one | Subject expert | 4d 24h | after ok | Module = 1
+  v1: Record and edit module one | Video producer | 4d 28h | after s1 | Module = 1
+  e1: Exercises for module one | Instructional designer | 3d 18h | after s1 | Module = 1
+  t1: Watch five people take it | Course lead | 3d 14h | after v1, e1 | !high | Module = 1
+
+The rest
+  scripts: Scripts for the other modules | Subject expert | 15d 90h | after t1
+  film: Record the other modules | Video producer | 12d 84h | after FF scripts+3
+  cut: Edit, with captions | Video producer | 14d 90h | after SS film+3
+  work: Exercises and quizzes | Instructional designer | 12d 74h | after SS scripts+4
+
+Platform
+  site: Set up the learning platform | Platform administrator | 4d 22h | after ok
+  load: Upload everything and set the order | Platform administrator | 4d 22h | after site, cut, work
+  access: Check captions, contrast and keyboard use | Instructional designer | 2d 12h | after load
+  test: One person takes the whole course | Course assistant | 4d 26h | after load
+
+Launch
+  page: Sales or sign-up page | Marketing manager | 4d 22h | after t1
+  open: Course opens | Course lead | milestone | after test, access, page
+  group: Answer questions of the first group | Course assistant | 20d 40h | after open
+  better: Improve the lessons where people stop | Instructional designer | 4d 24h | after group
+
+= curriculum-redesign: Redesign a curriculum
+One subject or degree program rebuilt around what graduates should know and be able to do.
+words: syllabus, degree program, university, school, learning outcomes, faculty
+
+Review
+  data: Look at results, dropouts and feedback | Program lead | 5d 30h
+  ask: Ask graduates and employers | Program lead | 10d 40h | after SS data
+  others: Compare with five other programs | Curriculum specialist | 5d 28h | after SS data
+  report: Strengths and gaps on two pages | Program lead | 2d 12h | after data, ask, others
+
+Design
+  goals: Workshop on learning goals | Program lead | 2d 40h | after report
+  agreed: Learning goals adopted | Dean | milestone | after goals
+  map: Map which course teaches which goal | Curriculum specialist | 5d 32h | after agreed
+  order: Order of courses and workload | Curriculum specialist | 4d 24h | after map
+  assess: Plan exams and projects across the years | Curriculum specialist | 5d 30h | after map
+  draft: Draft program to all teachers for comment | Program lead | 10d 24h | after order, assess
+
+Approve
+  edit: Work in the comments | Program lead | 5d 28h | after draft
+  board: Faculty board votes | Dean | milestone | after edit+5 | #Approval
+  body: University or authority approves | Dean | 40d 20h | after board | !high | #Approval
+
+Prepare
+  write: Write the course descriptions | Teaching team | 15d 110h | after board
+  stuff: Prepare new course material | Teaching team | 40d 300h | after write
+  teach: Teacher training for new methods | Curriculum specialist | 5d 50h | after write
+  switch: Rules for students in the old program | Student services | 6d 32h | after board
+  plan: Timetable and rooms | Student services | 8d 44h | after body, write
+
+Start
+  begin: First students start | Program lead | milestone | after stuff, teach, plan, switch
+  check: Ask students and teachers after six weeks | Curriculum specialist | 4d 24h | after begin+30
+  tune: Adjust the second term | Teaching team | 5d 40h | after check
+
+= school-year: Prepare a school year
+Timetable, classes, rooms and people ready before the first bell.
+words: school administration, principal, timetable, term, teachers, enrollment
+
+Numbers
+  pupils: Count pupils for each grade | School office | 5d 24h
+  staff: Plan teaching hours and open positions | Principal | 5d 26h | after SS pupils+2
+  wish: Collect wishes and limits of teachers | Deputy principal | 8d 14h | after SS pupils
+  budget: Budget for books, trips and repairs | Principal | 4d 20h | after pupils
+  hire: Fill open positions | Principal | 30d 60h | after staff | !high
+
+Plan
+  classes: Form the classes | Deputy principal | 5d 28h | after pupils
+  who: Decide who teaches what | Deputy principal | 5d 28h | after staff, wish, classes
+  table: Build the timetable | Deputy principal | 10d 66h | after who
+  cal: Calendar with exams, trips and parent evenings | School office | 3d 16h | after budget
+  fixed: Timetable final | Principal | milestone | after table, hire
+
+Things
+  books: Order books and materials | School office | 5d 20h | after classes, budget
+  rooms: Repairs and cleaning during the holidays | Caretaker | 20d 140h | after budget
+  tech: Prepare devices, accounts and network | IT lead | 8d 48h | after classes
+  meals: Arrange meals and after-school care | School office | 5d 20h | after classes
+
+Welcome
+  letter: Letter to families | School office | 2d 10h | after cal, fixed
+  meet: Staff meeting and first aid refresher | Principal | 2d 60h | after fixed
+  new: Introduce new teachers | Deputy principal | 1d 10h | after meet
+  first: First day of school | Principal | milestone | after letter, new, books+15, rooms, tech, meals
+  settle: Sort out clashes in the first two weeks | Deputy principal | 10d 24h | after first
+
+= corporate-training: Company training program
+Trains a whole group of employees in one skill, and checks whether they use it at work.
+words: learning and development, L&D, workshop, upskilling, train the trainer
+
+Need
+  goal: Agree what people should do differently | Training lead | 2d 10h
+  watch: Watch and ask people at work | Training lead | 4d 24h | after goal
+  size: Groups, dates and format | Training lead | 2d 10h | after watch
+  ok: Program and budget approved | HR director | milestone | after size
+
+Develop
+  outline: Outline with practice in every hour | Learning designer | 3d 20h | after ok
+  cases: Collect real cases from the departments | Learning designer | 4d 20h | after ok
+  slides: Trainer guide and handouts | Learning designer | 8d 50h | after outline, cases
+  pre: Short online lesson to do before | Learning designer | 5d 30h | after outline
+  trainers: Choose and prepare the trainers | Training lead | 4d 30h | after slides
+
+Pilot
+  pilot: Pilot with one group | Trainer | 2d 32h | after trainers, pre
+  change: Change what did not work | Learning designer | 3d 18h | after pilot
+
+Roll out
+  invite: Invite the groups and book rooms | Training coordinator | 4d 16h | after ok
+  boss: Tell managers how to support it | Training lead | 2d 10h | after change
+  run: Run all groups | Trainer | 20d 220h | after change, invite, boss
+  last: Last group trained | Training lead | milestone | after run
+
+Does it stick
+  quiz: Practice task three weeks later | Trainer | 5d 20h | after run+15
+  see: Ask managers what changed | Training lead | 4d 16h | after run+25
+  report: Report to the management | Training lead | 2d 12h | after quiz, see
+
+= school-trip: School trip
+Several days away with a class: safe, affordable and with every form signed.
+words: field trip, class trip, excursion, students, camp, exchange
+
+Idea
+  aim: Choose the place and what pupils will learn | Class teacher | 2d 8h
+  price: Get prices for travel and beds | Class teacher | 4d 12h | after aim
+  school: Approved by the school | Principal | milestone | after price
+
+Families
+  evening: Parent evening with program and cost | Class teacher | 1d 6h | after school+5
+  forms: Consent, health and emergency forms | School office | 10d 14h | after evening | !high
+  pay: Collect payments, and offer help quietly | School office | 15d 10h | after evening
+
+Book
+  bus: Book transport | Class teacher | 2d 5h | after evening+5
+  beds: Book beds and meals | Class teacher | 2d 6h | after evening+5
+  sights: Book visits and guides | Assistant teacher | 3d 8h | after beds
+  second: Find a second adult and a stand-in | Class teacher | 5d 5h | after school
+
+Prepare
+  risk: Risk assessment with emergency plan | Class teacher | 2d 8h | after sights, forms | !high
+  diets: Send allergies and diets to the house | Assistant teacher | 1d 3h | after forms, beds
+  rules: Agree on rules and rooms with the class | Class teacher | 1d 4h | after forms
+  lesson: Lessons that lead up to the trip | Class teacher | 5d 14h | after sights
+  pack: Packing list and meeting point | Assistant teacher | 1d 3h | after bus
+  bag: First aid bag, medicines and contact list | Assistant teacher | 1d 4h | after diets
+
+Go
+  leave: Departure | Class teacher | milestone | after risk, rules, lesson, pack, bag, second, pay
+  trip: On the trip | Class teacher | 4d 90h | after leave
+  bills: Settle the bills | School office | 3d 6h | after trip
+  show: Pupils present what they saw | Class teacher | 2d 8h | after trip+3
+
+= accreditation-review: Program accreditation
+Self-report, evidence and site visit for the accreditation of a school or degree program.
+words: university, quality assurance, self-study, evaluation, higher education
+field: Criterion: text
+field: Evidence: link
+
+Prepare
+  rules: Read the criteria and split them among owners | Accreditation lead | 3d 18h
+  dates: Agree dates with the agency | Accreditation lead | 2d 6h | after rules
+  team: Kickoff with all owners | Accreditation lead | 1d 14h | after rules
+  gap: Rate each criterion green, yellow or red | Accreditation lead | 5d 34h | after team
+
+Evidence
+  stats: Student numbers, grades and graduates | Data analyst | 8d 46h | after team
+  docs: Collect minutes, course files and résumés | Program office | 10d 56h | after team
+  close: Close the red gaps | Program lead | 20d 100h | after gap | !high
+
+Self-report
+  write: Write the chapters | Program lead | 15d 100h | after gap, SS stats+5
+  joint: One editor for the whole text | Editor | 5d 34h | after write, stats, docs
+  outside: Colleague from elsewhere reads it | External reader | 5d 14h | after joint
+  final: Work in the comments | Editor | 3d 20h | after outside, close
+  sent: Self-report handed in | Accreditation lead | milestone | after final
+
+Visit
+  plan: Schedule, rooms and people for the visit | Program office | 5d 24h | after sent
+  mock: Rehearse with teachers and students | Accreditation lead | 2d 30h | after plan
+  visit: Site visit | Program lead | 2d 60h | after sent+30, mock
+
+After it
+  reply: Correct factual errors in the draft report | Accreditation lead | 5d 20h | after visit+15
+  decision: Decision received | Accreditation lead | milestone | after reply+20
+  act: Plan for the recommendations | Program lead | 4d 22h | after decision

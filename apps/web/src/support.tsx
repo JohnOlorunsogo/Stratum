@@ -53,6 +53,7 @@ export function SupportAccess({ org }: { org: { id: string } }) {
       {now && (
         <Button
           isDisabled={busy}
+          tip="From then on they see nothing more"
           onPress={() =>
             void run(async () => {
               await api.DELETE("/v1/orgs/{org_id}/support-access", { params });
@@ -64,7 +65,11 @@ export function SupportAccess({ org }: { org: { id: string } }) {
         </Button>
       )}
       {isSuccess && !now && (
-        <Button isDisabled={!owner} onPress={() => setAsking(true)}>
+        <Button
+          isDisabled={!owner}
+          tip="You choose for how long first. They can change nothing"
+          onPress={() => setAsking(true)}
+        >
           Let support look
         </Button>
       )}
@@ -74,7 +79,13 @@ export function SupportAccess({ org }: { org: { id: string } }) {
           They can read everything in here, private projects too, and change nothing. They do not
           see files, only their names. All owners get an email.
         </p>
-        <Pick label="For how long" value={hours} choices={HOURS} onChange={setHours} />
+        <Pick
+          label="For how long"
+          help="It ends by itself. An owner or administrator can end it sooner"
+          value={hours}
+          choices={HOURS}
+          onChange={setHours}
+        />
         <Problem>{problem}</Problem>
         <div className="row">
           <Button

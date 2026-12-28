@@ -1,5 +1,6 @@
 /** Someone's week on a project, to approve or to send back. */
 import { data, ifMatch } from "@stratum/api-client";
+import { LONGEST_NOTE } from "@stratum/shared/limits";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -92,7 +93,7 @@ export default function SheetScreen() {
             label="What should change"
             value={reason}
             onChangeText={setReason}
-            maxLength={2000}
+            maxLength={LONGEST_NOTE}
             multiline
             autoFocus
           />

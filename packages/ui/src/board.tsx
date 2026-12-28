@@ -10,6 +10,7 @@ import {
   Virtualizer,
 } from "react-aria-components";
 import { Core } from "./art/mark.tsx";
+import { Around } from "./tip.tsx";
 
 export interface BoardCard {
   id: string;
@@ -162,15 +163,17 @@ function ColumnOf<T extends BoardCard>(props: ColumnProps<T>) {
             <GridListItem textValue={nameOf(card)} className="card">
               {children(card)}
               {mayMove(card) ? (
-                <Button slot="drag" className="card-grip" aria-label={`Move ${nameOf(card)}`}>
-                  <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true">
-                    {[2, 7, 12].flatMap((y) =>
-                      [1.5, 6.5].map((x) => (
-                        <circle key={`${x} ${y}`} cx={x} cy={y} r="1.25" fill="currentColor" />
-                      )),
-                    )}
-                  </svg>
-                </Button>
+                <Around text="Drag it. Or press Enter, choose a place with Tab, and press Enter again">
+                  <Button slot="drag" className="card-grip" aria-label={`Move ${nameOf(card)}`}>
+                    <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true">
+                      {[2, 7, 12].flatMap((y) =>
+                        [1.5, 6.5].map((x) => (
+                          <circle key={`${x} ${y}`} cx={x} cy={y} r="1.25" fill="currentColor" />
+                        )),
+                      )}
+                    </svg>
+                  </Button>
+                </Around>
               ) : (
                 <span data-fixed hidden />
               )}

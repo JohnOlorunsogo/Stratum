@@ -121,6 +121,28 @@ export function layoutSlabs(layers: CoreLayers | undefined): {
   };
 }
 
+/** The stack pulled apart, so that something can be said beside each layer. The top one first. */
+export function layoutApart(layers: CoreLayers): {
+  slabs: SlabLayout[];
+  height: number;
+  /** Where each layer is, as a share of the height. */
+  at: number[];
+} {
+  const order = ["approval", "budget", "time", "plan"] as const;
+  let cy = SLAB_HALF_H + 12;
+  const slabs = order.map((key): SlabLayout => {
+    const usual = DEFAULT_SLABS.find((s) => s.key === key) as SlabLayout;
+    const ghost = layers[key] === undefined;
+    const t = thicknessFor(layers[key] ?? 0.3, usual.t);
+    const slab = { ...usual, cy, t, ghost, colors: ghost ? MATERIALS.ice : usual.colors };
+    cy += t + SLAB_HALF_H;
+    return slab;
+  });
+  const last = slabs.at(-1) as SlabLayout;
+  const height = last.cy + last.t + SLAB_HALF_H + 18;
+  return { slabs, height, at: slabs.map((s) => (s.cy + s.t / 2) / height) };
+}
+
 export function slabPaths(cy: number, t: number) {
   const halfW = SLAB_WIDTH / 2;
   const leftX = SLAB_CX - halfW;

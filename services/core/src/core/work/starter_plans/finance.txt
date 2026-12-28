@@ -1,0 +1,207 @@
+Finance and accounting
+
+= year-end-close: Year-end close
+Books closed, statements ready and auditors served, day by day after the last of the year.
+words: annual accounts, financial statements, accounting, bookkeeping, closing, balance sheet
+field: Account: text
+
+Before the year ends
+  cal: Closing calendar with a name for each task | Head of accounting | 2d 12h
+  open: Clear old open items | Accountant | 8d 50h | after cal
+  count: Plan the stock count | Warehouse manager | 3d 14h | after cal
+  cut: Send cut-off dates to all departments | Head of accounting | 1d 3h | after cal | !high
+
+First days
+  start: New year begins | Head of accounting | milestone | after open, count, cut
+  stock: Count and value the stock | Warehouse manager | 3d 60h | after start
+  sales: Post the last sales invoices | Accountant | 3d 20h | after start
+  buys: Post supplier invoices and accruals | Accountant | 5d 34h | after start
+  bank: Match bank and cash | Accountant | 2d 12h | after start
+
+Adjust
+  assets: Depreciation and new assets | Accountant | 3d 18h | after buys
+  owed: Judge doubtful debts | Head of accounting | 2d 12h | after sales
+  prov: Provisions for vacation, bonuses and disputes | Head of accounting | 3d 20h | after buys
+  group: Match balances between group companies | Accountant | 4d 24h | after sales, buys
+  tax: Calculate taxes | Tax adviser | 4d 26h | after assets, owed, prov, group, stock, bank
+
+Statements
+  draft: Draft statements and notes | Head of accounting | 5d 34h | after tax
+  why: Explain every large change from last year | Controller | 2d 14h | after SS draft+2
+  cfo: Reviewed by the finance director | Finance director | milestone | after draft, why
+  audit: Auditors at work | Accountant | 10d 60h | after cfo
+  final: Last entries | Head of accounting | 2d 10h | after audit
+  sign: Statements signed | Managing director | milestone | after final
+  file: File and publish | Accountant | 2d 8h | after sign
+  learn: Note what to do earlier next year | Head of accounting | 1d 4h | after sign
+
+= annual-budget: Annual budget
+Next year's budget from targets to approval, with two rounds and no surprises.
+words: budgeting, forecast, planning, financial plan, controlling, cost center
+field: Cost center: text
+
+Set the frame
+  look: Forecast how this year will end | Controller | 4d 24h
+  assume: Assumptions on prices, wages and growth | Finance director | 3d 16h | after look
+  goals: Targets agreed by the management | Managing director | milestone | after assume
+  form: Send template and calendar | Controller | 2d 10h | after goals
+
+First round
+  sales: Sales plan by product and region | Sales lead | 8d 42h | after form
+  staff: Headcount plan | HR manager | 6d 30h | after form
+  costs: Departments plan their costs | Department heads | 10d 80h | after form
+  invest: List of investments, ranked | Operations manager | 6d 32h | after form
+  add: Put it all together | Controller | 4d 28h | after sales, staff, costs, invest
+  check: Compare with the targets | Controller | 2d 12h | after add
+
+Second round
+  talk: Budget talks with each department | Finance director | 5d 40h | after check
+  cut: Departments revise | Department heads | 5d 36h | after talk
+  cash: Cash plan by month | Treasurer | 3d 20h | after cut
+  bad: What if sales fall by a tenth | Controller | 2d 14h | after cut | !high
+
+Approve
+  book: Budget book of ten pages | Controller | 3d 20h | after cash, bad
+  board: Budget approved by the board | Managing director | milestone | after book+3
+  load: Load it into the reporting system | Controller | 2d 12h | after board
+  tell: Tell departments their final numbers | Finance director | 1d 6h | after board
+
+= audit-preparation: Prepare for an audit
+Requests answered before the auditors ask twice, for a first or a yearly audit.
+words: external audit, auditor, financial audit, controls, PBC list, assurance
+field: Request number: text
+field: File: link
+
+Plan
+  meet: Planning meeting with the auditors | Head of accounting | 1d 5h
+  list: Get the request list and split it by owner | Head of accounting | 2d 8h | after meet
+  last: Check what last year's letter asked for | Controller | 2d 10h | after meet
+  dates: Dates and rooms confirmed | Head of accounting | milestone | after list
+
+Collect
+  room: Shared folder in the order of the list | Accountant | 1d 5h | after list
+  rec: Reconcile every balance sheet account | Accountant | 10d 70h | after room
+  cont: Contracts, leases and loan agreements | Legal counsel | 5d 24h | after room
+  pay: Payroll and pension papers | Payroll specialist | 4d 20h | after room
+  its: Lists of who has access to finance systems | IT lead | 3d 14h | after room
+  proc: Describe the main controls | Controller | 5d 32h | after last
+
+Check ourselves
+  own: Someone else checks the folder | Controller | 3d 20h | after rec, cont, pay, its, proc
+  sample: Pull twenty invoices and follow them through | Controller | 2d 14h | after own | !high
+  fix: Fill the gaps | Accountant | 4d 26h | after sample
+  ready: Folder complete | Head of accounting | milestone | after fix
+
+During the audit
+  field: Auditors on site | Head of accounting | 10d 40h | after ready
+  daily: Short meeting every day on open points | Head of accounting | 10d 8h | after SS field
+  adj: Discuss proposed adjustments | Finance director | 2d 12h | after field
+  letter: Sign the representation letter | Managing director | 1d 2h | after adj
+  report: Audit report received | Finance director | milestone | after letter+5
+  act: Plan for the recommendations | Controller | 3d 18h | after report
+
+= finance-system: New accounting system
+Moves the books to a new system at the start of a period, without losing a cent on the way.
+words: ERP, accounting software, SAP, implementation, ledger, finance transformation
+statuses: Backlog=backlog, Ready=ready, In progress=active, In test=active, Done=done, Cancelled=cancelled
+
+Choose
+  need: Requirements by process | Project lead | 8d 50h
+  demo: Three demos with our own cases | Project lead | 8d 40h | after need
+  refs: Call two companies that use it | Project lead | 2d 6h | after demo
+  sign: Contract signed | Finance director | milestone | after refs+5
+
+Design
+  chart: New chart of accounts | Head of accounting | 6d 40h | after sign
+  flows: Approval steps for invoices and payments | Controller | 5d 30h | after sign
+  rep: List the reports that are really read | Controller | 3d 18h | after sign
+  design: Design signed off | Finance director | milestone | after chart, flows, rep
+
+Build
+  conf: Configure the system | Consultant | 15d 110h | after design
+  bank: Connect the banks and test payments | Treasurer | 10d 30h | after design
+  links: Connect sales, payroll and expenses | Consultant | 12d 84h | after SS conf+4
+  data: Clean customers and suppliers | Accountant | 12d 70h | after design
+
+Test
+  load: Trial load of balances and open items | Consultant | 4d 28h | after conf, data
+  cases: Run one full month in the test system | Accountant | 8d 80h | after load, links, bank
+  roles: Check who can pay and who can approve | Controller | 2d 12h | after cases | !high
+  train: Train all users | Consultant | 5d 60h | after cases
+
+Switch
+  stop: Close the old period | Head of accounting | 3d 24h | after train, roles
+  move: Load the final balances | Consultant | 2d 20h | after stop | !critical
+  same: Old and new trial balance agree to the cent | Head of accounting | 1d 8h | after move
+  live: New system live | Finance director | milestone | after same
+  close: Support the first two month-end closes | Consultant | 40d 100h | after live
+
+= fundraising-round: Raise a funding round
+A startup's round from the first numbers to money in the bank.
+words: venture capital, investors, startup, seed, series A, pitch deck, term sheet
+statuses: Backlog=backlog, Ready=ready, In progress=active, Waiting for investor=active, Done=done, Passed=cancelled
+field: Investor: text
+
+Get ready
+  why: How much, what for and how long it lasts | Founder | 2d 12h
+  model: Financial model | Finance lead | 6d 40h | after why
+  nums: Growth and retention numbers that hold up | Finance lead | 4d 26h | after why
+  story: Pitch of ten slides | Founder | 6d 42h | after nums
+  room: Data room with contracts and shares | Operations lead | 6d 34h | after why
+  try: Pitch to three friendly founders | Founder | 3d 12h | after story, model
+
+Reach out
+  list: List of 50 investors who fit | Founder | 3d 18h | after why
+  warm: Find introductions | Founder | 5d 16h | after list
+  start: First meetings begin | Founder | milestone | after try, warm
+  meet1: First meetings, close together | Founder | 10d 60h | after start
+  meet2: Partner meetings and follow-up questions | Founder | 10d 56h | after SS meet1+5
+  update: Weekly update to everyone still interested | Founder | 15d 8h | after SS meet1+5
+
+Agree
+  terms: Compare term sheets with a lawyer | Lawyer | 4d 18h | after meet2
+  refs: Ask founders about these investors | Founder | 3d 10h | after meet2 | !high
+  signed: Term sheet signed | Founder | milestone | after terms, refs
+  dd: Answer the investors' checks | Operations lead | 15d 70h | after signed, room
+  docs: Shareholder agreement and other papers | Lawyer | 15d 60h | after signed
+
+Close
+  sign: Everyone signs | Lawyer | 3d 10h | after dd, docs
+  cash: Money in the bank | Finance lead | milestone | after sign+3
+  news: Tell the team, customers and press | Founder | 2d 12h | after cash
+  board: First board meeting set up | Founder | 2d 10h | after cash
+
+= tax-season: Tax season for clients
+An accounting practice gets all client returns out on time, in waves.
+words: tax return, accountant, bookkeeper, tax preparation, CPA, practice
+field: Client number: text
+field: Complexity = Simple, Medium, Complex
+
+Prepare
+  who: List of clients with last year's hours | Practice manager | 2d 12h
+  law: Summary of what changed in the tax rules | Tax adviser | 3d 18h
+  team: Assign clients and block vacation | Practice manager | 2d 8h | after who
+  soft: Update the software and test it | IT lead | 2d 10h
+  ready: Season opens | Practice manager | milestone | after team, soft, law
+
+Collect
+  ask: Send each client a personal checklist | Practice assistant | 4d 24h | after ready
+  terms: Engagement letters signed | Practice assistant | 8d 16h | after ask
+  chase: Remind those who are missing papers | Practice assistant | 20d 40h | after ask+8
+
+First wave: simple returns
+  prep1: Prepare the simple returns | Tax associate | 10d 160h | after ask+5 | Complexity = Simple
+  rev1: Second pair of eyes | Tax adviser | 8d 50h | after SS prep1+3 | Complexity = Simple
+  file1: Client signs, then file | Practice assistant | 8d 30h | after SS rev1+2
+
+Second wave: complex returns
+  prep2: Prepare the complex returns | Tax associate | 15d 240h | after prep1 | Complexity = Complex
+  rev2: Review by a partner | Partner | 12d 80h | after FF prep2+2 | Complexity = Complex
+  file2: Client signs complex returns, then file | Practice assistant | 10d 30h | after FF rev2+2
+  ext: Ask for more time where papers are missing | Tax adviser | 3d 12h | after chase | !critical
+
+Finish
+  dead: Filing deadline | Practice manager | milestone | after file1, file2, ext
+  bill: Send the invoices | Practice manager | 5d 26h | after dead
+  letters: Check the assessments that come back | Tax associate | 20d 70h | after dead+20
+  learn: What to change next season | Partner | 1d 10h | after bill

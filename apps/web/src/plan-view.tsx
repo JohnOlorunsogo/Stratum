@@ -142,7 +142,11 @@ export function PlanView({ org, view, groups, tasks, onOpen, empty }: Props) {
           <div className="row" role="status">
             <p>{count(saved.tasks)} moved.</p>
             {saved.id && (
-              <Button isDisabled={busy} onPress={() => void undo(saved.id as string)}>
+              <Button
+                tip="Puts the old dates back, except where someone changed them since"
+                isDisabled={busy}
+                onPress={() => void undo(saved.id as string)}
+              >
                 Undo
               </Button>
             )}
@@ -190,6 +194,7 @@ export function PlanView({ org, view, groups, tasks, onOpen, empty }: Props) {
           <div className="row">
             <Button
               kind="primary"
+              tip="Saves all these moves at once. You can undo them for 24 hours"
               isDisabled={busy || preview.isFetching || !preview.data?.shifts.length}
               onPress={() => void save()}
             >
@@ -250,7 +255,7 @@ function Standing({ org, view, may, plan, onFix }: StandingProps) {
           {count(early.length)} {early.length === 1 ? "lies" : "lie"} earlier than what{" "}
           {early.length === 1 ? "it waits" : "they wait"} for allows.{" "}
           {may && (
-            <Button kind="quiet" onPress={onFix}>
+            <Button kind="quiet" tip="Only shows it. Nothing moves until you save" onPress={onFix}>
               Show where {early.length === 1 ? "it" : "they"} would go
             </Button>
           )}
@@ -264,6 +269,11 @@ function Standing({ org, view, may, plan, onFix }: StandingProps) {
               : "No baseline yet, so nothing to compare with."}
           </p>
           <Button
+            tip={
+              starts
+                ? "Also changes the project’s status to Active"
+                : "Keeps the dates of now to compare with. There is one for each project, and it stays"
+            }
             isDisabled={busy}
             onPress={() =>
               void run(async () => {
@@ -351,6 +361,7 @@ function Ask({ task, now, onTry }: { task: Task; now: Dates; onTry: (dates: Date
       <Problem>{wrong ? "The due date is before the start date" : null}</Problem>
       <Button
         kind="primary"
+        tip="Shows it first. Nothing is saved yet"
         isDisabled={wrong}
         onPress={() =>
           onTry({

@@ -1,6 +1,6 @@
 import "@stratum/ui/styles.css";
 import "./app.css";
-import { Button, Face } from "@stratum/ui";
+import { Button, Face, Tip } from "@stratum/ui";
 import { Glyph, Mark } from "@stratum/ui/art";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
@@ -67,18 +67,24 @@ function Head({ name, until }: { name: string; until: string }) {
         <span>Stratum operators</span>
       </p>
       <nav aria-label="Console">
-        <Link to="/" activeOptions={{ exact: true }} data-active={onOrg ? "" : undefined}>
-          <Glyph name="organizations" size={16} />
-          <span>Organizations</span>
-        </Link>
-        <Link to="/system">
-          <Glyph name="activity" size={16} />
-          <span>System</span>
-        </Link>
-        <Link to="/log">
-          <Glyph name="audit" size={16} />
-          <span>Log</span>
-        </Link>
+        <Tip text="Who uses Stratum: find one, let it in, or set its limits" side="bottom">
+          <Link to="/" activeOptions={{ exact: true }} data-active={onOrg ? "" : undefined}>
+            <Glyph name="organizations" size={16} />
+            <span>Organizations</span>
+          </Link>
+        </Tip>
+        <Tip text="Whether the background work and the audit logs are in order" side="bottom">
+          <Link to="/system">
+            <Glyph name="activity" size={16} />
+            <span>System</span>
+          </Link>
+        </Tip>
+        <Tip text="What each of us did in here, and why" side="bottom">
+          <Link to="/log">
+            <Glyph name="audit" size={16} />
+            <span>Log</span>
+          </Link>
+        </Tip>
       </nav>
       <div className="who">
         <span className="who-person">
@@ -88,6 +94,7 @@ function Head({ name, until }: { name: string; until: string }) {
         <Left until={until} />
         <Button
           kind="quiet"
+          tip="Coming back needs your key and a reason again"
           onPress={() => void run(() => api.POST("/api/sign-out")).then((ok) => ok && leave())}
         >
           <Glyph name="sign-out" size={16} />

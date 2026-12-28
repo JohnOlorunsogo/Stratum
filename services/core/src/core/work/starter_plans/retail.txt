@@ -1,0 +1,184 @@
+Retail and online shops
+
+= store-opening: Open a store
+From the lease to the first customer, with shelves, staff and tills ready together.
+words: shop, retail, boutique, franchise, branch, launch
+field: Supplier: text
+
+Place
+  look: Count passers-by at three locations | Store developer | 5d 34h
+  sums: Calculate the sales needed to pay the rent | Finance manager | 2d 12h | after look
+  lease: Negotiate the lease | Store developer | 15d 40h | after sums
+  signed: Lease signed | Store developer | milestone | after lease
+
+Fit it out
+  plan: Floor plan with customer paths | Store designer | 6d 40h | after signed
+  permits: Permits for signs, building and trade | Store developer | 20d 30h | after plan | #Permit
+  build: Building work | Contractor | 20d 480h | after plan+10
+  sign: Shop sign and window lettering | Store designer | 12d 36h | after permits
+  shelf: Shelves and counters | Store designer | 4d 60h | after build
+  safe: Alarm, cameras and fire exits | Contractor | 4d 50h | after SS build+16
+
+Range and systems
+  range: Choose the range for the space | Buyer | 8d 48h | after plan
+  order: Order the first stock | Buyer | 4d 22h | after range
+  till: Tills, card payment and stock system | IT lead | 10d 50h | after signed+10 | !high
+  price: Prices and labels | Store manager | 4d 30h | after order, till
+
+People
+  boss: Hire the store manager | Head of retail | 25d 40h | after signed
+  staff: Hire and train the team | Store manager | 25d 110h | after boss
+  shifts: First rosters | Store manager | 2d 10h | after staff
+
+Open
+  fill: Unpack and fill the shelves | Store manager | 4d 130h | after shelf, order+15, staff, price
+  dress: Dress the windows | Visual merchandiser | 2d 20h | after fill, sign
+  try: Friends and family shop for a day | Store manager | 1d 30h | after dress, till, safe, shifts
+  promo: Flyers, posts and an opening offer | Marketing manager | 15d 50h | after SS staff+8
+  open: Opening day | Head of retail | milestone | after try, promo
+  week: Adjust range and rosters after two weeks | Store manager | 3d 18h | after open+10
+
+= online-shop: Launch an online shop
+Products, payment, shipping and returns, all tested with real orders before the start.
+words: e-commerce, ecommerce, Shopify, WooCommerce, web shop, online store
+statuses: Backlog=backlog, Ready=ready, In progress=active, In test=active, Done=done, Cancelled=cancelled
+
+Plan
+  who: Choose range, countries and target margin | Shop manager | 3d 18h
+  ship: Work out shipping cost for each parcel size | Logistics lead | 3d 16h | after who
+  tool: Choose the shop system | Shop manager | 4d 22h | after who
+  go: Plan and budget agreed | Shop manager | milestone | after ship, tool
+
+Shop
+  theme: Adapt design and navigation | Web designer | 7d 46h | after go
+  cat: Categories and filters | Shop manager | 2d 12h | after go
+  photo: Photograph the products | Photographer | 8d 56h | after go
+  text: Product texts with sizes and materials | Copywriter | 10d 60h | after cat
+  load: Enter the products | Shop assistant | 6d 38h | after theme, photo, text
+
+Money and law
+  pay: Payment providers | Shop manager | 8d 14h | after go | !high
+  tax: Taxes for each country | Finance manager | 3d 16h | after go
+  law: Terms, returns and privacy pages | Lawyer | 5d 22h | after go
+
+Orders
+  stock: Connect stock and accounting | Developer | 7d 46h | after theme
+  pack: Packing place, boxes and labels | Logistics lead | 6d 30h | after ship, go
+  carr: Contract with a parcel carrier | Logistics lead | 8d 14h | after ship, go
+  back: Decide how returns work, step by step | Logistics lead | 2d 10h | after law
+  help: Ready answers for customer questions | Support lead | 3d 16h | after back
+
+Test
+  buy: Order, pay, cancel and return on real devices | Tester | 3d 22h | after load, pay, tax, stock, pack, carr | !critical
+  fix: Fix what went wrong | Developer | 3d 20h | after buy
+  soft: Open for newsletter readers only | Shop manager | 5d 24h | after fix, help
+  live: Shop open to all | Shop manager | milestone | after soft
+  ads: First ads and search listings | Marketing manager | 10d 36h | after live
+  look: See where shoppers give up | Shop manager | 2d 12h | after live+10
+
+= seasonal-range: Seasonal product range
+A new season from the first trends to the shelf, about six months ahead.
+words: collection, fashion, assortment, merchandising, buying, private label
+field: Product group: text
+field: Target price: number
+
+Review
+  last: What sold, what was marked down, and why | Buyer | 4d 26h
+  trend: Trends, fairs and competitors | Designer | 6d 40h
+  frame: Number of items, price levels and margin | Buyer | 3d 18h | after last, trend
+  ok: Range plan approved | Head of buying | milestone | after frame
+
+Design
+  sketch: Designs and materials | Designer | 12d 84h | after ok
+  pick: Choose what goes to samples | Head of buying | 1d 10h | after sketch
+  quote: Ask suppliers for prices and quantities | Buyer | 8d 36h | after pick
+  samp1: First samples | Product developer | 20d 50h | after pick
+  fit: Try, wash and test the samples | Quality manager | 5d 36h | after samp1
+
+Decide
+  samp2: Corrected samples | Product developer | 12d 36h | after fit
+  final: Final choice | Head of buying | milestone | after samp2, quote
+  plan: Quantities for each store and size | Merchandise planner | 5d 34h | after final
+  order: Place the orders | Buyer | 3d 16h | after plan | !high
+
+Make
+  start: Suppliers produce | Buyer | 40d 40h | after order
+  mid: Check quality halfway | Quality manager | 5d 36h | after SS start+20
+  last2: Final inspection before shipping | Quality manager | 4d 32h | after start, mid
+  move: Shipping and customs | Logistics lead | 20d 24h | after last2
+
+Sell
+  photo: Photos and product texts | Marketing manager | 10d 60h | after samp2+5
+  store: Display plan for the stores | Visual merchandiser | 5d 32h | after plan
+  train: Show the range to store staff | Buyer | 3d 20h | after store
+  in: Stock in the stores | Merchandise planner | milestone | after move+3, train
+  sale: Season starts | Head of buying | milestone | after in+2, photo
+  turn: Reorder winners and mark down the rest | Merchandise planner | 20d 36h | after sale+10
+
+= peak-sales: Peak sales weekend
+Black Friday, or the big sale of the year, without a crash and without selling at a loss.
+words: Black Friday, Cyber Monday, holiday season, discount, promotion, sale
+field: Offer: text
+
+Plan
+  last: Read last year's notes and figures | E-commerce manager | 2d 10h
+  goal: Goals for sales and margin | E-commerce manager | 1d 5h | after last
+  offers: Choose the offers | Buyer | 4d 24h | after goal
+  sums: Check that no offer loses money | Finance manager | 2d 10h | after offers | !high
+  ok: Offers fixed | E-commerce manager | milestone | after sums
+
+Stock and people
+  buy: Order extra stock | Buyer | 25d 24h | after ok
+  carr: Book extra pickups with the carriers | Logistics lead | 5d 10h | after ok
+  temp: Hire helpers for warehouse and support | HR partner | 20d 40h | after ok
+  shift: Shift plans | Logistics lead | 3d 14h | after temp
+
+Shop
+  pages: Offer pages | Web designer | 6d 38h | after ok
+  mails: Emails and ads | Marketing manager | 7d 40h | after ok
+  load: Load test with three times last year's traffic | Developer | 4d 26h | after pages | !critical
+  fix: Fix the bottlenecks | Developer | 5d 34h | after load
+  freeze: No more changes to the shop | Developer | milestone | after fix, mails
+  play: Rehearse price changes and a payment failure | E-commerce manager | 1d 14h | after freeze
+
+Weekend
+  teaser: First mail to loyal customers | Marketing manager | 1d 5h | after play, buy, shift, carr
+  start: Sale starts | E-commerce manager | milestone | after teaser+1
+  run: Watch orders, stock and errors in shifts | E-commerce manager | 4d 160h | after start
+  send: Pack and ship everything | Logistics lead | 7d 420h | after SS run
+
+After
+  back: Handle the returns | Logistics lead | 15d 120h | after send+3
+  sum: Compare with the goals after returns | Finance manager | 2d 12h | after back
+  notes: Write next year's notes now | E-commerce manager | 1d 4h | after run
+
+= stock-count: Annual stock count
+Every item counted once, differences explained and the store open again on time.
+words: inventory, stocktake, warehouse, physical inventory, cycle count
+field: Zone: text
+
+Prepare
+  date: Date, zones and rules | Inventory manager | 2d 10h
+  who: Two people for each zone, one from another team | Inventory manager | 2d 8h | after date
+  tidy: Tidy the shelves and label what has no label | Warehouse team | 6d 120h | after date
+  dead: Set aside damaged and foreign goods | Warehouse team | 3d 40h | after SS tidy+3
+  scan: Charge and test the scanners | IT support | 2d 10h | after date
+  tell: Tell suppliers and customers about the pause | Customer service lead | 2d 6h | after date
+  aud: Invite the auditor | Finance manager | 1d 2h | after date
+  brief: Practice with one shelf | Inventory manager | 1d 24h | after who, scan, tidy, dead
+
+Count
+  stop: All movements stopped | Inventory manager | milestone | after brief, tell | !critical
+  book: Freeze the book stock | IT support | 1d 3h | after stop
+  one: First count | Warehouse team | 1d 160h | after book
+  two: Second count by other people where it differs | Warehouse team | 1d 60h | after one
+  spot: Spot checks with the auditor | Finance manager | 1d 10h | after one, aud
+  open: Movements start again | Inventory manager | milestone | after two, spot
+
+Explain
+  diff: Look into the 50 largest differences | Inventory manager | 4d 28h | after open
+  book2: Post the differences, with a second signature | Finance manager | 2d 10h | after diff
+  value: Value the stock | Finance manager | 2d 14h | after book2
+  why: Find the three main causes of loss | Inventory manager | 2d 12h | after diff
+  cyc: Plan small counts all through the year | Inventory manager | 2d 10h | after why
+  done: Count signed off | Finance manager | milestone | after value

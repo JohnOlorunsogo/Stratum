@@ -42,7 +42,11 @@ export function Repeating({ org, view, task, may }: Props) {
       <div className="panel-head">
         <h3 className="panel-label">Repeats</h3>
         {may && !changing && (rule || from) && (
-          <Button kind="quiet" onPress={() => setChanging(true)}>
+          <Button
+            kind="quiet"
+            tip="Each new one is a copy of the newest, made the day before it begins"
+            onPress={() => setChanging(true)}
+          >
             {rule ? "Change how it repeats" : "Repeat this task"}
           </Button>
         )}
@@ -76,6 +80,7 @@ export function Repeating({ org, view, task, may }: Props) {
           {rule && (
             <Button
               kind="quiet"
+              tip="No more are made. Those that are there stay"
               isDisabled={busy}
               onPress={() =>
                 void run(async () => {
@@ -148,7 +153,12 @@ function How({ rule, from, onSave, onClose, children }: HowProps) {
           On the same day of the month. If that is a day off, on the next working day.
         </p>
       )}
-      <DateInput label="Last day, if there is one" value={until} onChange={setUntil} />
+      <DateInput
+        label="Last day, if there is one"
+        help="None is made for a day after this. Left empty, it goes on"
+        value={until}
+        onChange={setUntil}
+      />
       <Problem>{problem}</Problem>
       <div className="row">
         <Button type="submit" isDisabled={busy || !fits}>

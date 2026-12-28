@@ -7,7 +7,7 @@ import {
   type Suggested,
 } from "@stratum/api-client";
 import { teamRound } from "@stratum/shared/client-words";
-import { Button, Field } from "@stratum/ui";
+import { Button, Field, Tip } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -46,9 +46,11 @@ export function ClientTab({ org, project }: { org: string; project: string }) {
     <section className="sheet" aria-labelledby="project-name">
       <ProjectHead org={org} view={view.data} page="Client" />
       <p className="client-look">
-        <Link to="/o/$org/portal/$project" params={params}>
-          See the project as the client does
-        </Link>
+        <Tip text="Opens their page as a preview. Only they can answer and write there">
+          <Link to="/o/$org/portal/$project" params={params}>
+            See the project as the client does
+          </Link>
+        </Tip>
       </p>
       <Section
         title="Approvals"
@@ -131,7 +133,12 @@ function OneApproval({ org, view, approval: a }: OneProps) {
         </Button>
       )}
       {may && a.about === "task" && a.state !== "asked" && a.state !== "approved" && (
-        <Button onPress={() => setDoing("ask")}>Ask again</Button>
+        <Button
+          tip="Begins a new round. The earlier answers stay on record"
+          onPress={() => setDoing("ask")}
+        >
+          Ask again
+        </Button>
       )}
       {may && a.about === "file" && a.state === "changes_requested" && (
         <p className="quiet">Add a new version of the file, then ask for approval of that one.</p>
@@ -248,6 +255,7 @@ function People({ org, view, found }: PeopleProps) {
                     kind="quiet"
                     isDisabled={busy}
                     aria-label={`Send again to ${i.email}`}
+                    tip="Emails them once more. The invitation then works for 7 days from now"
                     onPress={() => void invite(i.email)}
                   >
                     Send again
@@ -256,6 +264,7 @@ function People({ org, view, found }: PeopleProps) {
                     kind="quiet"
                     isDisabled={busy}
                     aria-label={`Withdraw the invitation of ${i.email}`}
+                    tip="They can no longer come to this project with it. They are not told"
                     onPress={() => void withdraw(i.id)}
                   >
                     Withdraw
@@ -277,6 +286,7 @@ function People({ org, view, found }: PeopleProps) {
               <Button
                 isDisabled={busy}
                 aria-label={`Invite ${s.name}`}
+                tip="They get an email at once. The invitation works for 7 days"
                 onPress={() => void invite(s.email)}
               >
                 Invite
@@ -295,12 +305,17 @@ function People({ org, view, found }: PeopleProps) {
         >
           <Field
             label="Email of a client"
+            help="Someone who works for your client. Add colleagues under Members instead"
             type="email"
             value={email}
             onChange={setEmail}
             maxLength={254}
           />
-          <Button type="submit" isDisabled={busy || !email.trim()}>
+          <Button
+            type="submit"
+            tip="They get an email at once. The invitation works for 7 days"
+            isDisabled={busy || !email.trim()}
+          >
             Invite
           </Button>
         </form>

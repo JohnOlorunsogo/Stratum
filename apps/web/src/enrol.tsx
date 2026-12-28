@@ -221,6 +221,7 @@ export function AppCode({ app, onCode }: { app: App; onCode: (code: string) => P
       </p>
       <Field
         label="Code from the app"
+        help="Six digits that change every 30 seconds. If one is refused, wait for the next"
         autoComplete="one-time-code"
         value={code}
         onChange={setCode}
@@ -250,6 +251,7 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
         ))}
       </ul>
       <Button
+        tip="Paste them into a password manager, or print them"
         onPress={() =>
           void navigator.clipboard.writeText(codes.join("\n")).then(() => setCopied(true))
         }
@@ -370,7 +372,11 @@ export function Invitation() {
       {next === "other_account" && (
         <>
           <p>You are signed in with another account.</p>
-          <Button isDisabled={busy} onPress={() => void run(change)}>
+          <Button
+            isDisabled={busy}
+            tip="The invitation stays open, so you can go on with the right account"
+            onPress={() => void run(change)}
+          >
             Sign out of that one
           </Button>
         </>

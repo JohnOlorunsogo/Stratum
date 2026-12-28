@@ -4,7 +4,6 @@ import {
   Button,
   Checkbox,
   FieldError,
-  Label,
   ListBox,
   ListBoxItem,
   Popover,
@@ -16,6 +15,7 @@ import {
   TextField,
 } from "react-aria-components";
 import { Glyph } from "./art/glyphs.tsx";
+import { FieldLabel, Help } from "./tip.tsx";
 
 interface FieldProps {
   label: string;
@@ -29,6 +29,8 @@ interface FieldProps {
   maxLength?: number;
   error?: string | null;
   hint?: string;
+  /** What it means or changes, behind a question mark beside the label. */
+  help?: string;
   /** For codes: a number pad on phones, and wide digits that are easy to compare. */
   isCode?: boolean;
   /** Shows the search glyph inside the field and marks it for filter bars. */
@@ -41,7 +43,7 @@ export function Input({ className, ...props }: React.ComponentProps<typeof AriaI
 }
 
 export function Field(all: FieldProps) {
-  const { label, onCommit, error, maxLength, hint, isCode, isSearch, ...props } = all;
+  const { label, onCommit, error, maxLength, hint, help, isCode, isSearch, ...props } = all;
   const input = (
     <Input
       className={isCode ? "code" : ""}
@@ -58,7 +60,7 @@ export function Field(all: FieldProps) {
       isInvalid={Boolean(error)}
       {...(maxLength ? { maxLength } : {})}
     >
-      <Label>{label}</Label>
+      <FieldLabel help={help}>{label}</FieldLabel>
       {isSearch ? (
         <span className="input-lead">
           <Glyph name="search" size={16} />
@@ -83,13 +85,15 @@ interface SearchInputProps {
   onChange: (value: string) => void;
   maxLength?: number;
   inputRef?: React.Ref<HTMLInputElement>;
+  /** What it means or changes, behind a question mark beside the label. */
+  help?: string;
 }
 
 /** Escape empties it. */
-export function SearchInput({ label, maxLength, inputRef, ...props }: SearchInputProps) {
+export function SearchInput({ label, maxLength, inputRef, help, ...props }: SearchInputProps) {
   return (
     <SearchField {...props} {...(maxLength ? { maxLength } : {})} className="field field-search">
-      <Label>{label}</Label>
+      <FieldLabel help={help}>{label}</FieldLabel>
       <span className="input-lead">
         <Glyph name="search" size={18} />
         <Input ref={inputRef ?? null} />
@@ -104,6 +108,8 @@ interface AreaProps {
   onChange: (value: string) => void;
   maxLength?: number;
   hint?: string;
+  /** What it means or changes, behind a question mark beside the label. */
+  help?: string;
   isRequired?: boolean;
   isDisabled?: boolean;
   rows?: number;
@@ -112,7 +118,8 @@ interface AreaProps {
 }
 
 /** A few lines of plain text. */
-export function Area({ label, rows = 4, hint, maxLength, onCommit, ...props }: AreaProps) {
+export function Area(all: AreaProps) {
+  const { label, rows = 4, hint, help, maxLength, onCommit, ...props } = all;
   return (
     <TextField
       {...props}
@@ -120,7 +127,7 @@ export function Area({ label, rows = 4, hint, maxLength, onCommit, ...props }: A
       {...(maxLength ? { maxLength } : {})}
       {...(onCommit ? { onBlur: onCommit } : {})}
     >
-      <Label>{label}</Label>
+      <FieldLabel help={help}>{label}</FieldLabel>
       <TextArea className="input" rows={rows} />
       {hint && (
         <Text slot="description" className="field-hint">
@@ -135,6 +142,8 @@ interface CheckProps {
   isSelected: boolean;
   onChange: (value: boolean) => void;
   isDisabled?: boolean;
+  /** What ticking it means, behind a question mark after its words. */
+  help?: string;
   children: ReactNode;
 }
 
@@ -161,12 +170,19 @@ export function Tick() {
   );
 }
 
-export function Check({ children, ...props }: CheckProps) {
-  return (
+export function Check({ children, help, ...props }: CheckProps) {
+  const check = (
     <Checkbox {...props} className="check">
       <Mark />
       <span>{children}</span>
     </Checkbox>
+  );
+  if (!help) return check;
+  return (
+    <div className="check-helped">
+      {check}
+      <Help>{help}</Help>
+    </div>
   );
 }
 
@@ -175,15 +191,17 @@ interface DateProps {
   value: string | null;
   onChange: (value: string | null) => void;
   isDisabled?: boolean;
+  /** What it means or changes, behind a question mark beside the label. */
+  help?: string;
 }
 
 /** A calendar date with no time zone, as the API stores it. */
-export function DateInput({ label, value, onChange, isDisabled }: DateProps) {
+export function DateInput({ label, value, onChange, isDisabled, help }: DateProps) {
   const [typed, setTyped] = useState(value ?? "");
   useEffect(() => setTyped(value ?? ""), [value]);
   return (
     <TextField className="field" isDisabled={isDisabled ?? false}>
-      <Label>{label}</Label>
+      <FieldLabel help={help}>{label}</FieldLabel>
       <Input
         type="date"
         value={typed}
@@ -203,13 +221,15 @@ interface TimeProps {
   /** Such as 08:30. */
   value: string;
   onChange: (value: string) => void;
+  /** What it means or changes, behind a question mark beside the label. */
+  help?: string;
 }
 
 /** A time of day, on whatever clock the label says. */
-export function TimeInput({ label, value, onChange }: TimeProps) {
+export function TimeInput({ label, value, onChange, help }: TimeProps) {
   return (
     <TextField className="field">
-      <Label>{label}</Label>
+      <FieldLabel help={help}>{label}</FieldLabel>
       {/* While one half is being typed it holds nothing */}
       <Input
         type="time"
@@ -223,6 +243,8 @@ export function TimeInput({ label, value, onChange }: TimeProps) {
 export interface Choice<K extends string> {
   id: K;
   text: string;
+  /** Other words that lead to it, where one types to find it. */
+  also?: string;
   content?: ReactNode;
 }
 
@@ -232,10 +254,13 @@ interface PickProps<K extends string> {
   choices: Choice<K>[];
   onChange: (value: K) => void;
   isDisabled?: boolean;
+  hint?: string;
+  /** What it means or changes, behind a question mark beside the label. */
+  help?: string;
 }
 
 export function Pick<K extends string>(props: PickProps<K>) {
-  const { label, value, choices, onChange, isDisabled } = props;
+  const { label, value, choices, onChange, isDisabled, hint, help } = props;
   return (
     <Select
       className="field"
@@ -243,10 +268,15 @@ export function Pick<K extends string>(props: PickProps<K>) {
       onChange={(key) => onChange(key as K)}
       isDisabled={isDisabled ?? false}
     >
-      <Label>{label}</Label>
+      <FieldLabel help={help}>{label}</FieldLabel>
       <Button className="input select-trigger">
         <SelectValue className="chosen" />
       </Button>
+      {hint && (
+        <Text slot="description" className="field-hint">
+          {hint}
+        </Text>
+      )}
       <Popover className="menu" offset={4}>
         <ListBox items={choices}>
           {(c) => (

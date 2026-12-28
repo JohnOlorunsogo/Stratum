@@ -3,7 +3,6 @@ import {
   Autocomplete,
   Button,
   ComboBox,
-  Label,
   ListBox,
   ListBoxItem,
   ListLayout,
@@ -17,6 +16,7 @@ import {
 } from "react-aria-components";
 import type { Choice } from "./fields.tsx";
 import { Input } from "./fields.tsx";
+import { FieldLabel } from "./tip.tsx";
 
 /** From here on, only the choices in view are drawn. */
 const MANY = 200;
@@ -27,13 +27,19 @@ interface FindProps<K extends string> {
   choices: Choice<K>[];
   onChange: (value: K | null) => void;
   hint?: string;
+  /** What it means or changes, behind a question mark beside the label. */
+  help?: string;
   isDisabled?: boolean;
 }
 
 /** One out of a long list, by typing part of its name. The list opens on typing, not on focus:
  * reaching a field further down scrolls the page, and a scroll closes an open list. */
 export function Find<K extends string>(props: FindProps<K>) {
-  const { label, value, choices, onChange, hint, isDisabled } = props;
+  const { label, value, choices, onChange, hint, help, isDisabled } = props;
+  const { contains } = useFilter({ sensitivity: "base" });
+  // The list only knows the text of each, and two may share one
+  const also = new Map<string, string>();
+  for (const c of choices) if (c.also) also.set(c.text, `${also.get(c.text) ?? ""} ${c.also}`);
   const list = (
     <ListBox<Choice<K>> renderEmptyState={() => <p className="menu-empty">No match</p>}>
       {(c) => (
@@ -49,10 +55,14 @@ export function Find<K extends string>(props: FindProps<K>) {
       value={value}
       onChange={(key) => onChange(key as K | null)}
       defaultItems={choices}
+      defaultFilter={(text, typed) => {
+        const all = `${text} ${also.get(text) ?? ""}`;
+        return typed.split(/\s+/).every((word) => contains(all, word));
+      }}
       isDisabled={isDisabled ?? false}
       allowsEmptyCollection
     >
-      <Label>{label}</Label>
+      <FieldLabel help={help}>{label}</FieldLabel>
       <div className="find">
         <Input />
         <Button className="find-open" aria-label={`Show ${label.toLowerCase()} choices`} />
@@ -80,10 +90,13 @@ interface PickManyProps<K extends string> {
   value: K[];
   choices: Choice<K>[];
   onChange: (value: K[]) => void;
+  /** What it means or changes, behind a question mark beside the label. */
+  help?: string;
 }
 
 /** Several out of a long list. Typing narrows it, and what is chosen stays chosen. */
-export function PickMany<K extends string>({ label, value, choices, onChange }: PickManyProps<K>) {
+export function PickMany<K extends string>(props: PickManyProps<K>) {
+  const { label, value, choices, onChange, help } = props;
   const { contains } = useFilter({ sensitivity: "base" });
   const [typed, setTyped] = useState("");
   const chosen = new Set<string>(value);
@@ -91,9 +104,9 @@ export function PickMany<K extends string>({ label, value, choices, onChange }: 
     <div className="field pick-many">
       <Autocomplete filter={contains} inputValue={typed} onInputChange={setTyped}>
         <SearchField className="field">
-          <Label>
+          <FieldLabel help={help}>
             {label} <span className="count">{value.length} chosen</span>
-          </Label>
+          </FieldLabel>
           <Input placeholder="Type a name" />
         </SearchField>
         <ListBox
@@ -131,7 +144,7 @@ interface PickSomeProps<K extends string> extends PickManyProps<K> {
 
 /** Several out of a list that opens on demand. Reports once, when the list closes. */
 export function PickSome<K extends string>(props: PickSomeProps<K>) {
-  const { label, value, choices, onChange, none, isDisabled } = props;
+  const { label, value, choices, onChange, none, isDisabled, help } = props;
   const { contains } = useFilter({ sensitivity: "base" });
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -152,7 +165,7 @@ export function PickSome<K extends string>(props: PickSomeProps<K>) {
       }}
       isDisabled={isDisabled ?? false}
     >
-      <Label>{label}</Label>
+      <FieldLabel help={help}>{label}</FieldLabel>
       <Button className="input select-trigger">
         <SelectValue className="chosen">{() => names.join(", ") || none}</SelectValue>
       </Button>

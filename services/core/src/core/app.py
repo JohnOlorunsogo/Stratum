@@ -23,7 +23,14 @@ from core.kit.guard import Guard
 from core.kit.runtime import Runtime
 from core.notification import api as notification_api
 from core.platform import api as platform_api
-from core.platform import closing_api, exports_api, person_api, plan_api, support_api
+from core.platform import (
+    closing_api,
+    dashboard_api,
+    exports_api,
+    person_api,
+    plan_api,
+    support_api,
+)
 from core.time_budget import api as time_api
 from core.work import api as work_api
 
@@ -89,7 +96,7 @@ def create_app() -> FastAPI:
     for module in (
         identity_api, work_api, time_api, collaboration_api, file_api, notification_api,
         platform_api, exports_api, plan_api, support_api, closing_api, person_api,
-        realtime,
+        dashboard_api, realtime,
     ):  # fmt: skip
         app.include_router(module.router)
 

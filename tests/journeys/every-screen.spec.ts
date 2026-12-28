@@ -18,6 +18,8 @@ const inProject = [
 ];
 const inFirm = [
   "",
+  "/dashboard",
+  "/dashboard?see=administrators",
   "/projects",
   "/search?q=site",
   "/notifications",
@@ -37,7 +39,7 @@ const inFirm = [
   "/plan",
   "/audit",
 ];
-const outside = ["/account", "/organizations", "/api", "/start"];
+const outside = ["/account", "/organizations", "/api", "/docs", "/docs/tasks", "/start"];
 
 async function everyAddress(page: Page): Promise<string[]> {
   const [, org, project] = /(\/o\/[^/]+)(\/p\/[^/?]+)/.exec(page.url()) as RegExpExecArray;

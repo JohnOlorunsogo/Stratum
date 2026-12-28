@@ -14,6 +14,8 @@ const THEMES: readonly Theme[] = ["light", "dark"];
 const GLOWS = ["glow-cobalt", "glow-sea", "glow-amber"] as const;
 const TEXT_TOKENS = ["ink", "ink-2", "ink-3", "accent", "danger", "done", "warn"] as const;
 const ACCENT_WASH_TEXT = ["ink", "ink-2", "ink-3", "accent"] as const;
+/** What carries a figure in a chart. */
+const CHART_MARKS = ["chart-plan", "chart-time", "chart-money", "chart-client"] as const;
 const DANGER_WASH_TEXT = ["ink", "ink-2", "ink-3", "danger"] as const;
 
 function parseOklch(oklch: string): Rgba {
@@ -133,6 +135,15 @@ describe("token contrast", () => {
           failures.push(
             `${theme}: line-control on ${surfaceName} = ${controlRatio.toFixed(2)} (< 3.0)`,
           );
+        }
+      }
+
+      for (const [surfaceName, bg] of surfaces.filter(([name]) => name.startsWith("pane"))) {
+        for (const mark of CHART_MARKS) {
+          const ratio = contrast(token(theme, mark), bg);
+          if (ratio < 3) {
+            failures.push(`${theme}: ${mark} on ${surfaceName} = ${ratio.toFixed(2)} (< 3.0)`);
+          }
         }
       }
 

@@ -97,9 +97,9 @@ export function BulkBar({ org, view, tasks, people, nameOf, onClear }: Props) {
 
   const may = (action: string) => view.actions.includes(action);
   const tooMany = tasks.length > MOST;
-  const act = (what: Doing, text: string, glyph?: GlyphName) => (
-    <Button isDisabled={tooMany} onPress={() => start(what)}>
-      {glyph && <Glyph name={glyph} size={16} />}
+  const act = (what: Doing, text: string, glyph: GlyphName, tip: string) => (
+    <Button tip={tip} isDisabled={tooMany} onPress={() => start(what)}>
+      <Glyph name={glyph} size={16} />
       {text}
     </Button>
   );
@@ -117,7 +117,11 @@ export function BulkBar({ org, view, tasks, people, nameOf, onClear }: Props) {
       )}
       {!done && tasks.length === 0 && (recent.data?.length ?? 0) > 0 && (
         <p className="bulk-undo">
-          <Button kind="quiet" onPress={() => start("undo")}>
+          <Button
+            kind="quiet"
+            tip="Lists what you changed, moved, copied or deleted in the last 24 hours"
+            onPress={() => start("undo")}
+          >
             <Glyph name="undo" size={16} />
             Undo a change to many tasks
           </Button>
@@ -129,11 +133,23 @@ export function BulkBar({ org, view, tasks, people, nameOf, onClear }: Props) {
             <strong>{count(tasks.length)}</strong> chosen
             {tooMany && `. At most ${MOST} can change at once`}
           </p>
-          {act("change", "Change", "edit")}
-          {may("can_edit_any_task") && act("move", "Move", "move")}
-          {may("can_create_task") && act("copy", "Copy", "files")}
-          {act("delete", "Delete", "trash")}
-          <Button kind="quiet" onPress={onClear}>
+          {act(
+            "change",
+            "Change",
+            "edit",
+            "Gives them all the same status, owner, dates or other values",
+          )}
+          {may("can_edit_any_task") &&
+            act(
+              "move",
+              "Move",
+              "move",
+              "To another project, with their subtasks. They get new numbers",
+            )}
+          {may("can_create_task") &&
+            act("copy", "Copy", "files", "Into this project or another one, with their subtasks")}
+          {act("delete", "Delete", "trash", "To the trash with their subtasks, for 30 days")}
+          <Button kind="quiet" tip="Unticks them. No task changes" onPress={onClear}>
             <Glyph name="close" size={16} />
             Clear
           </Button>
@@ -262,7 +278,11 @@ function Result({ org, code, said, outcome, to, onUndo, onClose }: ResultProps) 
         <Problem>{problem}</Problem>
         <div className="row">
           {id && (
-            <Button isDisabled={busy} onPress={() => void run(() => onUndo(id))}>
+            <Button
+              tip="Possible for 24 hours. What someone changed since stays as it is"
+              isDisabled={busy}
+              onPress={() => void run(() => onUndo(id))}
+            >
               Undo
             </Button>
           )}

@@ -48,7 +48,14 @@ export function ReceiptOf({ org, project, receipt, onChange, onWaiting }: Receip
           />
           <Problem>{job.problem}</Problem>
           <div className="row">
-            {job.state === "stopped" && <Button onPress={() => goOn(job.key)}>Go on</Button>}
+            {job.state === "stopped" && (
+              <Button
+                tip="Sends the rest. What arrived already stays"
+                onPress={() => goOn(job.key)}
+              >
+                Go on
+              </Button>
+            )}
             <Button kind="quiet" onPress={() => void cancel(job.key)}>
               Cancel the upload
             </Button>
@@ -57,9 +64,15 @@ export function ReceiptOf({ org, project, receipt, onChange, onWaiting }: Receip
       ) : (
         <div className="row">
           {receipt && <span className="tray-name">{receipt.name}</span>}
-          <FileButton onPick={send}>{receipt ? "Replace receipt" : "Add receipt"}</FileButton>
+          <FileButton tip="It is sent at once, while you fill in the rest" onPick={send}>
+            {receipt ? "Replace receipt" : "Add receipt"}
+          </FileButton>
           {receipt && (
-            <Button kind="quiet" onPress={() => onChange(null)}>
+            <Button
+              kind="quiet"
+              tip="The expense has no receipt once you save it"
+              onPress={() => onChange(null)}
+            >
               Take off
             </Button>
           )}

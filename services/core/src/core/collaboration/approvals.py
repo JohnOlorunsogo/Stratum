@@ -133,6 +133,25 @@ async def asked_about(tx: Tx, projects: Collection[UUID]) -> set[UUID]:
     return {r.about_id for r in rows}
 
 
+class Asked(BaseModel):
+    """Something a client still has to decide on."""
+
+    project_id: UUID
+    about_id: UUID
+    asked_at: datetime
+
+
+async def asked_since(tx: Tx, projects: Collection[UUID]) -> list[Asked]:
+    rows = await tx.all(
+        "SELECT a.project_id, a.about_id, r.asked_at FROM collaboration.approval a"
+        " JOIN collaboration.approval_round r"
+        "   ON r.org_id = a.org_id AND r.approval_id = a.id AND r.state = 'asked'"
+        " WHERE a.org_id = :org AND a.project_id = ANY(:ids)",
+        org=org_of(tx), ids=list(projects),
+    )  # fmt: skip
+    return [Asked.model_validate(r, from_attributes=True) for r in rows]
+
+
 async def about(tx: Tx, matter: Matter, about_id: UUID) -> list[Approval]:
     """In every project it was in."""
     rows = await tx.all(

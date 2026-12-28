@@ -1,5 +1,5 @@
 import { ApiError, newKey, type Person, type ProjectView, type Task } from "@stratum/api-client";
-import { Button, Input, Notice } from "@stratum/ui";
+import { Button, Input, Notice, Tip } from "@stratum/ui";
 import { Glyph, type GlyphName } from "@stratum/ui/art";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
@@ -314,28 +314,39 @@ export function ProjectPage({ org, project }: { org: string; project: string }) 
   );
 }
 
-const WAYS: [Show | undefined, string, GlyphName][] = [
-  [undefined, "List", "list"],
-  ["board", "Board", "board"],
-  ["gantt", "Gantt", "gantt"],
-  ["calendar", "Calendar", "calendar"],
+const WAYS: [Show | undefined, string, GlyphName, tip: string][] = [
+  [
+    undefined,
+    "List",
+    "list",
+    "Choose columns, order and groups, and tick tasks to change many at once",
+  ],
+  [
+    "board",
+    "Board",
+    "board",
+    "A column for each status. Drag a card to change its status or place",
+  ],
+  ["gantt", "Gantt", "gantt", "Tasks as bars in time, with what waits for what"],
+  ["calendar", "Calendar", "calendar", "Tasks on the day they are due, a month at a time"],
 ];
 
 /** The ways to see the same tasks. */
 function Ways({ org, project }: { org: string; project: string }) {
   return (
     <nav aria-label="Show tasks as" className="ways">
-      {WAYS.map(([show, text, glyph]) => (
-        <Link
-          key={text}
-          to="/o/$org/p/$project"
-          params={{ org, project }}
-          search={({ show: _, ...rest }) => (show ? { ...rest, show } : rest)}
-          activeOptions={{ exact: true, includeSearch: true }}
-        >
-          <Glyph name={glyph} size={16} />
-          {text}
-        </Link>
+      {WAYS.map(([show, text, glyph, tip]) => (
+        <Tip key={text} text={tip}>
+          <Link
+            to="/o/$org/p/$project"
+            params={{ org, project }}
+            search={({ show: _, ...rest }) => (show ? { ...rest, show } : rest)}
+            activeOptions={{ exact: true, includeSearch: true }}
+          >
+            <Glyph name={glyph} size={16} />
+            {text}
+          </Link>
+        </Tip>
       ))}
     </nav>
   );
@@ -355,53 +366,83 @@ export function ProjectHead({ org, view, page }: { org: string; view: ProjectVie
         <LiveNote />
       </header>
       <nav aria-label="Project" className="leaves" ref={places}>
-        <Link
-          to="/o/$org/p/$project"
-          params={params}
-          activeOptions={{ exact: true, includeSearch: false }}
-        >
-          <Glyph name="tasks" size={18} />
-          Tasks
-        </Link>
-        <Link to="/o/$org/p/$project/overview" params={params}>
-          <Glyph name="overview" size={18} />
-          Overview
-        </Link>
-        <Link to="/o/$org/p/$project/files" params={params}>
-          <Glyph name="files" size={18} />
-          Files
-        </Link>
-        <Link to="/o/$org/p/$project/activity" params={params}>
-          <Glyph name="activity" size={18} />
-          Activity
-        </Link>
-        {view.client_id && (
-          <Link to="/o/$org/p/$project/client" params={params}>
-            <Glyph name="clients" size={18} />
-            Client
+        <Tip text="The work itself, as a list, a board, a Gantt or a calendar">
+          <Link
+            to="/o/$org/p/$project"
+            params={params}
+            activeOptions={{ exact: true, includeSearch: false }}
+          >
+            <Glyph name="tasks" size={18} />
+            Tasks
           </Link>
+        </Tip>
+        <Tip text="How the project is going, its dates, its lead and its client">
+          <Link to="/o/$org/p/$project/overview" params={params}>
+            <Glyph name="overview" size={18} />
+            Overview
+          </Link>
+        </Tip>
+        <Tip text="Every file of the project and of its tasks, with all versions">
+          <Link to="/o/$org/p/$project/files" params={params}>
+            <Glyph name="files" size={18} />
+            Files
+          </Link>
+        </Tip>
+        <Tip text="Talk about the project as a whole, and see who changed what">
+          <Link to="/o/$org/p/$project/activity" params={params}>
+            <Glyph name="activity" size={18} />
+            Activity
+          </Link>
+        </Tip>
+        {view.client_id && (
+          <Tip text="What the client sees, what they were asked to approve, and who they are">
+            <Link to="/o/$org/p/$project/client" params={params}>
+              <Glyph name="clients" size={18} />
+              Client
+            </Link>
+          </Tip>
         )}
         {view.actions.some((a) => a === "can_view_budget" || a === "can_log_time") && (
-          <Link to="/o/$org/p/$project/budget" params={params}>
-            <Glyph name="budget" size={18} />
-            {view.actions.includes("can_view_budget") ? "Budget" : "Expenses"}
-          </Link>
+          <Tip
+            text={
+              view.actions.includes("can_view_budget")
+                ? "What was agreed, what is used up, and the expenses"
+                : "What you paid for this project, to be claimed back or billed"
+            }
+          >
+            <Link to="/o/$org/p/$project/budget" params={params}>
+              <Glyph name="budget" size={18} />
+              {view.actions.includes("can_view_budget") ? "Budget" : "Expenses"}
+            </Link>
+          </Tip>
         )}
-        <Link to="/o/$org/p/$project/members" params={params}>
-          <Glyph name="members" size={18} />
-          Members
-        </Link>
-        {view.actions.includes("can_trash_own_task") && (
-          <Link to="/o/$org/p/$project/trash" params={params}>
-            <Glyph name="trash" size={18} />
-            Trash
+        <Tip text="Who is on the project, and what each of them may do">
+          <Link to="/o/$org/p/$project/members" params={params}>
+            <Glyph name="members" size={18} />
+            Members
           </Link>
+        </Tip>
+        {view.actions.includes("can_trash_own_task") && (
+          <Tip text="Deleted tasks. They can be restored for 30 days">
+            <Link to="/o/$org/p/$project/trash" params={params}>
+              <Glyph name="trash" size={18} />
+              Trash
+            </Link>
+          </Tip>
         )}
         {(view.actions.includes("can_edit_any_task") || view.actions.includes("can_manage")) && (
-          <Link to="/o/$org/p/$project/setup" params={params}>
-            <Glyph name="setup" size={18} />
-            Setup
-          </Link>
+          <Tip
+            text={
+              view.actions.includes("can_manage")
+                ? "Statuses, fields and labels, and how to export, archive or delete the project"
+                : "The labels of this project"
+            }
+          >
+            <Link to="/o/$org/p/$project/setup" params={params}>
+              <Glyph name="setup" size={18} />
+              Setup
+            </Link>
+          </Tip>
         )}
       </nav>
       {view.archived_at && (
@@ -469,7 +510,11 @@ function NewTask({ org, project, onAdded }: NewTaskProps) {
           maxLength={500}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <Button type="submit" isDisabled={!title.trim() || busy}>
+        <Button
+          type="submit"
+          tip="Goes to the end of the plan, in the first open status, with you as its owner"
+          isDisabled={!title.trim() || busy}
+        >
           Add task
         </Button>
       </div>

@@ -1,8 +1,15 @@
 import type { Me } from "@stratum/api-client";
-import { Button, Face, Pick } from "@stratum/ui";
+import { Button, Face, Pick, Tip } from "@stratum/ui";
 import { Glyph, type GlyphName, Mark } from "@stratum/ui/art";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { createLink, Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
+import {
+  createLink,
+  Link,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "@tanstack/react-router";
 import {
   type AnchorHTMLAttributes,
   forwardRef,
@@ -13,6 +20,7 @@ import {
 } from "react";
 import { portalsQuery, useLivePortal } from "./client-data.ts";
 import { meQuery, projectQuery, projectsQuery } from "./data.ts";
+import { guideFor } from "./docs/where.ts";
 import { useOpenInSight } from "./in-sight.ts";
 import { unreadQuery, useLiveNotices, useZone } from "./notices.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
@@ -29,7 +37,11 @@ import { Uploads } from "./upload-tray.tsx";
 function ThemeButton() {
   const { dark } = useTheme();
   return (
-    <Button kind="quiet" onPress={() => chooseTheme(dark ? "light" : "dark")}>
+    <Button
+      kind="quiet"
+      tip="Changes the colors in this browser. Your account page can follow the device instead"
+      onPress={() => chooseTheme(dark ? "light" : "dark")}
+    >
       <Glyph name={dark ? "theme-light" : "theme-dark"} size={18} />
       <span className="rail-action-label">{dark ? "Use light theme" : "Use dark theme"}</span>
     </Button>
@@ -40,20 +52,29 @@ interface BaseRailLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>
   glyph?: GlyphName;
   code?: string;
   after?: ReactNode;
+  /** What is found there. */
+  tip?: string;
   children?: ReactNode;
 }
 
 const BaseRailLink = forwardRef<HTMLAnchorElement, BaseRailLinkProps>(function BaseRailLink(
-  { glyph, code, after, children, ...props },
+  { glyph, code, after, tip, children, ...props },
   ref,
 ) {
-  return (
+  const link = (
     <a ref={ref} {...props} className="rail-link">
       {glyph && <Glyph name={glyph} size={22} />}
       {code && <span className="code rail-code">{code}</span>}
       <span className="rail-name">{children}</span>
       {after}
     </a>
+  );
+  return tip ? (
+    <Tip text={tip} side="right">
+      {link}
+    </Tip>
+  ) : (
+    link
   );
 });
 
@@ -67,6 +88,21 @@ function RailPill({ count, words }: { count: string | number; words: string }) {
         {count}
       </span>
     </>
+  );
+}
+
+/** To the page that explains this screen. In a tab of its own, so nothing half typed is lost. */
+function GuideLink() {
+  const page = useLocation({
+    select: (l) => guideFor(l.pathname, (l.search as { show?: string }).show),
+  });
+  return (
+    <Tip text="Explains the screen you are on, in a new tab" side="right">
+      <Link to="/docs/$page" params={{ page }} target="_blank" className="rail-link">
+        <Glyph name="external" size={18} />
+        <span className="rail-name">Documentation</span>
+      </Link>
+    </Tip>
   );
 }
 
@@ -97,13 +133,20 @@ function Frame({ top, nav, foot, say }: FrameProps) {
         </div>
         {foot && <div className="rail-extra">{foot}</div>}
         <div className="rail-foot">
-          <Link to="/account" className="rail-me">
-            <Face name={me.user.name} size={30} picture={me.picture} />
-            <span className="rail-name">{me.user.name}</span>
-          </Link>
+          <Tip text="Your account: name, picture, sign-in and devices" side="right">
+            <Link to="/account" className="rail-me">
+              <Face name={me.user.name} size={30} picture={me.picture} />
+              <span className="rail-name">{me.user.name}</span>
+            </Link>
+          </Tip>
           <div className="rail-actions">
+            <GuideLink />
             <ThemeButton />
-            <Button kind="quiet" onPress={() => void signOut()}>
+            <Button
+              kind="quiet"
+              tip="Ends your session in this browser. Other devices stay signed in"
+              onPress={() => void signOut()}
+            >
               <Glyph name="sign-out" size={18} />
               <span className="rail-action-label">Sign out</span>
             </Button>
@@ -137,12 +180,16 @@ export function Inside() {
           <nav aria-label="You">
             <ul>
               <li>
-                <RailLink to="/organizations" glyph="organizations">
+                <RailLink
+                  to="/organizations"
+                  tip="Switch, join or create an organization"
+                  glyph="organizations"
+                >
                   Your organizations
                 </RailLink>
               </li>
               <li>
-                <RailLink to="/account" glyph="account">
+                <RailLink to="/account" tip="Name, picture, sign-in and devices" glyph="account">
                   Your account
                 </RailLink>
               </li>
@@ -243,6 +290,7 @@ function ClientShell({ org, name }: { org: string; name: string }) {
               <li>
                 <RailLink
                   to="/o/$org/notifications"
+                  tip="What others did that concerns you"
                   params={{ org }}
                   glyph="notifications"
                   after={<Unread org={org} />}
@@ -253,6 +301,7 @@ function ClientShell({ org, name }: { org: string; name: string }) {
               <li>
                 <RailLink
                   to="/organizations"
+                  tip="Switch, join or create an organization"
                   glyph="organizations"
                   after={
                     me.offers.length > 0 && (
@@ -379,11 +428,24 @@ function Shell({ org }: { org: string }) {
         <>
           <nav aria-label="Work">
             <ul>
+              {administers && (
+                <li>
+                  <RailLink
+                    to="/o/$org/dashboard"
+                    tip="How the projects, the team and the clients stand, all at once"
+                    params={{ org }}
+                    glyph="overview"
+                  >
+                    Dashboard
+                  </RailLink>
+                </li>
+              )}
               <li>
                 <RailLink
                   to="/o/$org"
                   params={{ org }}
                   activeOptions={{ exact: true }}
+                  tip="Your tasks from every project, the next ones first"
                   glyph="my-work"
                 >
                   My Work
@@ -392,6 +454,7 @@ function Shell({ org }: { org: string }) {
               <li>
                 <RailLink
                   to="/o/$org/search"
+                  tip="Finds projects, tasks and comments you may open"
                   params={{ org }}
                   glyph="search"
                   aria-keyshortcuts={`${KEY}+K`}
@@ -407,6 +470,7 @@ function Shell({ org }: { org: string }) {
               <li>
                 <RailLink
                   to="/o/$org/notifications"
+                  tip="What others did that concerns you"
                   params={{ org }}
                   glyph="notifications"
                   after={<Unread org={org} />}
@@ -415,24 +479,44 @@ function Shell({ org }: { org: string }) {
                 </RailLink>
               </li>
               <li>
-                <RailLink to="/o/$org/projects" params={{ org }} glyph="projects">
+                <RailLink
+                  to="/o/$org/projects"
+                  tip="Every project you may open, and those that are archived"
+                  params={{ org }}
+                  glyph="projects"
+                >
                   All projects
                 </RailLink>
               </li>
               {here?.role !== "guest" && (
                 <>
                   <li>
-                    <RailLink to="/o/$org/clients" params={{ org }} glyph="clients">
+                    <RailLink
+                      to="/o/$org/clients"
+                      tip="The firms you work for, their projects and their people"
+                      params={{ org }}
+                      glyph="clients"
+                    >
                       Clients
                     </RailLink>
                   </li>
                   <li>
-                    <RailLink to="/o/$org/teams" params={{ org }} glyph="teams">
+                    <RailLink
+                      to="/o/$org/teams"
+                      tip="Groups of people you can add to a project at once"
+                      params={{ org }}
+                      glyph="teams"
+                    >
                       Teams
                     </RailLink>
                   </li>
                   <li>
-                    <RailLink to="/o/$org/templates" params={{ org }} glyph="templates">
+                    <RailLink
+                      to="/o/$org/templates"
+                      tip="Plans to start a project from, ours and your own"
+                      params={{ org }}
+                      glyph="templates"
+                    >
                       Templates
                     </RailLink>
                   </li>
@@ -444,7 +528,12 @@ function Shell({ org }: { org: string }) {
             <h2 className="rail-title">Time</h2>
             <ul>
               <li>
-                <RailLink to="/o/$org/time" params={{ org }} glyph="my-time">
+                <RailLink
+                  to="/o/$org/time"
+                  tip="Your week: write down hours and submit them"
+                  params={{ org }}
+                  glyph="my-time"
+                >
                   My time
                 </RailLink>
               </li>
@@ -453,6 +542,7 @@ function Shell({ org }: { org: string }) {
                   <li>
                     <RailLink
                       to="/o/$org/approvals"
+                      tip="Weeks of others that wait for your decision"
                       params={{ org }}
                       glyph="approvals"
                       after={<Waiting org={org} />}
@@ -461,7 +551,12 @@ function Shell({ org }: { org: string }) {
                     </RailLink>
                   </li>
                   <li>
-                    <RailLink to="/o/$org/billing" params={{ org }} glyph="billing">
+                    <RailLink
+                      to="/o/$org/billing"
+                      tip="Approved time and expenses, ready to be invoiced"
+                      params={{ org }}
+                      glyph="billing"
+                    >
                       Billing
                     </RailLink>
                   </li>
@@ -469,7 +564,12 @@ function Shell({ org }: { org: string }) {
               )}
               {administers && (
                 <li>
-                  <RailLink to="/o/$org/rates" params={{ org }} glyph="rates">
+                  <RailLink
+                    to="/o/$org/rates"
+                    tip="What an hour costs the client, by person or job role"
+                    params={{ org }}
+                    glyph="rates"
+                  >
                     Rates
                   </RailLink>
                 </li>
@@ -481,14 +581,24 @@ function Shell({ org }: { org: string }) {
             <ul>
               {(shown ? [...projects, shown] : projects).map((p) => (
                 <li key={p.id}>
-                  <RailLink to="/o/$org/p/$project" params={{ org, project: p.id }} code={p.code}>
+                  <RailLink
+                    to="/o/$org/p/$project"
+                    params={{ org, project: p.id }}
+                    code={p.code}
+                    tip={p.name}
+                  >
                     {p.name}
                   </RailLink>
                 </li>
               ))}
               {creates && (
                 <li>
-                  <RailLink to="/o/$org/new-project" params={{ org }} glyph="add">
+                  <RailLink
+                    to="/o/$org/new-project"
+                    tip="Start empty, from a template or from another project"
+                    params={{ org }}
+                    glyph="add"
+                  >
                     New project
                   </RailLink>
                 </li>
@@ -501,12 +611,22 @@ function Shell({ org }: { org: string }) {
               {administers && (
                 <>
                   <li>
-                    <RailLink to="/o/$org/people" params={{ org }} glyph="people">
+                    <RailLink
+                      to="/o/$org/people"
+                      tip="Invite people, and choose what each may do"
+                      params={{ org }}
+                      glyph="people"
+                    >
                       People
                     </RailLink>
                   </li>
                   <li>
-                    <RailLink to="/o/$org/settings" params={{ org }} glyph="settings">
+                    <RailLink
+                      to="/o/$org/settings"
+                      tip="Name, security rules, email domains, single sign-on and export"
+                      params={{ org }}
+                      glyph="settings"
+                    >
                       Settings
                     </RailLink>
                   </li>
@@ -514,19 +634,34 @@ function Shell({ org }: { org: string }) {
               )}
               {(administers || pays) && (
                 <li>
-                  <RailLink to="/o/$org/plan" params={{ org }} glyph="plan">
+                  <RailLink
+                    to="/o/$org/plan"
+                    tip="What you pay for, seats and invoices"
+                    params={{ org }}
+                    glyph="plan"
+                  >
                     Plan
                   </RailLink>
                 </li>
               )}
               <li>
-                <RailLink to="/o/$org/api-keys" params={{ org }} glyph="api-keys">
+                <RailLink
+                  to="/o/$org/api-keys"
+                  tip="Let a program work in Stratum as you"
+                  params={{ org }}
+                  glyph="api-keys"
+                >
                   API keys
                 </RailLink>
               </li>
               {audits && (
                 <li>
-                  <RailLink to="/o/$org/audit" params={{ org }} glyph="audit">
+                  <RailLink
+                    to="/o/$org/audit"
+                    tip="Who changed what, and when"
+                    params={{ org }}
+                    glyph="audit"
+                  >
                     Audit log
                   </RailLink>
                 </li>
@@ -534,6 +669,7 @@ function Shell({ org }: { org: string }) {
               <li>
                 <RailLink
                   to="/organizations"
+                  tip="Switch, join or create an organization"
                   glyph="organizations"
                   after={
                     me.offers.length > 0 && (

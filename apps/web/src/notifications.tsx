@@ -2,7 +2,7 @@
 import type { NoticeView } from "@stratum/api-client";
 import { day } from "@stratum/shared/day";
 import { sayNotice } from "@stratum/shared/notice-words";
-import { Button, Pick } from "@stratum/ui";
+import { Button, Pick, Tip } from "@stratum/ui";
 import { Mark } from "@stratum/ui/art";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -39,6 +39,7 @@ export function Notifications({ org }: { org: string }) {
         <div className="row">
           {newest && unread !== undefined && unread > 0 && (
             <Button
+              tip="No email or phone message comes any more for what is read"
               isDisabled={busy}
               // Not what arrives while they press
               onPress={() => void run(() => readNotices(org, { until: newest.last_at }))}
@@ -46,9 +47,11 @@ export function Notifications({ org }: { org: string }) {
               Mark all as read
             </Button>
           )}
-          <Link to="/o/$org/notifications/settings" params={{ org }}>
-            Notification settings
-          </Link>
+          <Tip text="What you are told of, by which way, and at which hours">
+            <Link to="/o/$org/notifications/settings" params={{ org }}>
+              Notification settings
+            </Link>
+          </Tip>
         </div>
       </div>
       <Problem>{problem}</Problem>

@@ -1,6 +1,6 @@
 /** Keys for programs that work as this person in one organization. */
 import { type ApiKey, data } from "@stratum/api-client";
-import { Button, Dialog, Field, Pick } from "@stratum/ui";
+import { Button, Dialog, Field, Pick, Tip } from "@stratum/ui";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -28,7 +28,9 @@ export function ApiKeys({ org }: { org: string }) {
         about={
           <>
             For a program that works as you in this organization. It can never do more than you.{" "}
-            <Link to="/api">How the API works</Link>
+            <Tip text="With an example, the limits and every request there is">
+              <Link to="/api">How the API works</Link>
+            </Tip>
           </>
         }
       >
@@ -77,10 +79,27 @@ function NewKey({ org }: { org: string }) {
           maxLength={100}
           isRequired
         />
-        <Pick label="It can" value={allows} choices={pairs(ALLOWS)} onChange={setAllows} />
-        <Pick label="It works for" value={days} choices={pairs(LENGTHS)} onChange={setDays} />
+        <Pick
+          label="It can"
+          help="Read is enough for reports. Neither can touch people, the plan or sign-in"
+          value={allows}
+          choices={pairs(ALLOWS)}
+          onChange={setAllows}
+        />
+        <Pick
+          label="It works for"
+          help="It cannot be made longer. Make a new key before this one runs out"
+          value={days}
+          choices={pairs(LENGTHS)}
+          onChange={setDays}
+        />
         <Problem>{problem}</Problem>
-        <Button type="submit" kind="primary" isDisabled={busy || !name.trim()}>
+        <Button
+          type="submit"
+          kind="primary"
+          tip="Shows the key once. Have a safe place for it ready"
+          isDisabled={busy || !name.trim()}
+        >
           Make key
         </Button>
       </form>
@@ -96,7 +115,9 @@ function NewKey({ org }: { org: string }) {
           >
             Copy
           </Button>
-          <Button onPress={() => setSecret(null)}>I have kept it</Button>
+          <Button tip="Closes this. The key cannot be shown again" onPress={() => setSecret(null)}>
+            I have kept it
+          </Button>
         </div>
         <p role="status">{copied && "Copied"}</p>
       </Dialog>

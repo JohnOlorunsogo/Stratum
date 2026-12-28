@@ -1,0 +1,219 @@
+Design and creative
+
+= website: New website
+From kickoff to launch in about eight weeks: research, design, content, build, tests.
+words: homepage, web page, relaunch, content system, agency
+
+Discover
+  kick: Kickoff with the client | Project lead | 1d 3h
+  ask: Interview users and stakeholders | Designer | 4d 20h | after kick
+  now: Review the current site | Developer | 2d 10h | after kick
+  scope: Agree on goals and scope | Project lead | 2d 8h | after ask, now
+
+Design
+  map: Site map and page outlines | Designer | 4d 24h | after scope
+  look: Visual design | Designer | 7d 44h | after map
+  review: Client review of the design | Project lead | 3d 4h | after look
+  approved: Design approved | Project lead | milestone | after review
+
+Content
+  copy: Write the page copy | Writer | 8d 40h | after map
+  images: Choose and prepare images | Designer | 3d 12h | after approved
+
+Build
+  host: Set up hosting and the content system | Developer | 2d 12h | after scope
+  pages: Build the page templates | Developer | 9d 60h | after approved, host
+  enter: Enter the content | Writer | 3d 16h | after pages, copy, images
+
+Go live
+  test: Test on phones, browsers and with a screen reader | Developer | 3d 18h | after enter
+  sitereview: Client review of the site | Project lead | 3d 4h | after enter
+  fix: Fix what the reviews found | Developer | 3d 18h | after test, sitereview
+  launch: Launch | Developer | milestone | after fix
+  show: Show the client how to run it | Project lead | 1d 4h | after launch
+
+= brand: Brand identity
+Strategy, three directions and one finished identity with guidelines, in about six weeks.
+words: logo, corporate identity, visual identity, style guide
+
+Understand
+  kick: Kickoff with the client | Project lead | 1d 3h
+  shop: Workshop about the brand | Strategist | 1d 8h | after kick
+  look: Look at competitors and audience | Strategist | 4d 20h | after kick
+  write: Write the brand strategy | Strategist | 3d 16h | after shop, look
+  strategy: Strategy approved | Project lead | milestone | after write
+
+Explore
+  sketch: Sketch three directions | Designer | 6d 40h | after strategy
+  tone: Tone of voice | Writer | 4d 16h | after strategy
+  present: Present the directions | Project lead | 1d 4h | after sketch, tone
+  chosen: Direction chosen | Project lead | milestone | after present
+
+Refine
+  finish: Finish the logo, colors and type | Designer | 5d 32h | after chosen
+  try: Try it on real items | Designer | 3d 20h | after finish
+  review: Client review | Project lead | 3d 4h | after try
+
+Deliver
+  guide: Write the guidelines | Writer | 4d 24h | after review
+  files: Prepare the final files | Designer | 2d 12h | after review
+  handover: Handover | Project lead | milestone | after guide, files
+
+= design-system: Design system
+One shared set of tokens, components and rules, proven in a real product before it is announced.
+words: component library, UI kit, tokens, pattern library
+statuses: Backlog=backlog, Ready=ready, Designing=active, Building=active, In review=active, Done=done, Cancelled=cancelled
+field: Component: link
+
+Take stock
+  audit: Collect every button, form and color in use today | Designer | 4d 24h
+  talk: Ask product teams what slows them down | Design lead | 3d 12h
+  pick: Choose the first twelve components | Design lead | 1d 4h | after audit, talk
+
+Foundations
+  color: Color, contrast and dark theme | Designer | 4d 26h | after pick
+  type: Type scale and spacing | Designer | 3d 18h | after pick
+  tokens: Tokens in code | Developer | 3d 18h | after color, type
+  agreed: Foundations agreed | Design lead | milestone | after tokens
+
+Components
+  forms: Fields, choices and buttons
+    formdraw: Draw every state of form controls | Designer | 5d 32h | after agreed
+    formbuild: Build form controls | Developer | 7d 48h | after agreed, SS formdraw+2
+  layout: Dialogs, menus and tables
+    laydraw: Draw dialogs, menus and tables | Designer | 5d 32h | after formdraw
+    laybuild: Build dialogs, menus and tables | Developer | 8d 56h | after formbuild, SS laydraw+2
+  access: Test with a keyboard and a screen reader | Accessibility specialist | 4d 24h | after laybuild | !high
+
+Prove and publish
+  pilot: Move one real product screen over | Developer | 5d 32h | after access
+  docs: Write when to use what, with examples | Writer | 6d 36h | after laydraw
+  gaps: Close the gaps the pilot found | Developer | 4d 26h | after pilot
+  release: Version 1.0 released | Design lead | milestone | after gaps, docs
+  help: Open hours for teams that adopt it | Design lead | 10d 12h | after release
+
+= packaging: Packaging design
+A pack that sells on the shelf and survives transport, from the brief to a signed press proof.
+words: box, label, print, product, dieline
+field: Printer: text
+
+Brief
+  brief: Agree on range, sizes and price position | Project lead | 2d 8h
+  shelf: Photograph the shelf and the competitors | Designer | 2d 10h | after brief
+  rules: List what must be printed on the pack | Regulatory specialist | 3d 12h | after brief
+    > Ingredients, weights, symbols, barcodes and languages for every country it is sold in.
+
+Structure
+  shape: Sketch pack shapes and closures | Packaging engineer | 5d 30h | after shelf
+  dummy: Make white dummies and try packing them | Packaging engineer | 3d 16h | after shape
+  dieline: Fix the dielines | Packaging engineer | 2d 10h | after dummy
+
+Artwork
+  routes: Three design routes on the dummy | Designer | 6d 40h | after shape
+  test: Show the routes to shoppers | Researcher | 4d 20h | after routes, dummy
+  route: Route chosen by the client | Project lead | milestone | after test
+  master: Master artwork | Designer | 5d 32h | after route, dieline, rules
+  range: Roll the artwork out across the range | Artworker | 6d 38h | after master
+
+Production
+  legal: Check every text on the pack | Regulatory specialist | 3d 14h | after range | !high
+  color: Color proof from the printer | Printer contact | 5d 6h | after legal
+  drop: Drop and transport test with filled packs | Packaging engineer | 4d 16h | after dieline
+  press: Attend the press run | Designer | 1d 8h | after color, drop
+  signed: Press proof signed | Project lead | milestone | after press
+
+= usability-study: Usability study
+Eight people, one product, and a short list of what to fix first. Takes about four weeks.
+words: user research, UX, user testing, interviews, prototype
+
+Plan
+  ask: Agree on the questions the study must answer | Researcher | 1d 4h
+  tasks: Write the tasks and the session guide | Researcher | 2d 12h | after ask
+  proto: Prepare the prototype or test accounts | Designer | 3d 16h | after ask
+  consent: Prepare consent forms and the thank-you | Research coordinator | 1d 4h | after ask
+
+Recruit
+  screen: Write the screening questions | Researcher | 1d 4h | after ask
+  find: Find and book eight people and two spares | Research coordinator | 7d 20h | after screen, consent
+
+Sessions
+  pilot: Pilot session with a colleague | Researcher | 1d 4h | after tasks, proto
+  round1: First four sessions | Researcher | 2d 14h | after pilot, find
+  adjust: Adjust the tasks | Researcher | 1d 3h | after round1
+  round2: Last four sessions | Researcher | 2d 14h | after adjust
+  heard: All sessions done | Researcher | milestone | after round2
+
+Make sense of it
+  tag: Tag notes and recordings | Researcher | 3d 20h | after heard
+  rate: Rate the problems by severity with the team | Researcher | 1d 6h | after tag
+  report: Write the findings, with clips | Researcher | 3d 18h | after rate
+  share: Present to the product team | Researcher | 1d 4h | after report
+  plan: Turn the top five into planned work | Product manager | 1d 4h | after share
+
+= annual-report: Annual report
+Words, figures and pages kept in step, from the first outline to the printed and online report.
+words: yearly report, shareholders, print, corporate publishing
+statuses: Backlog=backlog, Ready=ready, Writing=active, In review=active, Signed off=done, Cancelled=cancelled
+
+Concept
+  theme: Agree on theme, chapters and page count | Project lead | 3d 14h
+  look: Design two sample spreads | Designer | 5d 32h | after theme
+  chosen: Concept approved | Project lead | milestone | after look
+  time: Fix the dates of the auditor and the board | Finance manager | 1d 3h | after theme | !high
+
+Content
+  leaders: Interview the chair and the chief executive | Writer | 3d 14h | after theme
+  chapters: Write the chapters | Writer | 12d 70h | after chosen, leaders
+  photos: Photograph people and places | Photographer | 5d 34h | after chosen
+  figures: Deliver the audited figures | Finance manager | 5d 24h | after time+20 | #Figures
+
+Pages
+  layout: Lay out the text pages | Designer | 10d 64h | after chosen, SS chapters+5
+  charts: Draw the charts | Designer | 4d 24h | after figures | #Figures
+  tables: Set the financial tables | Designer | 4d 26h | after figures | #Figures
+
+Correct
+  read1: First round of corrections | Editor | 4d 24h | after chapters, layout, charts, tables
+  compare: Compare every figure with the source | Finance manager | 2d 12h | after charts, tables | !high | #Figures
+  read2: Last proofread | Proofreader | 3d 18h | after read1, compare
+  board: Board signs off | Project lead | milestone | after read2
+
+Publish
+  print: Print and bind | Printer contact | 8d 4h | after board
+  web: Accessible online version | Developer | 6d 36h | after board
+  out: Report published | Project lead | milestone | after print, web
+
+= trade-show-stand: Exhibition stand
+A stand that is built, staffed and followed up, starting about two months before the fair opens.
+words: trade show, booth, fair, expo, exhibitor
+field: Deadline of the organizer: date
+
+Decide
+  goal: Set goals and a budget for the fair | Marketing manager | 2d 8h
+  space: Book the space | Marketing manager | 3d 6h | after goal | !high
+  manual: Read the exhibitor manual and list its deadlines | Project lead | 1d 5h | after space
+
+Design
+  brief: Brief the stand builder | Project lead | 2d 8h | after manual
+  concept: Stand concept and visual | Stand designer | 8d 50h | after brief
+  approved: Concept approved | Marketing manager | milestone | after concept
+  graphics: Wall graphics and screens | Designer | 7d 44h | after approved
+  drawings: Technical drawings for the organizer | Stand designer | 4d 24h | after approved
+
+Prepare
+  order: Order power, internet, rigging and cleaning | Project lead | 2d 6h | after drawings
+  build: Build the stand in the workshop | Stand builder | 15d 180h | after drawings, graphics
+  demo: Prepare the products and demos to show | Product manager | 10d 40h | after approved
+  staff: Book staff, travel and hotels | Office manager | 4d 14h | after approved
+  invite: Invite customers and book meetings | Sales lead | 12d 40h | after approved
+  brief2: Train the stand team | Sales lead | 1d 12h | after demo, staff
+
+At the fair
+  setup: Transport and set up | Stand builder | 3d 60h | after build, order, brief2
+  open: Fair opens | Project lead | milestone | after setup
+  days: Run the stand | Sales lead | 3d 96h | after open
+  down: Take down and ship back | Stand builder | 1d 24h | after days
+
+Follow up
+  leads: Contact every lead within a week | Sales lead | 5d 30h | after days | !high
+  sum: Compare results with the goals | Marketing manager | 2d 8h | after leads

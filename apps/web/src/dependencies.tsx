@@ -63,6 +63,7 @@ export function Dependencies({ org, view, task, tasks, may, onOpen }: Props) {
                 {may && (
                   <Button
                     kind="quiet"
+                    tip="Neither task moves. Both keep a note of it in their history"
                     aria-label={`Remove the dependency ${other === "before_id" ? "on" : "of"} ${t.title}`}
                     isDisabled={busy}
                     onPress={() => void drop(d)}
@@ -89,7 +90,11 @@ export function Dependencies({ org, view, task, tasks, may, onOpen }: Props) {
           <div className="panel-head">
             <h3 className="panel-label">Waits for</h3>
             {may && !adding && (
-              <Button kind="quiet" onPress={() => setAdding(true)}>
+              <Button
+                kind="quiet"
+                tip="Ties it to another task of this project. No date changes by itself"
+                onPress={() => setAdding(true)}
+              >
                 Add what it waits for
               </Button>
             )}
@@ -145,7 +150,13 @@ function Add({ choices, onAdd, onClose }: AddProps) {
   return (
     <form className="stack" onSubmit={add}>
       <Find label="Task to wait for" value={before} choices={choices} onChange={setBefore} />
-      <Pick label="How" value={kind} choices={KINDS} onChange={setKind} />
+      <Pick
+        label="How"
+        help="Which ends are tied. Usually a task starts after another one finishes"
+        value={kind}
+        choices={KINDS}
+        onChange={setKind}
+      />
       <Field
         label="Working days between"
         hint="Less than 0 to overlap, like -2"

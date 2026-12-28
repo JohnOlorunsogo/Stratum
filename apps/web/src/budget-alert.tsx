@@ -1,5 +1,5 @@
 import type { ProjectView } from "@stratum/api-client";
-import { Notice } from "@stratum/ui";
+import { Notice, Tip } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import { standing } from "./budget-words.ts";
@@ -19,9 +19,11 @@ export function BudgetAlert({ org, view }: { org: string; view: ProjectView }) {
     <Notice tone={now.over ? "problem" : "plain"}>
       <p>
         <strong>{now.percent}% of the budget is used</strong>, {now.used} of {now.of}.{" "}
-        <Link to="/o/$org/p/$project/budget" params={{ org, project: view.id }}>
-          Look at the budget
-        </Link>
+        <Tip text="What used it up, time and expenses, and at which rates">
+          <Link to="/o/$org/p/$project/budget" params={{ org, project: view.id }}>
+            Look at the budget
+          </Link>
+        </Tip>
       </p>
     </Notice>
   );

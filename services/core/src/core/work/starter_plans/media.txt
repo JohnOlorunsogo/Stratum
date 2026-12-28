@@ -1,0 +1,235 @@
+Film, audio and photo
+
+= short-film: Short film
+From the script to a festival-ready film, with a shoot of about a week.
+words: movie, filmmaking, cinema, screenplay, director, festival
+statuses: Backlog=backlog, Ready=ready, In progress=active, In the edit=active, Locked=done, Cut=cancelled
+field: Scene: number
+field: Location: text
+
+Development
+  script: Script, third draft | Writer | 12d 74h
+  read: Table read with actors | Director | 1d 12h | after script
+  final: Shooting script | Writer | 4d 24h | after read
+  money: Budget and funding | Producer | 15d 60h | after script
+  green: Film goes ahead | Producer | milestone | after final, money
+
+Preparation
+  break: Break the script down by scene | Assistant director | 4d 28h | after green
+  cast: Casting | Director | 10d 60h | after green
+  loc: Find locations and get permits | Location manager | 12d 60h | after break
+  crew: Hire crew and rent equipment | Producer | 10d 44h | after break
+  shots: Storyboard and shot list | Cinematographer | 6d 42h | after SS loc+5
+  props: Costumes and props | Production designer | 10d 80h | after break
+  reh: Rehearsals | Director | 4d 36h | after cast
+  plan: Shooting schedule and call sheets | Assistant director | 4d 28h | after loc, cast, shots
+  safe: Insurance and safety plan | Producer | 3d 14h | after loc | !high
+
+Filming
+  roll: First day of shooting | Producer | milestone | after plan, crew, props, reh, safe
+  shoot: Shoot | Director | 6d 420h | after roll
+  copy: Copy footage to two drives every night | Camera assistant | 6d 18h | after SS shoot | !critical
+  extra: Spare day for weather or retakes | Assistant director | 1d 50h | after shoot
+
+Post-production
+  sync: Sync and sort the footage | Editor | 2d 14h | after extra, copy
+  rough: Rough cut | Editor | 10d 70h | after sync
+  test: Show it to ten people who do not know the story | Director | 2d 12h | after rough
+  fine: Fine cut | Editor | 7d 50h | after test
+  lock: Picture locked | Director | milestone | after fine
+  music: Music | Composer | 10d 64h | after lock
+  sound: Sound design and mix | Sound designer | 10d 72h | after lock, FF music+2
+  color: Color grading | Colorist | 5d 36h | after lock
+  subs: Titles and subtitles | Editor | 3d 18h | after lock
+
+Release
+  done: Final film exported and checked on a big screen | Editor | 2d 12h | after sound, color, subs
+  prem: Premiere | Producer | milestone | after done+5
+  fest: Apply to festivals | Producer | 15d 40h | after done
+
+= podcast-season: Podcast season
+Eight episodes with guests, recorded ahead so that none is late.
+words: audio, show, radio, interview, episodes, Spotify, audio production
+statuses: Ideas=backlog, Guest booked=ready, Recording=active, Editing=active, Published=done, Dropped=cancelled
+field: Episode: number
+
+Concept
+  one: One sentence: who listens, and why | Host | 1d 5h
+  plan: Eight topics and wished-for guests | Producer | 2d 12h | after one
+  name: Name, cover and theme music | Designer | 5d 26h | after one
+  pilot: Record and listen to a test episode | Host | 3d 18h | after plan
+  go: Season approved | Producer | milestone | after pilot, name
+
+Set up
+  gear: Microphones, room and recording software | Sound engineer | 3d 14h | after one
+  host: Hosting and listings in the podcast apps | Producer | 3d 10h | after name
+  tmpl: Episode template with intro and outro | Sound engineer | 2d 10h | after pilot, gear
+
+First half
+  book1: Book four guests | Producer | 8d 20h | after go
+  prep1: Research and questions for episodes 1 to 4 | Host | 6d 30h | after SS book1+3
+  rec1: Record episodes 1 to 4 | Host | 6d 24h | after book1, SS prep1+3
+  edit1: Edit episodes 1 to 4 | Sound engineer | 8d 48h | after tmpl, SS rec1+2
+  trail: Trailer | Producer | 2d 10h | after rec1
+  start: First episode is out | Producer | milestone | after edit1, trail, host
+
+Second half
+  book2: Book four more guests | Producer | 8d 20h | after book1
+  prep2: Research and questions for episodes 5 to 8 | Host | 6d 30h | after rec1, SS book2+3
+  rec2: Record episodes 5 to 8 | Host | 6d 24h | after book2, SS prep2+3
+  edit2: Edit episodes 5 to 8 | Sound engineer | 8d 48h | after SS rec2+2, edit1
+
+Publish
+  text: Transcripts and show notes | Editor | 20d 40h | after SS edit1+4
+  weekly: One episode every week, with clips for social media | Producer | 35d 60h | after start
+  last: Last episode is out | Producer | milestone | after weekly, edit2, text
+  look: Look at where listeners stop | Producer | 1d 6h | after last+5
+  next: Decide on another season | Host | 1d 3h | after look
+
+= photo-shoot: Photo shoot
+One day in front of the camera, prepared so that the light is the only surprise.
+words: photography, product photos, fashion, portrait, lookbook, model, studio
+field: Look: number
+field: Usage: text
+
+Brief
+  use: Where the photos will be used, and for how long | Art director | 1d 4h
+  mood: Mood board | Art director | 2d 14h | after use
+  shots: Shot list with formats | Art director | 1d 6h | after mood
+  ok: Brief and budget approved by the client | Client contact | milestone | after shots
+
+Prepare
+  photo: Book the photographer | Producer | 3d 6h | after ok
+  model: Casting and model contracts | Producer | 5d 20h | after ok
+  place: Studio or location, with permit | Producer | 5d 18h | after ok
+  style: Styling, makeup and props | Stylist | 5d 28h | after ok
+  items: Products arrive, checked and cleaned | Producer | 3d 10h | after place
+  rights: Written consent and usage rights | Producer | 2d 6h | after model, photo | !high
+  call: Call sheet with minute plan | Producer | 1d 5h | after rights, place, style, items
+  rain: Backup date if it rains | Producer | 1d 2h | after place
+
+Shoot
+  test: Test light and first frame with the client | Photographer | 1d 6h | after call, rain
+  shoot: Shoot day | Photographer | 1d 40h | after test
+  safe: Copy the files to two places | Photo assistant | 1d 2h | after SS shoot
+  wrap: Shot list complete | Art director | milestone | after shoot, safe
+
+Finish
+  pick: Preselection | Photographer | 2d 10h | after wrap
+  choose: Client chooses the photos | Client contact | 3d 4h | after pick
+  retouch: Retouch | Retoucher | 5d 36h | after choose
+  final: Final photos approved by the client | Client contact | milestone | after retouch+1
+  give: Deliver in all formats, named and tagged | Photo assistant | 1d 6h | after final
+
+= corporate-video: Company video
+A video of two minutes that explains, recruits or sells, from brief to upload.
+words: explainer, promo, image film, animation, marketing video, YouTube
+statuses: Backlog=backlog, Ready=ready, In progress=active, With the client=active, Done=done, Cancelled=cancelled
+
+Brief
+  one: One message and one audience | Producer | 1d 5h
+  where: Where it will run, and in which formats | Producer | 1d 3h | after one
+  offer: Offer with two price levels | Producer | 2d 10h | after where
+  go: Offer accepted by the client | Client contact | milestone | after offer
+
+Script
+  ideas: Two ideas on half a page each | Scriptwriter | 3d 18h | after go
+  script: Script with pictures and words side by side | Scriptwriter | 4d 26h | after ideas+1
+  board: Storyboard | Illustrator | 4d 28h | after script
+  agree: Script approved by the client | Client contact | milestone | after board+2
+
+Filming
+  people: Choose employees or actors, get consent | Producer | 4d 16h | after agree
+  scout: Visit the location with the camera operator | Camera operator | 1d 8h | after agree
+  shoot: Film | Camera operator | 2d 60h | after people, scout
+  voice: Record the voice-over | Sound engineer | 1d 6h | after agree
+
+Edit
+  cut1: First cut | Editor | 4d 30h | after shoot, voice
+  notes: Client collects all comments in one list | Client contact | 3d 5h | after cut1
+  cut2: Second cut | Editor | 2d 14h | after notes
+  gfx: Titles, graphics and logo | Motion designer | 4d 28h | after cut1
+  mix: Music, license and sound mix | Sound engineer | 2d 12h | after cut2
+  color: Color correction | Editor | 1d 8h | after cut2
+  final: Video approved by the client | Client contact | milestone | after gfx, mix, color
+
+Deliver
+  subs: Subtitles, also in other languages | Editor | 2d 10h | after final
+  exp: Export for every format | Editor | 1d 6h | after subs
+  up: Upload with title, text and preview image | Producer | 1d 4h | after exp
+  store: Archive project files and rights | Producer | 1d 3h | after up
+
+= album-release: Album release
+Songs recorded, mixed and pressed, with singles out before the album.
+words: music production, band, recording, record label, single, vinyl, streaming
+field: Song: text
+
+Songs
+  demos: Record demos of fifteen songs | Artist | 15d 70h
+  pick: Choose ten | Producer | 1d 6h | after demos
+  arr: Arrangements and rehearsals | Artist | 12d 90h | after pick
+  book: Book studio and guests | Manager | 4d 10h | after pick
+
+Recording
+  drums: Drums and bass | Sound engineer | 4d 60h | after arr, book+10
+  over: Guitars, keys and guests | Sound engineer | 6d 80h | after drums
+  voc: Vocals | Artist | 6d 60h | after SS over+3
+  done: Recording finished | Producer | milestone | after over, voc
+  mix: Mix | Mixing engineer | 12d 90h | after done
+  master: Master for streaming and vinyl | Mastering engineer | 3d 18h | after mix+2
+
+Rights and look
+  split: Agree in writing who wrote what | Manager | 3d 8h | after pick | !high
+  reg: Register the songs | Manager | 4d 14h | after split, master
+  cover: Cover, photos and booklet | Designer | 12d 64h | after done
+  press: Order vinyl | Manager | 60d 8h | after master, cover | !critical
+
+Release
+  dist: Upload to the distributor | Manager | 2d 8h | after reg, cover
+  vid: Music video for the first single | Video producer | 15d 90h | after mix
+  one: First single | Manager | milestone | after dist+20, vid
+  pitch: Pitch to playlists, radio and press | Publicist | 30d 80h | after dist
+  two: Second single | Manager | milestone | after one+20
+  show: Plan the release concert | Manager | 30d 50h | after one
+  out: Album is out | Manager | milestone | after two+15, press, pitch
+  gig: Release concert | Artist | 1d 30h | after show, out
+  thank: Look at the numbers and thank the fans | Publicist | 3d 14h | after gig+5
+
+= documentary: Documentary
+A true story, from research and access to a finished film with its rights cleared.
+words: film, journalism, non-fiction, reportage, TV, investigation
+field: Person: text
+field: Rights cleared = No, Asked, Yes
+
+Research
+  dig: Research the story | Director | 15d 100h
+  trust: Win the trust of the main people | Director | 20d 60h | after SS dig+5
+  facts: Two sources for every claim | Researcher | 15d 90h | after SS dig+5 | !high
+  treat: Treatment and short trailer | Director | 8d 50h | after dig, trust
+  fund: Funding or commission | Producer | 40d 90h | after treat
+  green: Production starts | Producer | milestone | after fund
+
+Filming
+  plan: Filming blocks around real events | Producer | 5d 28h | after green
+  forms: Consent forms signed before filming | Producer | 5d 14h | after green | !high
+  block1: First filming block | Cinematographer | 8d 220h | after plan, forms
+  look: Watch it all, and see what is missing | Director | 4d 28h | after block1
+  block2: Second filming block | Cinematographer | 8d 220h | after look+5
+  arch: Find archive pictures, and ask for the rights | Researcher | 25d 80h | after green
+
+Edit
+  words: Transcribe the interviews | Edit assistant | 12d 70h | after SS block1+3, FF block2+2
+  paper: Write the structure on cards | Director | 5d 34h | after words
+  rough: Rough cut | Editor | 25d 175h | after paper
+  view: Viewing with the commissioner | Producer | 2d 12h | after rough
+  fine: Fine cut | Editor | 12d 84h | after view, arch
+  check: Facts and legal check of every sentence | Researcher | 5d 34h | after fine | !critical
+  lock: Picture locked | Director | milestone | after check
+
+Finish
+  voice: Narration | Director | 3d 18h | after lock
+  mix: Sound mix and music | Sound designer | 7d 50h | after voice
+  grade: Color grading | Colorist | 4d 28h | after lock
+  clear: All rights cleared | Producer | 10d 34h | after lock
+  show: Show it to the people in it | Director | 2d 12h | after mix, grade
+  out: First broadcast or premiere | Producer | milestone | after show, clear

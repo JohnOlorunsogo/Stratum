@@ -72,8 +72,15 @@ test("an operator helps a customer, who decides what they see", async ({ browser
   await owner.getByRole("button", { name: "Allow", exact: true }).click();
   await expect(support.getByText(/Support may look until/)).toBeVisible();
 
+  // Nothing can be chosen before the names are there, because the press would be lost
+  await page.route("**/tables", async (route) => {
+    await new Promise((done) => setTimeout(done, 1000));
+    await route.continue();
+  });
   await page.reload();
-  await page.getByRole("button", { name: /What to look at/ }).click();
+  const what = page.getByRole("button", { name: /What to look at/ });
+  await expect(what).toBeDisabled();
+  await what.click();
   await page.getByRole("option", { name: "projects", exact: true }).click();
   await page.getByLabel("Reason").fill(WHY);
   await page.getByRole("button", { name: "Look", exact: true }).click();

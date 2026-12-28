@@ -72,9 +72,15 @@ export function CalendarView({ org, view, tasks, onOpen, empty }: Props) {
     <div className="calendar">
       <div className="gantt-tools">
         <h2 aria-live="polite">{monthName(first)}</h2>
-        <Button onPress={() => setFirst(monthFrom(first, -1))}>Earlier</Button>
-        <Button onPress={() => setFirst(monthFrom(now, 0))}>Today</Button>
-        <Button onPress={() => setFirst(next)}>Later</Button>
+        <Button tip="The month before" onPress={() => setFirst(monthFrom(first, -1))}>
+          Earlier
+        </Button>
+        <Button tip="Back to this month" onPress={() => setFirst(monthFrom(now, 0))}>
+          Today
+        </Button>
+        <Button tip="The month after" onPress={() => setFirst(next)}>
+          Later
+        </Button>
       </div>
       <div className="calendar-pane">
         <table aria-label={`Tasks due in ${monthName(first)}`}>

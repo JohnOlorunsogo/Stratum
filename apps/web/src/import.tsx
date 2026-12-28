@@ -123,6 +123,7 @@ export function Import({ org, project }: Props) {
         )}
         <FileButton
           accept={[".csv", ".tsv", ".txt", "text/csv", "text/plain"]}
+          tip="You see what would become of it first. Nothing is saved yet"
           onPick={(picked) =>
             void run(async () => {
               if (picked.size > LARGEST)
@@ -151,6 +152,7 @@ export function Import({ org, project }: Props) {
           <div className="row import-go">
             <Button
               kind="primary"
+              tip="All of the tasks or none. People who are given some are told"
               isDisabled={busy || !seen.plan || check.isPlaceholderData}
               onPress={() => {
                 const { plan } = seen;
@@ -253,6 +255,7 @@ function Reads({ org, seen, reading, change }: ReadsProps) {
             {dated && (
               <Pick
                 label="Dates like 04/05/2026"
+                help="Dates such as 2026-05-04 or 4 May 2026 are read the same either way"
                 value={reading.dates ?? seen.dates}
                 choices={[
                   { id: "day_first", text: "4 May, day first" },
@@ -318,6 +321,7 @@ function Troubles({ seen, reading, change }: Omit<ReadsProps, "org">) {
       <div className="section-body">
         {people.length > 0 && (
           <Check
+            help="The tasks come in without them. A file never lets anyone into a project"
             isSelected={reading.leave_people_out}
             onChange={(leave_people_out) => change({ leave_people_out })}
           >

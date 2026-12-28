@@ -73,6 +73,12 @@ def engine(calendar: WorkingCalendar | None) -> schedule.Calendar:
     )
 
 
+async def usual(tx: Tx) -> WorkingCalendar | None:
+    """The default of the organization. Without one: Monday to Friday."""
+    row = await tx.one(f"{_CALENDAR} AND c.is_default", org=org_of(tx))
+    return read(WorkingCalendar, row) if row else None
+
+
 async def away(tx: Tx, people: Collection[UUID]) -> dict[UUID, list[tuple[date, date]]]:
     out: dict[UUID, list[tuple[date, date]]] = defaultdict(list)
     if people:

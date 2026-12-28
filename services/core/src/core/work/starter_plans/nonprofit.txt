@@ -1,0 +1,182 @@
+Nonprofit and community
+
+= fundraising-campaign: Fundraising campaign
+A season of asking for one clear cause, and thanking people properly.
+words: charity, donations, donors, crowdfunding, giving, appeal, NGO
+field: Donor group = New, Regular, Major, Company, Foundation
+
+Prepare
+  need: Decide what the money will do, in one sentence | Fundraising lead | 2d 8h
+  past: Look at who gave before, and why they stopped | Fundraising lead | 3d 16h
+  goal: Goal and budget | Managing director | 2d 8h | after need, past
+  ok: Campaign approved by the board | Managing director | milestone | after goal
+  story: Find people who will tell their story | Communications officer | 6d 26h | after need
+
+Make
+  text: Letter, emails and web page | Communications officer | 6d 38h | after ok, story
+  photo: Photos and a short film | Photographer | 5d 34h | after story
+  form: Donation form that works on a phone | Web editor | 4d 24h | after ok | !high
+  bank: Test payment and receipts | Finance manager | 2d 10h | after form
+  call: Prepare volunteers for phone calls | Volunteer coordinator | 3d 18h | after text
+
+Quiet phase
+  major: Speak with ten major donors in person | Managing director | 12d 40h | after ok | Donor group = Major
+  firm: Win a company to double the gifts | Fundraising lead | 12d 24h | after ok | Donor group = Company
+  third: A third of the goal is pledged | Fundraising lead | milestone | after major, firm
+
+Public phase
+  start: Campaign goes public | Communications officer | milestone | after third, text, photo, bank, call
+  mail: Send letters and first email | Fundraising lead | 2d 14h | after start | Donor group = Regular
+  week: Show progress every week | Communications officer | 25d 30h | after start
+  phone: Phone calls to regular donors | Volunteer coordinator | 10d 70h | after mail+3 | Donor group = Regular
+  last: Last call in the final three days | Communications officer | 3d 12h | after week-3
+
+Thank
+  thx: Thank every donor within two days | Fundraising lead | 27d 60h | after SS mail
+  sum: What came in and what it cost | Finance manager | 3d 16h | after thx, last
+  tell: Tell donors what their money did | Communications officer | 3d 16h | after sum+40
+  done: Campaign closed | Managing director | milestone | after sum
+
+= charity-gala: Benefit dinner
+An evening for guests who can give, planned so that it raises more than it costs.
+words: gala, fundraiser, auction, charity event, dinner, benefit
+field: Table: number
+
+Decide
+  sums: Expected income and cost for each guest | Finance manager | 2d 12h
+  group: Host committee with good contacts | Managing director | 8d 20h
+  date: Date and place booked | Event manager | milestone | after sums, group
+
+Money
+  spons: Sponsors who cover the costs | Fundraising lead | 25d 60h | after date | !high
+  hosts: Table hosts who bring nine guests each | Fundraising lead | 20d 34h | after date
+  prizes: Collect items for the auction | Volunteer coordinator | 25d 50h | after date
+  tax: Clarify receipts for gifts and tickets | Finance manager | 2d 8h | after date
+
+Program
+  arc: Evening plan with the ask at the best moment | Event manager | 3d 18h | after date
+  voice: Someone whose life changed agrees to speak | Program manager | 8d 16h | after arc
+  host: Host and auctioneer | Event manager | 8d 14h | after arc
+  music: Music and technology | Event manager | 6d 18h | after arc
+  menu: Choose the menu | Event manager | 3d 8h | after date
+
+Guests
+  inv: Invitations | Communications officer | 6d 24h | after host, hosts-10
+  reply: Replies and diets | Event manager | 20d 20h | after inv
+  seat: Seating plan, with a board member at each table | Fundraising lead | 3d 16h | after reply
+
+Evening
+  brief: Brief hosts, speakers and helpers | Event manager | 1d 14h | after seat, voice, music, prizes, menu, spons
+  gala: Gala evening | Managing director | milestone | after brief+1, tax
+  pay: Payment station and pledge cards | Finance manager | 1d 12h | after brief
+
+Afterwards
+  call: Thank the largest donors by phone the next day | Managing director | 1d 6h | after gala | !high
+  thank: Letters and receipts | Fundraising lead | 5d 28h | after gala
+  open: Collect open pledges | Finance manager | 15d 16h | after gala
+  sum: Net result and list for next year | Event manager | 2d 10h | after open
+
+= volunteer-program: Volunteer program
+Finds, prepares and keeps volunteers, with tasks that suit the time they have.
+words: volunteering, community service, helpers, NGO, charity, membership
+
+Shape
+  ask: Ask teams where volunteers would really help | Volunteer coordinator | 4d 18h
+  jobs: Task cards with time, place and skills | Volunteer coordinator | 4d 20h | after ask
+  rules: Insurance, expenses and background checks | Managing director | 5d 18h | after ask | !high
+  ok: Program approved | Managing director | milestone | after jobs, rules
+
+Prepare
+  book: Short guide for volunteers | Volunteer coordinator | 4d 22h | after ok
+  mate: A contact person in every team | Team lead | 3d 8h | after ok
+  tool: List of volunteers and shifts | Office manager | 4d 18h | after ok
+  train: Introduction evening, planned to the minute | Volunteer coordinator | 3d 16h | after book
+
+Find
+  page: Web page and form | Communications officer | 3d 16h | after ok
+  call: Posters, posts and talks at clubs and schools | Communications officer | 12d 40h | after page
+  meet: Short personal talk with everyone | Volunteer coordinator | 12d 36h | after SS call+3
+  check: Background checks where children are involved | Office manager | 10d 12h | after FF meet+3 | !critical
+
+Start
+  eve: First introduction evening | Volunteer coordinator | milestone | after train, meet, check, mate, tool
+  first: First shifts, side by side with staff | Team lead | 10d 50h | after eve
+  ask2: Call everyone after the first month | Volunteer coordinator | 4d 16h | after first+10
+  fix: Change tasks that do not fit | Volunteer coordinator | 3d 14h | after ask2
+
+Keep
+  thanks: Thank-you evening | Volunteer coordinator | 2d 18h | after fix+30
+  grow: Offer training and more responsibility | Volunteer coordinator | 4d 16h | after fix
+  count: Hours given, and who stayed | Office manager | 2d 8h | after thanks
+  year: First half year complete | Managing director | milestone | after count, grow
+
+= community-garden: Community garden
+A piece of land, a group of neighbors, and rules short enough to remember.
+words: urban gardening, neighborhood, allotment, association, volunteers, green space
+
+Get together
+  first: First meeting of interested neighbors | Coordinator | 3d 10h
+  land: Look for land, and find its owner | Coordinator | 15d 24h | after first
+  soil: Test the soil for pollutants | Garden lead | 10d 6h | after land | !critical | #Safety
+  deal: Agreement to use the land signed | Coordinator | milestone | after soil+10
+
+Organize
+  form: Form an association or join one | Coordinator | 15d 20h | after first
+  rules: Rules on one page | Coordinator | 5d 10h | after deal
+  money: Membership fee, grants and gifts | Treasurer | 12d 22h | after deal
+  ins: Insurance and water connection | Treasurer | 8d 12h | after deal, form
+
+Plan
+  draw: Plan the garden together on the ground | Garden lead | 2d 24h | after deal
+  care: Beds that can be reached by wheelchair | Garden lead | 2d 8h | after draw
+  list: List of materials, and who can lend tools | Garden lead | 3d 10h | after draw
+
+Build
+  day1: First work day: clear and fence | Volunteers | 2d 90h | after list, money, ins
+  beds: Second work day: beds and paths | Volunteers | 2d 90h | after day1+4, care
+  shed: Shed, compost and water tank | Volunteers | 4d 70h | after day1+4
+  soil2: Fill the beds | Volunteers | 1d 40h | after beds
+
+Garden
+  draw2: Share out the beds | Coordinator | 1d 4h | after rules, soil2
+  plant: Planting day | Garden lead | milestone | after draw2, shed
+  water: Watering roster for vacations | Garden lead | 2d 4h | after plant
+  meet: Monthly garden meeting | Coordinator | 60d 18h | after plant
+  fest: Summer party for the whole street | Coordinator | 5d 40h | after plant+40
+  look: Garden council decides about next year | Coordinator | milestone | after meet, fest
+
+= grant-program: Run a grant-funded project
+Goals, money and reports kept in line with what the funder was promised.
+words: NGO, project management, donor reporting, logframe, development aid, foundation
+field: Indicator: text
+field: Budget line: text
+
+Start
+  read: Read the grant agreement line by line | Program manager | 2d 12h
+  kick: Kickoff with partners | Program manager | 1d 16h | after read
+  plan: Work plan with an owner for each activity | Program manager | 4d 24h | after kick
+  mon: Indicators, and how each one is counted | Monitoring officer | 4d 26h | after kick
+  books: Own cost center and time sheets | Finance manager | 2d 12h | after read | !high
+  hire: Fill the project positions | Program manager | 25d 50h | after read
+  ready: Work plan accepted by the funder | Program manager | milestone | after plan, mon, books
+
+First half
+  base: Record the situation at the start | Monitoring officer | 10d 60h | after mon, ready
+  act1: First round of activities | Project officer | 50d 320h | after ready, hire
+  money1: Check spending against budget each month | Finance manager | 50d 20h | after SS act1
+  mid: Midterm look: what works and what does not | Monitoring officer | 6d 36h | after act1, base
+  rep1: Interim report handed in | Program manager | milestone | after mid+8, money1
+
+Second half
+  change: Ask the funder before moving money | Program manager | 5d 12h | after mid | !high
+  act2: Second round of activities | Project officer | 50d 320h | after mid, change
+  voice: Let participants judge the project | Monitoring officer | 8d 44h | after SS act2+30
+  stay: Decide what goes on without the grant | Program manager | 10d 36h | after SS act2+20
+
+Close
+  data: Measure the indicators again | Monitoring officer | 8d 50h | after act2, voice
+  bills: Receipts complete, last costs booked | Finance manager | 6d 36h | after act2
+  aud: Audit of the costs | Finance manager | 8d 24h | after bills
+  rep2: Final report | Program manager | 8d 50h | after data, bills
+  sent: Final report handed in | Program manager | milestone | after rep2, aud, stay
+  tell: Share the results with those who took part | Project officer | 3d 16h | after sent

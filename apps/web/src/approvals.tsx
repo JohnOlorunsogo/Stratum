@@ -1,6 +1,7 @@
 /** Weeks that wait for someone who leads or manages the project. */
 import { data, ifMatch, type SheetView } from "@stratum/api-client";
 import { day } from "@stratum/shared/day";
+import { LONGEST_NOTE } from "@stratum/shared/limits";
 import { plusDays } from "@stratum/shared/weeks";
 import { Button, Dialog, Field } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
@@ -53,6 +54,7 @@ export function Approvals({ org }: { org: string }) {
                 <Button
                   kind={s.may_decide ? "primary" : "plain"}
                   aria-label={`Review ${s.person}, ${s.project?.name}, ${span(s.week_on)}`}
+                  tip="Shows every entry of that week. Nothing is decided by opening it"
                   onPress={() => setOpen(s)}
                 >
                   Review
@@ -125,9 +127,10 @@ function Decide({ org, sheet, onDone }: DecideProps) {
       {returning && (
         <Field
           label="What should change"
+          help="They read this above their week when it comes back"
           value={reason}
           onChange={setReason}
-          maxLength={2000}
+          maxLength={LONGEST_NOTE}
           isRequired
           autoFocus
         />
@@ -142,6 +145,7 @@ function Decide({ org, sheet, onDone }: DecideProps) {
               <Button
                 kind="primary"
                 isDisabled={busy}
+                tip="Locks the time at the rate it has now. Later changes are made as corrections"
                 onPress={() =>
                   decide("approved", () =>
                     data(api.POST("/v1/orgs/{org_id}/timesheets/{sheet_id}/approve", { params })),
@@ -154,6 +158,11 @@ function Decide({ org, sheet, onDone }: DecideProps) {
             <Button
               kind={returning ? "primary" : "plain"}
               isDisabled={busy || (returning && !reason.trim())}
+              tip={
+                returning
+                  ? "Opens the week again for them, with what you wrote"
+                  : "You say what should change, and they can submit again"
+              }
               onPress={() =>
                 returning
                   ? decide("returned", () =>

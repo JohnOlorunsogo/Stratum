@@ -9,6 +9,8 @@ from pydantic import BaseModel
 from core.kit.db import Module
 from core.kit.mine import Mine, mine
 from core.kit.runtime import Runtime
+from core.time_budget import billing, firm
+from core.time_budget.firm import BudgetUse, ClientBill, PersonHours, SheetStanding
 from core.time_budget.happenings import (
     SHEET_APPROVED,
     SHEET_RETURNED,
@@ -16,6 +18,7 @@ from core.time_budget.happenings import (
     THRESHOLD_REACHED,
 )
 from core.time_budget.taking import TAKING
+from core.work.public import project_facts
 
 __all__ = [
     "SHEET_APPROVED",
@@ -23,9 +26,17 @@ __all__ = [
     "SHEET_SUBMITTED",
     "TAKING",
     "THRESHOLD_REACHED",
+    "BudgetUse",
+    "ClientBill",
+    "PersonHours",
     "SheetFacts",
+    "SheetStanding",
     "about_person",
+    "budget_uses",
+    "hours_of_people",
     "sheet_facts",
+    "sheets_of_people",
+    "to_bill",
 ]  # fmt: skip
 
 
@@ -47,6 +58,42 @@ async def sheet_facts(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.id: SheetFacts.model_validate(r, from_attributes=True) for r in rows}
+
+
+async def hours_of_people(
+    run: Runtime, org_id: UUID, projects: Collection[UUID], first: date, last: date
+) -> list[PersonHours]:
+    """Never show them by person: only that person and who manages them may know."""
+    async with run.db.transaction(Module.TIME_BUDGET, org_id=org_id) as tx:
+        return await firm.hours(tx, projects, first, last)
+
+
+async def sheets_of_people(
+    run: Runtime, org_id: UUID, projects: Collection[UUID], first: date, last: date
+) -> dict[UUID, SheetStanding]:
+    """The same goes for these."""
+    async with run.db.transaction(Module.TIME_BUDGET, org_id=org_id) as tx:
+        return await firm.sheets(tx, projects, first, last)
+
+
+async def budget_uses(run: Runtime, org_id: UUID, projects: Collection[UUID]) -> list[BudgetUse]:
+    """Show them only to who may see these budgets, or the dashboard of the organization."""
+    async with run.db.transaction(Module.TIME_BUDGET, org_id=org_id) as tx:
+        having = await firm.with_budget(tx, projects)
+    facts = await project_facts(run, org_id, having)
+    async with run.db.transaction(Module.TIME_BUDGET, org_id=org_id) as tx:
+        return await firm.uses(tx, [p for p in facts.values() if not p.archived])
+
+
+async def to_bill(
+    run: Runtime, org_id: UUID, projects: Collection[UUID], through: date
+) -> list[ClientBill]:
+    """The same goes for these. Of archived projects too, as on the Billing page."""
+    async with run.db.transaction(Module.TIME_BUDGET, org_id=org_id) as tx:
+        having = set(await billing.projects(tx)) & set(projects)
+    facts = await project_facts(run, org_id, having)
+    async with run.db.transaction(Module.TIME_BUDGET, org_id=org_id) as tx:
+        return await firm.to_bill(tx, list(facts.values()), through)
 
 
 async def about_person(run: Runtime, org_id: UUID, user_id: UUID) -> Mine:

@@ -1,0 +1,247 @@
+Engineering and manufacturing
+
+= hardware-product: Hardware product development
+An electronic or mechanical product from requirements through three builds to volume production.
+words: EVT, DVT, PVT, prototype, consumer electronics, device, PCB
+statuses: Backlog=backlog, Ready=ready, In progress=active, In test=active, Done=done, Cancelled=cancelled
+field: Part number: text
+
+Define
+  need: Requirements with numbers that can be tested | Product manager | 5d 32h
+  arch: Architecture and choice of main components | Systems engineer | 6d 42h | after need
+  cost: Target cost and volumes | Product manager | 2d 12h | after SS arch+2
+  gate1: Concept released | Program manager | milestone | after arch, cost
+
+First build: does it work
+  elec1: Schematic and circuit board | Electronics engineer | 15d 105h | after gate1
+  mech1: Housing and mechanics | Mechanical engineer | 15d 105h | after gate1
+  fw1: Firmware that starts every part | Firmware engineer | 15d 100h | after SS elec1+5
+  build1: Assemble ten units | Lab technician | 5d 60h | after elec1+10, mech1+5
+  test1: Test every function | Test engineer | 8d 70h | after build1, fw1
+  gate2: First build passed | Program manager | milestone | after test1
+
+Second build: does it last
+  tools: Order production tools | Supply chain manager | 40d 24h | after gate2 | !high | #Long lead
+  elec2: Second board with all fixes | Electronics engineer | 8d 56h | after gate2
+  fw2: Complete the firmware | Firmware engineer | 20d 140h | after gate2
+  build2: Assemble fifty units | Lab technician | 6d 110h | after elec2+10, tools
+  stress: Drop, heat, moisture and lifetime tests | Test engineer | 20d 120h | after build2 | #Test
+  cert: Tests at an accredited laboratory | Compliance engineer | 20d 50h | after build2 | #Test
+  gate3: Second build passed | Program manager | milestone | after stress, cert, fw2
+
+Pilot run: can it be made
+  line: Set up the line and work instructions | Production engineer | 10d 80h | after SS stress+10
+  jig: Test stations at the end of the line | Test engineer | 10d 74h | after SS line
+  pilot: Pilot run of 300 units | Production engineer | 5d 120h | after gate3, line, jig
+  yield: Find out why units failed | Production engineer | 5d 44h | after pilot
+  pack: Packaging and manual | Product manager | 12d 50h | after gate2
+  release: Released for volume production | Program manager | milestone | after yield, pack
+
+= machine-design: Special-purpose machine
+A machine built once for one customer, from the requirements to acceptance on their floor.
+words: automation, custom machinery, plant engineering, mechanical engineering, robot, PLC
+field: Assembly = Frame, Drive, Gripper, Control cabinet, Safety fence
+
+Requirements
+  parts: Get sample parts and cycle time from the customer | Project engineer | 3d 14h
+  spec: Specification both sides sign | Project engineer | 5d 32h | after parts
+  risk: Risk assessment of the machine | Safety engineer | 3d 20h | after spec | #Safety
+  signed: Specification signed | Customer contact | milestone | after spec
+
+Design
+  concept: Concept with cycle time calculation | Mechanical engineer | 8d 54h | after signed
+  trial: Try the riskiest step on a test rig | Mechanical engineer | 6d 44h | after concept | !high
+  mech: Mechanical design | Mechanical engineer | 20d 140h | after trial
+  elec: Electrical design | Electrical engineer | 15d 100h | after SS mech+5, risk
+  review: Design approved by the customer | Customer contact | milestone | after mech, elec
+
+Buy and make
+  long: Order drives, robots and controls | Buyer | 3d 14h | after trial | !critical | #Long lead
+  made: Have the parts machined | Buyer | 25d 30h | after review
+  cab: Build the control cabinet | Electrician | 8d 70h | after elec, long+20 | Assembly = Control cabinet
+  soft: Write the control program | Automation engineer | 20d 140h | after elec
+
+Assemble
+  mount: Assemble mechanics | Fitter | 12d 180h | after made, long+30
+  wire: Wire and connect | Electrician | 6d 80h | after mount, cab
+  run: Start up and tune | Automation engineer | 10d 110h | after wire, soft
+  guard: Check guards and emergency stops | Safety engineer | 2d 14h | after run | #Safety
+  fat: Acceptance test in our workshop | Project engineer | 2d 24h | after run, guard
+  ship: Passed, ready to ship | Customer contact | milestone | after fat
+
+At the customer
+  move: Take apart, transport and set up | Fitter | 5d 100h | after ship
+  site: Start up at the customer | Automation engineer | 5d 70h | after move
+  papers: Manual, drawings and spare parts list | Technical writer | 10d 60h | after review+20
+  teach: Train operators and maintenance | Project engineer | 2d 14h | after site, papers
+  sat: Final acceptance signed | Customer contact | milestone | after site, teach
+
+= machine-installation: Install a new machine
+A new machine on the shop floor, connected, tested and handed to trained operators.
+words: equipment, commissioning, production line, factory, capex, machine tool
+
+Prepare the purchase
+  need: Requirements from operators and maintenance | Production engineer | 4d 24h
+  offers: Compare three offers, with a visit to a user | Production engineer | 10d 40h | after need
+  money: Investment approved | Plant manager | milestone | after offers
+  order: Place the order | Buyer | 3d 10h | after money
+
+Prepare the place
+  plan: Floor plan with paths, cranes and escape routes | Production engineer | 4d 26h | after money
+  base: Foundation and floor load | Facilities manager | 10d 60h | after plan
+  media: Power, compressed air and extraction | Facilities manager | 8d 70h | after plan
+  stock: Build up stock for the days of standstill | Production planner | 15d 16h | after plan+30
+  pre: Accept the machine at the maker's plant | Production engineer | 2d 20h | after order+50
+
+Install
+  route: Check doors, floor and crane on the way in | Facilities manager | 1d 6h | after plan
+  come: Machine delivered | Production engineer | milestone | after pre+5, base, media, route
+  set: Place, level and connect | Machine maker | 4d 70h | after come
+  run: Start up | Machine maker | 5d 70h | after set
+  safe: Safety check before anyone works on it | Safety officer | 1d 8h | after run | !critical | #Safety
+
+Bring it into use
+  able: Capability run with 50 parts | Quality engineer | 3d 24h | after safe
+  train: Train operators on every shift | Machine maker | 4d 40h | after safe
+  care: Maintenance plan and spare parts | Maintenance lead | 3d 18h | after run
+  accept: Machine accepted | Plant manager | milestone | after able, train, care
+  ramp: Raise output to the target | Production engineer | 15d 60h | after accept
+  look: Compare with the investment plan | Production engineer | 1d 6h | after ramp+20
+
+= lean-improvement: Improve a production line
+Less waiting and less scrap on one line, measured before and after.
+words: lean, kaizen, six sigma, DMAIC, waste, value stream, OEE
+field: Kind of waste = Waiting, Transport, Rework, Motion, Stock, Overproduction
+
+Define
+  goal: Agree on the problem and the target | Improvement lead | 1d 6h
+  team: Team with people from every shift | Improvement lead | 1d 4h | after goal
+
+Measure
+  walk: Walk the line and draw the value stream | Improvement lead | 2d 24h | after team
+  clock: Time every step and note every stop | Line operator | 5d 40h | after walk
+  scrap: Count scrap by cause | Quality engineer | 5d 20h | after walk
+  base: Starting point agreed | Production manager | milestone | after clock, scrap
+
+Analyze
+  root: Find the causes with the team | Improvement lead | 2d 26h | after base
+  prove: Prove the top three causes with data | Quality engineer | 4d 26h | after root
+
+Improve
+  ideas: Collect and rank ideas | Improvement lead | 1d 14h | after prove
+  tidy: Sort, label and clean the work places | Line operator | 3d 60h | after ideas
+  swap: Shorten the changeover | Production engineer | 6d 60h | after ideas
+  trial: Trial week with the new way | Line operator | 5d 60h | after tidy, swap
+  tune: Adjust after the trial | Production engineer | 3d 24h | after trial
+
+Keep it
+  std: Write the new standard, one page with photos | Improvement lead | 2d 14h | after tune
+  teach: Train all shifts | Line operator | 4d 40h | after std
+  board: Board on the line with daily numbers | Production manager | 1d 6h | after std
+  after: Target reached for four weeks | Production manager | milestone | after teach+20, board+20
+  next: Pick the next line | Production manager | 1d 3h | after after
+
+= injection-mold: Injection mold tooling
+A plastic part and its mold, from the drawing to approved samples.
+words: tooling, plastic, mould, casting, die, sampling
+field: Cavity: number
+
+Part
+  part: Finish the part design | Design engineer | 6d 42h
+  dfm: Review with the mold maker | Mold maker contact | 3d 16h | after part
+  flow: Simulate how the mold fills | Simulation engineer | 4d 26h | after dfm
+  mat: Choose the plastic and its color | Design engineer | 3d 14h | after part
+  freeze: Part design frozen | Project engineer | milestone | after flow, mat
+
+Mold
+  quote: Compare mold makers and order | Buyer | 8d 26h | after freeze
+  draw: Mold design | Mold maker contact | 10d 74h | after quote
+  ok: Mold design approved | Project engineer | milestone | after draw
+  steel: Order steel and standard parts | Mold maker contact | 8d 6h | after ok
+  cut: Mill, erode and polish | Mold maker contact | 25d 300h | after steel
+  join: Assemble and try the movements | Mold maker contact | 4d 50h | after cut
+
+Samples
+  t1: First shots | Process engineer | 2d 20h | after join
+  meas1: Measure the first samples | Quality engineer | 4d 26h | after t1
+  fit: Try the samples in the assembly | Design engineer | 2d 14h | after t1
+  fix: Correct the mold | Mold maker contact | 8d 90h | after meas1, fit
+  t2: Second shots | Process engineer | 2d 20h | after fix
+  meas2: Full measurement report | Quality engineer | 4d 30h | after t2 | !high
+  texture: Add the surface texture | Mold maker contact | 6d 40h | after meas2
+
+Release
+  run: Trial run for a full shift | Process engineer | 2d 24h | after texture
+  set: Record the machine settings | Process engineer | 1d 5h | after run
+  ref: Sign the reference samples | Quality engineer | 1d 4h | after run
+  go: Released for production | Project engineer | milestone | after set, ref
+
+= maintenance-shutdown: Planned plant shutdown
+Everything that can only be done while the plant stands still, packed into three weeks.
+words: turnaround, outage, overhaul, maintenance, TAR, refinery, factory
+field: Area = Boilers, Tanks, Conveyors, Electrical, Control system
+
+Plan the scope
+  list: Collect work requests from all areas | Shutdown manager | 10d 50h
+  cut: Strike out what can be done while running | Shutdown manager | 3d 20h | after list
+  scope: Scope frozen | Plant manager | milestone | after cut
+  jobs: Job card for each task, with tools and time | Maintenance planner | 15d 100h | after scope
+  sched: Hour-by-hour schedule | Maintenance planner | 6d 42h | after jobs
+
+Get ready
+  parts: Order spare parts | Buyer | 40d 40h | after scope | !critical | #Long lead
+  firms: Contract outside crews | Buyer | 20d 40h | after scope
+  permits: Prepare work permits and isolation lists | Safety officer | 8d 54h | after sched | #Safety
+  brief: Safety briefing for everyone on site | Safety officer | 2d 30h | after permits, firms | #Safety
+  kits: Lay out parts and tools for each job | Storekeeper | 5d 50h | after parts, sched
+  ready: Ready to stop | Shutdown manager | milestone | after brief, kits
+
+Stand still
+  stop: Shut down, drain and isolate | Operations lead | 2d 80h | after ready | #Safety
+  open: Open and inspect | Inspector | 2d 60h | after stop
+  extra: Decide on extra findings | Shutdown manager | 1d 8h | after open
+  mech: Mechanical work | Maintenance crew | 7d 480h | after open | Area = Conveyors
+  elec: Electrical and control work | Electrical crew | 7d 300h | after open | Area = Electrical
+  tests: Pressure and function tests | Inspector | 1d 30h | after mech, elec, extra+6
+
+Start again
+  close: Remove locks and hand areas back | Safety officer | 1d 14h | after tests | #Safety
+  up: Start up step by step | Operations lead | 2d 80h | after close
+  full: Full production | Plant manager | milestone | after up
+  learn: Review time, cost and surprises | Shutdown manager | 2d 16h | after full+5
+
+= quality-management: Quality management system
+Processes written down, used and checked, to be ready for an ISO 9001 audit.
+words: ISO 9001, QMS, quality manual, certification, process documentation
+field: Process owner: text
+
+Start
+  gap: Compare how we work with the standard | Quality manager | 6d 40h
+  scope: Decide scope and quality goals | Managing director | 2d 8h | after gap
+  plan: Plan agreed with all department heads | Quality manager | milestone | after scope
+
+Write down
+  map: Process map of the company | Quality manager | 3d 20h | after plan
+  main: Describe the main processes with those who do them | Process owner | 15d 80h | after map
+  help: Describe purchasing, training and maintenance | Process owner | 10d 48h | after map
+  risk: Risks and chances for each process | Quality manager | 5d 30h | after main
+  docs: Rules for documents and records | Quality manager | 3d 18h | after map
+
+Use it
+  train: Train all teams | Quality manager | 8d 56h | after main, help, docs
+  live: New processes in use | Managing director | milestone | after train
+  data: Collect records and key figures for two months | Process owner | 40d 60h | after live
+  voice: Ask customers how satisfied they are | Sales lead | 10d 20h | after live
+
+Check
+  aud: Train internal auditors | Quality manager | 3d 40h | after live
+  inner: Internal audit of every process | Internal auditor | 8d 60h | after data, aud
+  fix: Correct what the audit found | Process owner | 10d 50h | after inner
+  top: Management review | Managing director | 1d 10h | after inner, voice
+
+External audit
+  body: Choose a certification body and book dates | Quality manager | 10d 12h | after live | !high
+  one: First stage: documents | Quality manager | 1d 8h | after top, body
+  two: Second stage: on site | Quality manager | 2d 30h | after one+15, fix
+  end: Close the auditor's findings | Quality manager | 8d 30h | after two
+  got: Audit completed | Managing director | milestone | after end

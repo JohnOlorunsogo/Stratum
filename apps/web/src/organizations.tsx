@@ -92,6 +92,11 @@ function OfferLine({ offer }: { offer: Offer }) {
         <Button
           aria-label={`${offer.how === "request" ? "Ask to join" : "Join"} ${offer.name}`}
           isDisabled={busy}
+          tip={
+            offer.how === "request"
+              ? "An administrator decides. You get an email when they let you in"
+              : "You are in at once, and can leave again later"
+          }
           onPress={() => void run(join)}
         >
           {offer.how === "request" ? "Ask to join" : "Join"}
@@ -152,7 +157,14 @@ function NewOrganization() {
   };
   return (
     <form onSubmit={submit} className="stack">
-      <Field label="Organization name" value={name} onChange={setName} maxLength={200} isRequired />
+      <Field
+        label="Organization name"
+        help="Members and clients see it. An owner or administrator can change it later"
+        value={name}
+        onChange={setName}
+        maxLength={200}
+        isRequired
+      />
       <Problem>{problem}</Problem>
       <Button type="submit" kind="primary" isDisabled={busy || !name.trim()}>
         Create organization

@@ -55,12 +55,21 @@ function OneUpload({ job }: { job: Job }) {
       {state !== "done" && (
         <div className="row">
           {state === "stopped" && (
-            <Button kind="quiet" aria-label={`Go on with ${name}`} onPress={() => goOn(key)}>
+            <Button
+              kind="quiet"
+              aria-label={`Go on with ${name}`}
+              tip="Sends only what has not arrived yet"
+              onPress={() => goOn(key)}
+            >
               Go on
             </Button>
           )}
           {state === "unnamed" && (
-            <FileButton kind="quiet" onPick={(file) => chooseAgain(key, file)}>
+            <FileButton
+              kind="quiet"
+              tip="What was sent before is kept, so only the rest is sent"
+              onPick={(file) => chooseAgain(key, file)}
+            >
               Choose file
             </FileButton>
           )}
@@ -72,6 +81,7 @@ function OneUpload({ job }: { job: Job }) {
             <Button
               kind="quiet"
               aria-label={`Cancel the upload of ${name}`}
+              tip="Stops it, and erases what was sent so far"
               onPress={() => void cancel(key)}
             >
               Cancel
