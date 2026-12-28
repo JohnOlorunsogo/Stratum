@@ -4,3 +4,5 @@ a978e0218de9b163d070acacef0e484bae7553df:infra/compose/compose.yaml:generic-api-
 a978e0218de9b163d070acacef0e484bae7553df:infra/compose/compose.yaml:generic-api-key:59
 fec0a263e8fbdaed50a7c587dd262637074e40f5:services/core/src/core/kit/config.py:generic-api-key:8
 3aa4375a23222c27837643f873ec1361d4ee5708:apps/web/src/api-page.tsx:curl-auth-header:18
+# The placeholder key in the documentation's example. Without a commit, because merging gives it a new id.
+apps/web/src/docs/pages/api.ts:curl-auth-header:53
