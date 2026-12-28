@@ -12,6 +12,9 @@ APP_HOST=$app
 FILES_HOST=files.$app
 SSO_HOST=sso.$app
 
+# Fill in: the token of the Cloudflare Tunnel that leads here. See "The way in" in README.md
+CF_TUNNEL_TOKEN=
+
 # Fill in: where email goes out, such as smtps://user:password@smtp.example.com:465
 SMTP_URL=
 MAIL_FROM="Stratum <no-reply@$app>"
