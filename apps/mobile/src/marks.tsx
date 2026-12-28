@@ -51,7 +51,7 @@ export function StatusMark({ category, name, size = "note" }: StatusMarkProps) {
     ),
   };
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
       {/* A drawing that is used again would keep the dashes of the one before */}
       <Svg
         key={category}
@@ -61,10 +61,11 @@ export function StatusMark({ category, name, size = "note" }: StatusMarkProps) {
         fill="none"
         stroke={color}
         strokeWidth={1.5}
+        style={{ marginTop: 2 }}
       >
         {shapes[category]}
       </Svg>
-      <Words size={size} tone={size === "note" ? "ink2" : "ink"}>
+      <Words size={size} tone={size === "note" ? "ink2" : "ink"} style={{ flexShrink: 1 }}>
         {name}
       </Words>
     </View>

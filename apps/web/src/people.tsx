@@ -138,7 +138,7 @@ function MemberTable({ org }: { org: Organization }) {
   const open = all.find((m) => m.user_id === managing);
   return (
     <>
-      <table className="list" aria-label="People">
+      <table className="list people-list" aria-label="People">
         <thead>
           <tr>
             <th scope="col">Name</th>

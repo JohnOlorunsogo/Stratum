@@ -278,7 +278,7 @@ def render_mobile_scenes_ts() -> str:
             for theme in THEMES:
                 expr = f'require("{rel}/{name}-{theme}.webp") as ImageSourcePropType,'
                 one_line = f"    {theme}: {expr}"
-                if len(one_line) > 100:
+                if len(one_line) > 101:
                     lines.append(f"    {theme}:")
                     lines.append(f"      {expr}")
                 else:
@@ -339,18 +339,19 @@ def _draw_mark_slabs(
     # Bottom to top: cobalt, sea, amber.
     if monochrome:
         specs = [
-            (cy_mid + pitch, (255, 255, 255, 255), None),
-            (cy_mid, (255, 255, 255, 255), None),
-            (cy_mid - pitch, (255, 255, 255, 255), None),
+            (cy_mid + pitch, (255, 255, 255, 255), None, None),
+            (cy_mid, (255, 255, 255, 255), None, None),
+            (cy_mid - pitch, (255, 255, 255, 255), None, None),
         ]
     else:
+        cobalt_grad = ((143, 188, 255), (63, 120, 234)) if on_cobalt else ((63, 120, 234), (28, 79, 192))
         specs = [
-            (cy_mid + pitch, (28, 79, 192, 255), (175, 212, 255, 235) if on_cobalt else None),
-            (cy_mid, (92, 201, 196, 226), (225, 252, 249, 190)),
-            (cy_mid - pitch, (255, 213, 149, 236), (255, 245, 224, 210)),
+            (cy_mid + pitch, (63, 120, 234, 255), (200, 224, 255, 245) if on_cobalt else (143, 188, 255, 220), cobalt_grad),
+            (cy_mid, (92, 201, 196, 226), (225, 252, 249, 190), None),
+            (cy_mid - pitch, (255, 213, 149, 236), (255, 245, 224, 210), None),
         ]
 
-    for cy, fill, rim in specs:
+    for cy, fill, rim, grad in specs:
         poly = [
             (cx, cy - half_h),
             (cx + half_w, cy),
@@ -372,7 +373,27 @@ def _draw_mark_slabs(
             layer.paste(blank, (0, 0), mask)
             layer = Image.alpha_composite(layer, slab)
         else:
-            d.polygon(poly, fill=fill)
+            if grad is not None:
+                # Vertical gradient inside the diamond so the bottom slab stands out on cobalt.
+                mask = Image.new("L", (hi, hi), 0)
+                ImageDraw.Draw(mask).polygon(poly, fill=255)
+                y0, y1 = max(0, int(cy - half_h)), min(hi - 1, int(cy + half_h))
+                span = max(1, y1 - y0)
+                (r0, g0, b0), (r1, g1, b1) = grad
+                gimg = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
+                gd = ImageDraw.Draw(gimg)
+                for y in range(y0, y1 + 1):
+                    t = (y - y0) / span
+                    c = (
+                        round(r0 + (r1 - r0) * t),
+                        round(g0 + (g1 - g0) * t),
+                        round(b0 + (b1 - b0) * t),
+                        255,
+                    )
+                    gd.line((0, y, hi, y), fill=c)
+                slab.paste(gimg, (0, 0), mask)
+            else:
+                d.polygon(poly, fill=fill)
             if rim is not None:
                 edge_w = max(2, round(hi * 0.009))
                 d.line([poly[3], poly[0], poly[1]], fill=rim, width=edge_w, joint="curve")

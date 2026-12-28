@@ -13,6 +13,7 @@ import {
   TextInput,
   type TextInputProps,
   type TextProps,
+  useColorScheme,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -109,24 +110,26 @@ function useReducedAtmosphere(): boolean {
 /** The lit canvas behind every screen: three soft glows that fade before the top edge. */
 export function Room({ children }: { children: ReactNode }) {
   const colors = useColors();
+  const dark = useColorScheme() === "dark";
   const reduced = useReducedAtmosphere();
   const uid = useId().replace(/:/g, "");
+  const strength = dark ? 0.45 : 0.55;
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       {!reduced && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill} aria-hidden accessible={false}>
           <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
             <Defs>
-              <RadialGradient id={`${uid}-c`} cx="18%" cy="32%" r="44%">
-                <Stop offset="0%" stopColor={colors.glowCobalt} stopOpacity={0.85} />
+              <RadialGradient id={`${uid}-c`} cx="18%" cy="46%" r="42%">
+                <Stop offset="0%" stopColor={colors.glowCobalt} stopOpacity={strength} />
                 <Stop offset="100%" stopColor={colors.glowCobalt} stopOpacity={0} />
               </RadialGradient>
-              <RadialGradient id={`${uid}-s`} cx="92%" cy="46%" r="42%">
-                <Stop offset="0%" stopColor={colors.glowSea} stopOpacity={0.8} />
+              <RadialGradient id={`${uid}-s`} cx="92%" cy="54%" r="40%">
+                <Stop offset="0%" stopColor={colors.glowSea} stopOpacity={strength} />
                 <Stop offset="100%" stopColor={colors.glowSea} stopOpacity={0} />
               </RadialGradient>
-              <RadialGradient id={`${uid}-a`} cx="68%" cy="94%" r="42%">
-                <Stop offset="0%" stopColor={colors.glowAmber} stopOpacity={0.8} />
+              <RadialGradient id={`${uid}-a`} cx="68%" cy="94%" r="40%">
+                <Stop offset="0%" stopColor={colors.glowAmber} stopOpacity={strength} />
                 <Stop offset="100%" stopColor={colors.glowAmber} stopOpacity={0} />
               </RadialGradient>
             </Defs>
@@ -358,6 +361,8 @@ interface ButtonProps {
   disabled?: boolean;
   /** When the words alone do not say what it is for. */
   label?: string;
+  /** How far its text may grow, where the button stays over other content. */
+  grows?: number | undefined;
 }
 
 export function Button({
@@ -366,6 +371,7 @@ export function Button({
   kind = "plain",
   disabled = false,
   label,
+  grows,
 }: ButtonProps) {
   const colors = useColors();
   const { scale, onPressIn, onPressOut } = usePressScale();
@@ -403,6 +409,7 @@ export function Button({
           strong
           tone={primary ? "onAccent" : kind === "quiet" ? "accent" : "ink"}
           style={styles.buttonText}
+          maxFontSizeMultiplier={grows}
         >
           {children}
         </Words>

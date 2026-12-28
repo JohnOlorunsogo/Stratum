@@ -519,6 +519,19 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.tasks .with-due {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.tasks .due-under {
+  color: var(--ink-3);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}
+.tasks .due-under:empty {
+  display: none;
+}
 .tasks [data-late] {
   color: var(--danger);
   font-weight: 550;

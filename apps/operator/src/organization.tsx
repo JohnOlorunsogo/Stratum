@@ -29,6 +29,7 @@ export function Organization({ id }: { id: string }) {
     );
   }
   const leads = org.status === "held" || org.status === "suspended";
+  const inlineDecide = org.status === "active";
   return (
     <Page title={org.name} mark={<StatusWord status={org.status} />}>
       {leads && <Decide org={org} />}
@@ -45,8 +46,9 @@ export function Organization({ id }: { id: string }) {
           <Fact name="Single sign-on">{org.single_sign_on ? "On" : "Off"}</Fact>
           <Fact name="Two factors for everyone">{org.second_factor ? "Yes" : "No"}</Fact>
         </dl>
+        {inlineDecide && <Decide org={org} inline />}
       </Section>
-      {!leads && <Decide org={org} />}
+      {!leads && !inlineDecide && <Decide org={org} />}
       <Section title="Owners">
         <ul className="lines">
           {org.owners.map((o) => (
@@ -84,7 +86,7 @@ const WHY_HELD: Record<string, string> = {
   many_from_network: "Several were made from the same network in a short time.",
 };
 
-function Decide({ org }: { org: Detail }) {
+function Decide({ org, inline = false }: { org: Detail; inline?: boolean }) {
   const [doing, setDoing] = useState<"approve" | "refuse" | "suspend" | "reopen" | null>(null);
   const params = { path: { org_id: org.id } };
   const close = () => setDoing(null);
@@ -104,7 +106,10 @@ function Decide({ org }: { org: Detail }) {
     );
   }
   return (
-    <div className="pane stack" data-tone={org.status === "suspended" ? "danger" : undefined}>
+    <div
+      className={inline ? "stack" : "pane stack"}
+      data-tone={org.status === "suspended" ? "danger" : undefined}
+    >
       {org.status === "held" && (
         <p>{WHY_HELD[org.held_reason ?? ""] ?? `It waits because of: ${org.held_reason}.`}</p>
       )}

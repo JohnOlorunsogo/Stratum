@@ -95,6 +95,17 @@ const closed = (view: ProjectView, task: Task) =>
     view.statuses.find((s) => s.id === task.status_id)?.category ?? "",
   );
 
+function Due({ task, view }: { task: Task; view: ProjectView }) {
+  if (!task.due_on) return null;
+  const late = !closed(view, task) && task.due_on < today();
+  return (
+    <span data-late={late || undefined}>
+      {day.format(new Date(task.due_on))}
+      {late && " · late"}
+    </span>
+  );
+}
+
 const COLUMNS: TaskColumn[] = [
   {
     id: "number",
@@ -165,15 +176,7 @@ const COLUMNS: TaskColumn[] = [
     sorts: true,
     width: 118,
     from: 270,
-    cell: (t, { view }) => {
-      const late = !closed(view, t) && t.due_on !== null && t.due_on < today();
-      return (
-        <span data-late={late || undefined}>
-          {t.due_on && day.format(new Date(t.due_on))}
-          {late && " · late"}
-        </span>
-      );
-    },
+    cell: (t, { view }) => <Due task={t} view={view} />,
   },
   {
     id: "estimate_secs",
@@ -215,6 +218,7 @@ function fitting(all: TaskColumn[], room: number, wide: (c: TaskColumn) => numbe
 
 /** Narrower columns for a narrow list, so the title keeps most of the room. */
 const TIGHT: Record<string, number> = { status: 116 };
+const PHONE: Record<string, number> = { status: 104 };
 
 /** A project's code has up to ten letters, all equally wide. */
 const forNumbers = (view: ProjectView, tasks: Task[]) => {
@@ -229,6 +233,7 @@ export function TaskTable(props: Props) {
     props;
   const frame = useRef<HTMLDivElement>(null);
   const room = useRoom(frame);
+  const phone = room > 0 && room <= 480;
   const tight = room < 720;
   const named = groups.length !== 1 || groups[0]?.text !== "";
   const lines = useMemo(
@@ -244,10 +249,14 @@ export function TaskTable(props: Props) {
     groups.flatMap((g) => g.tasks),
   );
   const wide = (c: TaskColumn) =>
-    c.id === "number" ? numbers : (((tight && TIGHT[c.id]) || c.width) ?? TITLE);
+    c.id === "number"
+      ? numbers
+      : (((phone && PHONE[c.id]) || (tight && TIGHT[c.id]) || c.width) ?? TITLE);
   const wanted = [...COLUMNS, ...ownColumns(view)].filter(
-    (c) => c.id === "title" || chosen.includes(c.id),
+    (c) => c.id === "title" || (chosen.includes(c.id) && !(phone && c.id === "due_on")),
   );
+  // On a phone it stands under the title, which needs the room of its column
+  const dueUnder = phone && chosen.includes("due_on");
   const columns = fitting(wanted, room - (picked ? TICKS : 0), wide);
   const hidden = wanted.filter((c) => !columns.includes(c) && !["number", "owner"].includes(c.id));
   const heads = columns.map((c) => c.id).join();
@@ -292,18 +301,19 @@ export function TaskTable(props: Props) {
                 onSort(`${by.direction === "descending" ? "-" : ""}${String(by.column)}`)
               }
             >
-              <TableHeader dependencies={[tight, numbers, heads]}>
+              <TableHeader dependencies={[phone, tight, numbers, heads]}>
                 {picked && (
                   <Column width={TICKS} minWidth={TICKS}>
                     <Tick />
                   </Column>
                 )}
-                <Collection items={columns} dependencies={[tight, numbers, heads]}>
+                <Collection items={columns} dependencies={[phone, tight, numbers, heads]}>
                   {(c) => (
                     <Column
                       isRowHeader={c.id === "title"}
                       allowsSorting={c.sorts}
                       width={c.id === "title" ? "1fr" : wide(c)}
+                      minWidth={c.id === "title" ? 0 : null}
                     >
                       {({ sortDirection }) => (
                         <>
@@ -319,7 +329,7 @@ export function TaskTable(props: Props) {
                   )}
                 </Collection>
               </TableHeader>
-              <TableBody items={lines} dependencies={[view, nameOf, heads, openId]}>
+              <TableBody items={lines} dependencies={[view, nameOf, heads, openId, dueUnder]}>
                 {(line) =>
                   line.task ? (
                     <Row
@@ -332,7 +342,18 @@ export function TaskTable(props: Props) {
                         </Cell>
                       )}
                       <Collection items={columns}>
-                        {(c) => <Cell className={`col-${c.id}`}>{c.cell(line.task, props)}</Cell>}
+                        {(c) => (
+                          <Cell
+                            className={`col-${c.id}${c.id === "title" && dueUnder ? " with-due" : ""}`}
+                          >
+                            {c.cell(line.task, props)}
+                            {c.id === "title" && dueUnder && (
+                              <span className="due-under">
+                                <Due task={line.task} view={view} />
+                              </span>
+                            )}
+                          </Cell>
+                        )}
                       </Collection>
                     </Row>
                   ) : (

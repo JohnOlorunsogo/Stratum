@@ -35,6 +35,33 @@ type Refresh = () => Promise<boolean>;
 type Access = () => Promise<string | null>;
 
 /**
+ * A full server turns away what it cannot start yet, and says so with this code before anything is
+ * saved: the same change can safely be sent again. Reads are left to the app, which asks again by
+ * itself. After any other error nobody knows whether something was saved.
+ */
+async function whenBusy(
+  request: Request,
+  send: (request: Request) => Promise<Response>,
+): Promise<Response> {
+  if (["GET", "HEAD"].includes(request.method)) return send(request);
+  for (let [next, tries] = [request, 0]; ; tries++) {
+    const again = next.clone();
+    const response = await send(next);
+    if (response.status !== 503 || tries === 2) return response;
+    const body = (await response
+      .clone()
+      .json()
+      .catch(() => ({}))) as Record<string, unknown>;
+    if (body.code !== "busy") return response;
+    const asked = Number(response.headers.get("retry-after")) || 2;
+    // Not all at the same moment again
+    const wait = Math.min(asked, 5) * 1000 + Math.random() * 500;
+    await new Promise((done) => setTimeout(done, wait));
+    next = again;
+  }
+}
+
+/**
  * An access token lasts 10 minutes, so a refusal usually means only that it ran out: get a new one
  * and send the same request again, once.
  */
@@ -46,7 +73,7 @@ function sendAgain(refresh: Refresh, access?: Access): (request: Request) => Pro
   };
   return async (request) => {
     const again = request.clone();
-    const response = await send(request);
+    const response = await whenBusy(request, send);
     if (response.status !== 401) return response;
     const body = (await response
       .clone()
@@ -54,7 +81,7 @@ function sendAgain(refresh: Refresh, access?: Access): (request: Request) => Pro
       .catch(() => ({}))) as Record<string, unknown>;
     // A wrong password is a 401 too, and has nothing to do with the token
     if (body.code !== "sign_in_required") return response;
-    return (await refresh()) ? send(again) : response;
+    return (await refresh()) ? whenBusy(again, send) : response;
   };
 }
 

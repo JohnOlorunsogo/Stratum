@@ -77,12 +77,19 @@
   --quick: 120ms;
   --calm: 180ms;
   --slow: 420ms;
+  --ghost-fill: 0.18;
 }
 :root[data-theme="light"] {
   color-scheme: light;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --ghost-fill: 0.05;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --ghost-fill: 0.05;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -730,6 +737,9 @@ textarea.input {
 
 .core-slab {
   animation: core-settle var(--slow) var(--settle) calc(var(--i, 0) * 60ms) backwards;
+}
+[data-ghost="true"] path {
+  fill-opacity: var(--ghost-fill);
 }
 @keyframes core-settle {
   from {

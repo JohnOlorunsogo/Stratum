@@ -157,6 +157,15 @@
   color: var(--danger);
   font-weight: 550;
 }
+@container (max-width: 480px) {
+  .summary-pane .lines > li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .summary-end {
+    justify-items: start;
+  }
+}
 
 /* --- the plan --- */
 .plan-name {
