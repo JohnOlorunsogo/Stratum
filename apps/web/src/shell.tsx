@@ -2,14 +2,7 @@ import type { Me } from "@stratum/api-client";
 import { Button, Face, Pick } from "@stratum/ui";
 import { Glyph, type GlyphName, Mark } from "@stratum/ui/art";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import {
-  createLink,
-  Link,
-  Outlet,
-  useLocation,
-  useNavigate,
-  useParams,
-} from "@tanstack/react-router";
+import { createLink, Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import {
   type AnchorHTMLAttributes,
   forwardRef,
@@ -17,48 +10,28 @@ import {
   Suspense,
   useEffect,
   useRef,
-  useState,
 } from "react";
 import { portalsQuery, useLivePortal } from "./client-data.ts";
 import { meQuery, projectQuery, projectsQuery } from "./data.ts";
+import { useOpenInSight } from "./in-sight.ts";
 import { unreadQuery, useLiveNotices, useZone } from "./notices.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
 import { PeopleOf } from "./person-face.tsx";
 import { sayDay } from "./plan-words.ts";
 import { Loading } from "./project.tsx";
 import { ConfirmDialog } from "./prove.tsx";
+import { chooseTheme, useTheme } from "./theme.ts";
 import { waitingSheetsQuery } from "./time.ts";
 import { RailTimer } from "./timer.tsx";
 import { Uploads } from "./upload-tray.tsx";
 
-const THEMES = { system: "System theme", light: "Light theme", dark: "Dark theme" } as const;
-type Theme = keyof typeof THEMES;
-const THEME_GLYPHS: Record<Theme, GlyphName> = {
-  system: "theme-system",
-  light: "theme-light",
-  dark: "theme-dark",
-};
-
+/** Always goes to the other look, so every press changes what is seen. */
 function ThemeButton() {
-  const [theme, setTheme] = useState<Theme>(
-    () => (document.documentElement.dataset.theme as Theme | undefined) ?? "system",
-  );
-  function next() {
-    const all = Object.keys(THEMES) as Theme[];
-    const to = all[(all.indexOf(theme) + 1) % all.length] as Theme;
-    if (to === "system") {
-      delete document.documentElement.dataset.theme;
-      localStorage.removeItem("theme");
-    } else {
-      document.documentElement.dataset.theme = to;
-      localStorage.setItem("theme", to);
-    }
-    setTheme(to);
-  }
+  const { dark } = useTheme();
   return (
-    <Button kind="quiet" onPress={next}>
-      <Glyph name={THEME_GLYPHS[theme]} size={18} />
-      <span className="rail-action-label">{THEMES[theme]}</span>
+    <Button kind="quiet" onPress={() => chooseTheme(dark ? "light" : "dark")}>
+      <Glyph name={dark ? "theme-light" : "theme-dark"} size={18} />
+      <span className="rail-action-label">{dark ? "Use light theme" : "Use dark theme"}</span>
     </Button>
   );
 }
@@ -110,14 +83,7 @@ function Frame({ top, nav, foot, say }: FrameProps) {
   const { data: me } = useSuspenseQuery(meQuery);
   const signOut = useSignOut();
   const navRef = useRef<HTMLDivElement>(null);
-  const { pathname } = useLocation();
-
-  useEffect(() => {
-    if (!matchMedia("(max-width: 900px)").matches) return;
-    navRef.current
-      ?.querySelector<HTMLElement>('[aria-current="page"]')
-      ?.scrollIntoView({ inline: "center", block: "nearest" });
-  }, [pathname]);
+  useOpenInSight(navRef);
 
   return (
     <div className="shell">

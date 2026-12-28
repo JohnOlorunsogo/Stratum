@@ -67,7 +67,7 @@ export function MyWork({ org }: { org: string }) {
             </div>
           </dl>
           <div className="work-hero-core" aria-hidden="true">
-            <Core size={200} settle="my-work" />
+            <Core size={152} settle="my-work" />
           </div>
         </div>
       )}

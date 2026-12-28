@@ -192,7 +192,8 @@
   justify-self: start;
   margin-left: -14px;
 }
-.more {
+.more,
+.sheet > :where(.button) {
   margin-bottom: 16px;
 }
 .icon-link {
@@ -470,6 +471,75 @@
     margin-top: 0;
   }
 }
+/* A name and a day stay whole, and the project takes what is left */
+.projects-list :is(.col-due, .cell-person) {
+  white-space: nowrap;
+}
+/* On a phone each record is one block: what, by whom, then when */
+@media (max-width: 600px) {
+  .audit-list,
+  .audit-list tbody {
+    display: block;
+  }
+  .audit-list :where(thead) {
+    display: none;
+  }
+  .audit-list :where(tbody tr) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 14px 16px;
+  }
+  .audit-list tbody tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .list.audit-list tbody tr > td {
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-size: var(--size-note);
+  }
+  .list.audit-list tbody .col-when {
+    order: 1;
+    width: auto;
+  }
+  .list.audit-list tbody td:nth-child(2) {
+    flex: 1 0 100%;
+    order: -1;
+    font-size: inherit;
+  }
+}
+@media (max-width: 600px) {
+  .teams-list :where(thead) {
+    display: none;
+  }
+  .teams-list :where(tbody tr) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 12px 16px;
+  }
+  .teams-list tbody tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .list.teams-list tbody tr > :is(td, th) {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .teams-list tbody td:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 6px 0 0 42px;
+  }
+  .teams-list tbody td:nth-child(2)::before {
+    content: "Lead: ";
+    color: var(--ink-3);
+  }
+  .teams-list tbody .col-end {
+    width: auto;
+  }
+}
 .member-lead {
   display: flex;
   align-items: center;
@@ -545,8 +615,10 @@
   gap: 10px;
   padding: 0 4px;
 }
+/* As wide as the menu and no wider, so a long name is shortened */
 .rail-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   gap: 18px;
   align-content: start;
@@ -557,6 +629,7 @@
 }
 .rail ul {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 0;
   padding: 0;
@@ -580,7 +653,6 @@
 }
 .rail-link > svg {
   flex: none;
-  --glyph-plate: var(--accent);
 }
 .rail-code {
   flex: none;
@@ -624,9 +696,6 @@
 .rail-link:where([aria-current="page"]) > svg {
   color: var(--accent);
 }
-.rail-link:where([aria-current="page"]) > svg path:where([fill-opacity]) {
-  fill-opacity: 0.38;
-}
 .rail-link[aria-current="page"] .rail-code {
   color: var(--accent);
 }
@@ -642,16 +711,17 @@
 }
 .rail-foot {
   display: grid;
-  gap: 8px;
-  padding: 12px 4px 0;
+  gap: 2px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 .rail-me {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
-  padding: 2px 4px;
+  min-height: 40px;
+  padding: 0 6px;
   border-radius: var(--radius-control);
   color: var(--ink);
   font-weight: 600;
@@ -662,12 +732,14 @@
 }
 .rail-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-direction: column;
+  gap: 2px;
 }
-.rail-actions :where(.button) {
-  min-height: 32px;
-  padding-inline: 8px;
+/* The icons and words here stand under those of the places above */
+.rail-actions .button {
+  justify-content: flex-start;
+  gap: 12px;
+  padding-inline: 12px;
   color: var(--ink-2);
   font-weight: 500;
 }

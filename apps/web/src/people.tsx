@@ -390,7 +390,9 @@ function Manage(props: { org: Organization; member: MemberDetail; onDone: () => 
       )}
       <details>
         <summary>Time off</summary>
-        <TimeOff org={org.id} user={member.user_id} name={member.name} />
+        <div className="stack">
+          <TimeOff org={org.id} user={member.user_id} name={member.name} />
+        </div>
       </details>
       <div className="row dialog-more">
         {offered.map((s) => (

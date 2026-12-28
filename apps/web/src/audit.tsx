@@ -222,7 +222,7 @@ export function AuditLog({ org }: { org: string }) {
         </Empty>
       )}
       {records && records.length > 0 && (
-        <table className="list" aria-label="Audit log">
+        <table className="list audit-list" aria-label="Audit log">
           <thead>
             <tr>
               <th scope="col" className="col-when">

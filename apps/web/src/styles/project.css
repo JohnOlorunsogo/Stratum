@@ -50,7 +50,6 @@
 }
 .leaves a > svg {
   flex: none;
-  --glyph-plate: var(--accent);
 }
 .leaves a:hover {
   color: var(--ink);
@@ -63,9 +62,6 @@
 }
 .leaves a:where([aria-current="page"]) > svg {
   color: var(--accent);
-}
-.leaves a:where([aria-current="page"]) > svg path:where([fill-opacity]) {
-  fill-opacity: 0.38;
 }
 .live {
   order: 3;
@@ -184,7 +180,6 @@
 }
 .ways a > svg {
   flex: none;
-  --glyph-plate: var(--accent);
 }
 .ways a:hover {
   color: var(--ink);
@@ -197,9 +192,6 @@
 }
 .ways a:where([aria-current]) > svg {
   color: var(--accent);
-}
-.ways a:where([aria-current]) > svg path:where([fill-opacity]) {
-  fill-opacity: 0.38;
 }
 
 /* The board fills the window, and each column scrolls by itself */
@@ -619,6 +611,13 @@
 .work-group h2 {
   padding: 0 14px 6px;
 }
+/* Explains the fields right above it */
+.section-body > .under-form {
+  margin-top: -8px;
+}
+.work-group > :where(.button) {
+  margin: 8px 0 4px;
+}
 .work-group-note {
   padding: 0 14px 6px;
 }
@@ -865,6 +864,12 @@
 .panel-group {
   display: grid;
   gap: 12px;
+}
+.dialog-groups .panel-group > :where(.button) {
+  justify-self: start;
+}
+.dialog-groups details[open] > summary {
+  margin-bottom: 12px;
 }
 .panel-danger > :where(.button) {
   color: var(--danger);
@@ -1188,7 +1193,7 @@
   background: var(--pane);
   box-shadow: var(--edge-pane);
 }
-.week-pane :where(.ruler) {
+.week-pane .ruler {
   margin-bottom: 0;
 }
 .week-pane :where(.ruler-sum) {
@@ -1402,7 +1407,7 @@
 }
 .rate-card {
   display: grid;
-  gap: 8px;
+  gap: 12px;
 }
 .rate-card header {
   display: flex;
@@ -1444,6 +1449,7 @@
   }
   .rail {
     position: relative;
+    top: 0;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
@@ -1488,7 +1494,7 @@
     padding: 0;
   }
   .rail-actions {
-    flex-wrap: nowrap;
+    flex-direction: row;
     gap: 2px;
   }
   .rail-actions :where(.button) {
@@ -1534,10 +1540,14 @@
   }
   .rail-main li {
     flex: none;
+    max-width: 240px;
   }
   .rail-extra {
     order: 4;
     flex: 1 0 100%;
+  }
+  .rail-extra:empty {
+    display: none;
   }
   /* The projects page is one tap away, so only the open one stays here */
   .rail-projects li:has(.rail-code):not(:has([aria-current])) {
@@ -1587,9 +1597,6 @@
   /* Rather break a word than push the page aside */
   .list :is(td, th) {
     overflow-wrap: anywhere;
-  }
-  .list .col-when {
-    white-space: normal;
   }
   .tools {
     flex-direction: column;
@@ -1649,20 +1656,6 @@
     flex-basis: 100%;
     margin-left: -14px;
   }
-  .section,
-  .lines-pane,
-  .history-pane,
-  .summary-pane,
-  .file-head,
-  .new-project-pane,
-  .client-head-pane,
-  .week-pane,
-  .time-day,
-  .found,
-  .turns,
-  .portal-thing-pane {
-    padding: 18px 16px;
-  }
   .list :is(td, th) {
     padding-right: 8px;
   }
@@ -1674,6 +1667,17 @@
   }
   .list .button {
     padding: 0;
+  }
+  .list .row-tight {
+    gap: 16px;
+  }
+  /* The month on a line of its own, so its three buttons stay together */
+  .calendar .gantt-tools h2 {
+    flex: 1 0 100%;
+  }
+  /* All five parts of a task in one row */
+  .tabs > .leaf {
+    padding-inline: 10px;
   }
 }
 @media (pointer: coarse) {
@@ -1708,6 +1712,9 @@
 }
 :is(.standing, .notice) .row {
   align-items: center;
+}
+.standing > .notice {
+  margin-top: 8px;
 }
 .standing ~ .notice {
   margin-bottom: 12px;
@@ -2135,6 +2142,9 @@
 .file {
   display: grid;
   gap: 16px;
+}
+.file > .page-back {
+  margin-bottom: 0;
 }
 .file-layout {
   display: grid;

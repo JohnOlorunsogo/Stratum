@@ -200,6 +200,49 @@ a:where(.line-title) {
   box-shadow: inset 0 0 0 1px var(--line);
   list-style: none;
 }
-:is(.stack, .plate-body, .section-body, .decide, .new-task) > .notice {
+/* Any link that nothing else dresses */
+:where(a[href]) {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+/* These space their own parts, so a notice in them adds nothing */
+:is(
+    .stack,
+    .plate-body,
+    .section-body,
+    .decide,
+    .new-task,
+    .panel-group,
+    .panel-part,
+    .talk,
+    .try-bar,
+    .standing,
+    .domain,
+    .contact,
+    .timer,
+    .plan-over-row,
+    .file-head,
+    .your-picture-side,
+    .leaf-page,
+    .file
+  )
+  > .notice {
   margin-bottom: 0;
+}
+/* Parts that stand close together leave a notice more air */
+:is(.new-task, .panel-part, .try-bar, .timer, .your-picture-side) > .notice {
+  margin-block: 4px;
+}
+/* A status that says nothing yet stays for screen readers, and takes no room */
+[role="status"]:empty {
+  position: absolute;
+}
+/* A list with nothing in it takes no room either */
+:is(ul, ol):empty {
+  display: none;
+}
+/* Plain lists inside a dialog or a section */
+:is(.dialog, .stack, .section-body) > ul:not([class]) {
+  margin: 0;
+  padding-left: 20px;
 }

@@ -201,7 +201,7 @@ function Statuses({ org, view }: { org: string; view: ProjectView }) {
           Add status
         </Button>
       </form>
-      <p className="quiet">
+      <p className="quiet under-form">
         {KINDS[category][0]}: {KINDS[category][1]}.
       </p>
       <Problem>{problem}</Problem>

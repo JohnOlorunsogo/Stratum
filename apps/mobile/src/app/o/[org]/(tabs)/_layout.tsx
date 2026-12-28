@@ -24,13 +24,7 @@ function TabGlyph({ name, color, focused }: { name: GlyphName; color: unknown; f
         justifyContent: "center",
       }}
     >
-      <Glyph
-        name={name}
-        size={24}
-        color={ink}
-        plateColor={colors.accent}
-        plateOpacity={focused ? 0.34 : 0.14}
-      />
+      <Glyph name={name} size={24} color={ink} />
     </View>
   );
 }

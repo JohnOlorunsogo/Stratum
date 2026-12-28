@@ -24,7 +24,6 @@ function extractIds(html: string): string[] {
 }
 
 function extractFrontPaths(svg: string): string[] {
-  // Front lines carry stroke="currentColor"; back plates carry fillOpacity without stroke.
   return [...svg.matchAll(/<path[^>]*d="([^"]+)"[^>]*stroke="currentColor"[^>]*>/g)].map(
     (match) => match[1] ?? "",
   );

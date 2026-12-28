@@ -118,6 +118,9 @@
   flex: none;
   color: var(--accent);
 }
+.found > :where(.button) {
+  margin-top: 4px;
+}
 .found ul {
   width: 100%;
   margin: 0;

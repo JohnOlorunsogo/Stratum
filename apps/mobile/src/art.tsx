@@ -27,29 +27,22 @@ import { MOBILE_SCENES, type MobileSceneName } from "./scenes.gen.ts";
 
 export type { CoreLayers, GlyphName, MobileSceneName };
 
-/** Two-tone architectural glyph: tinted back plate behind a 1.6-unit front line. */
+/** An icon in 1.6-unit lines. */
 export function Glyph({
   name,
   size = 22,
   color,
-  plateColor,
-  plateOpacity = 0.16,
 }: {
   name: GlyphName;
   size?: number;
   color?: string;
-  plateColor?: string;
-  plateOpacity?: number;
 }) {
   const colors = useColors();
-  const spec = GLYPHS[name];
   const ink = color ?? colors.ink2;
-  const plate = plateColor ?? colors.accent;
 
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden accessible={false}>
-      {spec.plate ? <Path d={spec.plate} fill={plate} fillOpacity={plateOpacity} /> : null}
-      {spec.front.map((d) => (
+      {GLYPHS[name].map((d) => (
         <Path
           key={d}
           d={d}

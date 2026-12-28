@@ -267,7 +267,7 @@ export function Line({
             accessible={false}
             style={[styles.lineGlyph, { backgroundColor: tileBg }]}
           >
-            <Glyph name={glyph} size={22} color={tileInk} plateColor={tileInk} />
+            <Glyph name={glyph} size={22} color={tileInk} />
           </View>
         )}
         <View style={styles.lineBody}>{children}</View>
@@ -637,7 +637,7 @@ export function Notice({ children, problem }: { children: ReactNode; problem?: b
       <View style={styles.noticeRow}>
         {problem && (
           <View style={{ paddingTop: 2 }}>
-            <Glyph name="warning" size={18} color={colors.danger} plateColor={colors.danger} />
+            <Glyph name="warning" size={18} color={colors.danger} />
           </View>
         )}
         <View style={{ flex: 1, gap: SPACE.small }}>{children}</View>
