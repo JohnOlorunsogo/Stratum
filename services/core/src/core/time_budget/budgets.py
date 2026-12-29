@@ -1,6 +1,7 @@
 """What a project may cost, how much of it is used, and the levels at which people are told."""
 
-from collections.abc import Collection, Sequence
+from collections import defaultdict
+from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -21,7 +22,8 @@ from core.time_budget.happenings import (
     ThresholdData,
 )
 from core.time_budget.rates import (
-    PRICE,
+    BY_CARD,
+    FIXED,
     Kind,
     Terms,
     amount,
@@ -83,23 +85,48 @@ async def get(tx: Tx, t: Terms) -> Budget:
 
 
 async def use(tx: Tx, t: Terms) -> Use:
-    counted = "true" if t.kind == "non_billable" else "billable"
-    row = await tx.one(
-        f"WITH e AS (SELECT e.seconds, e.billable, e.state, {PRICE} AS price"  # noqa: S608
-        "   FROM time_budget.time_entry e WHERE e.org_id = :org AND e.project_id = :p)"
-        " SELECT coalesce(sum(seconds), 0) AS seconds,"
+    return (await uses(tx, [t]))[t.project.id]
+
+
+async def uses(tx: Tx, many: Iterable[Terms]) -> dict[UUID, Use]:
+    alike = defaultdict(list)
+    for t in many:
+        alike[t.cards, t.kind == "non_billable"].append(t)
+    found: dict[UUID, Use] = {}
+    for (_, everything), group in alike.items():
+        found |= await _uses(tx, group, everything)
+    return found
+
+
+async def _uses(tx: Tx, group: Sequence[Terms], everything: bool) -> dict[UUID, Use]:
+    """Of projects with the same cards. Finding what a card says is most of the work, so it is done
+    once for all hours of one person on one day."""
+    counted = "true" if everything else "billable"
+    rows = await tx.all(
+        "WITH f AS (SELECT e.org_id, e.project_id, e.user_id, e.worked_on, e.seconds,"  # noqa: S608
+        f"    e.billable, e.state, {FIXED} AS fixed FROM time_budget.time_entry e"
+        "   WHERE e.org_id = :org AND e.project_id = ANY(:ids)),"
+        " n AS (SELECT f.*, row_number() OVER (PARTITION BY user_id, worked_on, fixed IS NULL)"
+        "     AS nth FROM f),"
+        " e AS (SELECT project_id, seconds, billable, state, coalesce(fixed,"
+        f"    max(CASE WHEN nth = 1 AND fixed IS NULL THEN {BY_CARD} END)"
+        "       OVER (PARTITION BY user_id, worked_on, fixed IS NULL)) AS price FROM n e)"
+        " SELECT project_id, sum(seconds) AS seconds,"
         "   coalesce(sum(seconds) FILTER (WHERE billable), 0) AS billable_seconds,"
         "   coalesce(sum(seconds) FILTER (WHERE state = 'approved'), 0) AS approved_seconds,"
         f"  coalesce(sum({amount('price')}) FILTER (WHERE {counted}), 0) AS time_minor,"
         f"  coalesce(sum(seconds) FILTER (WHERE {counted} AND price IS NULL), 0)"
-        "     AS unpriced_seconds,"
-        "   (SELECT coalesce(sum(x.amount_minor), 0) FROM time_budget.expense x"
-        "    WHERE x.org_id = :org AND x.project_id = :p AND (x.billable OR :all)) AS expense_minor"
-        " FROM e",
-        org=org_of(tx), p=t.project.id, all=t.kind == "non_billable", **pricing(t),
+        "     AS unpriced_seconds, 0 AS expense_minor FROM e GROUP BY project_id"
+        " UNION ALL SELECT project_id, 0, 0, 0, 0, 0, sum(amount_minor)"
+        "   FROM time_budget.expense WHERE org_id = :org AND project_id = ANY(:ids)"
+        "   AND (billable OR :all) GROUP BY project_id",
+        org=org_of(tx), ids=[t.project.id for t in group], all=everything, **pricing(group[0]),
     )  # fmt: skip
-    assert row is not None  # noqa: S101
-    return Use(**{f: int(getattr(row, f)) for f in Use.model_fields})
+    found = {t.project.id: dict.fromkeys(Use.model_fields, 0) for t in group}
+    for r in rows:
+        for f in Use.model_fields:
+            found[r.project_id][f] += int(getattr(r, f))
+    return {p: Use(**sums) for p, sums in found.items()}
 
 
 async def put(

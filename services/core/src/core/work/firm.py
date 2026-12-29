@@ -63,6 +63,7 @@ _TASKS = (
     " FROM work.task t JOIN work.workflow_status s ON s.org_id = t.org_id AND s.id = t.status_id"
     " WHERE t.org_id = :org AND t.project_id = ANY(:ids) AND t.deleted_at IS NULL"
 )
+_STATUSES = "SELECT id FROM work.workflow_status WHERE org_id = :org"
 
 
 async def counts(
@@ -72,20 +73,24 @@ async def counts(
     each week between two Mondays, weeks without any too.
 
     Of a task with subtasks only those count, except when it is late: as on the page of a project.
-    All from one look at every task, with the subtasks found once for all of them: asked for each
-    task alone, it takes seconds once the database settles on one plan for every caller."""
+    All from one look at every task, with the statuses and the subtasks found once for all of them.
+    Joined, or asked for each task alone, they take seconds once the database settles on one plan
+    for every caller."""
     rows = await tx.all(
         "WITH parent AS MATERIALIZED (SELECT DISTINCT c.parent_id FROM work.task c"  # noqa: S608
         "    WHERE c.org_id = :org AND c.parent_id IS NOT NULL AND c.deleted_at IS NULL),"
         " t AS MATERIALIZED (SELECT t.project_id, t.due_on, t.created_at, t.completed_at,"
-        f"   s.category, t.id NOT IN (SELECT parent_id FROM parent) AS leaf {_TASKS}),"
+        f"   t.status_id IN ({_STATUSES} AND category = 'done') AS done,"
+        f"   t.status_id IN ({_STATUSES} AND category = 'cancelled') AS cancelled,"
+        "    t.id NOT IN (SELECT parent_id FROM parent) AS leaf FROM work.task t"
+        "    WHERE t.org_id = :org AND t.project_id = ANY(:ids) AND t.deleted_at IS NULL),"
         " w AS (SELECT completed_at AS at, 1 AS f, 0 AS a FROM t"
-        "    WHERE leaf AND category = 'done' AND completed_at >= :first"
+        "    WHERE leaf AND done AND completed_at >= :first"
         "    UNION ALL SELECT created_at, 0, 1 FROM t WHERE leaf AND created_at >= :first)"
         " SELECT project_id, CAST(NULL AS date) AS week_on, count(*) FILTER (WHERE leaf) AS x,"
-        "    count(*) FILTER (WHERE leaf AND category = 'done') AS y,"
-        "    count(*) FILTER (WHERE due_on < CAST(:today AS date) AND category <> 'done') AS z"
-        "  FROM t WHERE category <> 'cancelled' GROUP BY project_id"
+        "    count(*) FILTER (WHERE leaf AND done) AS y,"
+        "    count(*) FILTER (WHERE due_on < CAST(:today AS date) AND NOT done) AS z"
+        "  FROM t WHERE NOT cancelled GROUP BY project_id"
         " UNION ALL SELECT NULL, CAST(date_trunc('week', at AT TIME ZONE 'UTC') AS date),"
         "    sum(f), sum(a), 0 FROM w GROUP BY 2",
         org=org_of(tx), ids=list(ids), today=today, first=first,

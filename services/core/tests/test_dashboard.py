@@ -277,6 +277,11 @@ async def test_money_is_what_the_projects_themselves_say(world: World) -> None:
     await approve_waiting(org)
     assert [(b["currency"], b["amount_minor"]) for b in (await money(org, org.owner))["to_bill"]] \
         == [("EUR", 36_000)]  # fmt: skip
+    # What nobody approved yet counts for the budget, and not for the bill
+    await log(org, people[0], worked_on=str(LAST + timedelta(days=7)), seconds=3600)
+    now = await money(org, org.owner)
+    assert [b["amount_minor"] for b in now["to_bill"]] == [36_000]
+    assert [b["used_minor"] for b in now["budgets"]] == [48_000]
 
 
 async def test_a_budget_in_hours(world: World) -> None:
