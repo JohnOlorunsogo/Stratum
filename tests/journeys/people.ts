@@ -1,5 +1,11 @@
 import { createHmac, randomInt } from "node:crypto";
-import { type Browser, type BrowserContext, expect, type Page } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContext,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 /** From services/core/src/core/seed.py. Local only. */
 export const PASSWORD = "local development only";
@@ -205,7 +211,22 @@ export async function choose(page: Page, field: string, option: string): Promise
   // As a person would: get there, then type. A scroll closes the list
   await input.click();
   await input.pressSequentially(option.slice(0, 12));
-  await page.getByRole("option", { name: option, exact: true }).click();
+  await take(page.getByRole("option", { name: option, exact: true }));
+}
+
+/** Out of a list that opens while typing, once it stands still. A click that has to be tried again
+ * scrolls the page first, and a scroll closes the list. */
+export async function take(option: Locator): Promise<void> {
+  await expect(option).toBeVisible();
+  let before = "";
+  const still = async () => {
+    const now = JSON.stringify(await option.boundingBox());
+    const same = now !== "null" && now === before;
+    before = now;
+    return same;
+  };
+  await expect.poll(still, { intervals: [100] }).toBe(true);
+  await option.click();
 }
 
 export const row = (page: Page, title: string) =>

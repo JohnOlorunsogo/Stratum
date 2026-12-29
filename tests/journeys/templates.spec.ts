@@ -6,6 +6,7 @@ import {
   createProject,
   pick,
   row,
+  take,
   titleField,
   together,
   unique,
@@ -178,7 +179,7 @@ test("one of many plans is found by its field or by typing, looked into and used
   await pick(owner, /Start from/, "A template");
   await expect(box).toBeDisabled();
   await box.fill("open concert");
-  await owner.getByRole("option", { name: /Open-air festival/ }).click();
+  await take(owner.getByRole("option", { name: /Open-air festival/ }));
 
   // Another field takes away what is not in it
   await pick(owner, /Field of work/, "Legal");
@@ -186,7 +187,7 @@ test("one of many plans is found by its field or by typing, looked into and used
   await expect(owner.getByRole("button", { name: "Create project" })).toBeDisabled();
   await pick(owner, /Field of work/, "All fields");
   await box.fill("festival");
-  await owner.getByRole("option", { name: /Open-air festival/ }).click();
+  await take(owner.getByRole("option", { name: /Open-air festival/ }));
   await owner.getByLabel("Start", { exact: true }).fill("2031-03-03");
   await owner.getByRole("button", { name: "Create project" }).click();
   await expect(owner.getByRole("heading", { name: "Summer fair" })).toBeVisible();
