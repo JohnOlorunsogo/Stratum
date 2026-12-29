@@ -1,6 +1,17 @@
 /** ORG-5 and PRJ-4: from a team to a task, and off the project again. */
 import { expect, test } from "@playwright/test";
-import { ADA, addTask, BEN, choose, createProject, open, pick, row, unique } from "./people.ts";
+import {
+  ADA,
+  addTask,
+  BEN,
+  choose,
+  createProject,
+  open,
+  pick,
+  row,
+  take,
+  unique,
+} from "./people.ts";
 
 test("a team joins a project, takes a task, and loses it all when removed", async ({ browser }) => {
   const [ada, ben] = [await open(browser, ADA), await open(browser, BEN)];
@@ -10,7 +21,7 @@ test("a team joins a project, takes a task, and loses it all when removed", asyn
   await ada.getByRole("button", { name: "New team" }).click();
   await ada.getByLabel("Name", { exact: true }).fill(team);
   await ada.getByRole("searchbox", { name: /Members/ }).fill("ben");
-  await ada.getByRole("option", { name: /^Ben/ }).click();
+  await take(ada.getByRole("option", { name: /^Ben/ }));
   await ada.getByRole("button", { name: "Create team" }).click();
   await expect(ada.getByRole("row", { name: new RegExp(team) })).toContainText("Ben");
 

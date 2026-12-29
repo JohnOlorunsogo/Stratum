@@ -1,6 +1,6 @@
 /** VIW-2: finding tasks, and keeping a way to look at them. */
 import { expect, type Page, test } from "@playwright/test";
-import { addTask, addToProject, pick, row, together } from "./people.ts";
+import { addTask, addToProject, pick, row, take, together } from "./people.ts";
 import { noProblems } from "./rules.ts";
 
 const titles = (page: Page) => page.locator(".tasks .title");
@@ -10,7 +10,7 @@ const filter = (page: Page) => page.getByRole("button", { name: /^Filter and sor
 /** From a list that stays open while choosing. */
 async function some(page: Page, field: RegExp, ...options: string[]): Promise<void> {
   await page.getByRole("button", { name: field }).click();
-  for (const option of options) await page.getByRole("option", { name: option }).click();
+  for (const option of options) await take(page.getByRole("option", { name: option }));
   await page.keyboard.press("Escape");
 }
 
@@ -56,7 +56,7 @@ test("a filter becomes a view that the whole project shares", async ({ browser }
   await owner.getByRole("button", { name: "Save", exact: true }).click();
   await expect(views(owner)).toContainText("My own");
   await views(member).click();
-  await member.getByRole("option", { name: "My own" }).click();
+  await take(member.getByRole("option", { name: "My own" }));
   await expect(titles(member)).toHaveText(["Audit"]);
   await expect(member.getByRole("button", { name: "Delete view" })).toHaveCount(0);
 
@@ -72,10 +72,10 @@ test("a filter becomes a view that the whole project shares", async ({ browser }
 
   // The list follows the work of others
   await views(owner).click();
-  await owner.getByRole("option", { name: "All tasks" }).click();
+  await take(owner.getByRole("option", { name: "All tasks" }));
   await expect(titles(owner)).toHaveCount(6);
   await owner.getByRole("button", { name: /In groups by$/ }).click();
-  await owner.getByRole("option", { name: "Status", exact: true }).click();
+  await take(owner.getByRole("option", { name: "Status", exact: true }));
   const groups = owner.locator(".group-row strong");
   await expect(groups).toHaveText(["Backlog"]);
   await row(member, "Audit").click();

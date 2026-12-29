@@ -8,6 +8,7 @@ import {
   invite,
   passkeyDevice,
   signUp,
+  take,
   unique,
   visitor,
 } from "./people.ts";
@@ -99,7 +100,7 @@ test("a firm whose sign-in speaks SAML", async ({ browser }) => {
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   const section = page.getByRole("region", { name: "Single sign-on" });
   await section.getByRole("button", { name: /It works with/ }).click();
-  await page.getByRole("option", { name: "SAML" }).click();
+  await take(page.getByRole("option", { name: "SAML" }));
   await expect(section.getByText("/api/oauth/saml")).toBeVisible();
   const metadata = section.getByLabel("Its metadata");
   await metadata.fill("<html></html>");

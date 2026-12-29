@@ -2,6 +2,7 @@ import { type ChildProcess, execSync, spawn } from "node:child_process";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { sql } from "./database.ts";
 import { address, createOrganization, createProject, signUp, visitor } from "./people.ts";
+import { inTime } from "./timing.ts";
 
 /** The built app, as people get it. The rest of the journeys use the development server. */
 const BUILT = "http://localhost:55174";
@@ -18,8 +19,6 @@ test.afterAll(() => {
 
 const TASKS = 1_000;
 const RUNS = 20;
-/** Something else on the machine can slow one round. A slow app slows the second as well. */
-const ROUNDS = 2;
 /** The limit is 1.5 seconds. The hosted machine also runs the server and the database on the same
  * few processors, which slowing the browser does not account for, so there it is a fifth more. */
 const LIMIT = process.env.CI ? 1_800 : 1_500;
@@ -49,7 +48,8 @@ function work(): number {
   return Array.from({ length: 9 }, once).sort((a, b) => a - b)[4] as number;
 }
 
-/** Machines differ, also from one run of the pipeline to the next, so each is measured first. */
+/** Machines differ, and a hosted one is not as fast from one minute to the next, so it is measured
+ * before each round. */
 async function measure(browser: Browser) {
   const page = await browser.newPage();
   const took = await page.evaluate(work);
@@ -68,8 +68,7 @@ const at95 = (times: number[]) =>
   times.toSorted((a, b) => a - b)[Math.ceil(times.length * 0.95) - 1] as number;
 
 test("a project with 1,000 tasks is usable within 1.5 seconds", async ({ browser }) => {
-  test.setTimeout(300_000);
-  await measure(browser);
+  test.setTimeout(600_000);
   const owner = await visitor(browser);
   await signUp(owner, address("size"), "Size Person");
   const org = await createOrganization(owner, "Size");
@@ -87,71 +86,73 @@ test("a project with 1,000 tasks is usable within 1.5 seconds", async ({ browser
   sql(`UPDATE work.project SET next_task_number = ${TASKS + 1} WHERE id = '${project}'`);
   const storageState = await owner.context().storageState();
 
-  let [seen, moved]: number[][] = [[], []];
-  for (let i = 0; i < RUNS * ROUNDS; i++) {
-    if (i === RUNS) {
-      if (at95(moved ?? []) < LIMIT) break;
-      console.log(`A first round took ${at95(moved ?? []).toFixed(0)} ms, so it is measured again`);
-      [seen, moved] = [[], []];
+  await inTime("first card moved", LIMIT, async () => {
+    await measure(browser);
+    const seen: number[] = [];
+    const moved: number[] = [];
+    for (let i = 0; i < RUNS; i++) {
+      // Nothing kept from the time before, except being signed in
+      const context = await browser.newContext({
+        storageState,
+        viewport: { width: 1700, height: 900 },
+      });
+      const page = await context.newPage();
+      await slowed(page);
+      await page.goto(`${BUILT}/o/${org}/p/${project}?show=board`, { waitUntil: "commit" });
+      const since = () => page.evaluate(() => performance.now());
+      const from = page.getByRole("grid", { name: "Backlog" }).getByRole("row").first();
+      await from.waitFor();
+      seen.push(await since());
+      const title = (await from.getAttribute("aria-label")) ?? "";
+      const [a, b] = [
+        await from.boundingBox(),
+        await page.getByRole("grid", { name: "Ready" }).boundingBox(),
+      ];
+      if (!a || !b) throw new Error("not on screen");
+      await page.mouse.move(a.x + 60, a.y + 40);
+      await page.mouse.down();
+      await page.mouse.move(b.x + 60, b.y + 60, { steps: 4 });
+      await page.mouse.up();
+      await page.getByRole("grid", { name: "Ready" }).getByRole("row", { name: title }).waitFor();
+      moved.push(await since());
+      await expect(page.getByText("The card went back")).toHaveCount(0);
+      await context.close();
     }
-    // Nothing kept from the time before, except being signed in
-    const context = await browser.newContext({
-      storageState,
-      viewport: { width: 1700, height: 900 },
-    });
-    const page = await context.newPage();
-    await slowed(page);
-    await page.goto(`${BUILT}/o/${org}/p/${project}?show=board`, { waitUntil: "commit" });
-    const since = () => page.evaluate(() => performance.now());
-    const from = page.getByRole("grid", { name: "Backlog" }).getByRole("row").first();
-    await from.waitFor();
-    seen?.push(await since());
-    const title = (await from.getAttribute("aria-label")) ?? "";
-    const [a, b] = [
-      await from.boundingBox(),
-      await page.getByRole("grid", { name: "Ready" }).boundingBox(),
-    ];
-    if (!a || !b) throw new Error("not on screen");
-    await page.mouse.move(a.x + 60, a.y + 40);
-    await page.mouse.down();
-    await page.mouse.move(b.x + 60, b.y + 60, { steps: 4 });
-    await page.mouse.up();
-    await page.getByRole("grid", { name: "Ready" }).getByRole("row", { name: title }).waitFor();
-    moved?.push(await since());
-    await expect(page.getByText("The card went back")).toHaveCount(0);
-    await context.close();
-  }
+    const say = (t: number[]) =>
+      `95% within ${at95(t).toFixed(0)} ms, slowest ${Math.max(...t).toFixed(0)} ms`;
+    console.log(`1,000 tasks, a slow processor: cards ${say(seen)}`);
+    console.log(`1,000 tasks, a slow processor: first card moved ${say(moved)}`);
+    return at95(moved);
+  });
+
   // The list: opened, a task opened, and closed again
-  const steps: number[] = [];
-  for (let i = 0; i < 5; i++) {
-    const context = await browser.newContext({ storageState });
-    const page = await context.newPage();
-    await slowed(page);
-    await page.goto(`${BUILT}/o/${org}/p/${project}`, { waitUntil: "commit" });
-    const now = () => page.evaluate(() => performance.now());
-    // Whichever is first: the cards moved above are now at the top
-    const task = page.locator(".tasks [data-key] .title").first();
-    await task.waitFor();
-    steps.push(await now());
-    let before = await now();
-    await task.click();
-    await page.getByRole("textbox", { name: "Title", exact: true }).waitFor();
-    steps.push((await now()) - before);
-    before = await now();
-    await page.keyboard.press("Escape");
-    await page.locator(".panel").waitFor({ state: "detached" });
-    steps.push((await now()) - before);
-    await context.close();
-  }
-  console.log(
-    `1,000 tasks, a slow processor: list, slowest step ${Math.max(...steps).toFixed(0)} ms`,
-  );
-  const say = (t: number[]) =>
-    `95% within ${at95(t).toFixed(0)} ms, slowest ${Math.max(...t).toFixed(0)} ms`;
-  console.log(`1,000 tasks, a slow processor: cards ${say(seen ?? [])}`);
-  console.log(`1,000 tasks, a slow processor: first card moved ${say(moved ?? [])}`);
-  expect(at95(moved ?? [])).toBeLessThan(LIMIT);
-  expect(Math.max(...steps)).toBeLessThan(LIMIT);
+  await inTime("the list", LIMIT, async () => {
+    await measure(browser);
+    const steps: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const context = await browser.newContext({ storageState });
+      const page = await context.newPage();
+      await slowed(page);
+      await page.goto(`${BUILT}/o/${org}/p/${project}`, { waitUntil: "commit" });
+      const now = () => page.evaluate(() => performance.now());
+      // Whichever is first: the cards moved above are now at the top
+      const task = page.locator(".tasks [data-key] .title").first();
+      await task.waitFor();
+      steps.push(await now());
+      let before = await now();
+      await task.click();
+      await page.getByRole("textbox", { name: "Title", exact: true }).waitFor();
+      steps.push((await now()) - before);
+      before = await now();
+      await page.keyboard.press("Escape");
+      await page.locator(".panel").waitFor({ state: "detached" });
+      steps.push((await now()) - before);
+      await context.close();
+    }
+    const slowest = Math.max(...steps);
+    console.log(`1,000 tasks, a slow processor: list, slowest step ${slowest.toFixed(0)} ms`);
+    return slowest;
+  });
 });
 
 test("a plan of 2,000 tasks recalculates within half a second and scrolls smoothly", async ({
@@ -203,6 +204,7 @@ test("a plan of 2,000 tasks recalculates within half a second and scrolls smooth
   }
   await trying.getByRole("button", { name: "Cancel" }).click();
 
+  await measure(browser);
   await slowed(page);
   await page.mouse.move(700, 600);
   const frames = page.evaluate(

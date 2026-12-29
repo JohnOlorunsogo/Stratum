@@ -7,6 +7,7 @@ import {
   addToProject,
   choose,
   row,
+  take,
   titleField,
   together,
   unique,
@@ -277,7 +278,7 @@ test("rates for everyone, by job role, and one for a client", async ({ browser }
   // As a person would: get there, then type. A scroll closes the list
   await whose.click();
   await whose.pressSequentially("Desig");
-  await owner.getByRole("option", { name: "Designer (job role)" }).click();
+  await take(owner.getByRole("option", { name: "Designer (job role)" }));
   await dialog
     .getByLabel(/^An hour/)
     .last()

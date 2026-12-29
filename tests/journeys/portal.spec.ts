@@ -12,6 +12,7 @@ import {
   open,
   passkeyDevice,
   row,
+  take,
   titleField,
   unique,
   visitor,
@@ -162,7 +163,7 @@ test("a milestone waits for the client, who asks for changes first", async ({ br
   await expect(client.getByText("Waiting for the client")).toBeVisible();
   // It cannot be called done yet
   await panel.getByRole("button", { name: /Status/ }).click();
-  await ada.getByRole("option", { name: "Done" }).click();
+  await take(ada.getByRole("option", { name: "Done" }));
   await expect(panel.getByRole("alert")).toContainText("has not approved");
 
   await kim.getByRole("link", { name: "Approve Design agreed" }).click();
@@ -210,7 +211,7 @@ test("a milestone waits for the client, who asks for changes first", async ({ br
   await kim.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
   await expect(client.getByText("Approved", { exact: true })).toBeVisible();
   await panel.getByRole("button", { name: /Status/ }).click();
-  await ada.getByRole("option", { name: "Done" }).click();
+  await take(ada.getByRole("option", { name: "Done" }));
   await expect(row(ada, "Design and price agreed")).toContainText("Done");
 
   // Where it stands, on the project's own page

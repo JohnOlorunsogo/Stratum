@@ -1,6 +1,15 @@
 /** TSK-7: many tasks at once, on to another project, and back again. */
 import { expect, type Page, test } from "@playwright/test";
-import { addTask, addToProject, choose, createProject, pick, row, together } from "./people.ts";
+import {
+  addTask,
+  addToProject,
+  choose,
+  createProject,
+  pick,
+  row,
+  take,
+  together,
+} from "./people.ts";
 import { noProblems } from "./rules.ts";
 
 const titles = (page: Page) => page.locator(".tasks .title");
@@ -15,7 +24,7 @@ async function fields(page: Page, ...names: string[]): Promise<void> {
   await dialog(page)
     .getByRole("button", { name: /What to change/ })
     .click();
-  for (const name of names) await page.getByRole("option", { name, exact: true }).click();
+  for (const name of names) await take(page.getByRole("option", { name, exact: true }));
   await page.keyboard.press("Escape");
 }
 
@@ -45,7 +54,7 @@ test("many tasks change, move and come back", async ({ browser }) => {
   await dialog(owner)
     .getByRole("button", { name: /Status$/ })
     .click();
-  await owner.getByRole("option", { name: "In progress" }).click();
+  await take(owner.getByRole("option", { name: "In progress" }));
   await dialog(owner).getByRole("textbox", { name: "Due" }).fill("2030-05-01");
   await dialog(owner).getByRole("button", { name: "Change 2 tasks" }).click();
   await expect(owner.getByText("1 task changed.")).toBeVisible();

@@ -8,6 +8,7 @@ import {
   letter,
   passkeyDevice,
   signUp,
+  take,
   visitor,
   written,
 } from "./people.ts";
@@ -81,7 +82,7 @@ test("an operator helps a customer, who decides what they see", async ({ browser
   const what = page.getByRole("button", { name: /What to look at/ });
   await expect(what).toBeDisabled();
   await what.click();
-  await page.getByRole("option", { name: "projects", exact: true }).click();
+  await take(page.getByRole("option", { name: "projects", exact: true }));
   await page.getByLabel("Reason").fill(WHY);
   await page.getByRole("button", { name: "Look", exact: true }).click();
   await expect(page.getByRole("cell", { name: "Secret garden" })).toBeVisible();

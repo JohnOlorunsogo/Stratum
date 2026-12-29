@@ -14,6 +14,7 @@ import {
   readable,
   row,
   signUp,
+  take,
   unique,
   visitor,
 } from "./people.ts";
@@ -141,7 +142,7 @@ test("an old or weak session is asked for more before a sensitive change", async
   const invited = address("ana");
   await page.getByLabel("Email").fill(invited);
   await page.getByRole("button", { name: /Role/ }).last().click();
-  await page.getByRole("option", { name: "Administrator" }).click();
+  await take(page.getByRole("option", { name: "Administrator" }));
   await page.getByRole("button", { name: "Send invitation" }).click();
   await expect(ask).toContainText("from the last 10 minutes");
   await ask.getByRole("button", { name: "Use a passkey" }).click();
@@ -206,7 +207,7 @@ test("people with the organization's email domain can ask to join", async ({ bro
   sql(`UPDATE identity.domain SET verified_at = now(), checked_at = now() WHERE org_id = '${org}'`);
   await owner.reload();
   await owner.getByRole("button", { name: /People with an address/ }).click();
-  await owner.getByRole("option", { name: "Can ask to join" }).click();
+  await take(owner.getByRole("option", { name: "Can ask to join" }));
   await expect(owner.getByRole("button", { name: /People with an address/ })).toContainText(
     "Can ask to join",
   );

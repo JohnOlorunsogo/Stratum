@@ -7,6 +7,7 @@ import {
   createProject,
   open,
   signUp,
+  take,
   unique,
   visitor,
 } from "./people.ts";
@@ -31,7 +32,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("link", { name: "Ada Lindqvist", exact: true }).click();
     const theme = page.getByRole("region", { name: "Appearance" }).getByRole("button");
     await theme.click();
-    await page.getByRole("option", { name: "Same as this device" }).click();
+    await take(page.getByRole("option", { name: "Same as this device" }));
     await expect(page.getByRole("button", { name: `Use ${other} theme` })).toBeVisible();
     await expect.poll(() => canvas(page)).not.toBe(ink);
   });
