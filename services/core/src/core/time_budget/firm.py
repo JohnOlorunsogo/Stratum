@@ -81,9 +81,10 @@ async def with_budget(tx: Tx, ids: Collection[UUID]) -> set[UUID]:
 async def uses(tx: Tx, projects: Sequence[ProjectFacts]) -> list[BudgetUse]:
     """Of projects that have a budget. The same figures as on the page of each project."""
     found = []
-    for p in projects:
-        t = await rates.terms(tx, p)
-        budget, used = await budgets.get(tx, t), await budgets.use(tx, t)
+    all_terms = [await rates.terms(tx, p) for p in projects]
+    all_used = await budgets.uses(tx, all_terms)
+    for t in all_terms:
+        budget, used = await budgets.get(tx, t), all_used[t.project.id]
         money = used.time_minor + used.expense_minor if budget.amount_minor else None
         of, whole = (
             (money, budget.amount_minor) if money is not None else (used.seconds, budget.seconds)
@@ -91,7 +92,7 @@ async def uses(tx: Tx, projects: Sequence[ProjectFacts]) -> list[BudgetUse]:
         if whole:
             found.append(
                 BudgetUse(
-                    project_id=p.id, percent=max(of * 100 // whole, 0), used_minor=money,
+                    project_id=t.project.id, percent=max(of * 100 // whole, 0), used_minor=money,
                     currency=t.currency if money is not None else None,
                     amount_minor=budget.amount_minor,
                 )

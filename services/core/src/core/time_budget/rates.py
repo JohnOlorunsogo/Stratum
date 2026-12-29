@@ -93,13 +93,14 @@ _ORIGINAL = (
     "     ON l.org_id = o.org_id AND l.entry_id = o.id AND l.live"
     "   WHERE o.org_id = e.org_id AND o.id = e.corrects_id)"
 )
-PRICE = (
+FIXED = (
     "coalesce(e.rate_minor,"  # noqa: S608
     " (SELECT l.rate_minor FROM time_budget.billing_line l"
     "   WHERE l.org_id = e.org_id AND l.entry_id = e.id AND l.live),"
-    f" {_ORIGINAL},"
-    " time_budget.rate_for(e.org_id, CAST(:cards AS uuid[]), e.user_id, e.worked_on))"
+    f" {_ORIGINAL})"
 )
+BY_CARD = "time_budget.rate_for(e.org_id, CAST(:cards AS uuid[]), e.user_id, e.worked_on)"
+PRICE = f"coalesce({FIXED}, {BY_CARD})"
 
 
 # What entry `e` keeps from its approval on. A correction of time that has no fixed rate gets none
