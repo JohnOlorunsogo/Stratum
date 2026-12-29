@@ -93,6 +93,10 @@ jobs:
       - run: make setup
       - run: pnpm --filter journeys exec playwright test ${{ matrix.part.run }} 2>&1 | tee journeys.log
         shell: bash
+      # Also when all is well, to see it coming before a limit is reached
+      - name: Say how fast it was
+        if: always() && matrix.part.name == 'speed' && hashFiles('journeys.log') != ''
+        run: grep -E "[0-9] ms" journeys.log | grep -vE '"time"|\|' | cut -c1-200 | head -30 | paste -sd '~' - | sed 's/~/%0A/g; s/^/::notice::/'
       - name: Name what was slow
         if: failure() && hashFiles('journeys.log') != ''
         run: |

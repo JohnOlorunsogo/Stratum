@@ -166,7 +166,7 @@ export async function createProject(page: Page, name: string, everyone = false):
   await page.getByLabel("Code").fill(`J${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`);
   if (everyone) {
     await page.getByRole("button", { name: /Who can see it/ }).click();
-    await page.getByRole("option", { name: "Everyone in the organization" }).click();
+    await take(page.getByRole("option", { name: "Everyone in the organization" }));
   }
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
@@ -202,7 +202,7 @@ export async function reach(page: Page, title: string): Promise<void> {
 
 export const pick = async (page: Page, field: string | RegExp, option: string) => {
   await page.getByRole("button", { name: field }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
+  await take(page.getByRole("option", { name: option, exact: true }));
 };
 
 /** From a field that narrows its list while typing. */

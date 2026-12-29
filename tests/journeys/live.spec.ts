@@ -8,6 +8,7 @@ import {
   open,
   reach,
   row,
+  take,
   titleField,
   unique,
   visitor,
@@ -56,7 +57,7 @@ test("changes to different fields both stand", async ({ browser }) => {
   await row(ada, title).click();
   await titleField(ada).fill(`${title} renamed`);
   await ben.getByRole("button", { name: /Status/ }).click();
-  await ben.getByRole("option", { name: "Done" }).click();
+  await take(ben.getByRole("option", { name: "Done" }));
   await expect(row(ada, title)).toContainText("Done");
   await titleField(ada).press("Enter");
   await expect(row(ben, `${title} renamed`)).toContainText("Done");
