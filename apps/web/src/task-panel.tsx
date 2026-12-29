@@ -28,7 +28,16 @@ import {
 } from "@stratum/ui";
 import { Glyph } from "@stratum/ui/art";
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useAction } from "./action.ts";
 import { ClientTask } from "./client-task.tsx";
 import { CustomFields } from "./custom-fields.tsx";
@@ -74,6 +83,14 @@ interface Props {
   onClose: () => void;
 }
 
+/** In the editor, Escape would throw away the place someone is writing in. Outside the panel, a
+ * dialog, a list or a field that is open closes or empties only itself. */
+function keepsEscape(at: HTMLElement, panel: HTMLElement | null): boolean {
+  if (at.closest(".editor")) return true;
+  const own = "[role=dialog], [role=alertdialog], [role=listbox], [role=menu], textarea, select";
+  return !panel?.contains(at) && !!at.closest(`${own}, input:not([type=checkbox])`);
+}
+
 export function TaskPanel(props: Props) {
   const {
     org,
@@ -99,15 +116,18 @@ export function TaskPanel(props: Props) {
   const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLElement>(null);
 
+  // Both before the panel is seen, or a key pressed at once would go to the list behind it.
   // A comment that someone came for takes the focus itself
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!comment) heading.current?.focus();
   }, [comment]);
-  // For a frame after a menu closes, focus is on the page body, outside the panel
-  useEffect(() => {
+  // Wherever the focus is: people also click in the list while a task is open
+  useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && e.target === document.body) onClose();
+      const at = e.target as HTMLElement;
+      if (e.key === "Escape" && !keepsEscape(at, panel.current)) onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -157,17 +177,7 @@ export function TaskPanel(props: Props) {
   const status = view.statuses.find((s) => s.id === task.status_id);
   const parent = tasks.find((t) => t.id === task.parent_id);
   return (
-    <aside
-      className="panel"
-      aria-labelledby="panel-title"
-      onKeyDown={(e) => {
-        // In the editor, Escape would throw away the place someone is writing in
-        const writing = (e.target as HTMLElement).closest(".editor");
-        // A dialog opened from here is elsewhere on the page, and closes only itself
-        const inside = e.currentTarget.contains(e.target as Node);
-        if (e.key === "Escape" && inside && !writing) onClose();
-      }}
-    >
+    <aside className="panel" aria-labelledby="panel-title" ref={panel}>
       <header className="panel-head panel-top">
         <h2 id="panel-title" ref={heading} tabIndex={-1} className="code">
           {view.code}-{task.number}

@@ -10,11 +10,51 @@ import {
   pick,
   reach,
   row,
+  take,
   unique,
 } from "./people.ts";
 
 const editor = (page: Page) => page.getByRole("textbox", { name: "Description" });
 const panel = (page: Page) => page.getByRole("complementary").filter({ hasText: "History" });
+
+test("Escape closes a task wherever the focus is, and a field or a list closes first", async ({
+  browser,
+}) => {
+  const ada = await open(browser, ADA);
+  const title = unique("Closed by Escape");
+  await addTask(ada, title);
+  const closed = () => expect(panel(ada)).toHaveCount(0);
+  const reopen = async () => {
+    await row(ada, title).click();
+    await expect(panel(ada)).toBeVisible();
+  };
+  await reopen();
+  await ada.keyboard.press("Escape");
+  await closed();
+
+  // In the list behind it, where someone may have clicked since
+  await reopen();
+  await row(ada, title).getByRole("checkbox").focus();
+  await ada.keyboard.press("Escape");
+  await closed();
+  await reopen();
+  await ada.getByRole("link", { name: "My Work" }).focus();
+  await ada.keyboard.press("Escape");
+  await closed();
+
+  // What is open on top closes alone, and words being typed elsewhere stay with their field
+  await reopen();
+  await panel(ada)
+    .getByRole("button", { name: /Status/ })
+    .click();
+  await expect(ada.getByRole("listbox")).toBeVisible();
+  await ada.keyboard.press("Escape");
+  await expect(ada.getByRole("listbox")).toHaveCount(0);
+  await expect(panel(ada)).toBeVisible();
+  await ada.getByLabel("New task title").fill("Not yet");
+  await ada.keyboard.press("Escape");
+  await expect(panel(ada)).toBeVisible();
+});
 
 test("a description is written, linked and read by others", async ({ browser }) => {
   const [ada, ben] = await Promise.all([open(browser, ADA), open(browser, BEN)]);
@@ -103,13 +143,13 @@ test("helpers, labels, an estimate and subtasks, with the history of it all", as
   await row(ben, "Brochure").click();
   await expect(ben.getByText("You can read this task but not change it.")).toBeVisible();
   await ada.getByRole("button", { name: /Contributors/ }).click();
-  await ada.getByRole("option", { name: "Ben Okafor" }).click();
+  await take(ada.getByRole("option", { name: "Ben Okafor" }));
   await ada.keyboard.press("Escape");
   // Now it is Ben's to change too, apart from whose it is and when it is due
   await expect(ben.getByText("You can read this task but not change it.")).toHaveCount(0);
   await expect(ben.getByLabel("Due")).toBeDisabled();
   await ben.getByRole("button", { name: /Labels/ }).click();
-  await ben.getByRole("option", { name: "Print" }).click();
+  await take(ben.getByRole("option", { name: "Print" }));
   await ben.keyboard.press("Escape");
   await expect(row(ada, "Brochure")).toContainText("Print");
   await ben.getByLabel("Estimate").fill("soon");
