@@ -1,5 +1,4 @@
 /** ORG-5 and PRJ-4: from a team to a task, and off the project again. */
-import { expect, test } from "@playwright/test";
 import {
   ADA,
   addTask,
@@ -12,6 +11,7 @@ import {
   take,
   unique,
 } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 test("a team joins a project, takes a task, and loses it all when removed", async ({ browser }) => {
   const [ada, ben] = [await open(browser, ADA), await open(browser, BEN)];

@@ -1,5 +1,5 @@
 /** The menu beside every page: the light and dark button, and names longer than it is wide. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   ADA,
   address,
@@ -11,6 +11,7 @@ import {
   unique,
   visitor,
 } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 const canvas = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).getPropertyValue("color"));

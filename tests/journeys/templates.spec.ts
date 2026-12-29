@@ -1,5 +1,4 @@
 /** A project becomes a template, the template a dated project, and that the next version. */
-import { expect, test } from "@playwright/test";
 import {
   addTask,
   addToProject,
@@ -13,6 +12,7 @@ import {
   waitFor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const shots = process.env.SHOTS;
 

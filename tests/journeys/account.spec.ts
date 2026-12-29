@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { sql } from "./database.ts";
 import {
   address,
@@ -18,6 +17,7 @@ import {
   unique,
   visitor,
 } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 test("a stranger signs up, starts an organization and adds a first task", async ({ browser }) => {
   const page = await visitor(browser);

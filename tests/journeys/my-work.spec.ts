@@ -1,5 +1,5 @@
 /** VIW-3 and ORG-6: My Work, and handing someone's work over when they leave. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   address,
   addTask,
@@ -16,6 +16,7 @@ import {
   unique,
   visitor,
 } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 const work = (page: Page, group: string, title: string) =>
   page.getByRole("list", { name: group, exact: true }).getByRole("link").filter({ hasText: title });

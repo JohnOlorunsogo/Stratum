@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
-import { type Browser, expect, test as setup } from "@playwright/test";
+import type { Browser } from "@playwright/test";
 import { ADA, kept, open, PASSWORD, SEEDED, signIn, visitor } from "./people.ts";
+import { expect, test as setup } from "./test.ts";
 
 // Once for all journeys: each code from an authenticator app works only once
 for (const email of SEEDED) {

@@ -1,8 +1,9 @@
 /** NTF-2 and 3: notifications in the app and by email, and choosing between them. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { sql } from "./database.ts";
 import { ADA, addTask, addToProject, BEN, letter, open, pick, row, together } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "Work", exact: true });
 const news = (page: Page) =>

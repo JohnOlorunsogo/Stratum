@@ -1,6 +1,7 @@
 /** What the axe rules cannot see, on every screen: at 400% zoom, by keyboard, and in stillness. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ADA, open } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 const inProject = [
   "",

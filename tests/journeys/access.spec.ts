@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   ADA,
   address,
@@ -16,6 +16,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 /** Kept only when asked for: SHOTS=folder make journeys */
 const shot = async (page: Page, name: string) => {

@@ -1,7 +1,8 @@
 /** Ending a session or a membership must cut off the API and open screens within 60 seconds. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { sql } from "./database.ts";
 import { address, addTask, row, signUp, together, visitor } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 const LIMIT = 60_000;
 

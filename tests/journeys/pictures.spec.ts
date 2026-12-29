@@ -1,5 +1,4 @@
 /** A person's own picture: added, seen by a colleague, and removed again. */
-import { expect, test } from "@playwright/test";
 import {
   address,
   createOrganization,
@@ -11,6 +10,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 test("someone adds a picture, and a colleague sees it", async ({ browser }) => {
   const [owner, guest] = [await visitor(browser), await visitor(browser)];

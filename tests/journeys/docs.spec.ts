@@ -1,7 +1,7 @@
 /** The documentation, and the tips that explain a control where it stands. */
-import { expect, test } from "@playwright/test";
 import { ADA, open, visitor } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 test("anyone can read and search the documentation", async ({ browser }) => {
   const page = await visitor(browser);

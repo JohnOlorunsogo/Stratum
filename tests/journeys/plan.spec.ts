@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   address,
   addTask,
@@ -12,6 +12,7 @@ import {
   waitFor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const SHOTS = process.env.SHOTS;
 const shot = async (page: Page, name: string) => {

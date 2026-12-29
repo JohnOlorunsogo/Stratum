@@ -1,5 +1,5 @@
 /** TSK-7: many tasks at once, on to another project, and back again. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   addTask,
   addToProject,
@@ -11,6 +11,7 @@ import {
   together,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const titles = (page: Page) => page.locator(".tasks .title");
 const bar = (page: Page) => page.getByRole("region", { name: "Chosen tasks" });

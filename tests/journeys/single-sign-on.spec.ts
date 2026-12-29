@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { company } from "./company.ts";
 import { sql } from "./database.ts";
 import {
@@ -14,6 +13,7 @@ import {
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
 import { samlCompany } from "./saml.ts";
+import { expect, test } from "./test.ts";
 
 test("a firm connects its own sign-in, and its people come in through it", async ({ browser }) => {
   test.slow();

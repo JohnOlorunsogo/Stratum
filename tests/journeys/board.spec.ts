@@ -1,5 +1,6 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { addTask, addToProject, row, titleField, together, unique } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 const column = (page: Page, name: string) => page.getByRole("grid", { name, exact: true });
 const card = (page: Page, where: string, title: string) =>

@@ -1,7 +1,7 @@
 /** Two ways through: a lead steers a project that costs more and takes longer than planned, and one
  * closes a finished project. TIM-1 to 4, BUD-1 to 4. */
 import { readFile } from "node:fs/promises";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import {
   addTask,
   addToProject,
@@ -14,6 +14,7 @@ import {
   waitFor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const SHOTS = process.env.SHOTS;
 const shot = async (page: Page, name: string) => {

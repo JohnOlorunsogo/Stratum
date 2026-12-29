@@ -1,5 +1,5 @@
 /** COL-1, 2, 3 and 5: comments in threads, naming people, who reads them, and what happened. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   ADA,
   addTask,
@@ -14,6 +14,7 @@ import {
   unique,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const write = async (page: Page, label: string, words: string) => {
   const box = page.getByRole("textbox", { name: label, exact: true });

@@ -20,5 +20,27 @@
       "suspicious": { "noExplicitAny": "error" },
       "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["tests/journeys/**", "!tests/journeys/test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@playwright/test": {
+                    "importNames": ["test"],
+                    "message": "Take it from ./test.ts, which closes what a test opened."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

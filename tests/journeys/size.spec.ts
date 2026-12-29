@@ -1,7 +1,8 @@
 import { type ChildProcess, execSync, spawn } from "node:child_process";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { sql } from "./database.ts";
 import { address, createOrganization, createProject, signUp, visitor } from "./people.ts";
+import { expect, test } from "./test.ts";
 import { inTime } from "./timing.ts";
 
 /** The built app, as people get it. The rest of the journeys use the development server. */
@@ -85,6 +86,8 @@ test("a project with 1,000 tasks is usable within 1.5 seconds", async ({ browser
        FROM work.project p, generate_series(1, ${TASKS}) n WHERE p.id = '${project}'`);
   sql(`UPDATE work.project SET next_task_number = ${TASKS + 1} WHERE id = '${project}'`);
   const storageState = await owner.context().storageState();
+  // Left open, it would redraw its 1,000 tasks after each card that is moved below
+  await owner.context().close();
 
   await inTime("first card moved", LIMIT, async () => {
     await measure(browser);

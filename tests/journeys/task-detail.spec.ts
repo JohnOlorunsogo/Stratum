@@ -1,5 +1,5 @@
 /** TSK-1, 2, 3 and 10: what a task holds, who helps, its subtasks and its history. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   ADA,
   addTask,
@@ -13,6 +13,7 @@ import {
   take,
   unique,
 } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 const editor = (page: Page) => page.getByRole("textbox", { name: "Description" });
 const panel = (page: Page) => page.getByRole("complementary").filter({ hasText: "History" });

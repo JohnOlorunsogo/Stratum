@@ -2,9 +2,10 @@
 import { mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ADA, addTask, addToProject, BEN, createProject, open, row, unique } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 // The harmless sample every scanner knows. Kept apart, so this file itself is not one
 const SAMPLE = Buffer.from(

@@ -1,6 +1,7 @@
 /** TSK-6: fields that a project adds to its tasks. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { addTask, addToProject, choose, pick, row, together, unique } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 const box = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
 const fields = (page: Page) => page.getByRole("list", { name: "Fields" });

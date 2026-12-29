@@ -1,7 +1,8 @@
 /** SRC-1 and DSH-2: finding things by their words, and the personal page. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ADA, addTask, BEN, CLEO, createProject, open, row, titleField, unique } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const box = (page: Page) => page.getByRole("searchbox", { name: /^Search/ });
 const found = (page: Page, what: string) => page.getByRole("region", { name: what, exact: true });

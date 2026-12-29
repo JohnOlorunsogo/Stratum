@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
 import { sql } from "./database.ts";
 import {
   address,
@@ -13,6 +12,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 /** The gate of the commercial phase, in one go. */
 test("a stranger signs up, pays, upgrades, takes everything along and cancels, all alone", async ({
