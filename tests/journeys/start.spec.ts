@@ -1,6 +1,6 @@
 /** The Start journey: someone signs up, picks a template, invites the team and has a dated plan.
  *  People get 15 minutes for it. Here it shows that nothing on the way needs help or waiting. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   address,
   createOrganization,
@@ -14,6 +14,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const SHOTS = process.env.SHOTS;
 

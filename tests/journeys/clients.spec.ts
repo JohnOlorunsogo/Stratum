@@ -1,6 +1,6 @@
 /** CLI-1, PRJ-1 and PRJ-6: from a client to a project and how it is going. */
-import { expect, test } from "@playwright/test";
 import { ADA, BEN, choose, createProject, open, pick, unique } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 test("a client gets a project, and everyone reads how it is going", async ({ browser }) => {
   const [ada, ben] = [await open(browser, ADA), await open(browser, BEN)];

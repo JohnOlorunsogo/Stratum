@@ -1,7 +1,7 @@
 /** TSK-4, TSK-9 and PRJ-7: statuses, the trash, archiving, exporting and deleting. */
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
 import { ADA, addTask, BEN, createProject, open, pick, row, unique } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 test("a deleted task leaves every screen, and comes back with its subtasks", async ({
   browser,

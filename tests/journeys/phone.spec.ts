@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { expect, test } from "@playwright/test";
 import { address, signUp, visitor } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 /** The part of signing in to the phone app that our own page does. The app itself is played here. */
 test("signing the phone app in, and ending it from the account page", async ({ browser }) => {

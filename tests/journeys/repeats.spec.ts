@@ -1,5 +1,4 @@
 /** A task that comes every other week: set, changed, seen in its history, and stopped. */
-import { expect, test } from "@playwright/test";
 import {
   address,
   addTask,
@@ -12,6 +11,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const SHOTS = process.env.SHOTS;
 

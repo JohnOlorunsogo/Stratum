@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { addTask, addToProject, pick, row, together, unique } from "./people.ts";
+import { expect, test } from "./test.ts";
 import { inTime } from "./timing.ts";
 
 test("a task created in one browser appears in another within a second", async ({ browser }) => {

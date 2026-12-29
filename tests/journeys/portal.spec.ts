@@ -1,5 +1,5 @@
 /** CLI-2 to 8 and PRJ-5: a client is invited, sees only what is shared, and decides. */
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { sql } from "./database.ts";
 import {
   ADA,
@@ -18,6 +18,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 /** Until the virus check is through. */
 const READY = { timeout: 20_000 };

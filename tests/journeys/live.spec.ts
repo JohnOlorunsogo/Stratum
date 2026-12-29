@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   ADA,
   addTask,
@@ -13,6 +12,7 @@ import {
   unique,
   visitor,
 } from "./people.ts";
+import { expect, test } from "./test.ts";
 
 test("edits travel both ways and carry a revision mark", async ({ browser }) => {
   const [ada, ben] = await Promise.all([open(browser, ADA), open(browser, BEN)]);

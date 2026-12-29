@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { sql } from "./database.ts";
 import {
   address,
@@ -11,6 +10,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 test("an owner closes the organization and takes that back, until it is too late", async ({
   browser,

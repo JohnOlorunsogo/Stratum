@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { expect, test } from "@playwright/test";
 import {
   address,
   createOrganization,
@@ -13,6 +12,7 @@ import {
   written,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const CONSOLE = "http://localhost:55175";
 const CORE = resolve(import.meta.dirname, "../../services/core");

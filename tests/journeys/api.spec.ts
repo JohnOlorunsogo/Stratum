@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   address,
   createOrganization,
@@ -10,6 +9,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 test("a key lets a program work until it is ended", async ({ browser, playwright }) => {
   const page = await visitor(browser);

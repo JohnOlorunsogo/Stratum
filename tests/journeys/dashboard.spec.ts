@@ -1,5 +1,5 @@
 /** The dashboards of owners and administrators, and what the one lets the other see. */
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import {
   address,
   createOrganization,
@@ -12,6 +12,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const part = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 

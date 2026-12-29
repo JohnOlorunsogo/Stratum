@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
 import {
   address,
   addTask,
@@ -10,6 +9,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 test("someone takes a copy of their data, and deletes their account", async ({ browser }) => {
   test.slow();

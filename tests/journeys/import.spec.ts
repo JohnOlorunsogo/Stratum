@@ -1,5 +1,5 @@
 /** INT-1: tasks from a spreadsheet, with its mistakes shown first. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   address,
   choose,
@@ -12,6 +12,7 @@ import {
   visitor,
 } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const titles = (page: Page) => page.locator(".tasks .title");
 const go = (page: Page, count: string) => page.getByRole("button", { name: `Import ${count}` });

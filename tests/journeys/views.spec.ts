@@ -1,7 +1,8 @@
 /** VIW-2: finding tasks, and keeping a way to look at them. */
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { addTask, addToProject, pick, row, take, together } from "./people.ts";
 import { noProblems } from "./rules.ts";
+import { expect, test } from "./test.ts";
 
 const titles = (page: Page) => page.locator(".tasks .title");
 const views = (page: Page) => page.getByRole("button", { name: /View$/ });
