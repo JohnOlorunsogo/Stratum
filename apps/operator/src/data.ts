@@ -64,6 +64,12 @@ export const tablesQuery = (org_id: string) =>
     staleTime: Number.POSITIVE_INFINITY,
   });
 
+export const aiQuery = queryOptions({
+  queryKey: ["ai"],
+  queryFn: () => data(api.GET("/api/ai")),
+  refetchInterval: 15_000,
+});
+
 export const healthQuery = queryOptions({
   queryKey: ["health"],
   queryFn: () => data(api.GET("/api/health")),

@@ -129,9 +129,25 @@ test("an operator helps a customer, who decides what they see", async ({ browser
   await owner.getByRole("button", { name: "Check again" }).click();
   await expect(owner.getByRole("navigation", { name: "Organization", exact: true })).toBeVisible();
 
+  // AI is stopped for everyone, and this one may try it
+  const ai = page.getByRole("region", { name: "AI", exact: true });
+  await ai.getByRole("button", { name: "Let it use AI" }).click();
+  await sure.getByLabel("Reason").fill(WHY);
+  await noProblems(page, "letting an organization use AI");
+  await sure.getByRole("button", { name: "Let it use AI" }).click();
+  await expect(ai.getByRole("button", { name: "Take AI away" })).toBeVisible();
+
   // The rest of the console
   await page.getByRole("link", { name: "System" }).click();
   await expect(page.getByRole("heading", { name: "Work in the background" })).toBeVisible();
+  await expect(ai.getByRole("button", { name: "Open AI to everyone" })).toBeVisible();
+  await ai.getByRole("link", { name }).click();
+  await ai.getByRole("button", { name: "Take AI away" }).click();
+  await sure.getByLabel("Reason").fill(WHY);
+  await sure.getByRole("button", { name: "Take AI away" }).click();
+  await expect(ai.getByRole("button", { name: "Let it use AI" })).toBeVisible();
+  await expect(page.getByText("Took AI away from it")).toBeVisible();
+  await page.getByRole("link", { name: "System" }).click();
   await noProblems(page, "the system in the console");
   if (process.env.PICTURES) {
     await page.screenshot({ path: `${process.env.PICTURES}/system.png`, fullPage: true });

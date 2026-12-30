@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from core.console import health, organizations, staff
+from core.console import ai, health, organizations, staff
 from core.console.store import Store
 from core.kit import errors, logs, tracing
 from core.kit.config import settings
@@ -72,7 +72,7 @@ def create_app() -> FastAPI:
         openapi_url=None, docs_url=None, redoc_url=None,
     )  # fmt: skip
     errors.install(app)
-    for part in (staff, organizations, health):
+    for part in (staff, organizations, ai, health):
         app.include_router(part.router)
 
     @app.get("/health", include_in_schema=False)

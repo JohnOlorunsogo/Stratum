@@ -108,6 +108,8 @@ Action = Literal[
     "audit.exported",
     "api_key.created",
     "api_key.ended",
+    "ai.switched_on",
+    "ai.switched_off",
 ]
 Target = Literal[
     "user",

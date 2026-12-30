@@ -41,6 +41,10 @@ const DID: Record<string, string> = {
   "owner.unlock": "Let an owner back in",
   "content.ask": "Asked to look at content",
   "content.look": "Looked at content",
+  "ai.stop": "Stopped AI for everyone",
+  "ai.open": "Opened AI to everyone",
+  "ai.let_in": "Let it use AI",
+  "ai.take_out": "Took AI away from it",
 };
 export function did(line: Done): string {
   const base = line.action.replace(/\.refused$/, "");

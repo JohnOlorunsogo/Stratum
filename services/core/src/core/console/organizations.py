@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import DataError
 
+from core.ai.public import is_open, switched_on
 from core.console.staff import Me, Operator, Reason
 from core.console.store import Do, Kept, Store
 from core.file.public import stored
@@ -17,7 +18,7 @@ from core.identity.public import head_count
 from core.kit.api import Body, if_match
 from core.kit.db import Module
 from core.kit.errors import Problem, not_found
-from core.kit.plans import Plan, What
+from core.kit.plans import Plan, Standing, What
 from core.kit.rich_text import plain
 from core.kit.runtime import Run
 from core.kit.taking import Table, page
@@ -63,6 +64,14 @@ class Done(BaseModel):
     detail: dict[str, Any]
 
 
+class OrgAi(BaseModel):
+    # By operators, whether for everyone or only for this one
+    open: bool
+    # By its own administrators
+    on: bool
+    in_plan: bool
+
+
 class Detail(Line):
     guests: int
     stored: int
@@ -74,6 +83,7 @@ class Detail(Line):
     second_factor: bool
     version: int
     access: SupportAccess | None
+    ai: OrgAi
     done: list[Done]
 
 
@@ -198,13 +208,18 @@ async def detail(org_id: UUID, me: Me, store: Kept, run: Run) -> Detail:
     people, guests = await head_count(run, org_id)
     async with run.db.transaction(Module.PLATFORM, org_id=org_id) as tx:
         access = await support.now(tx)
+    standing = Standing.of(o)
+    ai = OrgAi(
+        open=await is_open(run, org_id), on=await switched_on(run, org_id),
+        in_plan=standing.has("ai") and not standing.over,
+    )  # fmt: skip
     return Detail(
         id=o.id, name=o.name, status=o.status, plan=o.plan, ends_at=o.ends_at,
         created_at=o.created_at, held_reason=o.held_reason, people=people, guests=guests,
         stored=await stored(run, org_id), limits=o.agreed, version=o.version, access=access,
         owners=[Owner.model_validate(r, from_attributes=True) for r in owners],
         domains=[d.name for d in domains], single_sign_on=o.sso_since is not None,
-        second_factor=o.require_second_factor, done=log,
+        second_factor=o.require_second_factor, ai=ai, done=log,
     )  # fmt: skip
 
 

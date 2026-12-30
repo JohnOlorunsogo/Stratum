@@ -11,6 +11,7 @@ export const FEATURES: Record<PlanView["features"][number], string> = {
   budgets: "Budgets and rates",
   time_approval: "Approval of hours",
   single_sign_on: "Single sign-on",
+  ai: "AI with your own model",
 };
 export type Every = PlanOffer["prices"][number]["every"];
 
@@ -57,4 +58,5 @@ const STOPS: typeof FEATURES = {
   budgets: "Budgets and rates can be read, but not changed",
   time_approval: "Weeks can no longer be submitted or approved",
   single_sign_on: "Single sign-on keeps working, but it can only be loosened or removed",
+  ai: "AI stops working",
 };
