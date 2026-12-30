@@ -2,20 +2,24 @@
 
 from contextlib import AbstractAsyncContextManager
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel
 
-from core.ai import setting
-from core.ai.gate import open_here
+from core.ai import connections, setting
+from core.ai.connections import Connection, NewConnection
+from core.ai.gate import WithAi, open_here
 from core.ai.setting import Setting
 from core.identity.public import InOrg, OrgContext, Recently, Session
-from core.kit.api import Body, conflict, etag, if_match
+from core.kit.api import Body, Idempotency, conflict, etag, if_match
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem, not_found
 from core.kit.runtime import Run, Runtime
 
 router = APIRouter(prefix="/v1/orgs/{org_id}/ai", tags=["ai"])
 Version = Annotated[int, Depends(if_match)]
+Repeatable = Annotated[Idempotency, Depends()]
 
 
 class AiSetting(Setting):
@@ -30,6 +34,18 @@ class AiSettingChange(Body):
 
 def _ai(run: Runtime, org: OrgContext) -> AbstractAsyncContextManager[Tx]:
     return run.db.transaction(Module.AI, org_id=org.org_id, user_id=org.user_id)
+
+
+async def _may_change(run: Runtime, org: OrgContext) -> None:
+    await run.authz.require_change(
+        org.user_id, "can_administer", f"organization:{org.org_id}", visible="can_administer"
+    )
+    _administers(org)
+
+
+async def _may_look(run: Runtime, org: OrgContext) -> None:
+    await run.authz.require_read(org.user_id, "can_administer", f"organization:{org.org_id}")
+    _administers(org)
 
 
 def _administers(org: OrgContext) -> None:
@@ -48,8 +64,7 @@ async def _view(tx: Tx, org: OrgContext, now: Setting, response: Response) -> Ai
 
 @router.get("/setting", operation_id="getAiSetting")
 async def get_setting(org: InOrg, _: Session, run: Run, response: Response) -> AiSetting:
-    await run.authz.require_read(org.user_id, "can_administer", f"organization:{org.org_id}")
-    _administers(org)
+    await _may_look(run, org)
     async with _ai(run, org) as tx:
         return await _view(tx, org, await setting.read(tx), response)
 
@@ -59,10 +74,7 @@ async def change_setting(
     body: AiSettingChange, org: InOrg, _: Recently, run: Run, version: Version, response: Response
 ) -> AiSetting:
     """Switches all of AI on or off, for everyone. Off always works, also after the plan ended."""
-    await run.authz.require_change(
-        org.user_id, "can_administer", f"organization:{org.org_id}", visible="can_administer"
-    )
-    _administers(org)
+    await _may_change(run, org)
     async with _ai(run, org) as tx:
         if body.on:
             if not await open_here(tx):
@@ -74,3 +86,42 @@ async def change_setting(
             now = await setting.read(tx)
             raise conflict(now, now.version)
         return await _view(tx, org, after, response)
+
+
+# --- the models it connected ----------------------------------------------------
+
+
+class Connections(BaseModel):
+    items: list[Connection]
+    # The names of the boxes on the server's own network that this organization may connect
+    boxes: list[str]
+
+
+@router.get("/connections", operation_id="listAiConnections")
+async def list_connections(org: InOrg, _: Session, run: Run) -> Connections:
+    """Also while AI is off: it says who still has a key here."""
+    await _may_look(run, org)
+    async with _ai(run, org) as tx:
+        return Connections(
+            items=await connections.listed(tx),
+            boxes=[b.name for b in connections.boxes(org.org_id)],
+        )
+
+
+@router.post("/connections", status_code=201, operation_id="addAiConnection")
+async def add_connection(
+    body: NewConnection, org: WithAi, _: Recently, run: Run, once: Repeatable
+) -> Connection:
+    """The key is never shown again. To change anything, add another and remove this one."""
+    await _may_change(run, org)
+    address = None if body.box else await connections.address_of(body)
+    async with _ai(run, org) as tx:
+        return await once.run(tx, body, Connection, lambda: connections.add(tx, body, address))
+
+
+@router.delete("/connections/{connection_id}", status_code=204, operation_id="removeAiConnection")
+async def remove_connection(connection_id: UUID, org: InOrg, _: Recently, run: Run) -> None:
+    """The key is gone at once. Works also while AI is off, stopped, or the plan has ended."""
+    await _may_change(run, org)
+    async with _ai(run, org) as tx:
+        await connections.remove(tx, connection_id)

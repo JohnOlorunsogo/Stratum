@@ -1,14 +1,39 @@
 from functools import lru_cache
 from typing import Literal, Self
 from urllib.parse import urlsplit
+from uuid import UUID
 
-from pydantic import model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LOCAL_STORAGE_KEY = "GK0123456789abcdef01234567"
 LOCAL_SAML_KEY = "dev-saml-key"
 PRICES = {"team_month", "team_year", "business_month", "business_year"}
 LOCAL_DB = "127.0.0.1:54329/core"
+
+
+class Box(BaseModel, extra="forbid"):
+    """A computer with a model on our own network, and who may use it."""
+
+    name: str = Field(min_length=1, max_length=100)
+    # What comes before /chat/completions, or before /v1/messages
+    address: str = Field(max_length=500)
+    speaks: Literal["openai", "anthropic"] = "openai"
+    organizations: frozenset[UUID]
+
+    @field_validator("address")
+    @classmethod
+    def _plain(cls, address: str) -> str:
+        parts = urlsplit(address)
+        if (
+            parts.scheme not in ("http", "https")
+            or not parts.hostname
+            or parts.username is not None
+            or parts.query
+            or parts.fragment
+        ):
+            raise ValueError("needs an http or https address, without a name or password in it")
+        return address.rstrip("/")
 
 
 class Settings(BaseSettings):
@@ -97,6 +122,16 @@ class Settings(BaseSettings):
     stripe_old_prices: dict[str, str] = {}
     stripe_url: str = "https://api.stripe.com"
     mail_from: str = "Stratum <no-reply@stratum.test>"
+    # Models on our own network, which no customer could reach by typing an address. Each names the
+    # organizations that may use it; they see its name and never its address
+    ai_near: list[Box] = []
+
+    @field_validator("ai_near")
+    @classmethod
+    def _names_of_their_own(cls, boxes: list[Box]) -> list[Box]:
+        if len({b.name for b in boxes}) < len(boxes):
+            raise ValueError("Two boxes in CORE_AI_NEAR have the same name")
+        return boxes
 
     @model_validator(mode="after")
     def _all_it_takes_to_sell(self) -> Self:

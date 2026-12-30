@@ -26,8 +26,9 @@ safe and apart from the backups.** Without it nobody can read them, you included
 docker compose up -d --build --wait
 ```
 
-Then sign up at your address. For more settings, such as Google, Microsoft, Stripe and phones, write
-them into `extra.env`, which `prepare.sh` made too. `services/core/.env.example` lists them.
+Then sign up at your address. For more settings, such as Google, Microsoft, Stripe, phones and
+AI models on your own network, write them into `extra.env`, which `prepare.sh` made too.
+`services/core/.env.example` lists them.
 
 ### The way in
 

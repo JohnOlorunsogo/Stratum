@@ -831,6 +831,50 @@ export interface paths {
         patch: operations["changeOrganization"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/ai/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Connections
+         * @description Also while AI is off: it says who still has a key here.
+         */
+        get: operations["listAiConnections"];
+        put?: never;
+        /**
+         * Add Connection
+         * @description The key is never shown again. To change anything, add another and remove this one.
+         */
+        post: operations["addAiConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/ai/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Connection
+         * @description The key is gone at once. Works also while AI is off, stopped, or the plan has ended.
+         */
+        delete: operations["removeAiConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/ai/setting": {
         parameters: {
             query?: never;
@@ -4714,32 +4758,12 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** Connection */
-        Connection: {
-            /** Adds People */
-            adds_people: boolean;
-            /**
-             * Certificate Until
-             * @description Of a SAML system, when it said so
-             */
-            certificate_until: string | null;
-            /** Client Id */
-            client_id: string;
-            /** Issuer */
-            issuer: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "oidc" | "saml";
-            /** Required */
-            required: boolean;
-            /** Tested As */
-            tested_as: string | null;
-            /** Tested At */
-            tested_at: string | null;
-            /** Version */
-            version: number;
+        /** Connections */
+        Connections: {
+            /** Boxes */
+            boxes: string[];
+            /** Items */
+            items: components["schemas"]["core__ai__connections__Connection"][];
         };
         /** Contact */
         Contact: {
@@ -6196,6 +6220,25 @@ export interface components {
             reply_to?: string | null;
             /** Task Id */
             task_id?: string | null;
+        };
+        /**
+         * NewConnection
+         * @description Either a box on the server's own network by its name, or an address with a key.
+         */
+        NewConnection: {
+            /**
+             * Address
+             * @description Left out: the usual one of who made the format
+             */
+            address?: string | null;
+            /** Box */
+            box?: string | null;
+            /** Key */
+            key?: string | null;
+            /** Model */
+            model: string;
+            /** Speaks */
+            speaks?: ("anthropic" | "openai") | null;
         };
         /** NewDomain */
         NewDomain: {
@@ -8610,7 +8653,7 @@ export interface components {
         };
         /** SingleSignOn */
         SingleSignOn: {
-            connection: components["schemas"]["Connection"] | null;
+            connection: components["schemas"]["core__identity__sso__Connection"] | null;
             /** Domains */
             domains: string[];
             /** Redirect Url */
@@ -9866,6 +9909,66 @@ export interface components {
             /** Weekdays */
             weekdays: number[];
         };
+        /** Connection */
+        core__ai__connections__Connection: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /**
+             * Added By
+             * Format: uuid
+             */
+            added_by: string;
+            /** Address */
+            address: string | null;
+            /** Box */
+            box: string | null;
+            /** Gone */
+            gone: boolean;
+            /** Has Key */
+            has_key: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model */
+            model: string;
+            /**
+             * Speaks
+             * @enum {string}
+             */
+            speaks: "anthropic" | "openai";
+        };
+        /** Connection */
+        core__identity__sso__Connection: {
+            /** Adds People */
+            adds_people: boolean;
+            /**
+             * Certificate Until
+             * @description Of a SAML system, when it said so
+             */
+            certificate_until: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Issuer */
+            issuer: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "oidc" | "saml";
+            /** Required */
+            required: boolean;
+            /** Tested As */
+            tested_as: string | null;
+            /** Tested At */
+            tested_at: string | null;
+            /** Version */
+            version: number;
+        };
         /** Order */
         core__platform__plan_api__Order: {
             /**
@@ -9978,7 +10081,7 @@ export type CommentChange = components['schemas']['CommentChange'];
 export type CommentHistory = components['schemas']['CommentHistory'];
 export type CommentMade = components['schemas']['CommentMade'];
 export type CommentView = components['schemas']['CommentView'];
-export type Connection = components['schemas']['Connection'];
+export type Connections = components['schemas']['Connections'];
 export type Contact = components['schemas']['Contact'];
 export type Corrected = components['schemas']['Corrected'];
 export type Correction = components['schemas']['Correction'];
@@ -10071,6 +10174,7 @@ export type Named = components['schemas']['Named'];
 export type NewApproval = components['schemas']['NewApproval'];
 export type NewBudget = components['schemas']['NewBudget'];
 export type NewComment = components['schemas']['NewComment'];
+export type NewConnection = components['schemas']['NewConnection'];
 export type NewDomain = components['schemas']['NewDomain'];
 export type NewExpense = components['schemas']['NewExpense'];
 export type NewExport = components['schemas']['NewExport'];
@@ -10287,6 +10391,8 @@ export type Word = components['schemas']['Word'];
 export type WorkItem = components['schemas']['WorkItem'];
 export type WorkingCalendar = components['schemas']['WorkingCalendar'];
 export type WorkingDays = components['schemas']['WorkingDays'];
+export type CoreAiConnectionsConnection = components['schemas']['core__ai__connections__Connection'];
+export type CoreIdentitySsoConnection = components['schemas']['core__identity__sso__Connection'];
 export type CorePlatformPlanApiOrder = components['schemas']['core__platform__plan_api__Order'];
 export type CorePlatformPlanApiUse = components['schemas']['core__platform__plan_api__Use'];
 export type CoreTimeBudgetBudgetsUse = components['schemas']['core__time_budget__budgets__Use'];
@@ -11698,6 +11804,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrganizationDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listAiConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connections"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addAiConnection: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewConnection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["core__ai__connections__Connection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeAiConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

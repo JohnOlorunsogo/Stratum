@@ -1,0 +1,78 @@
+"""The only way to a model. Only the AI worker may use it: tests/test_modules.py sees to that.
+
+No transaction is open while a model thinks, which can take minutes.
+"""
+
+import re
+from collections.abc import Mapping
+from types import ModuleType
+from uuid import UUID
+
+import httpx
+
+from core.ai import anthropic, connections, openai_style
+from core.ai.gate import is_on
+from core.ai.talk import Answer, ModelError, Place, Question, Speaks, Why, decide
+from core.kit import outside
+from core.kit.db import Module
+from core.kit.runtime import Runtime
+
+_FORMATS: dict[Speaks, ModuleType] = {"anthropic": anthropic, "openai": openai_style}
+_LONGEST_WAIT = 3600
+
+
+async def ask(run: Runtime, org_id: UUID, connection_id: UUID, q: Question) -> Answer:
+    """Asks whether AI is on first, each time, so off also stops what is halfway."""
+    if not await is_on(run, org_id):
+        raise ModelError("off")
+    async with run.db.transaction(Module.AI, org_id=org_id) as tx:
+        at = await connections.place(tx, connection_id)
+    return await ask_at(at, q)
+
+
+def _plain_fault(status: int) -> Why:
+    match status:
+        case 401 | 403:
+            return "key"
+        case 402:
+            return "money"
+        case 404:
+            return "model"
+        case 408 | 504:
+            return "slow"
+        case 429 | 503:
+            return "busy"
+        case _ if status < 500:
+            return "question"
+        case _:
+            return "down"
+
+
+def _wait(headers: Mapping[str, str]) -> int | None:
+    said = headers.get("retry-after", "")
+    # It may also be a date, or nonsense
+    return min(int(said), _LONGEST_WAIT) if re.fullmatch("[0-9]{1,9}", said) else None
+
+
+async def ask_at(at: Place, q: Question, *, seconds: float = 600) -> Answer:
+    of = _FORMATS[at.speaks]
+    path, headers, body = of.write(at, q)
+    try:
+        reply = await outside.ask(at.address + path, body, headers, near=at.near, seconds=seconds)
+    except TimeoutError, httpx.TimeoutException:
+        raise ModelError("slow") from None
+    except outside.TooLong:
+        raise ModelError("odd") from None
+    except ValueError, httpx.InvalidURL:
+        raise ModelError("address") from None
+    except httpx.HTTPError:
+        raise ModelError("down") from None
+    if reply.status >= 400:
+        error = (reply.found or {}).get("error")
+        why = of.fault(reply.status, error if isinstance(error, dict) else {})
+        raise ModelError(
+            why or _plain_fault(reply.status), status=reply.status, wait=_wait(reply.headers)
+        )
+    if reply.found is None:
+        raise ModelError("odd", status=reply.status)
+    return decide(of.read(reply.found, q), q.shape)

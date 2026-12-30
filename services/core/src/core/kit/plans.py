@@ -60,7 +60,7 @@ ALWAYS = frozenset({
     "resetSignIn", "unlockMember", "changeMember", "endApiKey", "removeSingleSignOn",
     "changeSingleSignOn",
     # Switching it on asks for a plan that runs and includes it: core/ai/api.py
-    "changeAiSetting",
+    "changeAiSetting", "removeAiConnection",
     # A person's own
     "readNotifications", "changeNotificationPreferences", "chooseAsUsual", "chooseForProject",
     "stopTimer", "discardTimer",

@@ -16,6 +16,7 @@ import sys
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from core.ai import connections
 from core.console import staff
 from core.console.store import Store
 from core.identity.accounts import id_for_email
@@ -45,7 +46,7 @@ async def _forget(email: str) -> str:
 async def _reseal(relay: AsyncEngine) -> str:
     run = await Runtime.start()
     try:
-        done = await reseal(relay, run.db)
+        done = await reseal(relay, run.db) + await connections.reseal(relay, run.db)
         return f"{done} secrets are closed with the new key now. The rest already were"
     finally:
         await run.close()

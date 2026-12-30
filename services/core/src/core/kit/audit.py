@@ -110,6 +110,8 @@ Action = Literal[
     "api_key.ended",
     "ai.switched_on",
     "ai.switched_off",
+    "ai.connected",
+    "ai.disconnected",
 ]
 Target = Literal[
     "user",
@@ -133,6 +135,7 @@ Target = Literal[
     "file",
     "approval",
     "api_key",
+    "ai_connection",
 ]
 
 

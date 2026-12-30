@@ -94,6 +94,8 @@ const ACTIONS: Record<string, string> = {
   "dashboard.changed": "What administrators see changed",
   "ai.switched_on": "AI switched on",
   "ai.switched_off": "AI switched off",
+  "ai.connected": "AI model connected",
+  "ai.disconnected": "AI model removed",
   "audit.exported": "Audit log exported",
   "api_key.created": "API key made",
   "export.asked": "Export of everything asked for",

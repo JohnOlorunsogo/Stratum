@@ -189,8 +189,8 @@ async def test_ai_cannot_open_itself(db: Database) -> None:
 
 # --- nothing forgets to ask -----------------------------------------------------
 
-# They show or change the switch itself, so they work while it is off
-WHILE_OFF = {"getAiSetting", "changeAiSetting"}
+# They show or change the switch itself, or take a key away, so they work while it is off
+WHILE_OFF = {"getAiSetting", "changeAiSetting", "listAiConnections", "removeAiConnection"}
 
 
 def _asks(d: Dependant) -> bool:
