@@ -15,7 +15,7 @@ Tell people when they notice: write a line or two into `notice.txt` beside the s
 ## PartIsDown
 
 People cannot work if it is `core`. If it is `background`, notices, emails and live updates wait. If
-it is `realtime`, screens refresh every 30 seconds instead of at once.
+it is `realtime`, screens refresh every 30 seconds instead of at once. If it is `ai`, only AI waits.
 
 1. `docker compose ps` says whether it restarts again and again. Its log says why.
 2. Did a new version just go out? Go back to the one before:
@@ -73,7 +73,8 @@ email provider, payments on Stripe, scans on `clamav`. They try again by themsel
 
 ## JobIsSilent
 
-It hangs. `docker compose restart background`. Files that were being checked are checked again.
+It hangs. `docker compose restart background`, or `ai` if the job is "AI worker". Files that were
+being checked are checked again.
 
 ## EventsHeld
 

@@ -4,7 +4,7 @@ groups:
   - name: people
     rules:
       - alert: PartIsDown
-        expr: up == 0 or absent(up{job="core"}) or absent(up{job="background"}) or absent(up{job="realtime"})
+        expr: up{job!="ai"} == 0 or absent(up{job="core"}) or absent(up{job="background"}) or absent(up{job="realtime"})
         for: 90s
         labels: { level: page }
         annotations: { what: "{{ $labels.job }} does not answer" }
@@ -14,6 +14,12 @@ groups:
         for: 5m
         labels: { level: look, job: core }
         annotations: { what: "Only {{ $value }} copy of core answers" }
+      - alert: PartIsDown
+        # Everything else goes on without it, so nobody is woken
+        expr: up{job="ai"} == 0 or absent(up{job="ai"})
+        for: 5m
+        labels: { level: look }
+        annotations: { what: "{{ $labels.job }} does not answer" }
       - alert: RequestsFail
         # More than 1 in 50, and more than a stray one
         expr: |

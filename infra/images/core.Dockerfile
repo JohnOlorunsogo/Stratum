@@ -1,4 +1,5 @@
-# Core and Background share this image. Background: `python -m core.background`
+# Core, Background and the AI worker share this image. Background: `python -m core.background`, the
+# AI worker: `python -m core.ai_worker`
 FROM ghcr.io/astral-sh/uv:0.14-python3.14-trixie-slim AS build
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app

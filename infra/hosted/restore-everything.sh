@@ -24,7 +24,7 @@ if [ "${OLD_SERVER_IS_OFF:-}" != yes ]; then
   [ "$answer" = yes ] || exit 1
 fi
 sql() { docker compose exec -T postgres psql -U postgres -XAtqc "$1" < /dev/null; }
-docker compose stop web core realtime background operator postgres backup 2> /dev/null || true
+docker compose stop web core realtime background ai operator postgres backup 2> /dev/null || true
 docker compose run --rm -T --no-deps backup bring-back.sh database "${1:-}" < /dev/null
 docker compose up -d --wait postgres garage
 # It answers long before it has caught up with the last changes

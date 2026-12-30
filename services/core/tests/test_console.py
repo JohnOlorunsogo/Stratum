@@ -654,7 +654,7 @@ async def test_ending_waits_for_a_look_under_way(olu: Any, world: World) -> None
 
 
 async def test_health(olu: Any, relay_engine: AsyncEngine) -> None:
-    pulse = Pulse(relay_engine)
+    pulse = Pulse(relay_engine, "background")
     await pulse.begin()
     await pulse.ran("sweeping", 60)
     await pulse.failed("mopping", 60, ValueError("the floor of Mrs Jones"))

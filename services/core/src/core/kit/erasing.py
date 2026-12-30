@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 # The organization itself goes last. Until then all of this can be done again
 _SCHEMAS = (
-    "notification", "collaboration", "time_budget", "file", "work", "platform", "events",
+    "ai", "notification", "collaboration", "time_budget", "file", "work", "platform", "events",
     "identity",
 )  # fmt: skip
 AUDIT = frozenset({"platform.audit_event", "platform.audit_head"})
@@ -20,6 +20,8 @@ AUDIT = frozenset({"platform.audit_event", "platform.audit_head"})
 
 async def _delete(engine: AsyncEngine, org_id: UUID, tables: dict[str, str]) -> dict[str, int]:
     """In one statement, so that it does not matter which of them points at which."""
+    if not tables:
+        return {}
     # The names are from the catalog, not from anyone's request
     parts, counts = [], []
     for n, (table, column) in enumerate(sorted(tables.items())):

@@ -13,13 +13,14 @@ finish() {
   # The copy holds the data of every firm, so it goes whatever else fails
   aside rm -sfv aside > /dev/null || true
   docker volume rm -f stratum-hosted_aside > /dev/null || true
-  docker compose start background > /dev/null
+  docker compose start background ai > /dev/null
 }
 trap finish EXIT
 aside up -d --wait aside
-# Its tables may be from before the last update
+# Its roles and tables may be from before the last update
+aside exec -T aside psql -h /tmp -XqU postgres -v ON_ERROR_STOP=1 < ../compose/postgres/02-roles.sql
 aside run --rm -T migrate-aside < /dev/null
-docker compose stop background
+docker compose stop background ai
 files=$(aside run --rm -T restore-one "$org" "$MOMENT" < /dev/null)
 # Those that were deleted since come back from the copies
 printf '%s\n' "$files" | docker compose run --rm -T --no-deps backup bring-back.sh files -

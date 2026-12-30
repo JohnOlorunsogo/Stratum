@@ -119,6 +119,16 @@ services:
     networks: [back, closed, scan]
     depends_on: *ready
 
+  # Calls models, and nothing else waits for it
+  ai:
+    <<: *service
+    image: stratum-core
+    command: ["python", "-m", "core.ai_worker"]
+    env_file: [{ path: extra.env, required: false }]
+    environment: *core
+    networks: [back]
+    depends_on: *ready
+
   operator:
     <<: *service
     build: { context: ../.., dockerfile: infra/images/operator.Dockerfile }
@@ -144,6 +154,18 @@ services:
     networks: [back]
     depends_on:
       core-image: { condition: service_completed_successfully }
+      roles: { condition: service_completed_successfully }
+
+  # Those that came after this server was made. Without them `migrate` would stop
+  roles:
+    image: stratum-postgres
+    command: ["psql", "-XqU", "postgres", "-v", "ON_ERROR_STOP=1", "-f", "/roles.sql"]
+    user: postgres
+    entrypoint: []
+    environment: { PGHOST: postgres, PGPASSWORD: "${DB_SUPERUSER:?}" }
+    volumes: ["../compose/postgres/02-roles.sql:/roles.sql:ro"]
+    networks: [back]
+    depends_on:
       postgres: { condition: service_healthy }
 
   # Only so that the image exists before `migrate` needs it

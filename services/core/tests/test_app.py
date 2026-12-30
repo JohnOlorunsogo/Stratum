@@ -88,7 +88,7 @@ async def test_a_crash_counts_as_a_failure(world: World, monkeypatch: pytest.Mon
 
 
 async def test_background_says_how_it_is(world: World, relay_engine: AsyncEngine) -> None:
-    pulse = Pulse(relay_engine)
+    pulse = Pulse(relay_engine, "background")
     await pulse.ran("a job", 60)
     await pulse.failed("another", 60, ValueError())
     await measures.look(relay_engine)

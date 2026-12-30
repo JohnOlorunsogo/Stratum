@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from core.ai.public import TAKING as AI
 from core.collaboration.public import TAKING as COLLABORATION
 from core.file.public import TAKING as FILE
 from core.file.public import stored, version_bytes
@@ -40,7 +41,7 @@ from core.work.public import TAKING as WORK
 
 # People and projects first, because the others are given their names
 TAKINGS: tuple[Taking, ...] = (
-    IDENTITY, WORK, TIME_BUDGET, COLLABORATION, FILE, PLATFORM, NOTIFICATION,
+    IDENTITY, WORK, TIME_BUDGET, COLLABORATION, FILE, PLATFORM, NOTIFICATION, AI,
 )  # fmt: skip
 KEPT = timedelta(days=7)
 MOST_A_DAY = 5
