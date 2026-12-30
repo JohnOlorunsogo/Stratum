@@ -4,7 +4,7 @@ Read `docs/plan.md` for the current phase and `docs/blueprint/blueprint.md` for 
 
 ## Layout
 
-- `services/core`: Python, FastAPI. Two entry points: the API and Background (relay, event readers, jobs)
+- `services/core`: Python, FastAPI. Three entry points: the API, Background (relay, event readers, jobs) and the AI worker, which alone may call models
 - `services/realtime`: TypeScript, WebSocket fan-out only. Holds no lasting data
 - `apps/web`: React. `packages/ui`: design system. `packages/api-client`: generated, never edited by hand
 - `apps/operator`: the console for those who run the platform. Its server is `core.console`, a program of its own with a database role of its own; the public API never routes to it
@@ -13,7 +13,7 @@ Read `docs/plan.md` for the current phase and `docs/blueprint/blueprint.md` for 
 
 ## Module rules (the build enforces these)
 
-- Modules in Core: identity, work, time_budget, collaboration, file, notification, platform. Shared code is in `kit`
+- Modules in Core: identity, work, time_budget, collaboration, file, notification, platform, ai. Shared code is in `kit`
 - Each module owns one PostgreSQL schema and one role. Never query another module's tables
 - A module may import another module only through its `public.py`
 - No foreign key crosses a schema. Store the other module's id as a plain uuid

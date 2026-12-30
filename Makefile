@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f infra/compose/compose.yaml
 
-.PHONY: setup up down dev migrate seed code operator generate lint types unit unit-core unit-js test-databases journeys faults size load weaknesses check
+.PHONY: setup up down dev roles migrate seed code operator generate lint types unit unit-core unit-js test-databases journeys faults size load weaknesses check
 
 setup: ## Everything a clean clone needs
 	corepack enable pnpm
@@ -18,7 +18,10 @@ down:
 dev: up
 	./scripts/dev.sh
 
-migrate:
+roles: ## Those that came after this database was made
+	@$(COMPOSE) exec -T postgres psql -XqU postgres -v ON_ERROR_STOP=1 < infra/compose/postgres/02-roles.sql
+
+migrate: roles
 	cd services/core && uv run alembic upgrade head
 
 seed:
@@ -52,7 +55,7 @@ unit-core: test-databases
 unit-js:
 	pnpm test
 
-test-databases:
+test-databases: roles
 	@for n in 1 2 3; do $(COMPOSE) exec -T postgres psql -qAt -U postgres -c "SELECT 'CREATE DATABASE core_test_$$n OWNER core_owner' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'core_test_$$n')" | $(COMPOSE) exec -T postgres psql -q -U postgres; done
 
 journeys: ## Needs `make dev` running

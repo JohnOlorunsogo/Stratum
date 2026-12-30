@@ -18,4 +18,6 @@ if [ -n "$old" ]; then
   done
 fi
 docker compose up -d --wait
+# It reads whom to watch, and when to call, only as it starts
+docker compose restart prometheus
 echo "This server runs $(git describe --always --dirty 2> /dev/null || echo 'the new version')"

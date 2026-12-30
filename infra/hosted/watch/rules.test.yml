@@ -13,6 +13,7 @@ tests:
       # Core never looks, and says so
       - { series: 'stratum_measured_at_seconds{job="core"}', values: "0x160" }
       - { series: 'up{job="background"}', values: "1x160" }
+      - { series: 'up{job="ai"}', values: "1x160" }
       - { series: 'up{job="realtime"}', values: "1x160" }
       - { series: 'stratum_backup_finished_seconds{what="database"}', values: "0x160" }
       - { series: 'stratum_backup_finished_seconds{what="files"}', values: "0x160" }
@@ -51,7 +52,7 @@ tests:
       - { series: "stratum_feed_connected", values: "0x40" }
       - { series: 'stratum_measured_at_seconds{job="background"}', values: "0+15x8 120x32" }
     alert_rule_test:
-      # Core stops at 5 minutes. Nobody ever saw realtime
+      # Core stops at 5 minutes. Nobody ever saw realtime or the AI worker
       - eval_time: 9m30s
         alertname: PartIsDown
         exp_alerts:
@@ -59,6 +60,8 @@ tests:
             exp_annotations: { what: "core does not answer" }
           - exp_labels: { job: realtime, level: page }
             exp_annotations: { what: "realtime does not answer" }
+          - exp_labels: { job: ai, level: look }
+            exp_annotations: { what: "ai does not answer" }
       # The database stops at 2 minutes
       - eval_time: 5m30s
         alertname: MeasuringStopped
@@ -165,6 +168,7 @@ tests:
       - { series: 'up{job="core",instance="one"}', values: "1x60" }
       - { series: 'up{job="core",instance="two"}', values: "1x4" }
       - { series: 'up{job="background"}', values: "1x60" }
+      - { series: 'up{job="ai"}', values: "1x60" }
       - { series: 'up{job="realtime"}', values: "1x60" }
     alert_rule_test:
       - eval_time: 14m

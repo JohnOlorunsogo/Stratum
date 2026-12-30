@@ -26,6 +26,7 @@ class Module(StrEnum):
     FILE = "file"
     NOTIFICATION = "notification"
     PLATFORM = "platform"
+    AI = "ai"
 
 
 @dataclass

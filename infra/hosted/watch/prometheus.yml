@@ -9,6 +9,8 @@ scrape_configs:
     dns_sd_configs: [{ names: [core], type: A, port: 9464, refresh_interval: 15s }]
   - job_name: background
     static_configs: [{ targets: [background:9464] }]
+  - job_name: ai
+    static_configs: [{ targets: [ai:9464] }]
   - job_name: realtime
     static_configs: [{ targets: [realtime:8000] }]
   - job_name: server

@@ -142,14 +142,14 @@ flowchart LR
   realtime -. "live changes" .-> web
 ```
 
-| Where                     | What                                                                                                                                                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `services/core`           | The product, in seven modules: identity, work, time and budget, collaboration, files, notifications, platform. Each owns its own database schema and role, and the build refuses a module that reaches into another |
-| `services/realtime`       | Carries changes to open screens. Keeps no lasting data                                                                                                                                                              |
-| `apps/web`, `apps/mobile` | What people use, on the web and on the phone                                                                                                                                                                        |
-| `apps/operator`           | The console for whoever runs the platform, with a server and a database role of its own                                                                                                                             |
-| `packages`                | The design system, the generated API client, and the rules that web and phone share                                                                                                                                 |
-| `infra`                   | The local stack, and everything to host it                                                                                                                                                                          |
+| Where                     | What                                                                                                                                                                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services/core`           | The product, in eight modules: identity, work, time and budget, collaboration, files, notifications, platform, AI. Each owns its own database schema and role, and the build refuses a module that reaches into another |
+| `services/realtime`       | Carries changes to open screens. Keeps no lasting data                                                                                                                                                                  |
+| `apps/web`, `apps/mobile` | What people use, on the web and on the phone                                                                                                                                                                            |
+| `apps/operator`           | The console for whoever runs the platform, with a server and a database role of its own                                                                                                                                 |
+| `packages`                | The design system, the generated API client, and the rules that web and phone share                                                                                                                                     |
+| `infra`                   | The local stack, and everything to host it                                                                                                                                                                              |
 
 ```bash
 make check      # formatting, types and unit tests

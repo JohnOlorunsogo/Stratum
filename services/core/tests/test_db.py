@@ -1,3 +1,5 @@
+from uuid import uuid7
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, ProgrammingError
@@ -17,9 +19,28 @@ async def test_the_login_role_can_do_nothing_without_a_module(db: Database) -> N
             await conn.execute(text("SELECT * FROM events.key_head"))
 
 
-async def test_role_and_organization_do_not_leak_to_the_next_transaction() -> None:
-    from uuid import uuid7
+@pytest.mark.parametrize("module", Module)
+async def test_every_module_can_take_its_role_and_do_what_all_may(
+    db: Database, module: Module
+) -> None:
+    """A role that came later must be made on servers that exist already: see 02-roles.sql."""
+    org, person = uuid7(), uuid7()
+    async with db.transaction(module, org_id=org, user_id=person) as tx:
+        assert await tx.value("SELECT current_user") == f"module_{module}"
+        assert await tx.value("SELECT count(*) FROM events.key_head") == 0
+        await tx.run(
+            "INSERT INTO kit.idempotency (user_id, key, request_hash) VALUES (:who, 'k', 'h')",
+            who=person,
+        )
+        await tx.run(
+            "INSERT INTO events.outbox (org_id, topic, message_key, payload)"
+            " VALUES (:org, 'nobody.reads', 'k', '{}')",
+            org=org,
+        )
+        await tx.conn.rollback()
 
+
+async def test_role_and_organization_do_not_leak_to_the_next_transaction() -> None:
     from core.kit.config import settings
 
     # A pool of its own, so the next transaction surely gets the same connection

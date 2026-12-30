@@ -5,10 +5,7 @@ python -m core.background replay R   try the held events of reader R again
 """
 
 import asyncio
-import contextlib
-import signal
 import sys
-from collections.abc import Awaitable, Callable
 
 import valkey.asyncio as valkey
 
@@ -31,6 +28,7 @@ from core.kit.events import Reader, Relay, clean_up
 from core.kit.logs import log
 from core.kit.pulse import Pulse
 from core.kit.runtime import Runtime
+from core.kit.steps import forever, until_told_to_stop
 from core.notification.following import ForgetPeople, NoticeWriter
 from core.notification.jobs import forget_old as forget_notices
 from core.notification.jobs import remind, send_emails, send_pushes
@@ -80,38 +78,6 @@ READERS = {
         PeopleChange,
     )
 }
-
-
-async def _forever(
-    name: str,
-    step: Callable[[], Awaitable[int]],
-    *,
-    idle: float,
-    pulse: Pulse,
-    wake: asyncio.Event | None = None,
-) -> None:
-    """Run a step again at once while it finds work. Back off while it fails."""
-    wait = 1.0
-    while True:
-        try:
-            if wake is not None:
-                # Before the step, so a wake-up that arrives during it is not lost
-                wake.clear()
-            found = await step()
-            wait = 1.0
-            await pulse.ran(name, idle)
-            if found:
-                continue
-            if wake is None:
-                await asyncio.sleep(idle)
-            else:
-                with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(wake.wait(), idle)
-        except Exception as e:
-            log.exception("background step failed", extra={"step": name, "retry_in": wait})
-            await pulse.failed(name, idle, e)
-            await asyncio.sleep(wait)
-            wait = min(wait * 2, 30.0)
 
 
 async def main(argv: list[str]) -> None:
@@ -257,7 +223,7 @@ async def main(argv: list[str]) -> None:
 
     await run.storage.prepare()
     log.info("background started")
-    relay, pulse = Relay(relay_engine), Pulse(relay_engine)
+    relay, pulse = Relay(relay_engine), Pulse(relay_engine, "background")
     await pulse.begin()
     wakes = {r.name: asyncio.Event() for r in readers}
 
@@ -268,15 +234,15 @@ async def main(argv: list[str]) -> None:
                 wake.set()
         return found
 
-    tasks = [asyncio.create_task(_forever("relay", publish, idle=RELAY_IDLE, pulse=pulse))]
+    tasks = [asyncio.create_task(forever("relay", publish, idle=RELAY_IDLE, pulse=pulse))]
     tasks += [
         asyncio.create_task(
-            _forever(r.name, r.run_once, idle=READER_IDLE, pulse=pulse, wake=wakes[r.name])
+            forever(r.name, r.run_once, idle=READER_IDLE, pulse=pulse, wake=wakes[r.name])
         )
         for r in readers
     ]
     tasks += [
-        asyncio.create_task(_forever(name, job, idle=idle, pulse=pulse))
+        asyncio.create_task(forever(name, job, idle=idle, pulse=pulse))
         for name, job, idle in (
             ("measurements", look, 15),
             ("clean up", clean, 3600),
@@ -308,16 +274,10 @@ async def main(argv: list[str]) -> None:
         )
     ]
     tasks += [
-        asyncio.create_task(_forever(f"{r.name} retry", r.retry, idle=300, pulse=pulse))
+        asyncio.create_task(forever(f"{r.name} retry", r.retry, idle=300, pulse=pulse))
         for r in readers
     ]
-    stop = asyncio.Event()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        asyncio.get_running_loop().add_signal_handler(sig, stop.set)
-    await stop.wait()
-    for t in tasks:
-        t.cancel()
-    await asyncio.gather(*tasks, return_exceptions=True)
+    await until_told_to_stop(tasks)
     await bus.aclose()
     await pusher.close()
     await relay_engine.dispose()
