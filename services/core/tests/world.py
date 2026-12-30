@@ -80,6 +80,7 @@ class Org:
     upload: dict[str, Any] = field(init=False)
     # Of the owner
     key_id: UUID = field(init=False)
+    connection: UUID = field(init=False)
     whole: UUID = field(init=False)
     # Invited to the project, and not here yet
     guest: dict[str, Any] = field(init=False)
@@ -348,6 +349,15 @@ class World:
                 "INSERT INTO identity.sso (org_id, kind, issuer, client_id, sealed_secret)"
                 " VALUES (:org, 'oidc', 'https://sso.nowhere.test', 'hidden-client', :sealed)",
                 org=org.id, sealed=keys().seal("sso", b"hidden", org.id),
+            )  # fmt: skip
+        async with self.run.db.transaction(Module.AI, org_id=org.id) as tx:
+            org.connection = uuid7()
+            await tx.run(
+                "INSERT INTO ai.connection"
+                " (org_id, id, speaks, address, model, sealed_key, added_by) VALUES"
+                " (:org, :id, 'openai', 'https://hidden.nowhere.test', 'hidden', :sealed, :by)",
+                org=org.id, id=org.connection, by=org.owner.id,
+                sealed=keys().seal("ai", b"hidden", org.connection),
             )  # fmt: skip
         r = await http.post(
             f"{org.path}/tasks",

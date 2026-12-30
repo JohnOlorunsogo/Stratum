@@ -1721,85 +1721,28 @@
         "title": "CommentView",
         "type": "object"
       },
-      "Connection": {
+      "Connections": {
         "properties": {
-          "adds_people": {
-            "title": "Adds People",
-            "type": "boolean"
+          "boxes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Boxes",
+            "type": "array"
           },
-          "certificate_until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Of a SAML system, when it said so",
-            "title": "Certificate Until"
-          },
-          "client_id": {
-            "title": "Client Id",
-            "type": "string"
-          },
-          "issuer": {
-            "title": "Issuer",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "oidc",
-              "saml"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "required": {
-            "title": "Required",
-            "type": "boolean"
-          },
-          "tested_as": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tested As"
-          },
-          "tested_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tested At"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/core__ai__connections__Connection"
+            },
+            "title": "Items",
+            "type": "array"
           }
         },
         "required": [
-          "kind",
-          "issuer",
-          "client_id",
-          "adds_people",
-          "required",
-          "tested_at",
-          "tested_as",
-          "certificate_until",
-          "version"
+          "items",
+          "boxes"
         ],
-        "title": "Connection",
+        "title": "Connections",
         "type": "object"
       },
       "Contact": {
@@ -5574,6 +5517,80 @@
           "body"
         ],
         "title": "NewComment",
+        "type": "object"
+      },
+      "NewConnection": {
+        "additionalProperties": false,
+        "description": "Either a box on the server's own network by its name, or an address with a key.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out: the usual one of who made the format",
+            "title": "Address"
+          },
+          "box": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[\\x21-\\x7e]+$",
+            "title": "Model",
+            "type": "string"
+          },
+          "speaks": {
+            "anyOf": [
+              {
+                "enum": [
+                  "anthropic",
+                  "openai"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaks"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "NewConnection",
         "type": "object"
       },
       "NewDomain": {
@@ -12291,7 +12308,7 @@
           "connection": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Connection"
+                "$ref": "#/components/schemas/core__identity__sso__Connection"
               },
               {
                 "type": "null"
@@ -15730,6 +15747,161 @@
         "title": "WorkingDays",
         "type": "object"
       },
+      "core__ai__connections__Connection": {
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "added_by": {
+            "format": "uuid",
+            "title": "Added By",
+            "type": "string"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "box": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box"
+          },
+          "gone": {
+            "title": "Gone",
+            "type": "boolean"
+          },
+          "has_key": {
+            "title": "Has Key",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "speaks": {
+            "enum": [
+              "anthropic",
+              "openai"
+            ],
+            "title": "Speaks",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "speaks",
+          "address",
+          "box",
+          "model",
+          "has_key",
+          "gone",
+          "added_by",
+          "added_at"
+        ],
+        "title": "Connection",
+        "type": "object"
+      },
+      "core__identity__sso__Connection": {
+        "properties": {
+          "adds_people": {
+            "title": "Adds People",
+            "type": "boolean"
+          },
+          "certificate_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a SAML system, when it said so",
+            "title": "Certificate Until"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "issuer": {
+            "title": "Issuer",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "oidc",
+              "saml"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "tested_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tested As"
+          },
+          "tested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tested At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "issuer",
+          "client_id",
+          "adds_people",
+          "required",
+          "tested_at",
+          "tested_as",
+          "certificate_until",
+          "version"
+        ],
+        "title": "Connection",
+        "type": "object"
+      },
       "core__platform__plan_api__Order": {
         "additionalProperties": false,
         "properties": {
@@ -17774,6 +17946,170 @@
         "summary": "Change Organization",
         "tags": [
           "organization"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/connections": {
+      "get": {
+        "description": "Also while AI is off: it says who still has a key here.",
+        "operationId": "listAiConnections",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Connections",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      },
+      "post": {
+        "description": "The key is never shown again. To change anything, add another and remove this one.",
+        "operationId": "addAiConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewConnection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/core__ai__connections__Connection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Connection",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/connections/{connection_id}": {
+      "delete": {
+        "description": "The key is gone at once. Works also while AI is off, stopped, or the plan has ended.",
+        "operationId": "removeAiConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Connection",
+        "tags": [
+          "ai"
         ],
         "x-person-only": true
       }

@@ -117,7 +117,9 @@
             "api_key.created",
             "api_key.ended",
             "ai.switched_on",
-            "ai.switched_off"
+            "ai.switched_off",
+            "ai.connected",
+            "ai.disconnected"
           ],
           "title": "Action",
           "type": "string"
@@ -181,7 +183,8 @@
             "comment",
             "file",
             "approval",
-            "api_key"
+            "api_key",
+            "ai_connection"
           ],
           "title": "Target Kind",
           "type": "string"

@@ -9,7 +9,7 @@ from uuid import UUID
 
 from fastapi import Depends
 
-from core.identity.public import InOrg, OrgContext, standing_of
+from core.identity.public import InOrg, OrgContext, Session, standing_of
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem
 from core.kit.runtime import Run, Runtime
@@ -42,7 +42,8 @@ async def is_on(run: Runtime, org_id: UUID) -> bool:
     return standing.has("ai") and not standing.over
 
 
-async def ensure_on(org: InOrg, run: Run) -> OrgContext:
+async def ensure_on(_: Session, org: InOrg, run: Run) -> OrgContext:
+    """`Session` stands first: AI is for people, and a program with a key learns nothing here."""
     if not await is_on(run, org.org_id):
         raise Problem(409, "ai_off", "AI is off in this organization")
     return org

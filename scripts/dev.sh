@@ -9,6 +9,8 @@ if ! grep -qsE '^CORE_STRIPE_KEY=.' services/core/.env; then
   export CORE_STRIPE_PRICES='{"team_month":"price_team_month","team_year":"price_team_year","business_month":"price_business_month","business_year":"price_business_year"}'
   node scripts/stand-in-stripe.mjs 58090 &
 fi
+# A model to connect for AI: any key, the address http://127.0.0.1:58091/v1, and the model `good`
+node scripts/stand-in-model.mjs 58091 &
 trap 'trap - EXIT; kill 0' EXIT INT TERM
 (cd services/core && exec uv run uvicorn --factory core.app:create_app --port 58000 --no-access-log --reload --reload-dir src) &
 (cd services/core && exec uv run watchfiles --filter python 'python -m core.background' src) &

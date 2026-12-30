@@ -507,6 +507,9 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "PATCH /dashboard/sharing": None,
     "GET /ai/setting": None,
     "PATCH /ai/setting": None,
+    "GET /ai/connections": None,
+    "POST /ai/connections": None,
+    "DELETE /ai/connections/{connection_id}": lambda o: on(f"/ai/connections/{o.connection}"),
     "GET /plan": None,
     "PUT /plan": None,
     "GET /plan/offers": None,
@@ -530,6 +533,7 @@ PLAIN: dict[str, Call] = {
     "GET /dashboard": {"params": {"today": datetime.now(UTC).date().isoformat()}},
     "GET /dashboard/money": {"params": {"today": datetime.now(UTC).date().isoformat()}},
     "PATCH /dashboard/sharing": {"json": {"hours": True}, "headers": {"If-Match": '"0"'}},
+    "POST /ai/connections": {"json": {"speaks": "openai", "model": "m", "key": "k"}},
     "PATCH /ai/setting": {"json": {"on": False}, "headers": {"If-Match": '"0"'}},
     "GET /pictures": {"params": {"ids": "0198c0de-0000-7000-8000-000000000001"}},
     "PUT /plan": BUY,
@@ -573,6 +577,8 @@ PLAIN: dict[str, Call] = {
 }
 # Refused for the owner too, but for a reason that shows they reached the record
 REACHED = {
+    # It works in test_ai_connections.py, where operators let the organization in
+    "POST /ai/connections": "ai_off",
     "POST /approvals": "already_asked",
     "POST /support-access": "already_allowed",
     # Both work in test_closing.py
@@ -610,7 +616,7 @@ ORG = "/v1/orgs/{org_id}"
 THROWN = (
     "restore", "undo", "dependencies", "repeat", "{role_id}", "{card_id}", "{expense_id}",
     "{export_id}", "{approval_id}", "/approvals", "{invitation_id}", "/portal/", "{key_id}",
-    "/single-sign-on", "/support-access",
+    "/single-sign-on", "/support-access", "{connection_id}",
 )  # fmt: skip
 
 

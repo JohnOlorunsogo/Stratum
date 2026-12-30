@@ -8,6 +8,9 @@ import asyncio
 import ipaddress
 import json
 import socket
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -16,6 +19,12 @@ import httpx
 from core.kit.config import settings
 
 MOST = 1_000_000
+
+
+class TooLong(ValueError):
+    """More came back than we are ready to hold."""
+
+
 # Look public, but lead to an IPv4 address written inside them
 _WRAPPED = [ipaddress.ip_network(n) for n in ("64:ff9b::/96", "2002::/16", "2001::/32")]
 
@@ -59,20 +68,60 @@ async def _find(host: str) -> str:
     return addresses[0]
 
 
+async def _to(url: str) -> tuple[httpx.URL, dict[str, str], dict[str, str]]:
+    """Where to go, with the header and the TLS name that say whom we mean."""
+    host = check(url)
+    to = httpx.URL(url)
+    if _is_ours(host):
+        return to, {}, {}
+    # The certificate still has to be the one for the name
+    return to.copy_with(host=await _find(host)), {"host": host}, {"sni_hostname": host}
+
+
+async def is_public(url: str) -> bool:
+    """Whether a call could go there. It does not say why not: that would tell of our network."""
+    try:
+        await _to(url)
+    except ValueError, httpx.InvalidURL:
+        return False
+    return True
+
+
+@asynccontextmanager
+async def _http(silence: float) -> AsyncIterator[httpx.AsyncClient]:
+    # Says that we are still there, or a firewall between forgets a call that is long silent
+    alive = [(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)]
+    if hasattr(socket, "TCP_KEEPIDLE"):
+        alive += [
+            (socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 30),
+            (socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 30),
+        ]
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(silence, connect=10),
+        transport=httpx.AsyncHTTPTransport(socket_options=alive, trust_env=False),
+        trust_env=False,
+        follow_redirects=False,
+    ) as http:
+        yield http
+
+
+async def _read(reply: httpx.Response, most: int) -> bytes:
+    body = bytearray()
+    async for part in reply.aiter_bytes():
+        body += part
+        if len(body) > most:
+            raise TooLong("too long an answer")
+    return bytes(body)
+
+
 async def fetch(
     url: str, *, form: dict[str, str] | None = None, auth: tuple[str, str] | None = None
 ) -> bytes:
     """GET, or POST when there is a form. Follows no redirects and reads no more than `MOST`."""
-    host = check(url)
-    to, headers, more = httpx.URL(url), {}, {}
-    if not _is_ours(host):
-        headers["host"] = host
-        # The certificate still has to be the one for the name
-        more["sni_hostname"] = host
-        to = to.copy_with(host=await _find(host))
+    to, headers, more = await _to(url)
     async with (
         asyncio.timeout(15),
-        httpx.AsyncClient(timeout=10, trust_env=False, follow_redirects=False) as http,
+        _http(10) as http,
         http.stream(
             "GET" if form is None else "POST", to, data=form, auth=auth, headers=headers,
             extensions=more,
@@ -81,12 +130,42 @@ async def fetch(
         reply.raise_for_status()
         if reply.is_redirect:
             raise ValueError("redirects elsewhere")
-        body = b""
-        async for part in reply.aiter_bytes():
-            body += part
-            if len(body) > MOST:
-                raise ValueError("too long an answer")
-    return body
+        return await _read(reply, MOST)
+
+
+@dataclass(frozen=True)
+class Reply:
+    status: int
+    headers: Mapping[str, str]
+    # None when it is no JSON object
+    found: dict[str, Any] | None
+
+
+async def ask(
+    url: str, body: Mapping[str, Any], headers: Mapping[str, str], *, near: bool = False,
+    seconds: float = 600, most: int = 8 * MOST,
+) -> Reply:  # fmt: skip
+    """POST JSON to something that may take minutes. Cancelling the task ends the call.
+
+    `near` is only for an address that whoever runs the server wrote down, never for one that came
+    from a customer: it may lead into our own network.
+    """
+    to, ours, more = (httpx.URL(url), {}, {}) if near else await _to(url)
+    async with (
+        asyncio.timeout(seconds),
+        _http(seconds) as http,
+        http.stream(
+            "POST", to, json=body, headers={**headers, **ours}, extensions=more
+        ) as reply,
+    ):  # fmt: skip
+        if reply.is_redirect:
+            raise ValueError("redirects elsewhere")
+        raw = await _read(reply, most)
+    try:
+        found = json.loads(raw)
+    except ValueError, RecursionError:
+        found = None
+    return Reply(reply.status_code, reply.headers, found if isinstance(found, dict) else None)
 
 
 async def fetch_json(
