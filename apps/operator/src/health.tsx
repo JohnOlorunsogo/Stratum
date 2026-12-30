@@ -1,5 +1,6 @@
 import { StatusIcon } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
+import { AiStop } from "./ai.tsx";
 import { healthQuery, type Status } from "./data.ts";
 import { Page, Section, when } from "./parts.tsx";
 import { STATUS } from "./words.tsx";
@@ -152,6 +153,7 @@ export function Health() {
         </div>
       )}
       {ordered}
+      <AiStop />
     </Page>
   );
 }

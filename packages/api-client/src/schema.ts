@@ -831,6 +831,27 @@ export interface paths {
         patch: operations["changeOrganization"];
         trace?: never;
     };
+    "/v1/orgs/{org_id}/ai/setting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Setting */
+        get: operations["getAiSetting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Setting
+         * @description Switches all of AI on or off, for everyone. Off always works, also after the plan ended.
+         */
+        patch: operations["changeAiSetting"];
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/api-keys": {
         parameters: {
             query?: never;
@@ -4023,6 +4044,30 @@ export interface components {
              */
             name?: string;
         };
+        /** AiSetting */
+        AiSetting: {
+            /** Changed At */
+            changed_at?: string | null;
+            /** In Plan */
+            in_plan: boolean;
+            /**
+             * On
+             * @default false
+             */
+            on?: boolean;
+            /** Stopped */
+            stopped: boolean;
+            /**
+             * Version
+             * @default 0
+             */
+            version?: number;
+        };
+        /** AiSettingChange */
+        AiSettingChange: {
+            /** On */
+            on: boolean;
+        };
         /** AllowPhone */
         AllowPhone: {
             /**
@@ -7080,7 +7125,7 @@ export interface components {
         /** PlanOffer */
         PlanOffer: {
             /** Features */
-            features: ("budgets" | "time_approval" | "single_sign_on")[];
+            features: ("budgets" | "time_approval" | "single_sign_on" | "ai")[];
             /** Guests A Person */
             guests_a_person: number;
             /** People */
@@ -7117,7 +7162,7 @@ export interface components {
             /** Ends At */
             ends_at: string | null;
             /** Features */
-            features: ("budgets" | "time_approval" | "single_sign_on")[];
+            features: ("budgets" | "time_approval" | "single_sign_on" | "ai")[];
             guests: components["schemas"]["core__platform__plan_api__Use"];
             /** Over */
             over: boolean;
@@ -9896,6 +9941,8 @@ export interface components {
     pathItems: never;
 }
 export type AddPasskey = components['schemas']['AddPasskey'];
+export type AiSetting = components['schemas']['AiSetting'];
+export type AiSettingChange = components['schemas']['AiSettingChange'];
 export type AllowPhone = components['schemas']['AllowPhone'];
 export type AllowSupport = components['schemas']['AllowSupport'];
 export type Answer = components['schemas']['Answer'];
@@ -11650,6 +11697,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getAiSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSetting"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changeAiSetting: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSetting"];
                 };
             };
             /** @description Validation Error */

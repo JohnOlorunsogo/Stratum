@@ -102,7 +102,8 @@ async def test_where_nothing_is_sold_nothing_ends(world: World, db: Database) ->
     now = await plan_of(org)
     assert (now["sells"], now["over"], now["ends_at"]) == (False, False, None)
     assert now["people"]["most"] is None
-    assert set(now["features"]) == plans.TERMS["business"].features
+    # AI is not mentioned before operators open it: test_ai.py
+    assert set(now["features"]) == plans.TERMS["business"].features - {"ai"}
 
 
 async def test_a_new_organization_tries_everything_for_30_days(world: World, selling: None) -> None:
@@ -111,7 +112,8 @@ async def test_a_new_organization_tries_everything_for_30_days(world: World, sel
     left = datetime.fromisoformat(now["ends_at"]) - datetime.now(UTC)
     assert timedelta(days=29) < left < timedelta(days=30, minutes=1)
     assert (now["plan"], now["over"], now["bought"]) == ("trial", False, None)
-    assert set(now["features"]) == plans.TERMS["business"].features
+    # AI is not mentioned before operators open it: test_ai.py
+    assert set(now["features"]) == plans.TERMS["business"].features - {"ai"}
 
 
 async def test_when_it_is_over_everything_can_be_read_and_left(

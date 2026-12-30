@@ -80,6 +80,33 @@
         "title": "Agree",
         "type": "object"
       },
+      "AiStop": {
+        "properties": {
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "let_in": {
+            "items": {
+              "$ref": "#/components/schemas/LetIn"
+            },
+            "title": "Let In",
+            "type": "array"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stopped",
+          "let_in",
+          "changed_at"
+        ],
+        "title": "AiStop",
+        "type": "object"
+      },
       "AuditCheck": {
         "properties": {
           "broken": {
@@ -115,6 +142,9 @@
                 "type": "null"
               }
             ]
+          },
+          "ai": {
+            "$ref": "#/components/schemas/OrgAi"
           },
           "created_at": {
             "format": "date-time",
@@ -252,6 +282,7 @@
           "second_factor",
           "version",
           "access",
+          "ai",
           "done"
         ],
         "title": "Detail",
@@ -525,6 +556,25 @@
         "title": "Job",
         "type": "object"
       },
+      "LetIn": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "LetIn",
+        "type": "object"
+      },
       "Line": {
         "properties": {
           "created_at": {
@@ -668,6 +718,29 @@
           "until"
         ],
         "title": "Operator",
+        "type": "object"
+      },
+      "OrgAi": {
+        "properties": {
+          "in_plan": {
+            "title": "In Plan",
+            "type": "boolean"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "open",
+          "on",
+          "in_plan"
+        ],
+        "title": "OrgAi",
         "type": "object"
       },
       "Owner": {
@@ -947,6 +1020,97 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/ai": {
+      "get": {
+        "operationId": "getAiStop",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiStop"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/open": {
+      "post": {
+        "description": "Each organization still has to switch it on, and needs a plan that includes it.",
+        "operationId": "openAi",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Why"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open To All",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/ai/stop": {
+      "post": {
+        "description": "For everyone, also those that were let in. It counts from the next call to a model.",
+        "operationId": "stopAi",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Why"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
     "/api/enrol": {
       "post": {
         "operationId": "beginEnrol",
@@ -1232,6 +1396,98 @@
         "summary": "Detail",
         "tags": [
           "organizations"
+        ]
+      }
+    },
+    "/api/organizations/{org_id}/ai/let-in": {
+      "post": {
+        "operationId": "letIntoAi",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Why"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Let In",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/organizations/{org_id}/ai/take-out": {
+      "post": {
+        "operationId": "takeOutOfAi",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Why"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Out",
+        "tags": [
+          "ai"
         ]
       }
     },

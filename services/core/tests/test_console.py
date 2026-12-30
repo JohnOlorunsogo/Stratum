@@ -687,3 +687,52 @@ async def test_store_closes() -> None:
     async with store.begin() as do:
         assert (await do.one("SELECT 1 AS one")).one == 1  # type: ignore[union-attr]
     await store.close()
+
+
+async def test_ai_is_opened_and_stopped(olu: Any, world: World) -> None:
+    org, other = await world.org("First to try"), await world.org("Waits")
+    page = f"/api/organizations/{org.id}"
+
+    async def ai_of(o: Org) -> tuple[bool, bool]:
+        ai = (await olu.get(f"/api/organizations/{o.id}")).json()["ai"]
+        return ai["open"], ai["on"]
+
+    async def do(path: str, want: int = 204) -> Any:
+        r = await olu.post(path, json=WHY)
+        assert r.status_code == want, r.text
+        return r
+
+    assert (await olu.get("/api/ai")).json()["stopped"] is True
+    assert (await olu.post("/api/ai/open", json={})).status_code == 422
+    # One first. Twice is as good as once
+    await do(f"{page}/ai/let-in")
+    await do(f"{page}/ai/let-in")
+    now = (await olu.get("/api/ai")).json()
+    assert (now["stopped"], now["let_in"]) == (True, [{"id": str(org.id), "name": "First to try"}])
+    r = await org.owner.http.patch(
+        f"{org.path}/ai/setting", json={"on": True}, headers={"If-Match": '"0"'}
+    )
+    assert r.status_code == 200, r.text
+    assert (await ai_of(org), await ai_of(other)) == ((True, True), (False, False))
+    await do(f"{page}/ai/take-out")
+    # What its administrators chose is theirs
+    assert await ai_of(org) == (False, True)
+
+    await do("/api/ai/open")
+    assert (await ai_of(org), await ai_of(other)) == ((True, True), (True, False))
+    assert (await do(f"{page}/ai/let-in", 409)).json()["code"] == "ai_open"
+    # A stop is for everyone, whoever had been let in before
+    await do("/api/ai/stop")
+    await do(f"{page}/ai/let-in")
+    await do("/api/ai/stop")
+    now = (await olu.get("/api/ai")).json()
+    assert (now["stopped"], now["let_in"]) == (True, [])
+    assert await ai_of(org) == (False, True)
+    await do(f"/api/organizations/{uuid7()}/ai/let-in", 404)
+
+    log = (await olu.get("/api/log")).json()
+    ours = [(x["action"], x["reason"]) for x in log if x["action"].startswith("ai.")]
+    assert [a for a, _ in ours[:3]] == ["ai.stop", "ai.let_in", "ai.stop"]
+    assert {why for _, why in ours} == {WHY["reason"]}
+    # Whoever was in when it stopped can be let in again
+    assert next(x for x in log if x["action"] == "ai.stop")["detail"] == {"were_in": [str(org.id)]}

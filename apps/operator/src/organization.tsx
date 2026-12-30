@@ -3,6 +3,7 @@ import type { Detail, Owner } from "@stratum/api-client/console";
 import { Button, DateInput, Field, Pick } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
+import { OrgAi } from "./ai.tsx";
 import { Content } from "./content.tsx";
 import { api, organizationQuery, queries } from "./data.ts";
 import { Lines } from "./log.tsx";
@@ -57,6 +58,7 @@ export function Organization({ id }: { id: string }) {
         </ul>
       </Section>
       <Limits key={org.version} org={org} />
+      <OrgAi org={org} />
       <Content org={org} />
       <Section title="What operators did here">
         <Lines lines={org.done} />

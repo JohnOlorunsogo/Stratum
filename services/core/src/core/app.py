@@ -13,6 +13,7 @@ from sqlalchemy import text
 from starlette.types import Scope
 
 from core import realtime
+from core.ai import api as ai_api
 from core.collaboration import api as collaboration_api
 from core.file import api as file_api
 from core.identity import api as identity_api
@@ -96,7 +97,7 @@ def create_app() -> FastAPI:
     for module in (
         identity_api, work_api, time_api, collaboration_api, file_api, notification_api,
         platform_api, exports_api, plan_api, support_api, closing_api, person_api,
-        dashboard_api, realtime,
+        dashboard_api, ai_api, realtime,
     ):  # fmt: skip
         app.include_router(module.router)
 

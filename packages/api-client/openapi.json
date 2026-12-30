@@ -29,6 +29,60 @@
         "title": "AddPasskey",
         "type": "object"
       },
+      "AiSetting": {
+        "properties": {
+          "changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "in_plan": {
+            "title": "In Plan",
+            "type": "boolean"
+          },
+          "on": {
+            "default": false,
+            "title": "On",
+            "type": "boolean"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "boolean"
+          },
+          "version": {
+            "default": 0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stopped",
+          "in_plan"
+        ],
+        "title": "AiSetting",
+        "type": "object"
+      },
+      "AiSettingChange": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AiSettingChange",
+        "type": "object"
+      },
       "AllowPhone": {
         "additionalProperties": false,
         "properties": {
@@ -8016,7 +8070,8 @@
               "enum": [
                 "budgets",
                 "time_approval",
-                "single_sign_on"
+                "single_sign_on",
+                "ai"
               ],
               "type": "string"
             },
@@ -8150,7 +8205,8 @@
               "enum": [
                 "budgets",
                 "time_approval",
-                "single_sign_on"
+                "single_sign_on",
+                "ai"
               ],
               "type": "string"
             },
@@ -17718,6 +17774,119 @@
         "summary": "Change Organization",
         "tags": [
           "organization"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/setting": {
+      "get": {
+        "operationId": "getAiSetting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSetting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Setting",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      },
+      "patch": {
+        "description": "Switches all of AI on or off, for everyone. Off always works, also after the plan ended.",
+        "operationId": "changeAiSetting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSettingChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSetting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Setting",
+        "tags": [
+          "ai"
         ],
         "x-person-only": true
       }

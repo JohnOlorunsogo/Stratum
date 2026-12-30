@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, Request
 from pydantic import BaseModel
 
+from core.ai.public import is_open as ai_is_open
 from core.file.public import stored
 from core.identity.public import (
     InOrg,
@@ -75,6 +76,12 @@ class Switch(Body):
     every: Every
 
 
+async def _known(run: Runtime, org: OrgContext) -> frozenset[Feature]:
+    """AI is not mentioned before operators open it to them."""
+    every = TERMS["business"].features
+    return every if await ai_is_open(run, org.org_id) else every - {"ai"}
+
+
 def _pays(org: OrgContext) -> bool:
     return org.role == "owner" or "billing" in org.extras
 
@@ -101,7 +108,7 @@ async def get_plan(org: InOrg, run: Run) -> PlanView:
         async with run.db.transaction(Module.PLATFORM, org_id=org.org_id) as tx:
             bought = await subscriptions.bought(tx)
     return PlanView(
-        plan=s.plan, features=[f for f in sorted(TERMS["business"].features) if s.has(f)],
+        plan=s.plan, features=[f for f in sorted(await _known(run, org)) if s.has(f)],
         ends_at=s.ends_at if settings().sells else None, over=s.over,
         people=Use(used=people, most=s.most("people", people)),
         guests=Use(used=guests, most=s.most("guests", people)),
@@ -114,10 +121,10 @@ async def get_plan(org: InOrg, run: Run) -> PlanView:
 async def list_offers(org: InOrg, run: Run) -> list[PlanOffer]:
     """What can be bought, and for how much."""
     await _payer(org, run)
-    found = await subscriptions.prices()
+    found, known = await subscriptions.prices(), await _known(run, org)
     return [
         PlanOffer(
-            plan=plan, features=sorted(TERMS[plan].features), people=TERMS[plan].people,
+            plan=plan, features=sorted(TERMS[plan].features & known), people=TERMS[plan].people,
             storage_a_person=TERMS[plan].storage_a_person,
             guests_a_person=TERMS[plan].guests_a_person,
             prices=[p for p in found if p.plan == plan],

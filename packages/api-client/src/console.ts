@@ -4,6 +4,63 @@
  */
 
 export interface paths {
+    "/api/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["getAiStop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open To All
+         * @description Each organization still has to switch it on, and needs a plan that includes it.
+         */
+        post: operations["openAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop
+         * @description For everyone, also those that were let in. It counts from the next call to a model.
+         */
+        post: operations["stopAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/enrol": {
         parameters: {
             query?: never;
@@ -126,6 +183,40 @@ export interface paths {
         get: operations["getOrganizationDetail"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/{org_id}/ai/let-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let In */
+        post: operations["letIntoAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/{org_id}/ai/take-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take Out */
+        post: operations["takeOutOfAi"];
         delete?: never;
         options?: never;
         head?: never;
@@ -392,6 +483,18 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** AiStop */
+        AiStop: {
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Let In */
+            let_in: components["schemas"]["LetIn"][];
+            /** Stopped */
+            stopped: boolean;
+        };
         /** AuditCheck */
         AuditCheck: {
             /** Broken */
@@ -407,6 +510,7 @@ export interface components {
         /** Detail */
         Detail: {
             access: components["schemas"]["SupportAccess"] | null;
+            ai: components["schemas"]["OrgAi"];
             /**
              * Created At
              * Format: date-time
@@ -545,6 +649,16 @@ export interface components {
             /** Silent */
             silent: boolean;
         };
+        /** LetIn */
+        LetIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** Line */
         Line: {
             /**
@@ -601,6 +715,15 @@ export interface components {
              * Format: date-time
              */
             until: string;
+        };
+        /** OrgAi */
+        OrgAi: {
+            /** In Plan */
+            in_plan: boolean;
+            /** On */
+            on: boolean;
+            /** Open */
+            open: boolean;
         };
         /** Owner */
         Owner: {
@@ -714,6 +837,7 @@ export interface components {
 }
 export type About = components['schemas']['About'];
 export type Agree = components['schemas']['Agree'];
+export type AiStop = components['schemas']['AiStop'];
 export type AuditCheck = components['schemas']['AuditCheck'];
 export type Detail = components['schemas']['Detail'];
 export type Done = components['schemas']['Done'];
@@ -723,9 +847,11 @@ export type HttpValidationError = components['schemas']['HTTPValidationError'];
 export type Health = components['schemas']['Health'];
 export type Invited = components['schemas']['Invited'];
 export type Job = components['schemas']['Job'];
+export type LetIn = components['schemas']['LetIn'];
 export type Line = components['schemas']['Line'];
 export type Look = components['schemas']['Look'];
 export type Operator = components['schemas']['Operator'];
+export type OrgAi = components['schemas']['OrgAi'];
 export type Owner = components['schemas']['Owner'];
 export type ReaderState = components['schemas']['ReaderState'];
 export type Say = components['schemas']['Say'];
@@ -737,6 +863,88 @@ export type ValidationError = components['schemas']['ValidationError'];
 export type Why = components['schemas']['Why'];
 export type $defs = Record<string, never>;
 export interface operations {
+    getAiStop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStop"];
+                };
+            };
+        };
+    };
+    openAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Why"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stopAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Why"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     beginEnrol: {
         parameters: {
             query?: never;
@@ -923,6 +1131,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Detail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    letIntoAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Why"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    takeOutOfAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Why"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

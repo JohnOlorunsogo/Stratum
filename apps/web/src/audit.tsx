@@ -92,6 +92,8 @@ const ACTIONS: Record<string, string> = {
   "billing.cancelled": "Billing export cancelled",
   "comment.removed": "Comment of someone else deleted",
   "dashboard.changed": "What administrators see changed",
+  "ai.switched_on": "AI switched on",
+  "ai.switched_off": "AI switched off",
   "audit.exported": "Audit log exported",
   "api_key.created": "API key made",
   "export.asked": "Export of everything asked for",

@@ -13,7 +13,7 @@ from core.kit.config import settings
 from core.kit.errors import Problem
 
 Plan = Literal["trial", "team", "business", "enterprise"]
-Feature = Literal["budgets", "time_approval", "single_sign_on"]
+Feature = Literal["budgets", "time_approval", "single_sign_on", "ai"]
 What = Literal["people", "guests", "storage"]
 
 TRIAL = timedelta(days=30)
@@ -21,7 +21,7 @@ TRIAL = timedelta(days=30)
 GRACE = timedelta(days=14)
 _SOON = timedelta(days=7)
 _GB = 10**9
-_ALL: frozenset[Feature] = frozenset({"budgets", "time_approval", "single_sign_on"})
+_ALL: frozenset[Feature] = frozenset({"budgets", "time_approval", "single_sign_on", "ai"})
 
 
 @dataclass(frozen=True)
@@ -59,6 +59,8 @@ ALWAYS = frozenset({
     "removeProjectMember", "removeDomain",
     "resetSignIn", "unlockMember", "changeMember", "endApiKey", "removeSingleSignOn",
     "changeSingleSignOn",
+    # Switching it on asks for a plan that runs and includes it: core/ai/api.py
+    "changeAiSetting",
     # A person's own
     "readNotifications", "changeNotificationPreferences", "chooseAsUsual", "chooseForProject",
     "stopTimer", "discardTimer",
@@ -110,15 +112,22 @@ class Standing:
 
     def allow(self, operation: str, *, guest: bool = False) -> None:
         """Before every change."""
-        if self.over and operation not in ALWAYS:
+        if operation not in ALWAYS:
+            self.still_runs(guest=guest)
+        if needed := NEEDS.get(operation):
+            self.need(needed)
+
+    def still_runs(self, *, guest: bool = False) -> None:
+        if self.over:
             if guest:
                 # What it pays is not for its clients to know
                 raise Problem(402, "plan_ended", "Nothing can be changed here for now")
             title = "The trial is over" if self.plan == "trial" else "The subscription has ended"
             raise Problem(402, "plan_ended", f"{title}, so nothing can be changed here for now")
-        needed = NEEDS.get(operation)
-        if needed and not self.has(needed):
-            raise Problem(402, "not_in_plan", "Your plan does not include this", feature=needed)
+
+    def need(self, feature: Feature) -> None:
+        if not self.has(feature):
+            raise Problem(402, "not_in_plan", "Your plan does not include this", feature=feature)
 
     def room(self, what: What, people: int, used: int) -> None:
         """`used` counts what is about to be added too."""
