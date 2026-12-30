@@ -80,14 +80,14 @@ Clients get a page of their own, showing only what you chose to share. They appr
 
 Client work is confidential, so one firm must never see a trace of another. That is not left to careful programming:
 
-| Promise | What keeps it |
-| --- | --- |
-| Firms are kept apart | PostgreSQL row security is forced on every table that holds a firm's data. A new endpoint without a test for access from another firm fails the build |
-| You learn nothing by guessing | What you may not see answers as if it did not exist |
-| Changes are not lost | A change and the news of it are saved together or not at all, and tests kill real processes to prove it |
-| Two people can edit at once | Nobody overwrites a colleague without being shown both versions |
-| History cannot be rewritten | Each audit record is sealed with the one before it, and the chain is checked every day |
-| Accounts are hard to steal | Passkeys, or a password that always needs a second factor. Single sign-on with OpenID Connect and SAML |
+| Promise                       | What keeps it                                                                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Firms are kept apart          | PostgreSQL row security is forced on every table that holds a firm's data. A new endpoint without a test for access from another firm fails the build |
+| You learn nothing by guessing | What you may not see answers as if it did not exist                                                                                                   |
+| Changes are not lost          | A change and the news of it are saved together or not at all, and tests kill real processes to prove it                                               |
+| Two people can edit at once   | Nobody overwrites a colleague without being shown both versions                                                                                       |
+| History cannot be rewritten   | Each audit record is sealed with the one before it, and the chain is checked every day                                                                |
+| Accounts are hard to steal    | Passkeys, or a password that always needs a second factor. Single sign-on with OpenID Connect and SAML                                                |
 
 ## Run it
 
@@ -142,14 +142,14 @@ flowchart LR
   realtime -. "live changes" .-> web
 ```
 
-| Where | What |
-| --- | --- |
-| `services/core` | The product, in seven modules: identity, work, time and budget, collaboration, files, notifications, platform. Each owns its own database schema and role, and the build refuses a module that reaches into another |
-| `services/realtime` | Carries changes to open screens. Keeps no lasting data |
-| `apps/web`, `apps/mobile` | What people use, on the web and on the phone |
-| `apps/operator` | The console for whoever runs the platform, with a server and a database role of its own |
-| `packages` | The design system, the generated API client, and the rules that web and phone share |
-| `infra` | The local stack, and everything to host it |
+| Where                     | What                                                                                                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services/core`           | The product, in seven modules: identity, work, time and budget, collaboration, files, notifications, platform. Each owns its own database schema and role, and the build refuses a module that reaches into another |
+| `services/realtime`       | Carries changes to open screens. Keeps no lasting data                                                                                                                                                              |
+| `apps/web`, `apps/mobile` | What people use, on the web and on the phone                                                                                                                                                                        |
+| `apps/operator`           | The console for whoever runs the platform, with a server and a database role of its own                                                                                                                             |
+| `packages`                | The design system, the generated API client, and the rules that web and phone share                                                                                                                                 |
+| `infra`                   | The local stack, and everything to host it                                                                                                                                                                          |
 
 ```bash
 make check      # formatting, types and unit tests
