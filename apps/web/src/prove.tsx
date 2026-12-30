@@ -36,7 +36,7 @@ export function PasskeyButton({ confirm, onDone }: Goal) {
     await onDone();
   };
   return (
-    <div className="prove-wide">
+    <div className="stack prove-wide">
       <Button
         kind="primary"
         isDisabled={busy}

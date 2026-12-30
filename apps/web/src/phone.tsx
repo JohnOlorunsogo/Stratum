@@ -60,7 +60,7 @@ export function Phone() {
         me.organizations
           .filter((o) => o.need === "single_sign_on")
           .map((o) => (
-            <div key={o.id}>
+            <div key={o.id} className="stack">
               <p>{o.name} opens on the phone only after its own sign-in.</p>
               <SsoButton org={o.id} name={o.name} />
             </div>
