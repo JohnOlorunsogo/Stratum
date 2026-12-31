@@ -10,7 +10,7 @@ more than a text that one person sees, who may see all that is in it.
 import re
 import unicodedata
 from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from pydantic import BaseModel
@@ -50,7 +50,7 @@ def _sources(s: Sentence, facts: Mapping[str, Fact], hidden: Collection[Source])
     if not named:
         yield "It names no source. Name the facts it rests on, or leave the sentence out."
     if any(id not in facts for id in named):
-        yield "It names a source that you were not given."
+        yield "It names a source that you were not given. Name only ids of facts, such as F1."
     if gone := [id for id in named if id in facts and facts[id].source in hidden]:
         yield f"{', '.join(gone)} can no longer be used."
 
@@ -73,17 +73,27 @@ def _is_figure(c: str) -> bool:
     return unicodedata.category(c) in ("Nd", "Nl", "No", "Sc") or c in "%‰"
 
 
+def _there(s: Sentence, facts: Mapping[str, Fact]) -> str:
+    """The placeholders of the facts it names: our words, so nothing of the answer is in it."""
+    found = [f"{{{id}.{name}}}" for id in rests_on(s) if id in facts for name in facts[id].values]
+    return f" Its facts have {', '.join(found[:12])}." if found else ""
+
+
 def _numbers(s: Sentence, facts: Mapping[str, Fact]) -> Iterator[str]:
     # As it was written: a placeholder that only looks like one would not be filled in
     rest = PLACEHOLDER.sub(" ", s.text)
     # Both, because Ⅳ is a figure only until it becomes IV
     rest += _alike(rest)
     if any(map(_is_figure, rest)) or _IN_WORDS.search(rest):
-        yield "It holds a figure that you wrote yourself. Use the placeholder of a fact instead."
+        yield (
+            "It holds a figure that you wrote yourself. Use a placeholder instead, or leave"
+            " the sentence out."
+            f"{_there(s, facts)}"
+        )
     if any(
         m[1] in facts and m[2] not in facts[m[1]].values for m in PLACEHOLDER.finditer(s.text)
     ) or set("{}") & set(rest):
-        yield "It holds a placeholder that does not exist."
+        yield f"It holds a placeholder that does not exist.{_there(s, facts)}"
     for m in PLACEHOLDER.finditer(s.text):
         before, after = s.text[: m.start()][-1:], s.text[m.end() :][:1]
         # "{F1.days}0", "-{F1.days}" or "{F1.days}{F1.tasks}" would be another figure
@@ -247,7 +257,11 @@ def _faults(
     checks: tuple[tuple[Sensor, Iterator[str]], ...] = (
         ("sources", _sources(s, facts, hidden)),
         ("numbers", _numbers(s, facts)),
-        ("links", _links(seen)),
+        # A placeholder that is not there looks like the name of a site, and was told of already
+        (
+            "links",
+            _links([p if p.ours else replace(p, text=PLACEHOLDER.sub(" ", p.text)) for p in seen]),
+        ),
         ("people", _people(whole, names)),
     )
     for sensor, found in checks:

@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.ai import proposals, runs, sensors, setting, usage
 from core.ai.asking import ask
-from core.ai.facts import WRITING, Facts
+from core.ai.facts import WRITING, Facts, with_places
 from core.ai.features import Feature, Scope
 from core.ai.gate import is_on
 from core.ai.offer import FEATURES
@@ -280,6 +280,9 @@ async def _talk(w: _Work, scope: Scope) -> None:
         await runs.write_down(
             tx, w.id, "said", {"rules": rules, "text": first, "facts": facts.kept()}
         )
+    if brief.known is not None:
+        await _propose(w, brief.known, facts)
+        return
     turns: list[Turn] = [Said(first)]
     again = 0
     tools = tuple(t.tool for t in f.lookups)
@@ -297,11 +300,10 @@ async def _talk(w: _Work, scope: Scope) -> None:
             if again > _AGAIN:
                 raise _OverError("no_answer")
             continue
-        faults = await sensors.check(
-            got.shaped, facts.of, partial(f.sees, scope), await _people(scope)
-        )
+        draft = with_places(got.shaped, facts.of)
+        faults = await sensors.check(draft, facts.of, partial(f.sees, scope), await _people(scope))
         if not faults:
-            await _propose(w, got.shaped, facts)
+            await _propose(w, draft, facts)
             return
         said = sensors.told(faults)
         async with w.ours() as tx:

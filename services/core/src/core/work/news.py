@@ -56,6 +56,8 @@ class ProjectNews(BaseModel):
     moved_count: int
     # Milestones still to come, the next ones first
     ahead: list[Part]
+    # Nothing of all this is new since the last status. Without one, everything is
+    quiet: bool
 
 
 _TASKS = (
@@ -106,9 +108,23 @@ async def of_project(tx: Tx, project_id: UUID, today: date) -> ProjectNews | Non
     )
     was_due_on = date.fromisoformat(was_due) if was_due else None
     now = await summary.of_project(tx, project_id, today)
+    # One that is late was late then too, unless it was due since. The day of the status counts as
+    # since: where the lead is, it may have been another day
+    something = last is None or await tx.value(
+        f"SELECT EXISTS (SELECT{_TASKS} AND (t.created_at > :since"  # noqa: S608
+        "   OR s.category = 'done' AND t.completed_at > :since"
+        "   OR s.category <> 'done' AND t.due_on < :today"
+        "     AND t.due_on >= CAST(:since AS timestamptz)::date))"
+        " OR EXISTS (SELECT FROM work.change WHERE org_id = :org AND project_id = :p"
+        "   AND at > :since AND (task_id IS NULL AND field = 'status'"
+        "     OR field IN ('waits_for_client', 'approval')))",
+        **given,
+        today=today,
+    )
+    was_due_on = None if was_due_on == project.due_on else was_due_on
     return ProjectNews(
         name=project.name, status=project.status, start_on=project.start_on,
-        due_on=project.due_on, was_due_on=None if was_due_on == project.due_on else was_due_on,
+        due_on=project.due_on, was_due_on=was_due_on,
         since=since, last=last, now=now,
         finished=[read(Finished, r) for r in done], finished_count=done[0].total if done else 0,
         added_count=await tx.value(
@@ -117,4 +133,5 @@ async def of_project(tx: Tx, project_id: UUID, today: date) -> ProjectNews | Non
         ),
         moved=[read(Moved, r) for r in moved], moved_count=moved[0].total if moved else 0,
         ahead=[m for m in now.milestone_items if not m.done and not m.late],
+        quiet=not (something or moved or was_due_on),
     )  # fmt: skip

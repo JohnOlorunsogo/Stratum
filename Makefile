@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f infra/compose/compose.yaml
 
-.PHONY: setup up down dev roles migrate seed code operator generate lint types unit unit-core unit-js test-databases journeys faults size load weaknesses check
+.PHONY: setup up down dev roles migrate seed code operator generate lint types unit unit-core unit-js test-databases journeys faults size load weaknesses judge check
 
 setup: ## Everything a clean clone needs
 	corepack enable pnpm
@@ -75,6 +75,9 @@ weaknesses: ## Known ones in the packages we use. Those of pnpm that we left are
 	  uvx pip-audit -r .packages.txt --disable-pip $(addprefix --ignore-vuln ,$(SEEN)); \
 	  found=$$?; rm -f .packages.txt; exit $$found
 	pnpm audit --prod
+
+judge: ## Lets a real model draft statuses. Which one: see tests/judge/status.py in services/core
+	cd services/core && uv run pytest -q -s --tb=no tests/judge/status.py
 
 load: ## Twice the expected peak. Alone, like `make size`
 	cd services/core && uv run python ../../tests/load/load.py

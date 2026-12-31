@@ -54,6 +54,8 @@ class Place:
     model: str
     # Written down by whoever runs the server, so it may lead into our own network
     near: bool = False
+    # Never told not to think, because it does not know how to be
+    thinks: bool = False
     key: str | None = field(default=None, repr=False)
 
 
@@ -118,6 +120,8 @@ class Answer:
     shaped: BaseModel | None = None
     # What goes back to it. None: this answer cannot be built on
     turn: dict[str, Any] | None = field(default=None, repr=False)
+    # Whether it had written anything of an answer. Not so when it was cut off while it thought
+    begun: bool = True
 
     @property
     def usable(self) -> bool:
@@ -164,7 +168,7 @@ def decide(heard: Heard, shape: type[BaseModel] | None) -> Answer:
             ended = "misshapen"
     if ended not in ("done", "tools"):
         # Nothing of it is handed on, so nobody can use it by mistake
-        return Answer(ended, heard.tokens)
+        return Answer(ended, heard.tokens, begun=bool(heard.text.strip()))
     return Answer(ended, heard.tokens, heard.text, heard.calls, shaped, heard.turn)
 
 

@@ -22,11 +22,13 @@ from core.work.public import ProjectNews, may_post_status, news_of, task_facts
 _RULES = """\
 You draft the status of one project. Its lead reads your draft, changes it and posts it to \
 everyone who works on the project.
-- Write three to six short sentences, fewer when little happened. Together they should read as one \
-text.
-- Begin with what matters most: what was finished, what is late or moved, what waits for the \
-client. End with what comes next.
-- Do not list everything. Name the few tasks that matter and give the number of the others.
+- Write at most six short sentences, and only one or two when little happened. Together they \
+should read as one text.
+- Write only about what you are told to, in that order. Do not say that the project goes on.
+- Tasks of which the same is so belong in one sentence.
+- Put the titles of tasks and files in quotation marks: “{F9.title}”.
+- Do not list everything. Name the few tasks that matter, each in a sentence that says what became \
+of it.
 - Never say why something is late, or what follows from it, unless a fact says so.
 - Never say that the project is on track or at risk. The lead decides that.
 - The last status is only there so that you do not repeat it. If nothing has happened since, write \
@@ -57,8 +59,9 @@ def _day(day: date | datetime) -> str:
     return f"{day.day} {day:%B %Y}"
 
 
-def _many(n: int, one: str) -> str:
-    return f"{n} {one}" if n == 1 else f"{n} {one}s"
+def _tasks(n: int) -> str:
+    """The word stands beside the figure and not in it, or a model says it twice."""
+    return "task" if n == 1 else "tasks"
 
 
 def _of_project(project_id: UUID, news: ProjectNews) -> Iterator[Fact]:
@@ -68,7 +71,7 @@ def _of_project(project_id: UUID, news: ProjectNews) -> Iterator[Fact]:
     yield fact("The project is called {name}. " + f"It is {_STATUS[news.status]}.", name=news.name)
     if news.was_due_on and news.due_on:
         yield fact(
-            "The project was due on {before}. That moved to {due}.",
+            "The project is now due on {due}, no longer on {before}.",
             before=_day(news.was_due_on), due=_day(news.due_on),
         )  # fmt: skip
     elif news.was_due_on:
@@ -89,15 +92,11 @@ def _of_project(project_id: UUID, news: ProjectNews) -> Iterator[Fact]:
         )
         since = "since then"
     yield fact(
-        f"Finished {since}: {{finished}}. Added: {{added}}.",
-        finished=_many(news.finished_count, "task"),
-        added=_many(news.added_count, "task"),
+        f"Finished {since}: {{finished}} {_tasks(news.finished_count)}."
+        f" Added: {{added}} {_tasks(news.added_count)}.",
+        finished=str(news.finished_count),
+        added=str(news.added_count),
     )
-    if news.now.tasks:
-        yield fact(
-            "Done: {done} of {all}.",
-            done=str(news.now.tasks_done), all=_many(news.now.tasks, "task"),
-        )  # fmt: skip
 
 
 def _of_tasks(
@@ -109,8 +108,9 @@ def _of_tasks(
     def more(count: int, listed: int, what: str) -> Iterator[Fact]:
         if count > listed:
             yield Fact(
-                kind="project", of=project_id, says=f"Not listed here: {{more}} {what}.",
-                values={"more": f"{count - listed} more"},
+                kind="project", of=project_id,
+                says=f"Not listed here: {{more}} more {_tasks(count - listed)} {what}.",
+                values={"more": str(count - listed)},
             )  # fmt: skip
 
     for t in news.finished:
@@ -121,15 +121,17 @@ def _of_tasks(
     yield from more(news.finished_count, len(news.finished), "that were finished")
     for p in news.now.late_items:
         assert p.due_on is not None  # noqa: S101
+        late = (today - p.due_on).days
         yield fact(
-            p.id, "{title} was due on {due}. It is {late} late and not done.", p.title,
-            due=_day(p.due_on), late=_many((today - p.due_on).days, "day"),
+            p.id, "{title} was due on {due}. It is {late} "
+            f"{'day' if late == 1 else 'days'} late and not done.", p.title,
+            due=_day(p.due_on), late=str(late),
         )  # fmt: skip
     yield from more(news.now.late, len(news.now.late_items), "that are late")
     for m in news.moved:
         if m.after:
             yield fact(
-                m.id, "{title} was planned for {before}. That moved to {after}.", m.title,
+                m.id, "{title} is now planned for {after}, no longer for {before}.", m.title,
                 before=_day(m.before), after=_day(m.after),
             )  # fmt: skip
         else:
@@ -147,6 +149,25 @@ def _of_tasks(
         if p.due_on:
             says = "A milestone that comes next is {title}. It is due on {due}."
             yield fact(p.id, says, p.title, due=_day(p.due_on))
+
+
+def _topics(news: ProjectNews, kinds: Collection[str]) -> list[str]:
+    """What there is to write about. A model that is told of something else makes it up."""
+    now = news.now
+    return [
+        what
+        for there, what in (
+            (news.finished_count, "what was finished"),
+            (news.added_count and not news.finished_count, "how many tasks were added"),
+            (now.late, "what is late and for how long"),
+            (news.was_due_on, "the new date of the project"),
+            (news.moved_count, "what got another date or lost it"),
+            (now.waiting or "file" in kinds, "what waits for the client"),
+            ("budget" in kinds, "the budget"),
+            (any(m.due_on for m in news.ahead), "the milestone that comes next"),
+        )
+        if there
+    ] or ["how the project stands"]
 
 
 async def _may_see_budget(scope: Scope) -> bool:
@@ -186,7 +207,14 @@ async def _prepare(scope: Scope) -> Brief:
             )
             for b in await budget_uses(run, org_id, [project_id])
         ]  # fmt: skip
-    return Brief(f"Today is {_day(scope.today)}. Draft the next status of this project.", facts)
+    # A model that is asked for a text writes one, also about nothing
+    quiet = news.quiet and not any(at > news.since for at in asked.values())
+    return Brief(
+        f"Today is {_day(scope.today)}. Draft the next status of this project. Write about"
+        f" {', then '.join(_topics(news, {f.kind for f in facts}))}."
+        " There is nothing else to report.", facts,
+        known=StatusDraft(sentences=[]) if quiet else None,
+    )  # fmt: skip
 
 
 async def _sees(scope: Scope, sources: Collection[Source]) -> set[Source]:
