@@ -1,8 +1,9 @@
 """Does what people asked of AI. Only the AI worker does this.
 
 One request is one conversation with a model: the facts, some looking up, an answer in a fixed
-form. All the while it is looked at whether it may still go on: the switch, our stop, the person's
-place in the organization, their right in the project, and whether they stopped it.
+form. Our sensors look at the answer, and one that passes becomes a proposal. All the while it is
+looked at whether it may still go on: the switch, our stop, the person's place in the organization,
+their right in the project, and whether they stopped it.
 
 A worker that dies leaves its request to the next one, which begins it anew: facts may have changed
 since, and half a conversation is worth little.
@@ -13,15 +14,17 @@ import contextlib
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 from uuid import UUID
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from core.ai import runs, usage
+from core.ai import proposals, runs, sensors, setting, usage
 from core.ai.asking import ask
+from core.ai.facts import WRITING, Facts
 from core.ai.features import FEATURES, Feature, Scope
 from core.ai.gate import is_on
 from core.ai.runs import WhyNot
@@ -35,7 +38,8 @@ from core.kit.runtime import Runtime
 # One of them from beginning to end, once a worker has it
 _SECONDS = 120.0
 _LOOKUPS = 12
-# How often an answer that cannot be used is asked for again, and a model that is busy or down
+# How often another answer is asked for, whatever was wrong with the ones before. The same for a
+# model that is busy or down
 _AGAIN = 2
 _TRIES = 3
 # Of one organization at the same time
@@ -264,28 +268,51 @@ async def _do(w: _Work) -> None:
 
 async def _talk(w: _Work, scope: Scope) -> None:
     f = w.feature
-    first = await f.prepare(scope)
+    brief, facts = await f.prepare(scope), Facts()
+    rules, first = f"{f.rules}\n\n{WRITING}", f"{brief.task}\n\n{facts.add(brief.facts)}"
     async with w.ours() as tx:
-        await runs.write_down(tx, w.id, "said", {"rules": f.rules, "text": first})
+        await runs.write_down(tx, w.id, "said", {"rules": rules, "text": first})
     turns: list[Turn] = [Said(first)]
-    unusable = 0
+    again = 0
     tools = tuple(t.tool for t in f.lookups)
     while True:
-        got = await _answer(w, Question(f.rules, tuple(turns), f.answer_tokens, tools, f.shape))
+        got = await _answer(w, Question(rules, tuple(turns), f.answer_tokens, tools, f.shape))
         if got.ended == "tools":
             if w.lookups >= _LOOKUPS:
                 # It was told that there are no more
                 raise _OverError("too_much")
-            turns += [got, await _look_up(w, scope, got.calls)]
+            turns += [got, await _look_up(w, scope, facts, got.calls)]
             continue
+        again += 1
+        if got.shaped is None:
+            # Nothing of it can be built on, so the same is asked again
+            if again > _AGAIN:
+                raise _OverError("no_answer")
+            continue
+        faults = await sensors.check(got.shaped, facts.of, partial(f.sees, scope))
+        if not faults:
+            await _propose(w, got.shaped, facts)
+            return
+        said = sensors.told(faults)
         async with w.ours() as tx:
-            if got.ended == "done":
-                await runs.end(tx, w.id, "done", tries=w.tries)
-                return
-        # Nothing of it can be built on, so the same is asked again
-        unusable += 1
-        if unusable > _AGAIN:
-            raise _OverError("no_answer")
+            await runs.write_down(tx, w.id, "checked", {"text": said})
+        # Which of them, for whoever looks after this. Never what was written
+        log.info(
+            "an answer of AI did not pass",
+            extra={"run": str(w.id), "sensors": sorted({x.sensor for x in faults})},
+        )
+        if again > _AGAIN:
+            raise _OverError("not_good")
+        turns += [got, Said(said)]
+
+
+async def _propose(w: _Work, draft: BaseModel, facts: Facts) -> None:
+    async with w.ours() as tx:
+        # Whoever switches it off right now ends what is open, and would miss this one
+        if not await setting.is_on_for_sure(tx):
+            raise _OverError("off")
+        await proposals.save(tx, w.id, draft, facts)
+        await runs.end(tx, w.id, "done", tries=w.tries)
 
 
 async def _answer(w: _Work, q: Question) -> Answer:
@@ -324,7 +351,7 @@ async def _answer(w: _Work, q: Question) -> Answer:
         return got
 
 
-async def _look_up(w: _Work, scope: Scope, calls: tuple[Call, ...]) -> Results:
+async def _look_up(w: _Work, scope: Scope, facts: Facts, calls: tuple[Call, ...]) -> Results:
     found: list[Result] = []
     for call in calls:
         if w.lookups >= _LOOKUPS:
@@ -332,7 +359,7 @@ async def _look_up(w: _Work, scope: Scope, calls: tuple[Call, ...]) -> Results:
             found.append(Result(call.id, said, failed=True))
             continue
         w.lookups += 1
-        found.append(await _find(w.feature, scope, call))
+        found.append(await _find(w.feature, scope, facts, call))
     async with w.ours() as tx:
         await tx.run(
             "UPDATE ai.run SET lookups = lookups + :n WHERE org_id = :org AND id = :id",
@@ -343,7 +370,7 @@ async def _look_up(w: _Work, scope: Scope, calls: tuple[Call, ...]) -> Results:
     return Results(tuple(found))
 
 
-async def _find(feature: Feature, scope: Scope, call: Call) -> Result:
+async def _find(feature: Feature, scope: Scope, facts: Facts, call: Call) -> Result:
     """What is not there and what the asker may not see sound the same."""
     lookup = next((t for t in feature.lookups if t.tool.name == call.name), None)
     if lookup is None:
@@ -353,18 +380,19 @@ async def _find(feature: Feature, scope: Scope, call: Call) -> Result:
     except ValidationError:
         return Result(call.id, "The tool does not take these arguments.", failed=True)
     try:
-        text_ = await lookup.find(scope, wanted)
+        found = await lookup.find(scope, wanted)
     except Problem as e:
         if e.status >= 500:
             raise
+        found = ()
+    if not found:
         return Result(call.id, "Nothing found.", failed=True)
-    if len(text_) > _LONGEST:
-        text_ = f"{text_[:_LONGEST]}\n(The rest is left out.)"
-    return Result(call.id, text_)
+    return Result(call.id, facts.add(found, most=_LONGEST))
 
 
 async def forget_old(engine: AsyncEngine) -> int:
-    """A job. After 30 days only counts are left: not what was read and written, nor who asked."""
+    """A job. After 30 days only counts are left: not what was read, written and proposed, nor who
+    asked. A proposal that is still open has ended then."""
     async with engine.begin() as conn:
         old = (
             await conn.execute(
@@ -377,11 +405,17 @@ async def forget_old(engine: AsyncEngine) -> int:
             )
         ).all()
         if old:
-            await conn.execute(
-                text(
-                    "DELETE FROM ai.step WHERE (org_id, run_id) IN"
-                    " (SELECT * FROM unnest(CAST(:orgs AS uuid[]), CAST(:ids AS uuid[])))"
-                ),
-                {"orgs": [r.org_id for r in old], "ids": [r.id for r in old]},
-            )
+            for what in (
+                "DELETE FROM ai.step",
+                "UPDATE ai.proposal SET draft = NULL, facts = NULL,"
+                " state = CASE state WHEN 'open' THEN 'ended' ELSE state END,"
+                " settled_at = coalesce(settled_at, now())",
+            ):
+                await conn.execute(
+                    text(
+                        f"{what} WHERE (org_id, run_id) IN"  # noqa: S608
+                        " (SELECT * FROM unnest(CAST(:orgs AS uuid[]), CAST(:ids AS uuid[])))"
+                    ),
+                    {"orgs": [r.org_id for r in old], "ids": [r.id for r in old]},
+                )
     return len(old)

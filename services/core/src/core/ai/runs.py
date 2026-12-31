@@ -24,6 +24,7 @@ type WhyNot = Literal[
     "late",  # It waited so long that nobody expects it any more
     "too_much",  # It needed more than one request may use
     "no_answer",  # Declined, cut off or not in the form we asked for, several times
+    "not_good",  # Our own checks found something wrong with every answer
     "crashed",  # At our end, several times
 ]
 
@@ -37,11 +38,15 @@ class Run(BaseModel):
     why: str | None
     asked_at: datetime
     ended_at: datetime | None
+    # Of one that is done
+    proposal_id: UUID | None
 
 
 _ROW = (
     "id, feature, project_id, why, asked_at, ended_at, coalesce(how, CASE WHEN held_until > now()"
-    " THEN 'running' ELSE 'waiting' END) AS state"
+    " THEN 'running' ELSE 'waiting' END) AS state,"
+    " (SELECT p.id FROM ai.proposal p WHERE p.org_id = run.org_id AND p.run_id = run.id)"
+    " AS proposal_id"
 )
 
 
@@ -123,7 +128,10 @@ def _storable(found: Any) -> Any:
 
 
 async def write_down(
-    tx: Tx, run_id: UUID, kind: Literal["said", "answered", "looked_up", "failed"], data: Any
+    tx: Tx,
+    run_id: UUID,
+    kind: Literal["said", "answered", "checked", "looked_up", "failed"],
+    data: Any,
 ) -> None:
     await tx.run(
         "INSERT INTO ai.step (org_id, run_id, n, kind, data) SELECT :org, :run,"
@@ -135,8 +143,8 @@ async def write_down(
 
 
 async def forget_all(tx: Tx) -> None:
-    """Everything that was asked, read and written. What is under way ends with it. How much was
-    used stays, or the monthly limit could be passed this way."""
+    """Everything that was asked, read, written and proposed. What is under way ends with it. How
+    much was used stays, or the monthly limit could be passed this way."""
     assert tx.org_id is not None  # noqa: S101
     await tx.run("DELETE FROM ai.run WHERE org_id = :org", org=tx.org_id)
     await audit.record(tx, "ai.records_deleted", target=tx.org_id, kind="organization")

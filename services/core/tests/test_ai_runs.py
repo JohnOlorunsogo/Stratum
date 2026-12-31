@@ -15,6 +15,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from core.ai import asking, running, usage
+from core.ai.facts import WRITING, Fact, Facts, Sentence
 from core.ai.features import FEATURES, Scope
 from core.ai.happenings import RUN_CHANGED
 from core.ai.running import run_next
@@ -40,7 +41,7 @@ def _open(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def owner(sql: str, **values: Any) -> list[Any]:
     """Past the rules for rows, which hold for the owner too."""
-    tables = ("run", "step", "usage", "probe")
+    tables = ("run", "step", "usage", "probe", "proposal")
     with create_engine(settings().owner_database_url).begin() as conn:
         for t in tables:
             conn.execute(text(f"ALTER TABLE ai.{t} NO FORCE ROW LEVEL SECURITY"))
@@ -121,7 +122,8 @@ def replies(monkeypatch: pytest.MonkeyPatch) -> Callable[[Reply], list[Question]
     return use
 
 
-GOOD = Answer("done", Tokens(10, 5), "{}", shaped=Note(title="x", kind="good"), turn={})
+FINE = Note(title=Sentence(text="It goes on.", sources=["F1"]), more=[])
+GOOD = Answer("done", Tokens(10, 5), "{}", shaped=FINE, turn={})
 
 
 def looks(*calls: tuple[str, Any]) -> Answer:
@@ -142,10 +144,14 @@ async def test_a_request(world: World, relay_engine: AsyncEngine, model: str) ->
     assert await ended(org, asked) == ("done", None)
     assert await run_next(relay_engine, world.run) == 0
     said, first, found, second = steps(asked)
-    assert said == ("said", {"rules": "You write one note.", "text": "Write a note about Website."})
+    named = '[F1] The name of the project is {F1.name}="Website".'
+    assert said[0] == "said"
+    assert said[1]["rules"] == f"You write one note.\n\n{WRITING}"
+    assert said[1]["text"] == f"Write a note about this project.\n\n{named}"
     assert first[0] == "answered"
     assert first[1]["calls"] == [{"name": "look", "arguments": {"what": "name"}}]
-    assert found == ("looked_up", {"found": [{"text": "Website", "failed": False}]})
+    # The same fact keeps its id
+    assert found == ("looked_up", {"found": [{"text": named, "failed": False}]})
     assert (second[0], second[1]["ended"]) == ("answered", "done")
     # What it cost stands at the request and in the month, and is the same
     [row] = owner("SELECT * FROM ai.run WHERE id = :r", r=asked["id"])
@@ -562,7 +568,7 @@ async def test_a_model_that_does_not_say_what_it_used(
     most = usage.at_most(q[0])
     assert used(org) == (1, most.read, 1000)
     # Never less than there can have been
-    assert most.read > len("You write one note. Write a note about Website.") // 4
+    assert most.read > (len(q[0].rules) + len(q[0].turns[0].text)) // 4  # type: ignore[union-attr]
 
 
 async def test_tests_of_models_count_too(
@@ -604,7 +610,7 @@ async def test_too_many_look_ups(
     await run_next(relay_engine, world.run)
     assert await ended(org, asked) == ("failed", "too_much")
     found = [r["text"] for kind, d in steps(asked) if kind == "looked_up" for r in d["found"]]
-    assert found[:12] == ["WEB"] * 12
+    assert found[:12] == ['[F2] The code of the project is {F2.code}="WEB".'] * 12
     # It was told, and had one more chance to answer
     assert found[12:] == ["There are no more look-ups. Answer with what you have."] * 3
     assert len(asked_of_it) == 4
@@ -719,7 +725,7 @@ async def test_the_model_cannot_look_further_than_the_project(
     told = asked_of_it[1].turns[-1]
     assert isinstance(told, Results)
     assert [(r.text, r.failed) for r in told.of] == [
-        ("First", False),
+        ('[F2] There is a task {F2.title}="First", number {F2.number}="1".', False),
         *[("Nothing found.", True)] * 4,
         ("The tool does not take these arguments.", True),
         ("There is no such tool.", True),
@@ -744,12 +750,16 @@ async def test_what_the_database_cannot_hold(
 
 
 async def test_a_long_find_is_cut(world: World, model: str) -> None:
-    async def long(scope: Scope, wanted: Any) -> str:
-        return "x" * 50_000
+    async def long(scope: Scope, wanted: Any) -> list[Fact]:
+        return [
+            Fact(kind="task", of=uuid7(), says="{it}.", values={"it": f"{n}{'x' * 3000}"})
+            for n in range(20)
+        ]
 
     first = dataclasses.replace(TRY_OUT.lookups[0], find=long)
     f = dataclasses.replace(TRY_OUT, lookups=(first,))
-    found = await running._find(f, None, Call("c", "look", {"what": "name"}))  # type: ignore[arg-type]
+    call = Call("c", "look", {"what": "name"})
+    found = await running._find(f, None, Facts(), call)  # type: ignore[arg-type]
     assert len(found.text) < 20_100
     assert found.text.endswith("(The rest is left out.)")
 
@@ -816,7 +826,7 @@ async def test_one_that_kills_every_worker_is_given_up(
     assert await ended(org, asked) == ("failed", "crashed")
 
     # The same for one that fails at our end
-    async def breaks(scope: Scope) -> str:
+    async def breaks(scope: Scope) -> Any:
         raise RuntimeError("a mistake of ours")
 
     monkeypatch.setitem(FEATURES, "try_out", dataclasses.replace(TRY_OUT, prepare=breaks))

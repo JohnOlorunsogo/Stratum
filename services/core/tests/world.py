@@ -82,6 +82,7 @@ class Org:
     key_id: UUID = field(init=False)
     connection: UUID = field(init=False)
     ai_run: UUID = field(init=False)
+    ai_proposal: UUID = field(init=False)
     whole: UUID = field(init=False)
     # Invited to the project, and not here yet
     guest: dict[str, Any] = field(init=False)
@@ -367,6 +368,18 @@ class World:
                 "INSERT INTO ai.run (org_id, id, feature, project_id, asker_id)"
                 " VALUES (:org, :id, 'try_out', :project, :by)",
                 org=org.id, id=org.ai_run, project=org.project["id"], by=org.owner.id,
+            )  # fmt: skip
+            # Of another one, which is done
+            done, org.ai_proposal = uuid7(), uuid7()
+            await tx.run(
+                "INSERT INTO ai.run (org_id, id, feature, project_id, asker_id, ended_at, how)"
+                " VALUES (:org, :id, 'try_out', :project, :by, now(), 'done')",
+                org=org.id, id=done, project=org.project["id"], by=org.owner.id,
+            )  # fmt: skip
+            await tx.run(
+                "INSERT INTO ai.proposal (org_id, id, run_id, draft, facts)"
+                " VALUES (:org, :id, :run, '[]', '{}')",
+                org=org.id, id=org.ai_proposal, run=done,
             )  # fmt: skip
         r = await http.post(
             f"{org.path}/tasks",

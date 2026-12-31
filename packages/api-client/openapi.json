@@ -10733,6 +10733,146 @@
         "title": "ProjectView",
         "type": "object"
       },
+      "Proposal": {
+        "properties": {
+          "feature": {
+            "title": "Feature",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "made_at": {
+            "format": "date-time",
+            "title": "Made At",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedSentence"
+            },
+            "title": "Sentences",
+            "type": "array"
+          },
+          "settled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled At"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProposalState"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "feature",
+          "project_id",
+          "state",
+          "made_at",
+          "settled_at",
+          "sentences",
+          "sources",
+          "left_out"
+        ],
+        "title": "Proposal",
+        "type": "object"
+      },
+      "ProposalSource": {
+        "description": "What a sentence rests on: a record, and what we said about it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "record_id",
+          "text"
+        ],
+        "title": "ProposalSource",
+        "type": "object"
+      },
+      "ProposalState": {
+        "enum": [
+          "open",
+          "taken",
+          "refused",
+          "ended"
+        ],
+        "type": "string"
+      },
+      "ProposedSentence": {
+        "properties": {
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "text",
+          "sources"
+        ],
+        "title": "ProposedSentence",
+        "type": "object"
+      },
       "Prove": {
         "additionalProperties": false,
         "properties": {
@@ -11243,6 +11383,23 @@
         "title": "Refresh",
         "type": "object"
       },
+      "Refusal": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhyRefused"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "Refusal",
+        "type": "object"
+      },
       "Repeat": {
         "properties": {
           "every": {
@@ -11643,6 +11800,18 @@
             "title": "Project Id",
             "type": "string"
           },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
           "state": {
             "enum": [
               "waiting",
@@ -11673,7 +11842,8 @@
           "state",
           "why",
           "asked_at",
-          "ended_at"
+          "ended_at",
+          "proposal_id"
         ],
         "title": "Run",
         "type": "object"
@@ -15702,6 +15872,15 @@
         "title": "WholeExport",
         "type": "object"
       },
+      "WhyRefused": {
+        "enum": [
+          "wrong",
+          "incomplete",
+          "wording",
+          "not_needed"
+        ],
+        "type": "string"
+      },
       "Word": {
         "description": "A word in the status column that is no status, and what it is taken to mean.",
         "properties": {
@@ -18554,9 +18733,177 @@
         "x-person-only": true
       }
     },
+    "/v1/orgs/{org_id}/ai/proposals/{proposal_id}": {
+      "get": {
+        "description": "Only of who asked. What they may no longer see is left out.",
+        "operationId": "getAiProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Proposal",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/proposals/{proposal_id}/refuse": {
+      "post": {
+        "description": "Only the reason is ever counted, never what the draft said. Again changes nothing.",
+        "operationId": "refuseAiProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Refusal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refuse Proposal",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/proposals/{proposal_id}/take": {
+      "post": {
+        "description": "Gives the text to work with, and changes nothing else. Again gives it again.",
+        "operationId": "takeAiProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Proposal",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
     "/v1/orgs/{org_id}/ai/records": {
       "delete": {
-        "description": "All that was asked, read and written. What is under way ends. The counts of tokens stay.",
+        "description": "All that was asked, read, written and proposed. What is under way ends. The counts of\ntokens stay.",
         "operationId": "deleteAiRecords",
         "parameters": [
           {
@@ -18818,7 +19165,7 @@
         "x-person-only": true
       },
       "patch": {
-        "description": "Switches all of AI on or off, for everyone, or sets its monthly limit. Off always works,\nalso after the plan ended. What is under way when the limit is reached ends then.",
+        "description": "Switches all of AI on or off, for everyone, or sets its monthly limit. Off always works,\nalso after the plan ended. It ends open proposals too. What is under way when the limit is\nreached ends then.",
         "operationId": "changeAiSetting",
         "parameters": [
           {

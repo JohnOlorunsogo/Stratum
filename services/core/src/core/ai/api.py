@@ -7,10 +7,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
-from core.ai import connections, runs, setting, usage
+from core.ai import connections, proposals, runs, setting, usage
 from core.ai.connections import Connection, NewConnection
 from core.ai.features import FEATURES
 from core.ai.gate import WithAi, open_here
+from core.ai.proposals import Proposal, WhyRefused
 from core.ai.runs import Run as AiRun
 from core.ai.setting import Setting
 from core.ai.usage import Usage
@@ -83,7 +84,8 @@ async def change_setting(
     body: AiSettingChange, org: InOrg, _: Recently, run: Run, version: Version, response: Response
 ) -> AiSetting:
     """Switches all of AI on or off, for everyone, or sets its monthly limit. Off always works,
-    also after the plan ended. What is under way when the limit is reached ends then."""
+    also after the plan ended. It ends open proposals too. What is under way when the limit is
+    reached ends then."""
     await _may_change(run, org)
     async with _ai(run, org) as tx:
         if body.on:
@@ -167,7 +169,8 @@ async def get_usage(org: InOrg, _: Session, run: Run) -> Usage:
 
 @router.delete("/records", status_code=204, operation_id="deleteAiRecords")
 async def delete_records(org: InOrg, _: Recently, run: Run) -> None:
-    """All that was asked, read and written. What is under way ends. The counts of tokens stay."""
+    """All that was asked, read, written and proposed. What is under way ends. The counts of
+    tokens stay."""
     await _may_change(run, org)
     async with _ai(run, org) as tx:
         await runs.forget_all(tx)
@@ -205,3 +208,34 @@ async def get_run(run_id: UUID, org: InOrg, _: Session, run: Run) -> AiRun:
 async def stop_run(run_id: UUID, org: InOrg, _: Session, run: Run) -> AiRun:
     async with _ai(run, org) as tx:
         return await runs.stop(tx, run_id)
+
+
+# --- what it proposes -----------------------------------------------------------
+
+
+@router.get("/proposals/{proposal_id}", operation_id="getAiProposal")
+async def get_proposal(proposal_id: UUID, org: WithAi, _: Session, run: Run) -> Proposal:
+    """Only of who asked. What they may no longer see is left out."""
+    return await proposals.opened(run, org, proposal_id)
+
+
+@router.post("/proposals/{proposal_id}/take", operation_id="takeAiProposal")
+async def take_proposal(proposal_id: UUID, org: WithAi, _: Session, run: Run) -> Proposal:
+    """Gives the text to work with, and changes nothing else. Again gives it again."""
+    seen = await proposals.opened(run, org, proposal_id)
+    async with _ai(run, org) as tx:
+        at = await proposals.settle(tx, proposal_id, "taken")
+    return seen.model_copy(update={"state": "taken", "settled_at": at})
+
+
+class Refusal(Body):
+    reason: WhyRefused | None = None
+
+
+@router.post("/proposals/{proposal_id}/refuse", status_code=204, operation_id="refuseAiProposal")
+async def refuse_proposal(
+    proposal_id: UUID, body: Refusal, org: WithAi, _: Session, run: Run
+) -> None:
+    """Only the reason is ever counted, never what the draft said. Again changes nothing."""
+    async with _ai(run, org) as tx:
+        await proposals.settle(tx, proposal_id, "refused", body.reason)

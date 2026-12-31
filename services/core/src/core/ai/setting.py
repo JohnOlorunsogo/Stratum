@@ -4,6 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from core.ai import proposals
 from core.kit import audit
 from core.kit.db import Tx
 
@@ -25,6 +26,13 @@ async def read(tx: Tx) -> Setting:
         org=tx.org_id,
     )
     return Setting.model_validate(row, from_attributes=True) if row else Setting()
+
+
+async def is_on_for_sure(tx: Tx) -> bool:
+    """And stays so until this transaction ends."""
+    return bool(
+        await tx.value("SELECT is_on FROM ai.setting WHERE org_id = :org FOR SHARE", org=tx.org_id)
+    )
 
 
 async def change(
@@ -50,6 +58,9 @@ async def change(
     )  # fmt: skip
     if row is None:
         return None
+    if now.on and not on:
+        # Switched on again, nobody finds drafts from before
+        await proposals.end_open(tx)
     if now.on != on:
         await audit.record(
             tx, "ai.switched_on" if on else "ai.switched_off", target=tx.org_id, kind="organization"

@@ -5,8 +5,8 @@ infra/hosted/restore-organization.sh makes that copy and runs this:
 
 What goes back: projects, tasks, time, money, comments and files. What stays as it is now: who
 belongs to the organization and to each project that still exists, who may see it, how they sign in,
-the plan and the audit log. So nobody who was removed since gets in again. Nothing of another
-organization is read or written.
+the plan and the audit log. So nobody who was removed since gets in again. What AI proposed and is
+still open ends. Nothing of another organization is read or written.
 
 Background must be stopped, or it could write in between. The script sees to that.
 """
@@ -185,6 +185,15 @@ async def _files(now: Conn, org: UUID, before: set[str]) -> set[str]:
     return after
 
 
+async def _nothing_proposed(now: Conn, org: UUID) -> None:
+    """What AI drafted since is about work that may be gone."""
+    await now.execute(
+        "UPDATE ai.proposal SET state = 'ended', settled_at = now(), draft = NULL, facts = NULL"
+        " WHERE org_id = %s AND state = 'open'",
+        [org],
+    )
+
+
 @asynccontextmanager
 async def _connect(url: str) -> AsyncIterator[Conn]:
     conn = await psycopg.AsyncConnection.connect(url, row_factory=namedtuple_row)
@@ -226,6 +235,7 @@ async def restore(
                 await _access_as_now(now, org, at)
                 await _nothing_dangles(now, org, tables)
                 files = await _files(now, org, keys)
+                await _nothing_proposed(now, org)
         except BaseException:
             # Nothing has changed, so they can go on where they were
             if opens:

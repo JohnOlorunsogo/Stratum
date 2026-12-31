@@ -916,6 +916,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/ai/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Proposal
+         * @description Only of who asked. What they may no longer see is left out.
+         */
+        get: operations["getAiProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/ai/proposals/{proposal_id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse Proposal
+         * @description Only the reason is ever counted, never what the draft said. Again changes nothing.
+         */
+        post: operations["refuseAiProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/ai/proposals/{proposal_id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Proposal
+         * @description Gives the text to work with, and changes nothing else. Again gives it again.
+         */
+        post: operations["takeAiProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/ai/records": {
         parameters: {
             query?: never;
@@ -928,7 +988,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Records
-         * @description All that was asked, read and written. What is under way ends. The counts of tokens stay.
+         * @description All that was asked, read, written and proposed. What is under way ends. The counts of
+         *     tokens stay.
          */
         delete: operations["deleteAiRecords"];
         options?: never;
@@ -1011,7 +1072,8 @@ export interface paths {
         /**
          * Change Setting
          * @description Switches all of AI on or off, for everyone, or sets its monthly limit. Off always works,
-         *     also after the plan ended. What is under way when the limit is reached ends then.
+         *     also after the plan ended. It ends open proposals too. What is under way when the limit is
+         *     reached ends then.
          */
         patch: operations["changeAiSetting"];
         trace?: never;
@@ -8118,6 +8180,68 @@ export interface components {
              */
             visibility: "private" | "organization";
         };
+        /** Proposal */
+        Proposal: {
+            /** Feature */
+            feature: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Left Out */
+            left_out: number;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Sentences */
+            sentences: components["schemas"]["ProposedSentence"][];
+            /** Settled At */
+            settled_at: string | null;
+            /** Sources */
+            sources: components["schemas"]["ProposalSource"][];
+            state: components["schemas"]["ProposalState"];
+        };
+        /**
+         * ProposalSource
+         * @description What a sentence rests on: a record, and what we said about it.
+         */
+        ProposalSource: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /** Text */
+            text: string;
+        };
+        /** @enum {string} */
+        ProposalState: "open" | "taken" | "refused" | "ended";
+        /** ProposedSentence */
+        ProposedSentence: {
+            /** Part */
+            part: string;
+            /** Sources */
+            sources: string[];
+            /** Text */
+            text: string;
+        };
         /** Prove */
         Prove: {
             /** Code */
@@ -8302,6 +8426,10 @@ export interface components {
             /** Refresh */
             refresh: string;
         };
+        /** Refusal */
+        Refusal: {
+            reason?: components["schemas"]["WhyRefused"] | null;
+        };
         /** Repeat */
         Repeat: {
             /** Every */
@@ -8448,6 +8576,8 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /** Proposal Id */
+            proposal_id: string | null;
             /**
              * State
              * @enum {string}
@@ -10042,6 +10172,8 @@ export interface components {
              */
             state: "waiting" | "making" | "ready" | "failed" | "gone";
         };
+        /** @enum {string} */
+        WhyRefused: "wrong" | "incomplete" | "wording" | "not_needed";
         /**
          * Word
          * @description A word in the status column that is no status, and what it is taken to mean.
@@ -10544,6 +10676,10 @@ export type ProjectPlan = components['schemas']['ProjectPlan'];
 export type ProjectRates = components['schemas']['ProjectRates'];
 export type ProjectSummary = components['schemas']['ProjectSummary'];
 export type ProjectView = components['schemas']['ProjectView'];
+export type Proposal = components['schemas']['Proposal'];
+export type ProposalSource = components['schemas']['ProposalSource'];
+export type ProposalState = components['schemas']['ProposalState'];
+export type ProposedSentence = components['schemas']['ProposedSentence'];
 export type Prove = components['schemas']['Prove'];
 export type PushAddress = components['schemas']['PushAddress'];
 export type Rate = components['schemas']['Rate'];
@@ -10555,6 +10691,7 @@ export type ReadNotices = components['schemas']['ReadNotices'];
 export type Receipt = components['schemas']['Receipt'];
 export type RecentView = components['schemas']['RecentView'];
 export type Refresh = components['schemas']['Refresh'];
+export type Refusal = components['schemas']['Refusal'];
 export type Repeat = components['schemas']['Repeat'];
 export type Returning = components['schemas']['Returning'];
 export type Role = components['schemas']['Role'];
@@ -10649,6 +10786,7 @@ export type Week = components['schemas']['Week'];
 export type WeekOfWork = components['schemas']['WeekOfWork'];
 export type Welcome = components['schemas']['Welcome'];
 export type WholeExport = components['schemas']['WholeExport'];
+export type WhyRefused = components['schemas']['WhyRefused'];
 export type Word = components['schemas']['Word'];
 export type WorkItem = components['schemas']['WorkItem'];
 export type WorkingCalendar = components['schemas']['WorkingCalendar'];
@@ -12227,6 +12365,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["core__ai__connections__Connection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getAiProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refuseAiProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Refusal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    takeAiProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
                 };
             };
             /** @description Validation Error */

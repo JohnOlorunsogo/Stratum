@@ -12,6 +12,9 @@ TAKING = Taking(
         Table("ai_requests", "What was asked of AI. After 30 days it no longer says by whom",
               "ai.run t", ("id", "feature", "project_id", "asker_id", "asked_at", "ended_at",
               "how", "why", "lookups", "tokens_read", "tokens_written"), people=("asker_id",)),
+        Table("ai_proposals", "What AI proposed, and whether it was used. What a draft said is only"
+              " for who asked. What they used of it is in the work itself", "ai.proposal t",
+              ("id", "request_id=t.run_id", "made_at", "state", "settled_at", "reason")),
         Table("ai_usage", "What the models used, in tokens, by month", "ai.usage t",
               ("month", "feature", "calls", "read", "written"), key=("month", "feature")),
     ),
@@ -22,6 +25,8 @@ TAKING = Taking(
         "run.next_try": "Our own list of work", "run.tries": "Our own list of work",
         "run.held_until": "Our own list of work",
         "step": "What went to a model and came back. Kept for 30 days to find mistakes",
+        "proposal.draft": "Only for who asked, for 30 days",
+        "proposal.facts": "What the draft rests on, as it was then. The work itself is here",
         "connection.sealed_key": "A secret",
         "probe": "What we found out about a model. It is tested again each night",
         "stop": "Our own switch for AI, the same for everyone",
