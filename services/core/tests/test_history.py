@@ -1,14 +1,14 @@
 """TSK-10: every change is recorded with who, when, old value and new value."""
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
 from core.kit.config import settings
 from core.kit.db import Module
 from core.kit.runtime import Runtime
 from tests.test_work import change, new_task
-from tests.world import World
+from tests.world import World, direct
 
 
 async def test_who_when_old_and_new(world: World) -> None:
@@ -59,6 +59,6 @@ async def test_the_application_cannot_alter_it(world: World, sql: str) -> None:
 
 
 def test_the_next_months_are_ready() -> None:
-    with create_engine(settings().relay_database_url).begin() as conn:
+    with direct(settings().relay_database_url).begin() as conn:
         assert conn.scalar(text("SELECT work.prepare_change_months(14)")) in (0, 2)
         assert conn.scalar(text("SELECT work.prepare_change_months(14)")) == 0

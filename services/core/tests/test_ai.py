@@ -10,7 +10,7 @@ import pytest
 from fastapi import APIRouter, FastAPI
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, iter_route_contexts
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
 from core import ai_worker
@@ -20,13 +20,13 @@ from core.identity.public import InOrg
 from core.kit.config import settings
 from core.kit.db import Database, Module
 from tests.test_plans import put, selling, stand_in  # noqa: F401
-from tests.world import Org, Person, World, audited
+from tests.world import Org, Person, World, audited, direct
 
 LetIn = Callable[..., Awaitable[None]]
 
 
 def _stop(*let_in: Org, stopped: bool = True) -> None:
-    with create_engine(settings().owner_database_url).begin() as conn:
+    with direct(settings().owner_database_url).begin() as conn:
         conn.execute(
             text("UPDATE ai.stop SET stopped = :s, let_in = CAST(:o AS uuid[])"),
             {"s": stopped, "o": [o.id for o in let_in]},
@@ -89,7 +89,7 @@ async def test_without_the_row_it_is_stopped(world: World) -> None:
     org = await world.org("Careful")
     _stop(org)
     await switch(org, 0, True)
-    owner = create_engine(settings().owner_database_url)
+    owner = direct(settings().owner_database_url)
     with owner.begin() as conn:
         conn.execute(text("DELETE FROM ai.stop"))
     try:

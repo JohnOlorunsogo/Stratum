@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 import pytest
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from core.kit.config import settings
 from core.kit.db import Module
@@ -59,8 +59,8 @@ def table(z: zipfile.ZipFile, name: str) -> list[dict[str, Any]]:
     return found
 
 
-async def test_no_table_or_column_is_forgotten(world: World) -> None:
-    async with create_async_engine(settings().relay_database_url).connect() as conn:
+async def test_no_table_or_column_is_forgotten(relay_engine: AsyncEngine) -> None:
+    async with relay_engine.connect() as conn:
         rows = await conn.execute(
             text(
                 "SELECT n.nspname AS module, c.relname AS name, a.attname AS col"
