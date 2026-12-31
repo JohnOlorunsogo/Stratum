@@ -21,6 +21,7 @@ from core.ai.facts import (
     Piece,
     Sentence,
     Source,
+    clean,
     pieces,
     rests_on,
     sentences,
@@ -201,13 +202,12 @@ _JUDGES = [
 ]
 
 
-def _names(facts: Mapping[str, Fact]) -> re.Pattern[str] | None:
-    """Of the people in the facts, whole and by their first name."""
+def _names(facts: Mapping[str, Fact], people: Collection[str]) -> re.Pattern[str] | None:
+    """Of these people and of those in the facts, whole and by their first name."""
     names: set[str] = set()
-    for fact in facts.values():
-        for of in fact.people:
-            whole = _alike(fact.values[of])
-            names |= {n for n in (whole, whole.partition(" ")[0]) if len(n) > 1}
+    for name in [*people, *(f.values[of] for f in facts.values() for of in f.people)]:
+        whole = _alike(clean(name))
+        names |= {n for n in (whole, whole.partition(" ")[0]) if len(n) > 1}
     if not names:
         return None
     longest_first = sorted(names, key=len, reverse=True)
@@ -215,7 +215,7 @@ def _names(facts: Mapping[str, Fact]) -> re.Pattern[str] | None:
 
 
 def _people(text: str, names: re.Pattern[str] | None) -> Iterator[str]:
-    """Only what is obvious, and only in English. It knows people by the facts and by a few words
+    """Only what is obvious, and only in English. It knows people by their names and by a few words
     such as "designer"."""
     if names:
         text = names.sub(_P, text)
@@ -259,12 +259,15 @@ async def check(
     draft: BaseModel,
     facts: Mapping[str, Fact],
     sees: Callable[[Collection[Source]], Awaitable[Collection[Source]]],
+    people: Collection[str],
 ) -> list[Fault]:
-    """Everything that is wrong with it. `sees` says which of these the asker may see right now."""
+    """Everything that is wrong with it. `sees` says which of these the asker may see right now.
+    `people` are the names of those it could speak of, also when no fact holds them: a text that
+    the model read may have named them."""
     placed = list(sentences(draft))
     named = {facts[id].source for p in placed for id in rests_on(p.sentence) if id in facts}
     hidden = named - set(await sees(named)) if named else set()
-    names = _names(facts)
+    names = _names(facts, people)
     return [
         Fault(sensor, p.part, p.n, says)
         for p in placed
