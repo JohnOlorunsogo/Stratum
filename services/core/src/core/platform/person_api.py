@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Response
 
+from core.ai import public as ai
 from core.collaboration import public as collaboration
 from core.file import public as file
 from core.identity.public import Recently, account_copy, ensure_strong
@@ -41,7 +42,7 @@ async def copy(me: Recently, run: Run) -> Response:
         if org.need:
             found["left_out"] = "Open this organization first, then make a new copy"
         else:
-            for module in (work, time_budget, collaboration, file, notification):
+            for module in (work, time_budget, collaboration, file, notification, ai):
                 found |= await module.about_person(run, org.id, me.user.id)
         organizations.append(found)
     whole = {"about": ABOUT, "made_at": datetime.now(UTC)} | account

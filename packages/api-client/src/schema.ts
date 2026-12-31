@@ -896,6 +896,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/ai/connections/{connection_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Connection
+         * @description From now on this model does the work, and the one before it no longer.
+         */
+        post: operations["useAiConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/ai/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Records
+         * @description All that was asked, read and written. What is under way ends. The counts of tokens stay.
+         */
+        delete: operations["deleteAiRecords"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/ai/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Ai
+         * @description Begins within seconds and may take two minutes. While one for the same is under way, that
+         *     one comes back.
+         */
+        post: operations["askAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/ai/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run
+         * @description Only of who asked. Also while AI is off: it says that it ended because of that.
+         */
+        get: operations["getAiRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/ai/runs/{run_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Run */
+        post: operations["stopAiRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/ai/setting": {
         parameters: {
             query?: never;
@@ -912,9 +1010,30 @@ export interface paths {
         head?: never;
         /**
          * Change Setting
-         * @description Switches all of AI on or off, for everyone. Off always works, also after the plan ended.
+         * @description Switches all of AI on or off, for everyone, or sets its monthly limit. Off always works,
+         *     also after the plan ended. What is under way when the limit is reached ends then.
          */
         patch: operations["changeAiSetting"];
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/ai/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Usage
+         * @description In tokens, by month and feature. Never by person.
+         */
+        get: operations["getAiUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orgs/{org_id}/api-keys": {
@@ -4116,6 +4235,11 @@ export interface components {
             /** In Plan */
             in_plan: boolean;
             /**
+             * Monthly Limit
+             * @default 5000000
+             */
+            monthly_limit?: number;
+            /**
              * On
              * @default false
              */
@@ -4128,10 +4252,18 @@ export interface components {
              */
             version?: number;
         };
-        /** AiSettingChange */
+        /**
+         * AiSettingChange
+         * @description What is left out stays.
+         */
         AiSettingChange: {
+            /**
+             * Monthly Limit
+             * @description In tokens
+             */
+            monthly_limit?: number | null;
             /** On */
-            on: boolean;
+            on?: boolean | null;
         };
         /** AllowPhone */
         AllowPhone: {
@@ -6147,6 +6279,18 @@ export interface components {
             /** Trouble */
             trouble: string | null;
         };
+        /** Month */
+        Month: {
+            /** Features */
+            features: components["schemas"]["Used"][];
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Total */
+            total: number;
+        };
         /**
          * Move
          * @description Where somebody wants a task. With `keep_days` only the start counts, and the task takes as
@@ -6529,6 +6673,16 @@ export interface components {
              * @default []
              */
             weekdays?: number[];
+        };
+        /** NewRun */
+        NewRun: {
+            /** Feature */
+            feature: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
         };
         /** NewStatus */
         NewStatus: {
@@ -8273,6 +8427,35 @@ export interface components {
             /** Wanted By */
             wanted_by: string | null;
         };
+        /** Run */
+        Run: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Feature */
+            feature: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "running" | "done" | "failed" | "stopped";
+            /** Why */
+            why: string | null;
+        };
         /**
          * SamlAddresses
          * @description What the other system has to be told.
@@ -9607,6 +9790,13 @@ export interface components {
             /** Size */
             size: number;
         };
+        /** Usage */
+        Usage: {
+            /** Monthly Limit */
+            monthly_limit: number;
+            /** Months */
+            months: components["schemas"]["Month"][];
+        };
         /** UsePasskey */
         UsePasskey: {
             /**
@@ -9621,6 +9811,17 @@ export interface components {
             };
             /** Flow */
             flow: string;
+        };
+        /** Used */
+        Used: {
+            /** Calls */
+            calls: number;
+            /** Feature */
+            feature: string;
+            /** Read */
+            read: number;
+            /** Written */
+            written: number;
         };
         /** User */
         User: {
@@ -9991,6 +10192,8 @@ export interface components {
              */
             speaks: "anthropic" | "openai";
             test: components["schemas"]["ModelTest"];
+            /** Used */
+            used: boolean;
         };
         /** Connection */
         core__identity__sso__Connection: {
@@ -10221,6 +10424,7 @@ export type MethodInfo = components['schemas']['MethodInfo'];
 export type Methods = components['schemas']['Methods'];
 export type Milestone = components['schemas']['Milestone'];
 export type ModelTest = components['schemas']['ModelTest'];
+export type Month = components['schemas']['Month'];
 export type Move = components['schemas']['Move'];
 export type Moves = components['schemas']['Moves'];
 export type MyPicture = components['schemas']['MyPicture'];
@@ -10246,6 +10450,7 @@ export type NewProject = components['schemas']['NewProject'];
 export type NewRate = components['schemas']['NewRate'];
 export type NewRateCard = components['schemas']['NewRateCard'];
 export type NewRule = components['schemas']['NewRule'];
+export type NewRun = components['schemas']['NewRun'];
 export type NewStatus = components['schemas']['NewStatus'];
 export type NewTask = components['schemas']['NewTask'];
 export type NewTemplate = components['schemas']['NewTemplate'];
@@ -10359,6 +10564,7 @@ export type RolePerson = components['schemas']['RolePerson'];
 export type RoleSince = components['schemas']['RoleSince'];
 export type RolesHeld = components['schemas']['RolesHeld'];
 export type RoundView = components['schemas']['RoundView'];
+export type Run = components['schemas']['Run'];
 export type SamlAddresses = components['schemas']['SamlAddresses'];
 export type SaveSaml = components['schemas']['SaveSaml'];
 export type SaveSso = components['schemas']['SaveSso'];
@@ -10426,7 +10632,9 @@ export type Unit = components['schemas']['Unit'];
 export type UnreadCount = components['schemas']['UnreadCount'];
 export type Update = components['schemas']['Update'];
 export type UploadView = components['schemas']['UploadView'];
+export type Usage = components['schemas']['Usage'];
 export type UsePasskey = components['schemas']['UsePasskey'];
+export type Used = components['schemas']['Used'];
 export type User = components['schemas']['User'];
 export type ValidationError = components['schemas']['ValidationError'];
 export type Value = components['schemas']['Value'];
@@ -12000,6 +12208,168 @@ export interface operations {
             };
         };
     };
+    useAiConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["core__ai__connections__Connection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteAiRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    askAi: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getAiRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stopAiRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getAiSetting: {
         parameters: {
             query?: never;
@@ -12055,6 +12425,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiSetting"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getAiUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
                 };
             };
             /** @description Validation Error */

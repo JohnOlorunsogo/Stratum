@@ -68,6 +68,8 @@ class Connection(BaseModel):
     has_key: bool
     # A box that is no longer there, or no longer for this organization
     gone: bool
+    # It does the work. The first one is, until another is chosen
+    used: bool
     added_by: UUID
     added_at: datetime
     test: ModelTest
@@ -101,7 +103,9 @@ async def address_of(new: NewConnection) -> str:
     return address
 
 
-_ROW = "id, speaks, address, box, model, sealed_key IS NOT NULL AS has_key, added_by, added_at"
+_ROW = (
+    "id, speaks, address, box, model, sealed_key IS NOT NULL AS has_key, used, added_by, added_at"
+)
 
 
 async def listed(tx: Tx) -> list[Connection]:
@@ -114,7 +118,7 @@ async def listed(tx: Tx) -> list[Connection]:
     return [
         Connection(
             id=r.id, speaks=r.speaks, address=None if r.box else r.address, box=r.box,
-            model=r.model, has_key=r.has_key, added_by=r.added_by, added_at=r.added_at,
+            model=r.model, has_key=r.has_key, used=r.used, added_by=r.added_by, added_at=r.added_at,
             gone=r.box is not None and _box(tx.org_id, r.box, r.address) is None,
             test=tests.get(r.id) or probes.UNTESTED,
         )
@@ -127,7 +131,8 @@ async def add(tx: Tx, new: NewConnection, address: str | None) -> Connection:
     assert tx.org_id is not None and tx.user_id is not None  # noqa: S101, PT018
     # Two at once would each find room for one more
     await tx.run("SELECT pg_advisory_xact_lock(hashtextextended(:o, 48))", o=str(tx.org_id))
-    if len(await listed(tx)) >= MOST:
+    there = await listed(tx)
+    if len(there) >= MOST:
         raise Problem(409, "ai_too_many", f"There can be {MOST} connections. Remove one first")
     speaks = new.speaks
     if address is None:
@@ -137,11 +142,11 @@ async def add(tx: Tx, new: NewConnection, address: str | None) -> Connection:
         speaks, address = box.speaks, box.address
     made = uuid7()
     await tx.run(
-        "INSERT INTO ai.connection (org_id, id, speaks, address, box, model, sealed_key, added_by)"
-        " VALUES (:org, :id, :speaks, :address, :box, :model, :sealed, :by)",
+        "INSERT INTO ai.connection (org_id, id, speaks, address, box, model, sealed_key, added_by,"
+        "  used) VALUES (:org, :id, :speaks, :address, :box, :model, :sealed, :by, :used)",
         org=tx.org_id, id=made, speaks=speaks, address=address, box=new.box, model=new.model,
         sealed=new.key and keys().seal("ai", new.key.get_secret_value().encode(), made),
-        by=tx.user_id,
+        by=tx.user_id, used=not there,
     )  # fmt: skip
     await audit.record(
         tx, "ai.connected", target=made, kind="ai_connection",
@@ -149,6 +154,32 @@ async def add(tx: Tx, new: NewConnection, address: str | None) -> Connection:
     )  # fmt: skip
     await probes.ask_for(tx, made, "added")
     return next(c for c in await listed(tx) if c.id == made)
+
+
+async def used(tx: Tx) -> UUID | None:
+    found: UUID | None = await tx.value(
+        "SELECT id FROM ai.connection WHERE org_id = :org AND used", org=tx.org_id
+    )
+    return found
+
+
+async def use(tx: Tx, connection_id: UUID) -> Connection:
+    """From now on this one does the work. Only a person ever decides that, never we when one
+    fails: the other may belong to another provider, in another country."""
+    await tx.run("SELECT pg_advisory_xact_lock(hashtextextended(:o, 48))", o=str(tx.org_id))
+    chosen = next((c for c in await listed(tx) if c.id == connection_id), None)
+    if chosen is None:
+        raise not_found()
+    if not chosen.used:
+        await tx.run(
+            "UPDATE ai.connection SET used = false WHERE org_id = :org AND used", org=tx.org_id
+        )
+        await tx.run(
+            "UPDATE ai.connection SET used = true WHERE org_id = :org AND id = :id",
+            org=tx.org_id, id=connection_id,
+        )  # fmt: skip
+        await audit.record(tx, "ai.model_chosen", target=connection_id, kind="ai_connection")
+    return chosen.model_copy(update={"used": True})
 
 
 async def try_again(tx: Tx, connection_id: UUID) -> Connection:

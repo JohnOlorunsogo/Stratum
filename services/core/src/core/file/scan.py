@@ -141,10 +141,13 @@ async def take(engine: AsyncEngine, which: str) -> tuple[UUID, UUID, int] | None
         row = (
             await conn.execute(
                 text(
-                    f"UPDATE file.version SET next_try = now() + interval '{_HELD} s',"  # noqa: S608
-                    " tries = tries + 1 WHERE (org_id, id) IN (SELECT org_id, id FROM file.version"
+                    # By itself, or it may be looked for again for each row, and another one found
+                    "WITH next AS MATERIALIZED (SELECT org_id, id FROM file.version"  # noqa: S608
                     f"   WHERE {which} AND next_try <= now() ORDER BY next_try LIMIT 1"
-                    "   FOR UPDATE SKIP LOCKED) RETURNING org_id, id, tries"
+                    "   FOR UPDATE SKIP LOCKED)"
+                    f" UPDATE file.version v SET next_try = now() + interval '{_HELD} s',"
+                    " tries = v.tries + 1 FROM next WHERE v.org_id = next.org_id AND v.id = next.id"
+                    " RETURNING v.org_id, v.id, v.tries"
                 )
             )
         ).one_or_none()

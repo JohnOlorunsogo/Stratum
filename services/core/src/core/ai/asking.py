@@ -6,14 +6,15 @@ No transaction is open while a model thinks, which can take minutes.
 import asyncio
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 from types import ModuleType
 from uuid import UUID
 
 import httpx
 
-from core.ai import anthropic, connections, openai_style
+from core.ai import anthropic, connections, openai_style, usage
 from core.ai.gate import is_on
-from core.ai.talk import Answer, ModelError, Place, Question, Speaks, Why, decide
+from core.ai.talk import Answer, ModelError, Place, Question, Speaks, Tokens, Why, decide
 from core.kit import outside
 from core.kit.db import Module
 from core.kit.runtime import Runtime
@@ -22,6 +23,9 @@ _FORMATS: dict[Speaks, ModuleType] = {"anthropic": anthropic, "openai": openai_s
 _LONGEST_WAIT = 3600
 # How soon a call ends after AI is switched off, or its connection is removed
 _LOOK_AGAIN = 5.0
+# Refused before the model did anything, or broken at its end, which is not charged as a rule. For
+# the others we cannot know, so they count
+_FREE: frozenset[Why] = frozenset({"address", "key", "model", "money", "busy", "question", "down"})
 
 
 async def _place(run: Runtime, org_id: UUID, connection_id: UUID) -> Place:
@@ -32,10 +36,36 @@ async def _place(run: Runtime, org_id: UUID, connection_id: UUID) -> Place:
 
 
 async def ask(
-    run: Runtime, org_id: UUID, connection_id: UUID, q: Question, *, seconds: float = 600
+    run: Runtime,
+    org_id: UUID,
+    connection_id: UUID,
+    q: Question,
+    *,
+    feature: str,
+    seconds: float = 600,
 ) -> Answer:
-    """Asks whether AI is on before the call and again and again during it, so off ends it too."""
+    """Asks whether AI is on before the call and again and again during it, so off ends it too.
+    Everything counts toward the monthly limit, under the name of the feature. The answer always
+    says what it cost: where the model does not, that is what it can have been at most."""
     at = await _place(run, org_id, connection_id)
+    booked = await usage.book(run, org_id, feature, usage.at_most(q))
+    if booked is None:
+        raise ModelError("limit")
+    try:
+        answer = await _watched(run, org_id, connection_id, at, q, seconds)
+    except ModelError as e:
+        if e.why in _FREE:
+            await usage.settle(run, org_id, booked, Tokens(0, 0))
+        raise
+    if answer.tokens is None:
+        return replace(answer, tokens=booked.tokens)
+    await usage.settle(run, org_id, booked, answer.tokens)
+    return answer
+
+
+async def _watched(
+    run: Runtime, org_id: UUID, connection_id: UUID, at: Place, q: Question, seconds: float
+) -> Answer:
     call = asyncio.create_task(ask_at(at, q, seconds=seconds))
     try:
         while not (await asyncio.wait({call}, timeout=_LOOK_AGAIN))[0]:

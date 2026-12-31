@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.identity import (
     accounts,
+    acting,
     api_keys,
     buying,
     closing,
@@ -80,6 +81,7 @@ __all__ = [
     "ToDo",
     "WaysIn",
     "account_copy",
+    "acting_for",
     "begin_closing",
     "closed_organizations",
     "drop_push_address",
@@ -333,6 +335,13 @@ async def _org(org_id: UUID, request: Request, response: Response, run: Run) -> 
 
 
 InOrg = Annotated[OrgContext, Depends(_org)]
+
+
+async def acting_for(run: Runtime, org_id: UUID, user_id: UUID) -> OrgContext | None:
+    """For what someone asked for and that goes on without them. Ask again and again: None as
+    soon as they could not come in themself. Guests cannot ask for such things."""
+    entry = await acting.enter(run.db, user_id, org_id)
+    return _context(org_id, entry) if entry else None
 
 
 async def org_for_access(

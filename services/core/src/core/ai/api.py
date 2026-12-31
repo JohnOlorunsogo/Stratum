@@ -5,21 +5,27 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from core.ai import connections, setting
+from core.ai import connections, runs, setting, usage
 from core.ai.connections import Connection, NewConnection
+from core.ai.features import FEATURES
 from core.ai.gate import WithAi, open_here
+from core.ai.runs import Run as AiRun
 from core.ai.setting import Setting
+from core.ai.usage import Usage
 from core.identity.public import InOrg, OrgContext, Recently, Session
 from core.kit.api import Body, Idempotency, conflict, etag, if_match
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem, not_found
+from core.kit.limits import Rule
 from core.kit.runtime import Run, Runtime
 
 router = APIRouter(prefix="/v1/orgs/{org_id}/ai", tags=["ai"])
 Version = Annotated[int, Depends(if_match)]
 Repeatable = Annotated[Idempotency, Depends()]
+# Each may cost the organization money
+ASKING = Rule("ai-runs", 60, 3600)
 
 
 class AiSetting(Setting):
@@ -29,7 +35,10 @@ class AiSetting(Setting):
 
 
 class AiSettingChange(Body):
-    on: bool
+    """What is left out stays."""
+
+    on: bool | None = None
+    monthly_limit: int | None = Field(default=None, ge=0, le=10**12, description="In tokens")
 
 
 def _ai(run: Runtime, org: OrgContext) -> AbstractAsyncContextManager[Tx]:
@@ -73,7 +82,8 @@ async def get_setting(org: InOrg, _: Session, run: Run, response: Response) -> A
 async def change_setting(
     body: AiSettingChange, org: InOrg, _: Recently, run: Run, version: Version, response: Response
 ) -> AiSetting:
-    """Switches all of AI on or off, for everyone. Off always works, also after the plan ended."""
+    """Switches all of AI on or off, for everyone, or sets its monthly limit. Off always works,
+    also after the plan ended. What is under way when the limit is reached ends then."""
     await _may_change(run, org)
     async with _ai(run, org) as tx:
         if body.on:
@@ -81,7 +91,7 @@ async def change_setting(
                 raise Problem(409, "ai_stopped", "AI is not open to this organization")
             org.standing.still_runs()
             org.standing.need("ai")
-        after = await setting.switch(tx, version, on=body.on)
+        after = await setting.change(tx, version, on=body.on, monthly_limit=body.monthly_limit)
         if after is None:
             now = await setting.read(tx)
             raise conflict(now, now.version)
@@ -134,3 +144,64 @@ async def try_connection(connection_id: UUID, org: WithAi, _: Session, run: Run)
     await _may_change(run, org)
     async with _ai(run, org) as tx:
         return await connections.try_again(tx, connection_id)
+
+
+@router.post("/connections/{connection_id}/use", operation_id="useAiConnection")
+async def use_connection(connection_id: UUID, org: WithAi, _: Recently, run: Run) -> Connection:
+    """From now on this model does the work, and the one before it no longer."""
+    await _may_change(run, org)
+    async with _ai(run, org) as tx:
+        return await connections.use(tx, connection_id)
+
+
+# --- what it used, and what it kept ---------------------------------------------
+
+
+@router.get("/usage", operation_id="getAiUsage")
+async def get_usage(org: InOrg, _: Session, run: Run) -> Usage:
+    """In tokens, by month and feature. Never by person."""
+    await _may_look(run, org)
+    async with _ai(run, org) as tx:
+        return await usage.of_months(tx, (await setting.read(tx)).monthly_limit)
+
+
+@router.delete("/records", status_code=204, operation_id="deleteAiRecords")
+async def delete_records(org: InOrg, _: Recently, run: Run) -> None:
+    """All that was asked, read and written. What is under way ends. The counts of tokens stay."""
+    await _may_change(run, org)
+    async with _ai(run, org) as tx:
+        await runs.forget_all(tx)
+
+
+# --- asking ---------------------------------------------------------------------
+
+
+class NewRun(Body):
+    feature: str = Field(max_length=50)
+    project_id: UUID
+
+
+@router.post("/runs", status_code=202, operation_id="askAi")
+async def ask_ai(body: NewRun, org: WithAi, _: Session, run: Run, once: Repeatable) -> AiRun:
+    """Begins within seconds and may take two minutes. While one for the same is under way, that
+    one comes back."""
+    feature = FEATURES.get(body.feature)
+    if feature is None:
+        raise Problem(422, "ai_no_such_feature", "AI cannot do this")
+    await feature.may(run, org, body.project_id)
+    await run.limits.hit(ASKING, str(org.user_id))
+    async with _ai(run, org) as tx:
+        return await once.run(tx, body, AiRun, lambda: runs.ask_for(tx, feature, body.project_id))
+
+
+@router.get("/runs/{run_id}", operation_id="getAiRun")
+async def get_run(run_id: UUID, org: InOrg, _: Session, run: Run) -> AiRun:
+    """Only of who asked. Also while AI is off: it says that it ended because of that."""
+    async with _ai(run, org) as tx:
+        return await runs.one(tx, run_id)
+
+
+@router.post("/runs/{run_id}/stop", operation_id="stopAiRun")
+async def stop_run(run_id: UUID, org: InOrg, _: Session, run: Run) -> AiRun:
+    async with _ai(run, org) as tx:
+        return await runs.stop(tx, run_id)

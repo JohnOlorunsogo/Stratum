@@ -74,7 +74,8 @@ email provider, payments on Stripe, scans on `clamav`. They try again by themsel
 ## JobIsSilent
 
 It hangs. `docker compose restart background`, or `ai` if the name of the job has
-"model" in it. Files that were being checked are checked again.
+"model" or "AI" in it. Files that were being checked are checked again, and requests to AI begin
+anew.
 
 ## EventsHeld
 

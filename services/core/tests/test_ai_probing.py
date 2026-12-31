@@ -392,7 +392,7 @@ async def test_a_removed_connection_ends_its_call(
     org = await on(world, "Removes")
     made = await connect(org, model, "silent")
     q = Question("You help.", (Said("Hello?"),), 100)
-    going = asyncio.create_task(ask(world.run, org.id, UUID(made["id"]), q))
+    going = asyncio.create_task(ask(world.run, org.id, UUID(made["id"]), q, feature="try_out"))
     await asyncio.sleep(0.3)
     r = await org.owner.http.delete(f"{org.path}/ai/connections/{made['id']}")
     assert r.status_code == 204, r.text

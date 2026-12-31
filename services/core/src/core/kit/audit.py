@@ -112,6 +112,9 @@ Action = Literal[
     "ai.switched_off",
     "ai.connected",
     "ai.disconnected",
+    "ai.model_chosen",
+    "ai.limit_changed",
+    "ai.records_deleted",
 ]
 Target = Literal[
     "user",

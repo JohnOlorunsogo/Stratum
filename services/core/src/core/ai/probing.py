@@ -42,6 +42,8 @@ from core.kit.runtime import Runtime
 
 # A feature has no more than this for one answer either
 _PATIENCE = 120.0
+# What the tests used is shown under this name
+FEATURE = "model_test"
 # Less than it takes until operators hear that a job is silent
 _ALL_OF_IT = 900.0
 _TRIES = 3
@@ -290,17 +292,21 @@ async def _take(engine: AsyncEngine) -> tuple[UUID, UUID, UUID, int] | None:
     """The one that waits longest, of an organization for which no other is being made: one with ten
     slow models must not hold up the others."""
     async with engine.begin() as conn:
+        # Two at once would each find that none is being made
+        await conn.execute(text("SELECT pg_advisory_xact_lock(50, 2)"))
         row = (
             await conn.execute(
                 text(
-                    f"UPDATE ai.probe SET held_until = now() + interval '{_HELD} s',"  # noqa: S608
-                    " tries = tries + 1 WHERE (org_id, id) IN (SELECT p.org_id, p.id"
+                    # By itself, or it may be looked for again for each row, and another one found
+                    "WITH next AS MATERIALIZED (SELECT p.org_id, p.id"  # noqa: S608
                     "   FROM ai.probe p WHERE p.ended_at IS NULL AND p.next_try <= now()"
                     "    AND coalesce(p.held_until, '-infinity') < now()"
                     "    AND NOT EXISTS (SELECT FROM ai.probe o WHERE o.org_id = p.org_id"
                     "      AND o.ended_at IS NULL AND o.held_until > now())"
                     "   ORDER BY p.next_try LIMIT 1 FOR UPDATE SKIP LOCKED)"
-                    " RETURNING org_id, id, connection_id, tries"
+                    f" UPDATE ai.probe p SET held_until = now() + interval '{_HELD} s',"
+                    " tries = p.tries + 1 FROM next WHERE p.org_id = next.org_id AND p.id = next.id"
+                    " RETURNING p.org_id, p.id, p.connection_id, p.tries"
                 )
             )
         ).one_or_none()
@@ -344,7 +350,7 @@ async def try_next(engine: AsyncEngine, run: Runtime) -> int:
     org_id, probe_id, connection_id, tries = taken
 
     async def say(q: Question) -> Answer:
-        return await ask(run, org_id, connection_id, q, seconds=_PATIENCE)
+        return await ask(run, org_id, connection_id, q, feature=FEATURE, seconds=_PATIENCE)
 
     trial = Trial(say)
     if tries > 2 * _TRIES:

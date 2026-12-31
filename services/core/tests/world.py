@@ -15,7 +15,7 @@ from core.identity import accounts, mails, organizations, passwords, sessions, t
 from core.identity.accounts import New
 from core.identity.sessions import Method, OrgRole
 from core.kit.config import settings
-from core.kit.db import Module
+from core.kit.db import Module, Tx
 from core.kit.events import Relay
 from core.kit.keys import keys
 from core.kit.runtime import Runtime
@@ -81,6 +81,7 @@ class Org:
     # Of the owner
     key_id: UUID = field(init=False)
     connection: UUID = field(init=False)
+    ai_run: UUID = field(init=False)
     whole: UUID = field(init=False)
     # Invited to the project, and not here yet
     guest: dict[str, Any] = field(init=False)
@@ -354,10 +355,18 @@ class World:
             org.connection = uuid7()
             await tx.run(
                 "INSERT INTO ai.connection"
-                " (org_id, id, speaks, address, model, sealed_key, added_by) VALUES"
-                " (:org, :id, 'openai', 'https://hidden.nowhere.test', 'hidden', :sealed, :by)",
+                " (org_id, id, speaks, address, model, sealed_key, added_by, used) VALUES"
+                " (:org, :id, 'openai', 'https://hidden.nowhere.test', 'hidden', :sealed, :by,"
+                "  true)",
                 org=org.id, id=org.connection, by=org.owner.id,
                 sealed=keys().seal("ai", b"hidden", org.connection),
+            )  # fmt: skip
+            await self.found_able(tx, org.connection)
+            org.ai_run = uuid7()
+            await tx.run(
+                "INSERT INTO ai.run (org_id, id, feature, project_id, asker_id)"
+                " VALUES (:org, :id, 'try_out', :project, :by)",
+                org=org.id, id=org.ai_run, project=org.project["id"], by=org.owner.id,
             )  # fmt: skip
         r = await http.post(
             f"{org.path}/tasks",
@@ -409,6 +418,16 @@ class World:
         )
         assert r.status_code == 200, r.text
         org.bulk = r.json()
+
+    async def found_able(self, tx: Tx, connection_id: UUID, level: str = "full") -> None:
+        """As if the model had been tested. The tests themselves are in test_ai_probing.py."""
+        await tx.run("DELETE FROM ai.probe WHERE org_id = :org AND connection_id = :of",
+                     org=tx.org_id, of=connection_id)  # fmt: skip
+        await tx.run(
+            "INSERT INTO ai.probe (org_id, id, connection_id, why, ended_at, level)"
+            " VALUES (:org, :id, :of, 'added', now(), :level)",
+            org=tx.org_id, id=uuid7(), of=connection_id, level=level,
+        )  # fmt: skip
 
     async def _bill(self, org: Org) -> None:
         async def post(path: str, body: Any = None, version: int = 1) -> Any:

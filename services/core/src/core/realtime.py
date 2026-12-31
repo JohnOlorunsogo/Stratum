@@ -11,6 +11,7 @@ from fastapi import APIRouter, Header
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from core.ai.public import RUN_CHANGED
 from core.identity.public import ends_access, org_for_access
 from core.kit.api import Body
 from core.kit.config import settings
@@ -76,7 +77,7 @@ class RealtimeFeed(Reader):
     name = "realtime.feed"
     topics = (
         "identity.events", "work.events", "time.events", "collab.events", "file.events",
-        "notification.events",
+        "notification.events", "ai.events",
     )  # fmt: skip
     module = Module.PLATFORM
     bus: valkey.Valkey
@@ -105,11 +106,12 @@ class RealtimeFeed(Reader):
             "traceparent": event.traceparent,
             **about,
         }
-        if event.type == NOTICES_CHANGED.name:
+        if event.type in (NOTICES_CHANGED.name, RUN_CHANGED.name):
+            kind = "notices.changed" if event.type == NOTICES_CHANGED.name else event.type
             for person in people:
                 await self.bus.publish(
                     f"mine:{event.orgid}:{person}",
-                    json.dumps(raw | {"seq": 0, "type": "notices.changed", "actor": None}),
+                    json.dumps(raw | {"seq": 0, "type": kind, "actor": None}),
                 )
             return
         if event.type.startswith("time.") or about.get("receipt"):

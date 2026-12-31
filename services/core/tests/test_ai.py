@@ -190,7 +190,11 @@ async def test_ai_cannot_open_itself(db: Database) -> None:
 # --- nothing forgets to ask -----------------------------------------------------
 
 # They show or change the switch itself, or take a key away, so they work while it is off
-WHILE_OFF = {"getAiSetting", "changeAiSetting", "listAiConnections", "removeAiConnection"}
+# or look at, stop or delete what there was
+WHILE_OFF = {
+    "getAiSetting", "changeAiSetting", "listAiConnections", "removeAiConnection",
+    "getAiUsage", "deleteAiRecords", "getAiRun", "stopAiRun",
+}  # fmt: skip
 
 
 def _asks(d: Dependant) -> bool:
@@ -261,6 +265,10 @@ def test_every_job_of_the_worker_is_known() -> None:
         if isinstance(n, ast.Tuple) and isinstance(n.elts[0], ast.Constant)
     ]
     assert names == [
+        # test_what_ends_a_request and test_what_waited_is_checked_again in test_ai_runs.py
+        *(f"AI requests {n}" for n in range(1, 9)),
+        # Only deletes
+        "old AI requests",
         # Each question asks: test_off_ends_a_test in test_ai_probing.py
         "model tests 1", "model tests 2", "model tests 3", "model tests 4",
         # test_what_is_due there

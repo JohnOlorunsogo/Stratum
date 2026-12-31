@@ -46,6 +46,7 @@ class ModelTest(BaseModel):
 
 _TROUBLE: Mapping[Why, str] = {
     "off": "AI was switched off during the test.",
+    "limit": "The monthly limit for AI is used up. Raise it, or wait for the next month.",
     "gone": "The box is no longer offered to your organization. Ask whoever runs the server.",
     "address": "The address leads somewhere we do not go: into a private network, or on to another"
     " address.",
@@ -58,6 +59,13 @@ _TROUBLE: Mapping[Why, str] = {
     "down": "The model could not be reached, or failed at its end.",
     "odd": "Something answers there, but not in the format that was chosen.",
 }  # fmt: skip
+
+
+_LEVELS: tuple[Level, ...] = ("not_enough", "basic", "full", "pictures")
+
+
+def is_enough(level: Level | None, needed: Level) -> bool:
+    return level is not None and _LEVELS.index(level) >= _LEVELS.index(needed)
 
 
 def level_of(c: Checks) -> Level:

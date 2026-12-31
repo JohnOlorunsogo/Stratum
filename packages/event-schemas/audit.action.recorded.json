@@ -119,7 +119,10 @@
             "ai.switched_on",
             "ai.switched_off",
             "ai.connected",
-            "ai.disconnected"
+            "ai.disconnected",
+            "ai.model_chosen",
+            "ai.limit_changed",
+            "ai.records_deleted"
           ],
           "title": "Action",
           "type": "string"
