@@ -441,6 +441,41 @@ def test_text_that_hides_something() -> None:
     assert clean("می\u200cخواهم 👩\u200d👧") == "می\u200cخواهم 👩\u200d👧"
 
 
+@pytest.mark.parametrize(
+    ("text", "sources", "placed"),
+    [
+        ("Homepage 2.0 is late.", ["F1"], "{F1.title} is late."),
+        ("“Homepage 2.0”, by Ana Silva.", ["F1"], "“{F1.title}”, by {F1.who}."),
+        ("{F1.title} is Homepage 2.0.", ["F1"], "{F1.title} is {F1.title}."),
+        # Not named, only a part of something else, or only a figure
+        ("Homepage 2.0 is late.", ["F2"], "Homepage 2.0 is late."),
+        ("Homepage 2.05 is late.", ["F1"], "Homepage 2.05 is late."),
+        ("Now 12 tasks are done.", ["F3"], "Now 12 tasks are done."),
+        ("They spent € 4,000.00 on it.", ["F3"], "They spent € 4,000.00 on it."),
+    ],
+)
+def test_a_copied_value_is_a_placeholder_again(text: str, sources: list[str], placed: str) -> None:
+    facts = Facts()
+    facts.add(GIVEN)
+    draft = Note(title=None, more=[Sentence(text=text, sources=sources)])
+    assert facts_.with_places(draft, facts.of).more[0].text == placed
+
+
+def test_sources_as_models_write_them() -> None:
+    of = ["F1", " F2 ", "[F3]", "{F4.title}", "F5.due", "F5_due", "f6", "F7 and F8", "F1.due.x"]
+    assert Sentence(text="It is so.", sources=of).sources == [
+        "F1", "F2", "F3", "F4", "F5", "F5", "f6", "F7 and F8", "F1.due.x",
+    ]  # fmt: skip
+
+
+async def test_it_says_which_placeholders_there_are() -> None:
+    [found] = await faults("It is {F1.count} days late.")
+    assert (found.sensor, found.says) == (
+        "numbers", "It holds a placeholder that does not exist. Its facts have {F1.title},"
+        " {F1.days}, {F1.who}.",
+    )  # fmt: skip
+
+
 def test_values_are_filled_in_once() -> None:
     facts = {
         "F1": Fact(kind="task", of=TASK, says="{a} {b}", values={"a": "{F1.b}", "b": "secret"})

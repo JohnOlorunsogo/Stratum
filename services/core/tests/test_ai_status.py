@@ -26,11 +26,13 @@ from tests.test_ai_runs import (  # noqa: F401
     steps,
 )
 from tests.test_approvals import client, wanted
+from tests.test_comments import say
 from tests.test_files import ask
 from tests.test_money import budget
 from tests.test_undoing import bulk, now
 from tests.test_work import change, new_task
 from tests.world import Org, Person, World
+from tests.world import said as said_
 
 TODAY = datetime.now(UTC).date()
 
@@ -117,7 +119,7 @@ async def test_it_gets_what_happened_since_the_last_status(
                     " and: The supplier is slow"),
         ("task", f'The task The "blue" sign was finished on {said(0)}.'),
         ("task", f"Forgotten was due on {said(-3)}. It is 3 days late and not done."),
-        ("task", f"Slips was planned for {said(5)}. That moved to {said(12)}."),
+        ("task", f"Slips is now planned for {said(12)}, no longer for {said(5)}."),
         ("task", f"Open end was planned for {said(9)}. It has no date any more."),
         ("task", f"On {said(0)} the client was asked to approve Opening. They have not decided"
                  " yet."),
@@ -183,6 +185,94 @@ async def test_the_budget_is_only_for_who_may_see_it(
     await act(org, seen["id"], "refuse", 204)
     again = await drafted(world, relay_engine, org)
     assert not any("budget" in s["text"] for s in again["sentences"])
+
+
+async def test_no_model_is_asked_when_nothing_happened(
+    world: World,
+    relay_engine: AsyncEngine,
+    model: str,
+    settle: Any,
+    replies: Any,  # noqa: F811
+) -> None:
+    """One that is asked for a text writes one, also about nothing."""
+    org = await ready(world, model, level="basic")
+
+    async def reply(q: Any, n: int) -> Answer:
+        return Answer("done", Tokens(1, 1), "{}", shaped=StatusDraft(sentences=[]), turn={})
+
+    questions = replies(reply)
+
+    async def is_asked() -> bool:
+        before = len(questions)
+        seen = await drafted(world, relay_engine, org)
+        assert (seen["sentences"], seen["left_out"]) == ([], 0)
+        return len(questions) > before
+
+    async def patched(**values: Any) -> None:
+        path = f"{org.path}/projects/{org.project['id']}"
+        version = (await org.owner.http.get(path)).json()["version"]
+        r = await org.owner.http.patch(path, json=values, headers={"If-Match": f'"{version}"'})
+        assert r.status_code == 200, r.text
+
+    # Without a status everything is new
+    assert await is_asked()
+    await patched(due_on=on(60))
+    await client(world, org, "Kim")
+    file = await world.file(org, org.owner, "Plan.txt", b"A plan")
+    await world.scanned()
+    late = await new_task(org, title="Was late then", due_on=on(-3))
+    today = await new_task(org, title="Due today", due_on=on(0))
+    waits = await new_task(org, title="Waits")
+    assert (await change(org, org.owner, waits, 1, client_visible=True)).status_code == 200
+    slips = await new_task(org, title="Slips", due_on=on(5))
+    mark = await new_task(org, title="Opening", milestone=True, due_on=on(30))
+    done = (await status_of(org))["done"]
+    await post(org)
+    assert not await is_asked()
+    # Of these a status says nothing
+    await change(org, org.owner, late, 1, title="Another title")
+    await say(org, org.owner, said_("Hello"), task_id=late["id"])
+    assert not await is_asked()
+
+    async def finishes() -> None:
+        await change(org, org.owner, late, 2, status_id=done)
+
+    async def comes() -> None:
+        await new_task(org, title="New")
+
+    async def moves() -> None:
+        await change(org, org.owner, slips, 1, due_on=on(8))
+
+    async def turns() -> None:
+        await change(org, org.owner, waits, 2, waits_for_client=True)
+
+    async def ends_later() -> None:
+        await patched(due_on=on(90))
+
+    async def begins() -> None:
+        await patched(status="active")
+
+    async def asks_for_a_milestone() -> None:
+        await wanted(org, task_id=mark["id"])
+        await settle()
+
+    async def asks_for_a_file() -> None:
+        await wanted(org, file_id=file["id"], file_version=1)
+        await settle()
+
+    for happens in (
+        finishes, comes, moves, turns, ends_later, begins, asks_for_a_milestone, asks_for_a_file,
+    ):  # fmt: skip
+        await happens()
+        assert await is_asked(), happens.__name__
+        await post(org)
+        assert not await is_asked(), happens.__name__
+    # And one that was due on the day of the last status is late a day later
+    asked = await draft(org, today=on(1))
+    before = len(questions)
+    assert await run_next(relay_engine, world.run) == 1
+    assert (len(questions) - before, today["title"]) == (1, "Due today")
+    assert (await of(org, asked))["state"] == "done"
 
 
 def test_a_draft_stays_short() -> None:

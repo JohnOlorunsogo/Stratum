@@ -47,6 +47,9 @@ class Brief:
 
     task: str
     facts: Sequence[Fact]
+    # The answer, where our own code knows it: then no model is asked. An empty one, for example,
+    # because nothing happened
+    known: BaseModel | None = None
 
 
 @dataclass(frozen=True)

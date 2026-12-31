@@ -5,6 +5,7 @@ No transaction is open while a model thinks, which can take minutes.
 
 import asyncio
 import re
+import time
 from collections.abc import Mapping
 from dataclasses import replace
 from types import ModuleType
@@ -101,6 +102,35 @@ def _wait(headers: Mapping[str, str]) -> int | None:
 
 
 async def ask_at(at: Place, q: Question, *, seconds: float = 600) -> Answer:
+    if not at.near or at.speaks != "openai" or not q.shape or at.thinks:
+        return await _ask_once(at, q, seconds)
+    # This one is asked not to think, and gets less room: see the format
+    until = time.monotonic() + seconds
+    spent = Tokens(0, 0)
+    try:
+        got = await _ask_once(at, q, seconds)
+        if got.ended != "cut_off" or got.begun:
+            return got
+        # It thinks all the same, as some always do. So it needs the whole room
+        spent = got.tokens or spent
+    except ModelError as e:
+        # Some boxes refuse such a question. That cost nothing and took no time
+        if e.why != "question":
+            raise
+    got = await _ask_once(replace(at, thinks=True), q, max(until - time.monotonic(), 1))
+    if got.tokens is None:
+        return got
+    return replace(
+        got,
+        tokens=Tokens(
+            got.tokens.read + spent.read,
+            got.tokens.written + spent.written,
+            got.tokens.known + spent.known,
+        ),
+    )
+
+
+async def _ask_once(at: Place, q: Question, seconds: float) -> Answer:
     of = _FORMATS[at.speaks]
     path, headers, body = of.write(at, q)
     try:

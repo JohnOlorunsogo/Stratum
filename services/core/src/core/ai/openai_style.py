@@ -129,6 +129,13 @@ def write(at: Place, q: Question) -> tuple[str, dict[str, str], dict[str, Any]]:
             "type": "json_schema",
             "json_schema": {"name": "answer", "strict": True, "schema": schema(q.shape)},
         }
+        if at.near and not at.thinks:
+            # A box holds a model to the shape from its first word on. One that would rather think
+            # first then often runs off into nonsense until it is cut off
+            body["reasoning_effort"] = "none"
+            # Nor does it need the room for that. One that runs off all the same is stopped while
+            # there is still time to ask again
+            body["max_tokens"] = q.most // 3
     return "/chat/completions", headers, body
 
 

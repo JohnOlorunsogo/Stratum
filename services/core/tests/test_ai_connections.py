@@ -223,6 +223,62 @@ async def test_openai_itself_is_asked_in_its_newer_words(monkeypatch: pytest.Mon
     assert "store" not in sent[1]
 
 
+async def test_a_box_is_asked_not_to_think_where_it_has_to_keep_a_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent: list[Any] = []
+    status = 200
+
+    async def note(url: str, body: Any, headers: Any, **_: Any) -> outside.Reply:
+        sent.append(body.get("reasoning_effort"))
+        if body.get("reasoning_effort") or status != 400:
+            return outside.Reply(status, {}, {"choices": [{"message": {"content": "Hi"}}]})
+        return outside.Reply(200, {}, {"choices": [{"message": {"content": "Hi"}}]})
+
+    monkeypatch.setattr(outside, "ask", note)
+    box = Place("openai", "http://box", "m", near=True)
+    cloud = Place("openai", "https://cloud.example/v1", "m", key=KEY)
+    await ask_at(box, question(shape=Draft))
+    await ask_at(box, question())
+    await ask_at(cloud, question(shape=Draft))
+    assert sent == ["none", None, None]
+    # One that does not know this is asked again without it
+    sent.clear()
+    status = 400
+    await ask_at(box, question(shape=Draft))
+    assert sent == ["none", None]
+
+
+_DRAFT = '{"title": "Hi", "kind": "note", "due_on": null, "steps": []}'
+
+
+@pytest.mark.parametrize(("begun", "asked"), [("", 2), ('{"text": "aaaa', 1)])
+async def test_a_box_that_thinks_all_the_same_gets_the_whole_room(
+    begun: str, asked: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It was cut off before it began to answer. One that ran off while it answered is not asked
+    here again."""
+    room: list[int] = []
+
+    async def note(url: str, body: Any, headers: Any, **_: Any) -> outside.Reply:
+        room.append(body["max_tokens"])
+        cut = body.get("reasoning_effort") == "none"
+        choice = {
+            "message": {"content": begun if cut else _DRAFT},
+            "finish_reason": "length" if cut else "stop",
+        }
+        usage = {"prompt_tokens": 10, "completion_tokens": 100 if cut else 7}
+        return outside.Reply(200, {}, {"choices": [choice], "usage": usage})
+
+    monkeypatch.setattr(outside, "ask", note)
+    q = question(shape=Draft)
+    got = await ask_at(Place("openai", "http://box", "m", near=True), q)
+    assert room == [q.most // 3, q.most][:asked]
+    assert got.usable == (asked == 2)
+    # Both were written, so both count
+    assert got.tokens == (Tokens(20, 107) if asked == 2 else Tokens(10, 100))
+
+
 @pytest.mark.parametrize(
     ("message", "ended"),
     [
