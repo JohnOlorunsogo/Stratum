@@ -26,6 +26,10 @@ _PROGRAM_STARTS = (
 HEAD = 4096
 
 Drawn = Literal["picture", "pdf", "office"]
+ReadAs = Literal["pdf", "office", "text", "not_text", "too_large"]
+_TEXT = frozenset(re.split(" ", "txt text md markdown csv tsv log"))
+# Larger ones would take too much memory
+_MOST = 100 * 2**20
 _OFFICE = frozenset(re.split(" ", "docx doc docm odt rtf xlsx xls xlsm ods pptx ppt pptm odp"))
 
 
@@ -77,10 +81,20 @@ def kind_of(name: str, head: bytes) -> str:
 
 def drawn_as(kind: str, size: int) -> Drawn | None:
     """How its preview is made, if it gets one."""
-    if size > 100 * 2**20:
+    if size > _MOST:
         return None
     if kind.startswith("image/"):
         return "picture"
     if kind == "application/pdf":
         return "pdf"
     return "office" if kind in ("application/x-office", "application/rtf") else None
+
+
+def read_as(name: str, kind: str, size: int) -> ReadAs:
+    """How its text is read, if it is one that has any."""
+    # Text has no mark of its own, and can begin like something else: "BMW" like a picture
+    as_text = ending(name) in _TEXT
+    how = "text" if as_text else drawn_as(kind, 0)
+    if how is None or how == "picture":
+        return "not_text"
+    return "too_large" if size > _MOST else how

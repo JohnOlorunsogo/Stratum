@@ -162,11 +162,7 @@ async def _ready(run: Runtime, org: OrgContext, file_id: UUID, number: int) -> F
         found = next((v for v in await files.versions(tx, file_id) if v.number == number), None)
     if found is None:
         raise not_found()
-    if found.state == "scanning":
-        raise Problem(409, "still_checking", "This file is still being checked for viruses")
-    if found.state == "blocked":
-        raise Problem(409, "file_blocked", "This file was blocked", reason=found.blocked_for)
-    return found
+    return files.opened(found)
 
 
 async def _views(run: Runtime, org: OrgContext, found: Sequence[File]) -> list[FileView]:
