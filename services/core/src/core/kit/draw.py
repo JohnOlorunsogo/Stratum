@@ -66,7 +66,19 @@ def pdf(raw: bytes) -> list[tuple[bytes, int, int]]:
     return out
 
 
+def _load() -> None:
+    """All that the above may need, because nothing can be loaded later."""
+    import pypdfium2  # noqa: F401
+    from PIL import AvifImagePlugin, Image, ImageCms, ImageColor, ImageOps  # noqa: F401
+
+    # Every kind of picture, as some need another one
+    Image.init()
+    # It could start no other thread
+    AvifImagePlugin.DEFAULT_MAX_THREADS = 1
+
+
 def main() -> None:
+    _load()
     shut_in()
     raw = sys.stdin.buffer.read()
     drawn = {"pdf": pdf, "picture": picture, "face": face}[sys.argv[1]](raw)
