@@ -31,11 +31,12 @@ from core.ai.gate import is_on
 from core.ai.offer import FEATURES
 from core.ai.runs import WhyNot
 from core.ai.talk import Answer, Call, ModelError, Question, Result, Results, Said, Turn
-from core.identity.public import acting_for
+from core.identity.public import acting_for, names
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem
 from core.kit.logs import current_org, log
 from core.kit.runtime import Runtime
+from core.work.public import project_people
 
 # One of them from beginning to end, once a worker has it
 _SECONDS = 120.0
@@ -296,7 +297,9 @@ async def _talk(w: _Work, scope: Scope) -> None:
             if again > _AGAIN:
                 raise _OverError("no_answer")
             continue
-        faults = await sensors.check(got.shaped, facts.of, partial(f.sees, scope))
+        faults = await sensors.check(
+            got.shaped, facts.of, partial(f.sees, scope), await _people(scope)
+        )
         if not faults:
             await _propose(w, got.shaped, facts)
             return
@@ -311,6 +314,14 @@ async def _talk(w: _Work, scope: Scope) -> None:
         if again > _AGAIN:
             raise _OverError("not_good")
         turns += [got, Said(said)]
+
+
+async def _people(scope: Scope) -> list[str]:
+    """The names of all who work on the project, its clients too. Only for our check: the model
+    never hears them from us."""
+    run, org_id = scope.run, scope.org.org_id
+    ids = await project_people(run, org_id, scope.project_id)
+    return list((await names(run, org_id, ids)).values())
 
 
 async def _propose(w: _Work, draft: BaseModel, facts: Facts) -> None:

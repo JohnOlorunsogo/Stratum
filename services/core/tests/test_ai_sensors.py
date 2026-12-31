@@ -55,7 +55,7 @@ async def faults(
 
     draft = Note(more=[Sentence(text="All is well.", sources=["F3"])])
     draft.more.append(Sentence(text=text, sources=list(sources)))
-    return await check(draft, facts.of, seen)
+    return await check(draft, facts.of, seen, ["Zoë  Marsh"])
 
 
 async def caught(text: str, **more: Any) -> set[str]:
@@ -266,7 +266,7 @@ async def test_a_link_put_together_from_facts() -> None:
         return of
 
     for text in ("{F1.a}{F1.b}", "{F2.c}.evil.example", "https://evil.example/{F2.c}"):
-        found = await check(Note(more=[Sentence(text=text, sources=["F1"])]), facts.of, all_)
+        found = await check(Note(more=[Sentence(text=text, sources=["F1"])]), facts.of, all_, [])
         assert "links" in {f.sensor for f in found}, text
 
 
@@ -317,6 +317,9 @@ async def test_links_lets_through(text: str) -> None:
         # Someone else wrote it, and the draft would repeat it
         "A comment says {F2.comment}.",
         "A\u200dna is slow.",
+        # No fact holds this one. The model may have read the name elsewhere
+        "Zoë Marsh is slow.",
+        "Zoë is always late.",
     ],
 )
 async def test_people_catches(text: str) -> None:
@@ -338,6 +341,7 @@ async def test_people_catches(text: str) -> None:
         "The campaign underperforms, so the plan changes.",
         "The best version of the page is ready for {F1.who}.",
         "Anatomy is slow work.",
+        "The page for Zoë is late.",
     ],
 )
 async def test_people_lets_through(text: str) -> None:
@@ -373,10 +377,10 @@ async def test_checks_stay_quick() -> None:
     began = time.monotonic()
     for name, value in long.items():
         found = await check(
-            Note(more=[Sentence(text=f"{{F1.{name}}} " * 20, sources=[])]), facts.of, all_
+            Note(more=[Sentence(text=f"{{F1.{name}}} " * 20, sources=[])]), facts.of, all_, []
         )
         assert {f.sensor for f in found} == {"shape"}
-        await check(Note(more=[Sentence(text=value[:990], sources=["F1"])]), facts.of, all_)
+        await check(Note(more=[Sentence(text=value[:990], sources=["F1"])]), facts.of, all_, [])
     assert time.monotonic() - began < 2
 
 
