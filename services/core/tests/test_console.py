@@ -518,8 +518,8 @@ async def test_content_needs_an_owner_to_allow_it(
     assert r.status_code == 200, r.text
     titles = [row[r.json()["columns"].index("title")] for row in r.json()["rows"]]
     assert "First" in titles
-    # Only this one
-    assert (await look(olu, world.b)).status_code == 403
+    # Only this one. Not `world.b`, which other tests may have allowed it
+    assert (await look(olu, await world.org("Not asked"))).status_code == 403
     looked = [d for d in await audited(world, org, relay_engine) if d["action"] == "support.looked"]
     assert [d["detail"] for d in looked] == [{"table": "tasks"}]
 

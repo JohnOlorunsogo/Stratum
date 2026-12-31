@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
-from uuid import UUID
+from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy import text
@@ -75,6 +75,21 @@ async def rows(engine: AsyncEngine, org: Org) -> dict[str, list[str]]:
         return found
 
 
+async def proposed(world: World, org: Org) -> None:
+    async with world.run.db.transaction(Module.AI, org_id=org.id) as tx:
+        asked = uuid7()
+        await tx.run(
+            "INSERT INTO ai.run (org_id, id, feature, project_id, asker_id, ended_at, how)"
+            " VALUES (:org, :id, 'try_out', :project, :by, now(), 'done')",
+            org=org.id, id=asked, project=org.project["id"], by=org.owner.id,
+        )  # fmt: skip
+        await tx.run(
+            "INSERT INTO ai.proposal (org_id, id, run_id, draft, facts)"
+            " VALUES (:org, :id, :run, '[]', '{}')",
+            org=org.id, id=uuid7(), run=asked,
+        )  # fmt: skip
+
+
 async def test_back_to_a_moment(world: World, aside: str, relay_engine: AsyncEngine) -> None:
     org, other = await world.org("Regret"), await world.org("Bystander")
     stays, leaves = (
@@ -95,7 +110,9 @@ async def test_back_to_a_moment(world: World, aside: str, relay_engine: AsyncEng
     at, was = datetime.now(UTC), await rows(everything, org)
     copy_now()
 
-    # A bad afternoon
+    # A bad afternoon, in which AI drafts something about it
+    for o in (org, other):
+        await proposed(world, o)
     r = await http.patch(
         f"{org.path}/tasks/{task}", json={"title": "Ruined"}, headers={"If-Match": '"1"'}
     )
@@ -116,6 +133,15 @@ async def test_back_to_a_moment(world: World, aside: str, relay_engine: AsyncEng
         assert now[name] == was[name], name
         assert counts[name] == len(was[name])
     assert await rows(everything, other) == theirs
+    # What AI proposed is about work that may be gone, and nobody can use it any more
+    async with everything.connect() as conn:
+        found = await conn.execute(
+            text("SELECT org_id, state, draft FROM ai.proposal WHERE org_id = ANY(:o)"),
+            {"o": [org.id, other.id]},
+        )
+        assert {r.org_id: (r.state, r.draft) for r in found} == {
+            org.id: ("ended", None), other.id: ("open", []),
+        }  # fmt: skip
     # What the storage has: the old file is safe again, the new one goes
     doomed = " ".join(now["file.doomed"])
     assert before_file["latest"]["id"] not in doomed

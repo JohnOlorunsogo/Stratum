@@ -3,13 +3,14 @@
 A feature reads and prepares. None of its parts may change anything but what AI itself keeps.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
 
+from core.ai.facts import Fact, Source, ensure_checked
 from core.ai.probes import Level
 from core.ai.talk import Tool
 from core.identity.public import OrgContext
@@ -29,10 +30,19 @@ class Scope:
 
 @dataclass(frozen=True)
 class Lookup:
-    """A tool. It finds what the asker may see within the scope, or raises `not_found`."""
+    """A tool. It finds what the asker may see within the scope. Nothing, or `not_found`, is the
+    answer for all else."""
 
     tool: Tool
-    find: Callable[[Scope, Any], Awaitable[str]]
+    find: Callable[[Scope, Any], Awaitable[Sequence[Fact]]]
+
+
+@dataclass(frozen=True)
+class Brief:
+    """What a model begins with. The task is ours; what people wrote is only in the facts."""
+
+    task: str
+    facts: Sequence[Fact]
 
 
 @dataclass(frozen=True)
@@ -42,13 +52,19 @@ class Feature:
     rules: str
     # Raises a `Problem` unless this person may do there what the feature prepares
     may: Callable[[Runtime, OrgContext, UUID], Awaitable[None]]
-    # The facts to begin with, and what to do with them
-    prepare: Callable[[Scope], Awaitable[str]]
+    prepare: Callable[[Scope], Awaitable[Brief]]
+    # Which of these the asker may see now, within the scope. Asked before a draft is kept, and
+    # each time it is opened
+    sees: Callable[[Scope, Collection[Source]], Awaitable[Collection[Source]]]
+    # Only made of `Sentence`
     shape: type[BaseModel]
     # How much one answer may be, and all of them together with what was read
     answer_tokens: int
     all_tokens: int
     lookups: tuple[Lookup, ...] = ()
+
+    def __post_init__(self) -> None:
+        ensure_checked(self.shape)
 
 
 # By name. Empty: none is open yet

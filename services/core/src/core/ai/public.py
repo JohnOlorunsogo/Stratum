@@ -26,7 +26,9 @@ async def about_person(run: Runtime, org_id: UUID, user_id: UUID) -> Mine:
 
 _MINE = {
     "asked_of_ai": (
-        "SELECT feature, project_id, asked_at, ended_at, how FROM ai.run"
-        " WHERE org_id = :org AND asker_id = :who ORDER BY asked_at"
+        "SELECT r.feature, r.project_id, r.asked_at, r.ended_at, r.how, p.state AS proposal,"
+        "       p.settled_at, p.reason FROM ai.run r LEFT JOIN ai.proposal p"
+        "   ON p.org_id = r.org_id AND p.run_id = r.id"
+        " WHERE r.org_id = :org AND r.asker_id = :who ORDER BY r.asked_at"
     ),
 }

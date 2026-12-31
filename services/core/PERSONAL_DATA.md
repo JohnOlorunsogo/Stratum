@@ -106,6 +106,9 @@ Everyone sees all of their own. Others see hours only if they lead the project o
 | Table | Fields | Purpose | How long |
 | --- | --- | --- | --- |
 | ai.connection | added_by | Who connected a model | Organization |
+| ai.run | asker_id | Who asked AI for something. Only they see the answer | 30 days after it ended |
+| ai.step | data | What went to a model and came back, to find mistakes. May name people | 30 days after the request ended |
+| ai.proposal | draft, facts | What AI drafted, and the facts it rests on. May name people | 30 days after the request ended, or until it ends unused |
 | platform.audit_event | actor_id, ip, device, detail | Who changed access, settings or money. Cannot be altered | As long as the organization, and 1 year after it closes, or 7 on Enterprise |
 | platform.support_access | allowed_by, ended_by | Who let support look | Organization |
 | platform.whole_export | asked_by | Who took a copy of everything | Organization |

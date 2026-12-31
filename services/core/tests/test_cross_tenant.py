@@ -521,6 +521,11 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "POST /ai/runs": lambda o: {"json": {"feature": "try_out", "project_id": o.project["id"]}},
     "GET /ai/runs/{run_id}": lambda o: on(f"/ai/runs/{o.ai_run}"),
     "POST /ai/runs/{run_id}/stop": lambda o: on(f"/ai/runs/{o.ai_run}/stop"),
+    "GET /ai/proposals/{proposal_id}": lambda o: on(f"/ai/proposals/{o.ai_proposal}"),
+    "POST /ai/proposals/{proposal_id}/take": lambda o: on(f"/ai/proposals/{o.ai_proposal}/take"),
+    "POST /ai/proposals/{proposal_id}/refuse": lambda o: on(
+        f"/ai/proposals/{o.ai_proposal}/refuse", json={"reason": "wrong"}
+    ),
     "DELETE /ai/connections/{connection_id}": lambda o: on(f"/ai/connections/{o.connection}"),
     "GET /plan": None,
     "PUT /plan": None,
@@ -627,6 +632,7 @@ THROWN = (
     "restore", "undo", "dependencies", "repeat", "{role_id}", "{card_id}", "{expense_id}",
     "{export_id}", "{approval_id}", "/approvals", "{invitation_id}", "/portal/", "{key_id}",
     "/single-sign-on", "/support-access", "{connection_id}", "/ai/runs",
+    "/ai/proposals",
 )  # fmt: skip
 
 
