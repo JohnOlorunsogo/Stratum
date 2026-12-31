@@ -14,8 +14,9 @@ from pydantic import BaseModel
 
 from core.ai import facts as facts_
 from core.ai.facts import Fact, Facts
-from core.ai.features import FEATURES, Scope
+from core.ai.features import Scope
 from core.ai.happenings import RUN_CHANGED, RunData
+from core.ai.offer import FEATURES
 from core.identity.public import OrgContext
 from core.kit import events
 from core.kit.db import Module, Tx
@@ -74,18 +75,16 @@ async def save(tx: Tx, run_id: UUID, draft: BaseModel, facts: Facts) -> None:
         "INSERT INTO ai.proposal (org_id, id, run_id, draft, facts)"
         " VALUES (:org, :id, :run, CAST(:draft AS jsonb), CAST(:facts AS jsonb))",
         org=tx.org_id, id=uuid7(), run=run_id, draft=json.dumps(kept, ensure_ascii=False),
-        facts=json.dumps(
-            {id: f.model_dump(mode="json") for id, f in facts.of.items() if id in named},
-            ensure_ascii=False,
-        ),
+        facts=json.dumps(facts.kept(named), ensure_ascii=False),
     )  # fmt: skip
 
 
 async def _row(tx: Tx, proposal_id: UUID, *, lock: bool = False) -> Any:
     """Only for who asked."""
     row = await tx.one(
-        "SELECT p.id, p.run_id, r.feature, r.project_id, p.state, p.made_at, p.settled_at, p.draft,"  # noqa: S608
-        "       p.facts FROM ai.proposal p JOIN ai.run r ON r.org_id = p.org_id AND r.id = p.run_id"
+        "SELECT p.id, p.run_id, r.feature, r.project_id, r.today, p.state, p.made_at,"  # noqa: S608
+        "       p.settled_at, p.draft, p.facts FROM ai.proposal p"
+        " JOIN ai.run r ON r.org_id = p.org_id AND r.id = p.run_id"
         " WHERE p.org_id = :org AND p.id = :id AND r.asker_id = :who"
         f"{' FOR UPDATE OF p' if lock else ''}",
         org=tx.org_id, id=proposal_id, who=tx.user_id,
@@ -99,16 +98,48 @@ async def opened(run: Runtime, org: OrgContext, proposal_id: UUID) -> Proposal:
     """What this person may see of it now. They must still be allowed to do what it prepares."""
     async with run.db.transaction(Module.AI, org_id=org.org_id, user_id=org.user_id) as tx:
         row = await _row(tx, proposal_id)
-    feature = FEATURES.get(row.feature)
+    facts = {id: Fact.model_validate(f) for id, f in (row.facts or {}).items()}
+    return _view(row, facts, set(await _still_seen(run, org, row, facts)))
+
+
+async def _still_seen(
+    run: Runtime, org: OrgContext, request: Any, facts: Mapping[str, Fact]
+) -> dict[str, Fact]:
+    """Those that the asker may see now. Refuses who may no longer ask for this there."""
+    feature = FEATURES.get(request.feature)
     if feature is None:
         # From a version that could do more
         raise not_found()
-    await feature.may(run, org, row.project_id)
-    facts = {id: Fact.model_validate(f) for id, f in (row.facts or {}).items()}
+    await feature.may(run, org, request.project_id)
     rests_on = {f.source for f in facts.values()}
-    scope = Scope(run, org, row.project_id)
+    scope = Scope(run, org, request.project_id, request.today)
     seen = set(await feature.sees(scope, rests_on)) if rests_on else set()
-    return _view(row, facts, {id for id, f in facts.items() if f.source in seen})
+    return {id: f for id, f in facts.items() if f.source in seen}
+
+
+async def gathered(run: Runtime, org: OrgContext, run_id: UUID) -> list[ProposalSource]:
+    """What a request found, for when no draft came of it. Empty once it is forgotten."""
+    async with run.db.transaction(Module.AI, org_id=org.org_id, user_id=org.user_id) as tx:
+        request = await tx.one(
+            "SELECT feature, project_id, today FROM ai.run"
+            " WHERE org_id = :org AND id = :id AND asker_id = :who",
+            org=org.org_id, id=run_id, who=org.user_id,
+        )  # fmt: skip
+        if request is None:
+            raise not_found()
+        found = await tx.all(
+            # One that began anew after a fault gathered everything again
+            "SELECT data->'facts' AS facts FROM ai.step WHERE org_id = :org AND run_id = :id"
+            " AND data->'facts' IS NOT NULL AND n >= (SELECT max(n) FROM ai.step"
+            "   WHERE org_id = :org AND run_id = :id AND kind = 'said') ORDER BY n",
+            org=org.org_id, id=run_id,
+        )  # fmt: skip
+    facts = {id: Fact.model_validate(f) for step in found for id, f in step.facts.items()}
+    return [_source(id, f) for id, f in (await _still_seen(run, org, request, facts)).items()]
+
+
+def _source(id: str, fact: Fact) -> ProposalSource:
+    return ProposalSource(id=id, kind=fact.kind, record_id=fact.of, text=fact.told())
 
 
 def _view(row: Any, facts: Mapping[str, Fact], seen: set[str]) -> Proposal:
@@ -125,8 +156,7 @@ def _view(row: Any, facts: Mapping[str, Fact], seen: set[str]) -> Proposal:
             for s in kept
         ],
         sources=[
-            ProposalSource(id=id, kind=f.kind, record_id=f.of, text=f.told())
-            for id, f in facts.items() if id in named
+            _source(id, f) for id, f in facts.items() if id in named
         ],
         left_out=len(row.draft or []) - len(kept),
     )  # fmt: skip

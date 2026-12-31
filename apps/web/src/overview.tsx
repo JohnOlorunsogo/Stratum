@@ -43,6 +43,7 @@ import {
 import { Problem, Section, when } from "./parts.tsx";
 import { Loading, nameIn, ProjectHead } from "./project.tsx";
 import { onDay, STATUSES } from "./projects.tsx";
+import { StatusDraft } from "./status-draft.tsx";
 import { Summary, summaryQuery } from "./summary.tsx";
 import { Again } from "./templates.tsx";
 
@@ -70,7 +71,7 @@ export function Overview({ org, project }: { org: string; project: string }) {
     <section className="sheet" aria-labelledby="project-name">
       <ProjectHead org={org} view={view.data} page="Overview" />
       <Summary org={org} view={view.data} nameOf={nameOf} />
-      <Updates org={org} project={project} leads={leads} nameOf={nameOf} />
+      <Updates org={org} project={project} leads={leads} ai={here?.ai ?? false} nameOf={nameOf} />
       <Section
         title="Details"
         about={
@@ -94,6 +95,8 @@ interface UpdatesProps {
   org: string;
   project: string;
   leads: boolean;
+  /** Whether a draft can be asked for. If not, nothing here says so. */
+  ai: boolean;
   nameOf: (id: string) => string;
 }
 
@@ -114,7 +117,7 @@ const updatesQuery = (org_id: string, project_id: string) =>
     getNextPageParam: (last) => last.next_cursor,
   });
 
-function Updates({ org, project, leads, nameOf }: UpdatesProps) {
+function Updates({ org, project, leads, ai, nameOf }: UpdatesProps) {
   const path = { org_id: org, project_id: project };
   const list = useInfiniteQuery(updatesQuery(org, project));
   const updates = list.data?.pages.flatMap((p) => p.items) ?? [];
@@ -123,7 +126,7 @@ function Updates({ org, project, leads, nameOf }: UpdatesProps) {
       title="How it is going"
       about={leads ? "What you post stays as it is. Post again when things change." : null}
     >
-      {leads && <Post path={path} />}
+      {leads && <Post path={path} ai={ai} />}
       {list.isSuccess && updates.length === 0 && <p>No update yet.</p>}
       {updates.length > 0 && (
         <ol className="updates" aria-label="Status updates">
@@ -150,20 +153,27 @@ function Said({ update, by }: { update: Update; by: string }) {
       <p className="said">{update.reason}</p>
       <p className="quiet">
         {by}, {when(update.at)}
+        {update.drafted_with_ai && ". Drafted with AI"}
       </p>
     </li>
   );
 }
 
-function Post({ path }: { path: { org_id: string; project_id: string } }) {
+/** What the API takes. */
+const LONGEST = 2000;
+
+function Post({ path, ai }: { path: { org_id: string; project_id: string }; ai: boolean }) {
   const [health, setHealth] = useState<Health>("on_track");
   const [reason, setReason] = useState("");
+  // The request to AI that the text began with
+  const [drafted, setDrafted] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const attempt = useRef({ what: "", key: "" });
   const { busy, problem, run } = useAction();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      const body = { health, reason: reason.trim() };
+      const body = { health, reason: reason.trim(), ai_run_id: drafted };
       const what = JSON.stringify(body);
       if (attempt.current.what !== what) attempt.current = { what, key: newKey() };
       await api.POST("/v1/orgs/{org_id}/projects/{project_id}/updates", {
@@ -172,16 +182,29 @@ function Post({ path }: { path: { org_id: string; project_id: string } }) {
       });
       attempt.current = { what: "", key: "" };
       setReason("");
+      setDrafted(null);
       await reload(path.org_id, path.project_id);
     });
   };
+  const write = (text: string) => {
+    setReason(text);
+    // Whoever empties it begins with words of their own
+    if (!text.trim()) setDrafted(null);
+  };
+  const use = (text: string, run: string) => {
+    // Below what they wrote already
+    setReason([reason.trim(), text].filter(Boolean).join("\n\n"));
+    setDrafted(run);
+    form.current?.querySelector("textarea")?.focus();
+  };
+  const tooLong = reason.trim().length > LONGEST;
   const choices = (["on_track", "at_risk", "off_track"] as const).map((h) => ({
     id: h,
     text: healthName(h),
     content: <HealthMark health={h} />,
   }));
   return (
-    <form onSubmit={submit} className="stack">
+    <form onSubmit={submit} className="stack" ref={form}>
       <Pick
         label="The project is"
         help="Shown as its health in the list of projects, until you post the next update"
@@ -189,13 +212,31 @@ function Post({ path }: { path: { org_id: string; project_id: string } }) {
         choices={choices}
         onChange={setHealth}
       />
-      <Area label="Why" value={reason} onChange={setReason} maxLength={2000} rows={3} isRequired />
+      {ai && <StatusDraft org={path.org_id} project={path.project_id} onUse={use} />}
+      <Area
+        label="Why"
+        value={reason}
+        onChange={write}
+        maxLength={LONGEST}
+        rows={drafted ? 8 : 3}
+        isRequired
+        {...(drafted
+          ? {
+              hint: "What does this leave out? AI knows only what is in Stratum, not what was said on the phone. Readers will see that it was drafted with AI.",
+            }
+          : {})}
+      />
+      {tooLong && (
+        <Notice tone="problem">
+          <p>This is longer than {LONGEST} characters. Shorten it to post it.</p>
+        </Notice>
+      )}
       <Problem>{problem}</Problem>
       <Button
         type="submit"
         kind="primary"
         tip="Everyone who can open the project reads it. The client does not"
-        isDisabled={busy || !reason.trim()}
+        isDisabled={busy || !reason.trim() || tooLong}
       >
         Post update
       </Button>

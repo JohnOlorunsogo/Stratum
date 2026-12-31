@@ -74,6 +74,7 @@ const PortalHome = lazy(() => import("./portal.tsx").then((m) => ({ default: m.P
 const ApiKeys = lazy(() => import("./api-keys.tsx").then((m) => ({ default: m.ApiKeys })));
 const ApiPage = lazy(() => import("./api-page.tsx").then((m) => ({ default: m.ApiPage })));
 const OurPlan = lazy(() => import("./our-plan.tsx").then((m) => ({ default: m.OurPlan })));
+const AiPage = lazy(() => import("./ai-page.tsx").then((m) => ({ default: m.AiPage })));
 const Settings = lazy(() => import("./settings.tsx").then((m) => ({ default: m.Settings })));
 const Teams = lazy(() => import("./teams.tsx").then((m) => ({ default: m.Teams })));
 const Templates = lazy(() => import("./templates.tsx").then((m) => ({ default: m.Templates })));
@@ -537,6 +538,14 @@ const settings = createRoute({
     return <Settings org={settings.useParams().org} />;
   },
 });
+const aiPage = createRoute({
+  getParentRoute: () => org,
+  path: "/ai",
+  component: function Route() {
+    const { org: id } = aiPage.useParams();
+    return <AiPage key={id} org={id} />;
+  },
+});
 const apiKeys = createRoute({
   getParentRoute: () => org,
   path: "/api-keys",
@@ -650,6 +659,7 @@ const router = createRouter({
       billing,
       rates,
       settings,
+      aiPage,
       ourPlan,
       apiKeys,
       audit,

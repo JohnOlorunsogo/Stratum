@@ -55,6 +55,8 @@ class Organization(BaseModel):
     ends_at: datetime | None = None
     # When everything is deleted, after an owner closed it
     closes_at: datetime | None = None
+    # Whether they can ask something of AI there. If not, screens say nothing of it
+    ai: bool = False
 
 
 class OrganizationDetail(BaseModel):

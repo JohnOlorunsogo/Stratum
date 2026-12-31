@@ -12,7 +12,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute, iter_route_contexts
 
-from core.ai.features import FEATURES
+from core.ai.offer import FEATURES
 from core.identity import joining
 from core.kit.config import settings
 from tests.ai_features import TRY_OUT
@@ -519,6 +519,8 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "GET /ai/usage": None,
     "DELETE /ai/records": None,
     "POST /ai/runs": lambda o: {"json": {"feature": "try_out", "project_id": o.project["id"]}},
+    "GET /ai/runs": lambda o: {"params": {"project_id": o.project["id"]}},
+    "GET /ai/runs/{run_id}/facts": lambda o: on(f"/ai/runs/{o.ai_run}/facts"),
     "GET /ai/runs/{run_id}": lambda o: on(f"/ai/runs/{o.ai_run}"),
     "POST /ai/runs/{run_id}/stop": lambda o: on(f"/ai/runs/{o.ai_run}/stop"),
     "GET /ai/proposals/{proposal_id}": lambda o: on(f"/ai/proposals/{o.ai_proposal}"),

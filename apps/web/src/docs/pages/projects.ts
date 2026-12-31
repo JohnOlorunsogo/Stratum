@@ -112,6 +112,7 @@ export const projects: DocPage = {
           careful:
             "An update cannot be changed once it is posted. When things change, post the next one. The earlier ones stay below it.",
         },
+        "If your organization uses AI, it can write a first draft of this. See [Draft a status with AI](status-draft).",
       ],
     },
     {

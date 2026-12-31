@@ -2282,3 +2282,46 @@
 .tray .row {
   margin-left: -8px;
 }
+
+/* --- a draft by AI: paper laid on the form, with what each sentence rests on --- */
+.draft {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  outline: none;
+}
+.draft-paper {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 18px;
+  border: 1px dashed var(--line-control);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+.draft-paper h3 {
+  font-size: var(--size-body);
+  font-weight: 650;
+}
+.draft-lines {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.draft-lines > li {
+  display: grid;
+  gap: 4px;
+}
+.draft-sources {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  list-style: none;
+  overflow-wrap: anywhere;
+}

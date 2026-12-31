@@ -46,8 +46,8 @@ export const api = createApi(refresh);
 export const queries = new QueryClient({
   queryCache: new QueryCache({
     onError: (e) => {
-      // The organization's rules changed under us: load again what it asks for
-      if (e instanceof ApiError && NEEDS.has(e.code)) {
+      // The organization's rules changed under us: load again what it asks for, or that AI is off
+      if (e instanceof ApiError && (NEEDS.has(e.code) || e.code === "ai_off")) {
         void queries.invalidateQueries({ queryKey: ["me"] });
       }
     },

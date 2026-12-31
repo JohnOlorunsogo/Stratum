@@ -36,6 +36,7 @@ const inFirm = [
   "/import",
   "/people",
   "/settings",
+  "/ai",
   "/api-keys",
   "/plan",
   "/audit",
@@ -129,7 +130,9 @@ async function walk(page: Page): Promise<string[]> {
       const what = `${e.tagName.toLowerCase()}.${e.getAttribute("class") ?? ""} "${label}"`;
       const bad: string[] = [];
       // A checkbox and the like are drawn by the label around them
-      const drawn = box.width < 3 || getComputedStyle(e).opacity === "0" ? e.closest("label") : e;
+      const hidden = box.width < 3 || getComputedStyle(e).opacity === "0";
+      const byLabel = hidden || e.matches("label input:is([type=checkbox], [type=radio])");
+      const drawn = byLabel ? e.closest("label") : e;
       const at = drawn?.getBoundingClientRect() ?? box;
       if (!drawn || at.width < 3 || at.height < 3) bad.push("cannot be seen");
       else {

@@ -12,7 +12,8 @@ from pydantic import BaseModel
 
 from core import ai_worker
 from core.ai.facts import Fact, Sentence, Source
-from core.ai.features import FEATURES, Brief, Feature, Lookup, Scope
+from core.ai.features import Brief, Feature, Lookup, Scope
+from core.ai.offer import FEATURES
 from core.ai.talk import Tool
 from core.identity.public import OrgContext
 from core.kit.errors import not_found

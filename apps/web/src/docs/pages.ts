@@ -1,4 +1,5 @@
 /** Every page of the documentation, in the order one would read them. */
+import { ai } from "./pages/ai.ts";
 import { api } from "./pages/api.ts";
 import { auditLog } from "./pages/audit-log.ts";
 import { billing } from "./pages/billing.ts";
@@ -25,6 +26,7 @@ import { rates } from "./pages/rates.ts";
 import { roles } from "./pages/roles.ts";
 import { security } from "./pages/security.ts";
 import { singleSignOn } from "./pages/single-sign-on.ts";
+import { statusDraft } from "./pages/status-draft.ts";
 import { tasks } from "./pages/tasks.ts";
 import { templates } from "./pages/templates.ts";
 import { time } from "./pages/time.ts";
@@ -46,6 +48,7 @@ export const GROUPS: { title: string; about: string; pages: DocPage[] }[] = [
     pages: [
       myWork,
       projects,
+      statusDraft,
       projectSetup,
       tasks,
       views,
@@ -69,7 +72,16 @@ export const GROUPS: { title: string; about: string; pages: DocPage[] }[] = [
   {
     title: "Running your organization",
     about: "For owners, administrators and auditors.",
-    pages: [dashboard, peopleAndTeams, roles, organizationSettings, singleSignOn, plan, auditLog],
+    pages: [
+      dashboard,
+      peopleAndTeams,
+      roles,
+      organizationSettings,
+      singleSignOn,
+      ai,
+      plan,
+      auditLog,
+    ],
   },
   {
     title: "Behind it",

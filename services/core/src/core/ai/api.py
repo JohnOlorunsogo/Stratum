@@ -1,17 +1,18 @@
 """AI in an organization. Only people come in here, never a program with an API key."""
 
 from contextlib import AbstractAsyncContextManager
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from core.ai import connections, proposals, runs, setting, usage
 from core.ai.connections import Connection, NewConnection
-from core.ai.features import FEATURES
 from core.ai.gate import WithAi, open_here
-from core.ai.proposals import Proposal, WhyRefused
+from core.ai.offer import FEATURES
+from core.ai.proposals import Proposal, ProposalSource, WhyRefused
 from core.ai.runs import Run as AiRun
 from core.ai.setting import Setting
 from core.ai.usage import Usage
@@ -33,6 +34,10 @@ class AiSetting(Setting):
     # Operators have not opened AI to this organization, or stopped it. Screens then say nothing
     stopped: bool
     in_plan: bool
+    # Always sent, so clients need not know what they are without
+    on: bool
+    monthly_limit: int
+    version: int
 
 
 class AiSettingChange(Body):
@@ -179,9 +184,19 @@ async def delete_records(org: InOrg, _: Recently, run: Run) -> None:
 # --- asking ---------------------------------------------------------------------
 
 
+def _now(day: date | None) -> date | None:
+    # Somewhere it is already tomorrow, and somewhere still yesterday
+    if day and abs(day - datetime.now(UTC).date()) > timedelta(days=1):
+        raise ValueError("must be today")
+    return day
+
+
 class NewRun(Body):
     feature: str = Field(max_length=50)
     project_id: UUID
+    today: Annotated[date | None, AfterValidator(_now)] = Field(
+        default=None, description="The day it is where the person is. Left out: by UTC"
+    )
 
 
 @router.post("/runs", status_code=202, operation_id="askAi")
@@ -193,8 +208,20 @@ async def ask_ai(body: NewRun, org: WithAi, _: Session, run: Run, once: Repeatab
         raise Problem(422, "ai_no_such_feature", "AI cannot do this")
     await feature.may(run, org, body.project_id)
     await run.limits.hit(ASKING, str(org.user_id))
+    today = body.today or datetime.now(UTC).date()
     async with _ai(run, org) as tx:
-        return await once.run(tx, body, AiRun, lambda: runs.ask_for(tx, feature, body.project_id))
+        return await once.run(
+            tx, body, AiRun, lambda: runs.ask_for(tx, feature, body.project_id, today)
+        )
+
+
+@router.get("/runs", operation_id="listAiRuns")
+async def list_runs(project_id: UUID, org: WithAi, _: Session, run: Run) -> list[AiRun]:
+    """What they asked for in this project and have not settled yet: under way, or with a proposal
+    that is still open. So a screen that was closed finds it again."""
+    await run.authz.require_read(org.user_id, "can_view_internal", f"project:{project_id}")
+    async with _ai(run, org) as tx:
+        return await runs.unsettled(tx, project_id)
 
 
 @router.get("/runs/{run_id}", operation_id="getAiRun")
@@ -202,6 +229,13 @@ async def get_run(run_id: UUID, org: InOrg, _: Session, run: Run) -> AiRun:
     """Only of who asked. Also while AI is off: it says that it ended because of that."""
     async with _ai(run, org) as tx:
         return await runs.one(tx, run_id)
+
+
+@router.get("/runs/{run_id}/facts", operation_id="listAiRunFacts")
+async def list_run_facts(run_id: UUID, org: WithAi, _: Session, run: Run) -> list[ProposalSource]:
+    """What it gathered, for when no good draft came of it. Only of who asked, and without what they
+    may no longer see."""
+    return await proposals.gathered(run, org, run_id)
 
 
 @router.post("/runs/{run_id}/stop", operation_id="stopAiRun")

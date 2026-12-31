@@ -11,6 +11,7 @@ import { Button, Check, Field, Notice, Pick } from "@stratum/ui";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useAction } from "./action.ts";
+import { AiSection } from "./ai-page.tsx";
 import { Calendars } from "./calendars.tsx";
 import { CloseIt } from "./closing.tsx";
 import { api, organizationQuery, queries } from "./data.ts";
@@ -37,6 +38,7 @@ export function Settings({ org }: { org: string }) {
       <Calendars org={org} />
       <Domains org={org} />
       <SsoSettings org={org} />
+      <AiSection org={org} />
       <SupportAccess org={detail} />
       <WholeExports org={org} />
       <CloseIt org={org} />
