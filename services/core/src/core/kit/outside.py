@@ -8,6 +8,7 @@ import asyncio
 import ipaddress
 import json
 import socket
+import zlib
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -21,8 +22,12 @@ from core.kit.config import settings
 MOST = 1_000_000
 
 
-class TooLong(ValueError):
-    """More came back than we are ready to hold."""
+# Said with each call. Some pack their answers all the same
+_UNPACKED = {"accept-encoding": "identity"}
+
+
+class UnusableError(ValueError):
+    """More came back than we are ready to hold, or packed in a way that we do not open."""
 
 
 # Look public, but lead to an IPv4 address written inside them
@@ -106,11 +111,20 @@ async def _http(silence: float) -> AsyncIterator[httpx.AsyncClient]:
 
 
 async def _read(reply: httpx.Response, most: int) -> bytes:
+    """httpx would unpack each part whole before we could count it, and a few hundred bytes can
+    hold gigabytes. So we open it ourselves, and never further than we are ready to hold."""
+    packed = reply.headers.get("content-encoding", "identity").strip().lower()
+    if packed not in ("", "identity", "gzip"):
+        raise UnusableError("packed in another way than we asked for")
+    opens = zlib.decompressobj(wbits=31) if packed == "gzip" else None
     body = bytearray()
-    async for part in reply.aiter_bytes():
-        body += part
+    async for part in reply.aiter_raw():
+        try:
+            body += opens.decompress(part, most + 1 - len(body)) if opens else part
+        except zlib.error:
+            raise UnusableError("not packed as it says") from None
         if len(body) > most:
-            raise TooLong("too long an answer")
+            raise UnusableError("too long an answer")
     return bytes(body)
 
 
@@ -123,7 +137,8 @@ async def fetch(
         asyncio.timeout(15),
         _http(10) as http,
         http.stream(
-            "GET" if form is None else "POST", to, data=form, auth=auth, headers=headers,
+            "GET" if form is None else "POST", to, data=form, auth=auth,
+            headers=_UNPACKED | headers,
             extensions=more,
         ) as reply,
     ):  # fmt: skip
@@ -143,7 +158,7 @@ class Reply:
 
 async def ask(
     url: str, body: Mapping[str, Any], headers: Mapping[str, str], *, near: bool = False,
-    seconds: float = 600, most: int = 8 * MOST,
+    seconds: float = 600, most: int = 2 * MOST,
 ) -> Reply:  # fmt: skip
     """POST JSON to something that may take minutes. Cancelling the task ends the call.
 
@@ -155,7 +170,7 @@ async def ask(
         asyncio.timeout(seconds),
         _http(seconds) as http,
         http.stream(
-            "POST", to, json=body, headers={**headers, **ours}, extensions=more
+            "POST", to, json=body, headers={**_UNPACKED, **headers, **ours}, extensions=more
         ) as reply,
     ):  # fmt: skip
         if reply.is_redirect:

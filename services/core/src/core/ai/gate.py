@@ -1,7 +1,8 @@
 """Whether AI may do anything in an organization.
 
-Three things have to agree: operators have not stopped it, the organization switched it on, and its
-plan includes it. All are read from the database each time and never kept, so off means off at once.
+Four things have to agree: operators have not stopped it, the organization switched it on, its plan
+includes it, and it is neither suspended nor closing. All are read from the database each time and
+never kept, so off means off at once.
 """
 
 from typing import Annotated
@@ -9,7 +10,7 @@ from uuid import UUID
 
 from fastapi import Depends
 
-from core.identity.public import InOrg, OrgContext, Session, standing_of
+from core.identity.public import InOrg, OrgContext, Session, is_running, standing_of
 from core.kit.db import Module, Tx
 from core.kit.errors import Problem
 from core.kit.runtime import Run, Runtime
@@ -36,7 +37,8 @@ async def is_on(run: Runtime, org_id: UUID) -> bool:
             " AND EXISTS (SELECT FROM ai.setting WHERE org_id = :org AND is_on)",
             org=org_id,
         )
-    if not on:
+    # Shut, nobody in it could switch it off any more
+    if not on or not await is_running(run, org_id):
         return False
     standing = await standing_of(run, org_id)
     return standing.has("ai") and not standing.over

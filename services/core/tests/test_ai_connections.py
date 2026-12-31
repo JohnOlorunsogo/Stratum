@@ -1,8 +1,10 @@
 """Models that organizations connect: two formats, one way to them, and nowhere else."""
 
 import asyncio
+import gzip
 import json
-from collections.abc import AsyncIterator
+import tracemalloc
+from collections.abc import AsyncIterator, Callable
 from typing import Any, Literal
 from uuid import UUID, uuid7
 
@@ -205,6 +207,91 @@ async def test_a_call_can_be_stopped(at: Place) -> None:
             await going
 
 
+@pytest.fixture
+async def packs() -> AsyncIterator[Callable[..., Place]]:
+    """A model server that answers with these bytes, under these headers."""
+    raw, more = b"", ""
+
+    async def take(asks: asyncio.StreamReader, answers: asyncio.StreamWriter) -> None:
+        await asks.readuntil(b"\r\n\r\n")
+        size = f"content-length: {len(raw)}\r\n{more}"
+        answers.write(f"HTTP/1.1 200 OK\r\n{size}\r\n".encode() + raw)
+        await answers.drain()
+        answers.close()
+
+    async with await asyncio.start_server(take, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+
+        def use(answer: bytes, encoding: str | None) -> Place:
+            nonlocal raw, more
+            raw, more = answer, f"content-encoding: {encoding}\r\n" if encoding else ""
+            return Place("openai", f"http://127.0.0.1:{port}", "m", key=KEY)
+
+        yield use
+
+
+def _zeros(size: int, times: int) -> bytes:
+    """So many bytes, packed again and again."""
+    found = b"\0" * size
+    for _ in range(times):
+        found = gzip.compress(found)
+    return found
+
+
+@pytest.mark.parametrize(
+    ("times", "encoding"),
+    [(1, "gzip"), (2, "gzip, gzip"), (2, "gzip"), (1, "deflate"), (1, "br"), (0, "zstd")],
+)
+async def test_a_small_answer_that_unpacks_to_a_huge_one(
+    packs: Callable[..., Place], times: int, encoding: str
+) -> None:
+    """All organizations share the worker, so its memory is not for one model server to fill."""
+    at = packs(_zeros(200_000_000 if times else 100, times), encoding)
+    tracemalloc.start()
+    try:
+        with pytest.raises(ModelError) as e:
+            await ask_at(at, question())
+        most = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert e.value.why == "odd"
+    assert most < 20_000_000
+
+
+@pytest.mark.parametrize("encoding", [None, "identity", "gzip", "GZIP"])
+async def test_a_packed_answer_that_nobody_asked_for(
+    packs: Callable[..., Place], encoding: str | None
+) -> None:
+    answer = json.dumps({"choices": [{"message": {"content": "Hi"}, "finish_reason": "stop"}]})
+    packed = encoding not in (None, "identity")
+    at = packs(gzip.compress(answer.encode()) if packed else answer.encode(), encoding)
+    assert (await ask_at(at, question())).text == "Hi"
+
+
+@both
+async def test_what_it_says_it_cost_has_to_be_possible(
+    speaks: Speaks, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    n = 10**12
+    said = {
+        "openai": {
+            "choices": [{"message": {"content": "Hi"}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": n, "completion_tokens": 1},
+        },
+        "anthropic": {
+            "content": [{"type": "text", "text": "Hi"}], "stop_reason": "end_turn",
+            "usage": {"input_tokens": 1, "output_tokens": n},
+        },
+    }  # fmt: skip
+
+    async def note(*_: Any, **__: Any) -> outside.Reply:
+        return outside.Reply(200, {}, said[speaks])
+
+    monkeypatch.setattr(outside, "ask", note)
+    with pytest.raises(ModelError, match="odd"):
+        await ask_at(Place(speaks, "https://cloud.example", "m", key=KEY), question())
+
+
 async def test_openai_itself_is_asked_in_its_newer_words(monkeypatch: pytest.MonkeyPatch) -> None:
     sent: list[dict[str, Any]] = []
 
@@ -369,7 +456,7 @@ async def test_a_name_is_looked_up_once_and_that_address_is_called(
 
     async def note(_: Any, request: httpx.Request) -> httpx.Response:
         sent.append(request)
-        return httpx.Response(200, json={})
+        return httpx.Response(200, stream=httpx.ByteStream(b"{}"))
 
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", note)
     await outside.ask("https://model.example.com/v1/x", {}, {"authorization": "Bearer k"})
@@ -566,6 +653,49 @@ async def test_a_box_on_our_network(
         change()
         assert await why_not(world, org, made["id"]) == "gone"
         assert (await there(org))["items"][0]["gone"] is True
+
+
+async def test_a_box_that_is_asked_twice_is_looked_at_and_counted_twice(
+    world: World, model: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    org = await on(world, "Asks twice")
+    box = Box(name="Rack", address=f"{model}/v1", organizations=frozenset([org.id]))
+    monkeypatch.setattr(settings(), "ai_near", [box])
+    made = UUID((await add(org, box="Rack", model="good"))["id"])
+    sent = 0
+    then: Callable[[], Any] = lambda: None  # noqa: E731
+
+    async def note(url: str, body: Any, headers: Any, **_: Any) -> outside.Reply:
+        nonlocal sent
+        sent += 1
+        if body.get("reasoning_effort") == "none":
+            then()
+            choice = {"message": {"content": ""}, "finish_reason": "length"}
+            usage = {"prompt_tokens": 10, "completion_tokens": 100}
+            return outside.Reply(200, {}, {"choices": [choice], "usage": usage})
+        return outside.Reply(503, {}, None)
+
+    monkeypatch.setattr(outside, "ask", note)
+
+    async def counted() -> tuple[int, int]:
+        async with world.run.db.transaction(Module.AI, org_id=org.id) as tx:
+            row = await tx.one("SELECT read, written FROM ai.usage WHERE org_id = :o", o=org.id)
+        return row.read, row.written  # type: ignore[union-attr]
+
+    async def why() -> tuple[str, int]:
+        nonlocal sent
+        sent = 0
+        with pytest.raises(ModelError) as e:
+            await ask(world.run, org.id, made, question(shape=Draft), feature="try_out")
+        return e.value.why, sent
+
+    # The second call failed and cost nothing. The first one did
+    assert await why() == ("busy", 2)
+    assert await counted() == (10, 100)
+    # Stopped between the two: nothing more is sent
+    then = _stop
+    assert await why() == ("off", 1)
+    assert await counted() == (20, 200)
 
 
 async def test_keys_are_sealed_for_their_connection(

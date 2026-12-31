@@ -10,6 +10,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError
 
+# No call can use more. A server that says so is not to be believed
+MOST_TOKENS = 10_000_000
+
 type Speaks = Literal["anthropic", "openai"]
 type Ended = Literal[
     "done",

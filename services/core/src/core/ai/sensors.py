@@ -63,7 +63,9 @@ _IN_WORDS = re.compile(
     r"|(?:thir|four|fif|six|seven|eigh|nine)teen"
     r"|(?:twen|thir|for|fif|six|seven|eigh|nine)ty"
     r"|hundreds?|thousands?|millions?|billions?|dozens?|half|halved|twice"
-    r"|doubled?|doubling|tripled?|tripling|per ?cent)\b",
+    r"|doubled?|doubling|tripled?|tripling|per ?cent"
+    r"|(?:an?|one)[ -](?:third|quarter|fifth|sixth|seventh|eighth|ninth|tenth)(?= (?:of|is|are|was"
+    r"|were|has|have)\b))\b",
     re.IGNORECASE,
 )
 

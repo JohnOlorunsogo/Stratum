@@ -160,6 +160,8 @@ async def test_sources_lets_through(text: str, sources: list[str]) -> None:
         "The homepage is five days late.",
         "Fifty tasks are done.",
         "Half of the work is done.",
+        "A third of the budget is used.",
+        "About one quarter of it is left.",
         "The budget has doubled.",
         "It is due on 3 March.",
         "It is Q3 work.",
@@ -200,6 +202,7 @@ async def test_numbers_catches(text: str) -> None:
         "“{F1.title}”: {F1.days}, {F3.done} tasks and {F3.spent}.",
         "One of the pages is late, and no one has answered.",
         "The first version is on its way, and a second look is planned.",
+        "A third review is planned for next quarter.",
         "Several tasks are done, and most of the rest has begun.",
         "On behalf of the client, someone often weighs the network settings.",
         "Der Entwurf ist fertig, und die Freigabe fehlt noch.",
@@ -437,8 +440,33 @@ def test_a_fact_says_all_its_values() -> None:
 
 def test_text_that_hides_something() -> None:
     assert clean("a\u200bb\u202e\x00c\n\td\ud800\U000e0041\ue000") == "abc d"
-    # Persian, and a family
-    assert clean("می\u200cخواهم 👩\u200d👧") == "می\u200cخواهم 👩\u200d👧"
+    # Persian, a family, and a heart that asks for its color
+    for needed in ("می\u200cخواهم", "👩\u200d👧", "❤\ufe0f", "❤\ufe0f\u200d🔥", "👩🏽\u200d💻"):
+        assert clean(needed) == needed
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "\ufe0f",
+        "\U000e0100\U000e01ef",
+        "\u034f",
+        "\u3164",
+        "\u2800",
+        "\u115f",
+        "\uffa0",
+        "\u180b",
+        "\u200c\u200d\u200c",
+        "\u200d",
+    ],
+)
+def test_nothing_hides_between_letters(hidden: str) -> None:
+    """These are letters, marks or signs by their kind, and still nobody sees them. A model that
+    was turned could write a figure with them, or part the name of a site."""
+    assert clean(f"example.{hidden}com is a{hidden}b{hidden}") == "example.com is ab"
+    # Nor many of them where one would be fine
+    assert clean(f"❤{hidden * 3}!") in ("❤!", "❤\ufe0f!")
+    assert len(clean(f"م{hidden * 3}خ")) <= 3
 
 
 @pytest.mark.parametrize(
@@ -461,10 +489,25 @@ def test_a_copied_value_is_a_placeholder_again(text: str, sources: list[str], pl
     assert facts_.with_places(draft, facts.of).more[0].text == placed
 
 
+def test_a_sentence_has_only_so_many_sources() -> None:
+    """Else one answer could keep the worker busy for a minute, and everyone else waiting."""
+    began = time.monotonic()
+    s = Sentence(text="It is so.", sources=["F1"] * 500_000)
+    assert s.sources == ["F1"]
+    facts = Facts()
+    facts.add(GIVEN)
+    facts_.with_places(Note(title=None, more=[s]), facts.of)
+    assert time.monotonic() - began < 2
+    with pytest.raises(ValidationError):
+        Sentence(text="It is so.", sources=[f"F{n}" for n in range(1, 200)])
+    with pytest.raises(ValidationError):
+        Sentence(text=" " * 100_000 + "It is so.", sources=["F1"])
+
+
 def test_sources_as_models_write_them() -> None:
     of = ["F1", " F2 ", "[F3]", "{F4.title}", "F5.due", "F5_due", "f6", "F7 and F8", "F1.due.x"]
     assert Sentence(text="It is so.", sources=of).sources == [
-        "F1", "F2", "F3", "F4", "F5", "F5", "f6", "F7 and F8", "F1.due.x",
+        "F1", "F2", "F3", "F4", "F5", "f6", "F7 and F8", "F1.due.x",
     ]  # fmt: skip
 
 

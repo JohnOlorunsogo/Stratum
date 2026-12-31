@@ -11,12 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.ai import asking, probing
 from core.ai.asking import ask, ask_at
+from core.ai.gate import is_on
 from core.ai.probes import Checks, explain, level_of
 from core.ai.probing import Trial, long_text, try_next
 from core.ai.talk import Answer, ModelError, Place, Question, Said, Speaks
 from core.kit.config import settings
 from tests.test_ai import _stop, _stopped_again, switch  # noqa: F401
 from tests.test_ai_connections import KEY, add, both, like, on, there
+from tests.test_ai_runs import identity
 from tests.world import Org, World, direct
 
 
@@ -285,19 +287,19 @@ async def test_a_refused_key_is_told_at_once_and_the_level_stays(
     org = await on(world, "Expired")
     made = await connect(org, model, "blind")
     await work(relay_engine, world)
-    real = asking.ask_at
+    real = asking.ask_once
 
     async def expired(at: Place, q: Question, **more: Any) -> Answer:
         return await real(like(at, at.model, key="bad"), q, **more)
 
-    monkeypatch.setattr(asking, "ask_at", expired)
+    monkeypatch.setattr(asking, "ask_once", expired)
     await org.owner.http.post(f"{org.path}/ai/connections/{made['id']}/test")
     await work(relay_engine, world)
     now = await of(org)
     assert (now["testing"], now["level"]) == (False, "full")
     assert "key was refused" in now["trouble"]
     # The next good one takes the trouble away
-    monkeypatch.setattr(asking, "ask_at", real)
+    monkeypatch.setattr(asking, "ask_once", real)
     await org.owner.http.post(f"{org.path}/ai/connections/{made['id']}/test")
     await work(relay_engine, world)
     assert (await of(org))["trouble"] is None
@@ -356,6 +358,18 @@ async def test_what_is_due(
     owner("DELETE FROM ai.probe WHERE org_id = :o", o=org.id)
     assert await due(False) == []
     await switch(org, 2, True)
+    # Nor of an organization that is shut: nobody in it could switch it off
+    for shut in ("suspended", "closing"):
+        await identity(
+            world, org, "UPDATE identity.organization SET status = :s,"
+            " closes_at = now() + interval '9 days' WHERE id = :o", s=shut, o=org.id,
+        )  # fmt: skip
+        assert await due(True) == []
+        assert not await is_on(world.run, org.id)
+    await identity(
+        world, org, "UPDATE identity.organization SET status = 'active', closes_at = NULL"
+        " WHERE id = :o", o=org.id,
+    )  # fmt: skip
     assert await due(False) == ["added"]
 
 

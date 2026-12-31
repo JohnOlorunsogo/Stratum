@@ -6,7 +6,7 @@ No transaction is open while a model thinks, which can take minutes.
 import asyncio
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
 from types import ModuleType
 from uuid import UUID
@@ -48,26 +48,32 @@ async def ask(
     """Asks whether AI is on before the call and again and again during it, so off ends it too.
     Everything counts toward the monthly limit, under the name of the feature. The answer always
     says what it cost: where the model does not, that is what it can have been at most."""
-    at = await _place(run, org_id, connection_id)
-    booked = await usage.book(run, org_id, feature, usage.at_most(q))
-    if booked is None:
-        raise ModelError("limit")
-    try:
-        answer = await _watched(run, org_id, connection_id, at, q, seconds)
-    except ModelError as e:
-        if e.why in _FREE:
-            await usage.settle(run, org_id, booked, Tokens(0, 0))
-        raise
-    if answer.tokens is None:
-        return replace(answer, tokens=booked.tokens)
-    await usage.settle(run, org_id, booked, answer.tokens)
-    return answer
+
+    async def once(at: Place, seconds: float) -> Answer:
+        if at.thinks:
+            # Asked again, and much may have changed since
+            at = replace(await _place(run, org_id, connection_id), thinks=True)
+        booked = await usage.book(run, org_id, feature, usage.at_most(q))
+        if booked is None:
+            raise ModelError("limit")
+        try:
+            answer = await _watched(run, org_id, connection_id, at, q, seconds)
+        except ModelError as e:
+            if e.why in _FREE:
+                await usage.settle(run, org_id, booked, Tokens(0, 0))
+            raise
+        if answer.tokens is None:
+            return replace(answer, tokens=booked.tokens)
+        await usage.settle(run, org_id, booked, answer.tokens)
+        return answer
+
+    return await _twice(await _place(run, org_id, connection_id), q, seconds, once)
 
 
 async def _watched(
     run: Runtime, org_id: UUID, connection_id: UUID, at: Place, q: Question, seconds: float
 ) -> Answer:
-    call = asyncio.create_task(ask_at(at, q, seconds=seconds))
+    call = asyncio.create_task(ask_once(at, q, seconds=seconds))
     try:
         while not (await asyncio.wait({call}, timeout=_LOOK_AGAIN))[0]:
             await _place(run, org_id, connection_id)
@@ -102,13 +108,21 @@ def _wait(headers: Mapping[str, str]) -> int | None:
 
 
 async def ask_at(at: Place, q: Question, *, seconds: float = 600) -> Answer:
+    """Without a look at the organization, its switch or its limit: for tests."""
+    return await _twice(at, q, seconds, lambda at, seconds: ask_once(at, q, seconds=seconds))
+
+
+async def _twice(
+    at: Place, q: Question, seconds: float, once: Callable[[Place, float], Awaitable[Answer]]
+) -> Answer:
+    """One call, or two where a box thought until it was cut off."""
     if not at.near or at.speaks != "openai" or not q.shape or at.thinks:
-        return await _ask_once(at, q, seconds)
+        return await once(at, seconds)
     # This one is asked not to think, and gets less room: see the format
     until = time.monotonic() + seconds
     spent = Tokens(0, 0)
     try:
-        got = await _ask_once(at, q, seconds)
+        got = await once(at, seconds)
         if got.ended != "cut_off" or got.begun:
             return got
         # It thinks all the same, as some always do. So it needs the whole room
@@ -117,7 +131,7 @@ async def ask_at(at: Place, q: Question, *, seconds: float = 600) -> Answer:
         # Some boxes refuse such a question. That cost nothing and took no time
         if e.why != "question":
             raise
-    got = await _ask_once(replace(at, thinks=True), q, max(until - time.monotonic(), 1))
+    got = await once(replace(at, thinks=True), max(until - time.monotonic(), 1))
     if got.tokens is None:
         return got
     return replace(
@@ -130,14 +144,14 @@ async def ask_at(at: Place, q: Question, *, seconds: float = 600) -> Answer:
     )
 
 
-async def _ask_once(at: Place, q: Question, seconds: float) -> Answer:
+async def ask_once(at: Place, q: Question, *, seconds: float) -> Answer:
     of = _FORMATS[at.speaks]
     path, headers, body = of.write(at, q)
     try:
         reply = await outside.ask(at.address + path, body, headers, near=at.near, seconds=seconds)
     except TimeoutError, httpx.TimeoutException:
         raise ModelError("slow") from None
-    except outside.TooLong:
+    except outside.UnusableError:
         raise ModelError("odd") from None
     except ValueError, httpx.InvalidURL:
         raise ModelError("address") from None
