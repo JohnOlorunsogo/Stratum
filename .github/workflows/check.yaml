@@ -122,3 +122,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: docker build -f infra/images/${{ matrix.image }}.Dockerfile -t ${{ matrix.image }} .
+      - name: Whoever takes over the process that opens files gets nothing
+        if: matrix.image == 'core'
+        run: docker run --rm -v ./services/core/tests/taken_over.py:/t.py:ro core python /t.py

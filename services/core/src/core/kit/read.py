@@ -79,7 +79,18 @@ def text(raw: bytes) -> dict[str, object]:
     return _done([_clean(words[:MOST_LETTERS])], len(words) > MOST_LETTERS)
 
 
+def _load() -> None:
+    """All that the above may need, because nothing can be loaded later."""
+    import codecs
+
+    import pypdfium2  # noqa: F401
+
+    for name in ("utf-8-sig", "utf-16", "utf-16-le", "cp1252"):
+        codecs.lookup(name)
+
+
 def main() -> None:
+    _load()
     shut_in()
     raw = sys.stdin.buffer.read()
     found = {"pdf": pdf, "text": text}[sys.argv[1]](raw)
