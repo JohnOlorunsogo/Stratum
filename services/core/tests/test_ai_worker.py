@@ -7,6 +7,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.kit.pulse import Pulse
+from tests.test_ai import _stopped_again  # noqa: F401
+from tests.test_ai_connections import KEY, add, on, there
+from tests.world import World
 
 
 async def jobs(engine: AsyncEngine) -> set[str]:
@@ -32,7 +35,7 @@ async def test_it_starts_says_that_it_works_and_stops_when_told(relay_engine: As
     process = await asyncio.create_subprocess_exec(sys.executable, "-m", "core.ai_worker")
     try:
         async with asyncio.timeout(30):
-            while "AI worker" not in await jobs(relay_engine):
+            while "model tests 1" not in await jobs(relay_engine):
                 assert process.returncode is None
                 await asyncio.sleep(0.1)
             process.terminate()
@@ -40,3 +43,18 @@ async def test_it_starts_says_that_it_works_and_stops_when_told(relay_engine: As
     finally:
         if process.returncode is None:
             process.kill()
+
+
+async def test_it_tests_a_model_that_was_added(world: World, model: str) -> None:
+    org = await on(world, "Really runs")
+    await add(org, speaks="anthropic", address=model, model="blind", key=KEY)
+    process = await asyncio.create_subprocess_exec(sys.executable, "-m", "core.ai_worker")
+    try:
+        async with asyncio.timeout(40):
+            while (test := (await there(org))["items"][0]["test"])["testing"]:
+                assert process.returncode is None
+                await asyncio.sleep(0.2)
+    finally:
+        process.terminate()
+        await process.wait()
+    assert (test["level"], test["trouble"]) == ("full", None)

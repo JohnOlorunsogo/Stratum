@@ -1,14 +1,15 @@
 """The AI worker: python -m core.ai_worker
 
-The only program that will call models. They take seconds to minutes, so here a slow one holds up
+The only program that calls models. They take seconds to minutes, so here a slow one holds up
 nothing else, and everything else goes on without this program.
 """
 
 import asyncio
 
+from core.ai import probing
 from core.kit import logs, measures, tracing
 from core.kit.config import settings
-from core.kit.db import Module, engine
+from core.kit.db import engine
 from core.kit.logs import log
 from core.kit.pulse import Pulse
 from core.kit.runtime import Runtime
@@ -23,17 +24,31 @@ async def main() -> None:
     run = await Runtime.start()
     relay_engine = engine(s.relay_database_url)
 
-    async def ready() -> int:
-        """There is no work for it yet. This tells operators that it runs and reaches its data."""
-        async with run.db.transaction(Module.AI, org_id=None) as tx:
-            await tx.value("SELECT 1")
-        return 0
+    async def try_model() -> int:
+        return await probing.try_next(relay_engine, run)
+
+    async def look_for_models() -> int:
+        return await probing.ask_for_due(relay_engine, run)
+
+    async def forget_tests() -> int:
+        return await probing.forget_old(relay_engine)
 
     pulse = Pulse(relay_engine, "ai")
     await pulse.begin()
     log.info("AI worker started")
     await until_told_to_stop(
-        [asyncio.create_task(forever("AI worker", ready, idle=30, pulse=pulse))]
+        [
+            asyncio.create_task(forever(name, job, idle=idle, pulse=pulse))
+            for name, job, idle in (
+                # They mostly wait for models, so several at once cost nothing
+                ("model tests 1", try_model, 2),
+                ("model tests 2", try_model, 2),
+                ("model tests 3", try_model, 2),
+                ("model tests 4", try_model, 2),
+                ("models to test", look_for_models, 60),
+                ("old model tests", forget_tests, 24 * 3600),
+            )
+        ]
     )
     await relay_engine.dispose()
     await run.close()

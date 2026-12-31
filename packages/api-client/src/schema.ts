@@ -875,6 +875,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org_id}/ai/connections/{connection_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Connection
+         * @description Tries out what the model can do, which takes some minutes and costs tokens. It is done by
+         *     itself when a model is added, and each night. Asking again while one waits changes nothing.
+         */
+        post: operations["testAiConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org_id}/ai/setting": {
         parameters: {
             query?: never;
@@ -4531,6 +4552,17 @@ export interface components {
              */
             id: string;
         };
+        /**
+         * Checks
+         * @description Null: not tried, because it can do too little without what came before.
+         */
+        Checks: {
+            long_memory?: components["schemas"]["Found"] | null;
+            memory?: components["schemas"]["Found"] | null;
+            pictures?: components["schemas"]["Found"] | null;
+            shape?: components["schemas"]["Found"] | null;
+            tools?: components["schemas"]["Found"] | null;
+        };
         /** Client */
         Client: {
             /** Contacts */
@@ -5407,6 +5439,8 @@ export interface components {
              */
             to_project_id: string;
         };
+        /** @enum {string} */
+        Found: "yes" | "no" | "slow";
         /** FoundComment */
         FoundComment: {
             /**
@@ -5918,6 +5952,8 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** @enum {string} */
+        Level: "not_enough" | "basic" | "full" | "pictures";
         /** Link */
         Link: {
             /** Name */
@@ -6097,6 +6133,19 @@ export interface components {
             project_id: string;
             /** Title */
             title: string;
+        };
+        /** ModelTest */
+        ModelTest: {
+            checks: components["schemas"]["Checks"];
+            /** Explanation */
+            explanation: string;
+            level: components["schemas"]["Level"] | null;
+            /** Tested At */
+            tested_at: string | null;
+            /** Testing */
+            testing: boolean;
+            /** Trouble */
+            trouble: string | null;
         };
         /**
          * Move
@@ -9941,6 +9990,7 @@ export interface components {
              * @enum {string}
              */
             speaks: "anthropic" | "openai";
+            test: components["schemas"]["ModelTest"];
         };
         /** Connection */
         core__identity__sso__Connection: {
@@ -10067,6 +10117,7 @@ export type BulkMove = components['schemas']['BulkMove'];
 export type BulkValues = components['schemas']['BulkValues'];
 export type CalendarValues = components['schemas']['CalendarValues'];
 export type Change = components['schemas']['Change'];
+export type Checks = components['schemas']['Checks'];
 export type Client = components['schemas']['Client'];
 export type ClientBill = components['schemas']['ClientBill'];
 export type ClientChange = components['schemas']['ClientChange'];
@@ -10119,6 +10170,7 @@ export type FileView = components['schemas']['FileView'];
 export type FindSso = components['schemas']['FindSso'];
 export type Fit = components['schemas']['Fit'];
 export type FitQuestion = components['schemas']['FitQuestion'];
+export type Found = components['schemas']['Found'];
 export type FoundComment = components['schemas']['FoundComment'];
 export type FoundProject = components['schemas']['FoundProject'];
 export type FoundTask = components['schemas']['FoundTask'];
@@ -10154,6 +10206,7 @@ export type Kinds = components['schemas']['Kinds'];
 export type KindsChange = components['schemas']['KindsChange'];
 export type Label = components['schemas']['Label'];
 export type LabelName = components['schemas']['LabelName'];
+export type Level = components['schemas']['Level'];
 export type Link = components['schemas']['Link'];
 export type Lost = components['schemas']['Lost'];
 export type LostPerson = components['schemas']['LostPerson'];
@@ -10167,6 +10220,7 @@ export type MemberDetail = components['schemas']['MemberDetail'];
 export type MethodInfo = components['schemas']['MethodInfo'];
 export type Methods = components['schemas']['Methods'];
 export type Milestone = components['schemas']['Milestone'];
+export type ModelTest = components['schemas']['ModelTest'];
 export type Move = components['schemas']['Move'];
 export type Moves = components['schemas']['Moves'];
 export type MyPicture = components['schemas']['MyPicture'];
@@ -11902,6 +11956,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    testAiConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["core__ai__connections__Connection"];
+                };
             };
             /** @description Validation Error */
             422: {

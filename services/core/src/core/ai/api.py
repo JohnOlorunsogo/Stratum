@@ -125,3 +125,12 @@ async def remove_connection(connection_id: UUID, org: InOrg, _: Recently, run: R
     await _may_change(run, org)
     async with _ai(run, org) as tx:
         await connections.remove(tx, connection_id)
+
+
+@router.post("/connections/{connection_id}/test", status_code=202, operation_id="testAiConnection")
+async def try_connection(connection_id: UUID, org: WithAi, _: Session, run: Run) -> Connection:
+    """Tries out what the model can do, which takes some minutes and costs tokens. It is done by
+    itself when a model is added, and each night. Asking again while one waits changes nothing."""
+    await _may_change(run, org)
+    async with _ai(run, org) as tx:
+        return await connections.try_again(tx, connection_id)

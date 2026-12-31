@@ -2,11 +2,7 @@
 
 import asyncio
 import json
-import os
-import socket
-import subprocess
-from collections.abc import AsyncIterator, Iterator
-from pathlib import Path
+from collections.abc import AsyncIterator
 from typing import Any, Literal
 from uuid import UUID, uuid7
 
@@ -40,22 +36,6 @@ from tests.test_ai import _stop, switch
 from tests.world import Org, Person, World, audited
 
 KEY = "sk-very-secret-0123456789"
-
-
-@pytest.fixture(scope="session")
-def model() -> Iterator[str]:
-    """The same one that `make dev` runs."""
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    script = Path(__file__).parents[3] / "scripts/stand-in-model.mjs"
-    with subprocess.Popen(
-        ["node", script, str(port)], env={"PATH": os.environ["PATH"]}, stdout=subprocess.PIPE
-    ) as node:
-        assert node.stdout
-        node.stdout.readline()
-        yield f"http://127.0.0.1:{port}"
-        node.terminate()
 
 
 @pytest.fixture(autouse=True)

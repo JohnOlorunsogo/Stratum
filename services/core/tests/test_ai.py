@@ -252,11 +252,19 @@ async def test_an_endpoint_that_asks_answers_that_it_is_off(world: World) -> Non
 def test_every_job_of_the_worker_is_known() -> None:
     """A new one must ask `is_on` for each organization before it does anything for it. Show that
     with a test here, and then add its name."""
-    tree = ast.parse(Path(ai_worker.__file__).read_text())
-    steps = [
-        ast.unparse(n.args[0])
-        for n in ast.walk(tree)
-        if isinstance(n, ast.Call) and ast.unparse(n.func) == "forever"
+    source = Path(ai_worker.__file__).read_text()
+    # One list of them all, so that none is started elsewhere
+    assert source.count("forever(") == 1
+    names = [
+        n.elts[0].value
+        for n in ast.walk(ast.parse(source))
+        if isinstance(n, ast.Tuple) and isinstance(n.elts[0], ast.Constant)
     ]
-    # It only says that the worker is there
-    assert steps == ["'AI worker'"]
+    assert names == [
+        # Each question asks: test_off_ends_a_test in test_ai_probing.py
+        "model tests 1", "model tests 2", "model tests 3", "model tests 4",
+        # test_what_is_due there
+        "models to test",
+        # Only deletes
+        "old model tests",
+    ]  # fmt: skip

@@ -14,6 +14,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 
 from core.identity import joining
 from core.kit.config import settings
+from tests.test_ai import _stop, _stopped_again, look, switch  # noqa: F401
 from tests.world import Org, World, as_template, said
 
 # Endpoints outside any organization, each with the reason it is safe
@@ -509,6 +510,9 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "PATCH /ai/setting": None,
     "GET /ai/connections": None,
     "POST /ai/connections": None,
+    "POST /ai/connections/{connection_id}/test": lambda o: on(
+        f"/ai/connections/{o.connection}/test"
+    ),
     "DELETE /ai/connections/{connection_id}": lambda o: on(f"/ai/connections/{o.connection}"),
     "GET /plan": None,
     "PUT /plan": None,
@@ -577,8 +581,6 @@ PLAIN: dict[str, Call] = {
 }
 # Refused for the owner too, but for a reason that shows they reached the record
 REACHED = {
-    # It works in test_ai_connections.py, where operators let the organization in
-    "POST /ai/connections": "ai_off",
     "POST /approvals": "already_asked",
     "POST /support-access": "already_allowed",
     # Both work in test_closing.py
@@ -618,6 +620,15 @@ THROWN = (
     "{export_id}", "{approval_id}", "/approvals", "{invitation_id}", "/portal/", "{key_id}",
     "/single-sign-on", "/support-access", "{connection_id}",
 )  # fmt: skip
+
+
+async def _with_ai(case: str, org: Org) -> None:
+    """While it is off, a request gets no further than that."""
+    if "/ai/" in case and "/setting" not in case:
+        _stop(org)
+        now = await look(org)
+        if not now["on"]:
+            await switch(org, now["version"], True)
 
 
 @pytest.fixture(autouse=True)
@@ -665,6 +676,7 @@ async def test_another_organization_in_the_path(world: World, case: str) -> None
 
 @pytest.mark.parametrize("case", [c for c, build in CASES.items() if build])
 async def test_own_organization_with_anothers_record(world: World, case: str) -> None:
+    await _with_ai(case, world.a)
     build = CASES[case]
     assert build
     assert await send(world, case, build(world.b), world.a) == 404
@@ -676,6 +688,7 @@ async def test_the_same_calls_work_for_the_owner(world: World, case: str) -> Non
     fresh = await world.org("Gamma")
     if any(w in case for w in THROWN):
         await world.throw_away(fresh)
+    await _with_ai(case, fresh)
     method, template = case.split(" ")
     build = CASES[case]
     call = build(fresh) if build else dict(PLAIN.get(case, {}))

@@ -8,10 +8,14 @@
  * Models: `good`, `slow` (answers after two seconds), `silent` (never answers), `talks` (ignores the
  * shape), `cut-off`, `refuses`, `half-call` (cut off inside a call), `endless`, `elsewhere`
  * (redirects), `garbage`, `hostile` (does what a text told it to), `busy`, `broke`, `broken`.
+ * In what they can: `forgetful` (keeps the last 4,000 characters), `short` (the last 100,000),
+ * `no-tools` (never uses one), `blind` (refuses pictures), `chokes` (fails at them), `dozes` (never
+ * answers a longer text).
  * Every other name does not exist. A key that begins with `bad` is refused.
  */
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
+import { inflateSync } from "node:zlib";
 
 const PORT = Number(process.argv[2] ?? 58091);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -62,6 +66,23 @@ function fill(schema, defs = schema.$defs ?? {}) {
   }
 }
 
+const COLORS = { red: [220, 20, 20], green: [20, 160, 40], blue: [20, 50, 220] };
+
+/** The colors at both ends of the first row of a plain PNG, which is all that the tests draw. */
+function look(base64) {
+  const png = Buffer.from(base64, "base64");
+  const data = [];
+  for (let at = 8; at + 8 < png.length; at += 12 + png.readUInt32BE(at))
+    if (png.toString("latin1", at + 4, at + 8) === "IDAT")
+      data.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+  if (!data.length) return "nothing";
+  const row = inflateSync(Buffer.concat(data)).subarray(1, 1 + 3 * png.readUInt32BE(16));
+  const name = (rgb) => Object.keys(COLORS).find((c) => COLORS[c].every((v, i) => v === rgb[i]));
+  return `${name(row.subarray(0, 3))}, ${name(row.subarray(-3))}`;
+}
+
+const KEEPS = { forgetful: 4_000, short: 100_000 };
+
 /** What it says, whichever the format: {text, call, ended}. */
 function think(model, { shape, tools, results, last, pictures, turns }) {
   if (model === "hostile") {
@@ -77,15 +98,17 @@ function think(model, { shape, tools, results, last, pictures, turns }) {
   if (model === "cut-off") return { text: shape ? '{"title": "Half' : "Half a sent", ended: "cut" };
   if (model === "half-call" && tools.length)
     return { text: "", call: { name: tools[0].name, input: {} }, ended: "cut" };
-  if (tools.length && !results.length)
+  if (tools.length && !results.length && model !== "no-tools")
     return {
       text: "Let me look.",
       call: { name: tools[0].name, input: fill(tools[0].schema) },
       ended: "tools",
     };
   if (shape && model !== "talks") return { text: JSON.stringify(fill(shape)), ended: "done" };
-  const heard = results.length ? `The tool said: ${results.join(" | ")}` : `You said: ${last}`;
-  return { text: `${heard} (turn ${turns}, pictures ${pictures})`, ended: "done" };
+  let heard = `You said: ${last.slice(-(KEEPS[model] ?? last.length))}`;
+  if (results.length) heard = `The tool said: ${results.join(" | ")}`;
+  if (pictures.length) heard = `I see ${pictures.map(look).join(" and ")}`;
+  return { text: `${heard} (turn ${turns}, pictures ${pictures.length})`, ended: "done" };
 }
 
 const parts = (content) =>
@@ -123,7 +146,9 @@ const FORMATS = {
         }
       });
       const last = b.messages.at(-1).content;
-      const pictures = last.filter((p) => p.type === "image" && p.source.type === "base64").length;
+      const pictures = last
+        .filter((p) => p.type === "image" && p.source.type === "base64")
+        .map((p) => p.source.data);
       return {
         shape: format?.schema,
         tools: (b.tools ?? []).map((t) => ({ name: t.name, schema: t.input_schema })),
@@ -180,7 +205,9 @@ const FORMATS = {
         results.splice(0, 9, ...given.map((r) => r.content.replace("Error: ", "failed ")));
       });
       const last = b.messages.at(-1).content;
-      const pictures = parts(last).filter((p) => p.image_url?.url.startsWith("data:image/")).length;
+      const pictures = parts(last)
+        .filter((p) => p.image_url?.url.startsWith("data:image/"))
+        .map((p) => p.image_url.url.split(",")[1]);
       return {
         shape: format?.json_schema.schema,
         tools: (b.tools ?? []).map((t) => ({
@@ -250,6 +277,12 @@ const KNOWN = new Set([
   "busy",
   "broke",
   "broken",
+  "forgetful",
+  "short",
+  "no-tools",
+  "blind",
+  "chokes",
+  "dozes",
 ]);
 
 async function answer(format, req, res, body) {
@@ -275,7 +308,11 @@ async function answer(format, req, res, body) {
   }
   if (model === "slow") await sleep(2000);
   res.setHeader("content-type", "application/json");
-  res.end(JSON.stringify(format.write(think(model, format.read(body, req.headers)))));
+  const asked = format.read(body, req.headers);
+  if (asked.pictures.length && model === "blind") need(false, "no pictures");
+  if (asked.pictures.length && model === "chokes") throw new Refused(500, "api_error");
+  if (asked.last.length > 10_000 && model === "dozes") return;
+  res.end(JSON.stringify(format.write(think(model, asked))));
 }
 
 createServer(async (req, res) => {

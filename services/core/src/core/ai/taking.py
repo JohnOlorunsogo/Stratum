@@ -13,6 +13,7 @@ TAKING = Taking(
     {
         "setting": "Whether AI is on. The audit log says who switched it, and when",
         "connection.sealed_key": "A secret",
+        "probe": "What we found out about a model. It is tested again each night",
         "stop": "Our own switch for AI, the same for everyone",
     },
 )  # fmt: skip
