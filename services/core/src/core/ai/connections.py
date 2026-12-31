@@ -13,6 +13,8 @@ from pydantic import AfterValidator, BaseModel, Field, SecretStr, model_validato
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from core.ai import probes
+from core.ai.probes import ModelTest
 from core.ai.talk import ModelError, Place
 from core.kit import audit, outside
 from core.kit.api import Body
@@ -68,6 +70,7 @@ class Connection(BaseModel):
     gone: bool
     added_by: UUID
     added_at: datetime
+    test: ModelTest
 
 
 def boxes(org_id: UUID) -> list[Box]:
@@ -107,11 +110,13 @@ async def listed(tx: Tx) -> list[Connection]:
         f"SELECT {_ROW} FROM ai.connection WHERE org_id = :org ORDER BY id",  # noqa: S608
         org=tx.org_id,
     )
+    tests = await probes.of_all(tx)
     return [
         Connection(
             id=r.id, speaks=r.speaks, address=None if r.box else r.address, box=r.box,
             model=r.model, has_key=r.has_key, added_by=r.added_by, added_at=r.added_at,
             gone=r.box is not None and _box(tx.org_id, r.box, r.address) is None,
+            test=tests.get(r.id) or probes.UNTESTED,
         )
         for r in rows
     ]  # fmt: skip
@@ -142,7 +147,19 @@ async def add(tx: Tx, new: NewConnection, address: str | None) -> Connection:
         tx, "ai.connected", target=made, kind="ai_connection",
         system=new.box or urlsplit(address).hostname,
     )  # fmt: skip
+    await probes.ask_for(tx, made, "added")
     return next(c for c in await listed(tx) if c.id == made)
+
+
+async def try_again(tx: Tx, connection_id: UUID) -> Connection:
+    # Held, so that it is not removed in between
+    if not await tx.value(
+        "SELECT true FROM ai.connection WHERE org_id = :org AND id = :id FOR KEY SHARE",
+        org=tx.org_id, id=connection_id,
+    ):  # fmt: skip
+        raise not_found()
+    await probes.ask_for(tx, connection_id, "asked")
+    return next(c for c in await listed(tx) if c.id == connection_id)
 
 
 async def remove(tx: Tx, connection_id: UUID) -> None:

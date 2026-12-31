@@ -1,4 +1,6 @@
 import os
+import socket
+import subprocess
 
 # Tests run in several processes at once (`make unit`), each with a database, a cache and a store
 # of permissions to itself, so none can disturb another
@@ -14,8 +16,9 @@ os.environ |= {
     "CORE_OPENFGA_STORE": f"stratum-test-{WORKER}",
 }
 
-from collections.abc import AsyncIterator  # noqa: E402
+from collections.abc import AsyncIterator, Iterator  # noqa: E402
 from datetime import timedelta  # noqa: E402
+from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
 
 import pytest  # noqa: E402
@@ -127,3 +130,19 @@ async def settle(world: World, db: Database, relay_engine: AsyncEngine) -> Any:
                 assert await reader.replay_held() == (0, 0)
 
     return run
+
+
+@pytest.fixture(scope="session")
+def model() -> Iterator[str]:
+    """The same one that `make dev` runs."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    script = Path(__file__).parents[3] / "scripts/stand-in-model.mjs"
+    with subprocess.Popen(
+        ["node", script, str(port)], env={"PATH": os.environ["PATH"]}, stdout=subprocess.PIPE
+    ) as node:
+        assert node.stdout
+        node.stdout.readline()
+        yield f"http://127.0.0.1:{port}"
+        node.terminate()
