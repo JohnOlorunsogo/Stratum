@@ -12,8 +12,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute, iter_route_contexts
 
+from core.ai.features import FEATURES
 from core.identity import joining
 from core.kit.config import settings
+from tests.ai_features import TRY_OUT
 from tests.test_ai import _stop, _stopped_again, look, switch  # noqa: F401
 from tests.world import Org, World, as_template, said
 
@@ -513,6 +515,12 @@ CASES: dict[str, Callable[[Org], Call] | None] = {
     "POST /ai/connections/{connection_id}/test": lambda o: on(
         f"/ai/connections/{o.connection}/test"
     ),
+    "POST /ai/connections/{connection_id}/use": lambda o: on(f"/ai/connections/{o.connection}/use"),
+    "GET /ai/usage": None,
+    "DELETE /ai/records": None,
+    "POST /ai/runs": lambda o: {"json": {"feature": "try_out", "project_id": o.project["id"]}},
+    "GET /ai/runs/{run_id}": lambda o: on(f"/ai/runs/{o.ai_run}"),
+    "POST /ai/runs/{run_id}/stop": lambda o: on(f"/ai/runs/{o.ai_run}/stop"),
     "DELETE /ai/connections/{connection_id}": lambda o: on(f"/ai/connections/{o.connection}"),
     "GET /plan": None,
     "PUT /plan": None,
@@ -618,7 +626,7 @@ ORG = "/v1/orgs/{org_id}"
 THROWN = (
     "restore", "undo", "dependencies", "repeat", "{role_id}", "{card_id}", "{expense_id}",
     "{export_id}", "{approval_id}", "/approvals", "{invitation_id}", "/portal/", "{key_id}",
-    "/single-sign-on", "/support-access", "{connection_id}",
+    "/single-sign-on", "/support-access", "{connection_id}", "/ai/runs",
 )  # fmt: skip
 
 
@@ -635,6 +643,11 @@ async def _with_ai(case: str, org: Org) -> None:
 async def _something_thrown_away(world: World) -> None:
     if not hasattr(world.b, "trashed"):
         await world.throw_away(world.b)
+
+
+@pytest.fixture(autouse=True)
+def _something_to_ask(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(FEATURES, TRY_OUT.name, TRY_OUT)
 
 
 @pytest.fixture(autouse=True)

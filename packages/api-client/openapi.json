@@ -47,6 +47,11 @@
             "title": "In Plan",
             "type": "boolean"
           },
+          "monthly_limit": {
+            "default": 5000000,
+            "title": "Monthly Limit",
+            "type": "integer"
+          },
           "on": {
             "default": false,
             "title": "On",
@@ -71,15 +76,34 @@
       },
       "AiSettingChange": {
         "additionalProperties": false,
+        "description": "What is left out stays.",
         "properties": {
+          "monthly_limit": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In tokens",
+            "title": "Monthly Limit"
+          },
           "on": {
-            "title": "On",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
           }
         },
-        "required": [
-          "on"
-        ],
         "title": "AiSettingChange",
         "type": "object"
       },
@@ -5329,6 +5353,33 @@
         "title": "ModelTest",
         "type": "object"
       },
+      "Month": {
+        "properties": {
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/Used"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "total",
+          "features"
+        ],
+        "title": "Month",
+        "type": "object"
+      },
       "Move": {
         "description": "Where somebody wants a task. With `keep_days` only the start counts, and the task takes as\nmany working days as it did.",
         "properties": {
@@ -6296,6 +6347,27 @@
           "unit"
         ],
         "title": "NewRule",
+        "type": "object"
+      },
+      "NewRun": {
+        "additionalProperties": false,
+        "properties": {
+          "feature": {
+            "maxLength": 50,
+            "title": "Feature",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feature",
+          "project_id"
+        ],
+        "title": "NewRun",
         "type": "object"
       },
       "NewStatus": {
@@ -11538,6 +11610,74 @@
         "title": "RoundView",
         "type": "object"
       },
+      "Run": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "feature": {
+            "title": "Feature",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "running",
+              "done",
+              "failed",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "feature",
+          "project_id",
+          "state",
+          "why",
+          "asked_at",
+          "ended_at"
+        ],
+        "title": "Run",
+        "type": "object"
+      },
       "SamlAddresses": {
         "description": "What the other system has to be told.",
         "properties": {
@@ -14913,6 +15053,27 @@
         "title": "UploadView",
         "type": "object"
       },
+      "Usage": {
+        "properties": {
+          "monthly_limit": {
+            "title": "Monthly Limit",
+            "type": "integer"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/Month"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "monthly_limit",
+          "months"
+        ],
+        "title": "Usage",
+        "type": "object"
+      },
       "UsePasskey": {
         "additionalProperties": false,
         "properties": {
@@ -14938,6 +15099,34 @@
           "credential"
         ],
         "title": "UsePasskey",
+        "type": "object"
+      },
+      "Used": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "feature": {
+            "title": "Feature",
+            "type": "string"
+          },
+          "read": {
+            "title": "Read",
+            "type": "integer"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feature",
+          "calls",
+          "read",
+          "written"
+        ],
+        "title": "Used",
         "type": "object"
       },
       "User": {
@@ -15940,6 +16129,10 @@
           },
           "test": {
             "$ref": "#/components/schemas/ModelTest"
+          },
+          "used": {
+            "title": "Used",
+            "type": "boolean"
           }
         },
         "required": [
@@ -15950,6 +16143,7 @@
           "model",
           "has_key",
           "gone",
+          "used",
           "added_by",
           "added_at",
           "test"
@@ -18305,6 +18499,281 @@
         "x-person-only": true
       }
     },
+    "/v1/orgs/{org_id}/ai/connections/{connection_id}/use": {
+      "post": {
+        "description": "From now on this model does the work, and the one before it no longer.",
+        "operationId": "useAiConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/core__ai__connections__Connection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Use Connection",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/records": {
+      "delete": {
+        "description": "All that was asked, read and written. What is under way ends. The counts of tokens stay.",
+        "operationId": "deleteAiRecords",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Records",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/runs": {
+      "post": {
+        "description": "Begins within seconds and may take two minutes. While one for the same is under way, that\none comes back.",
+        "operationId": "askAi",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask Ai",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/runs/{run_id}": {
+      "get": {
+        "description": "Only of who asked. Also while AI is off: it says that it ended because of that.",
+        "operationId": "getAiRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/runs/{run_id}/stop": {
+      "post": {
+        "operationId": "stopAiRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Run",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
     "/v1/orgs/{org_id}/ai/setting": {
       "get": {
         "operationId": "getAiSetting",
@@ -18349,7 +18818,7 @@
         "x-person-only": true
       },
       "patch": {
-        "description": "Switches all of AI on or off, for everyone. Off always works, also after the plan ended.",
+        "description": "Switches all of AI on or off, for everyone, or sets its monthly limit. Off always works,\nalso after the plan ended. What is under way when the limit is reached ends then.",
         "operationId": "changeAiSetting",
         "parameters": [
           {
@@ -18412,6 +18881,51 @@
           }
         },
         "summary": "Change Setting",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/usage": {
+      "get": {
+        "description": "In tokens, by month and feature. Never by person.",
+        "operationId": "getAiUsage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Usage",
         "tags": [
           "ai"
         ],

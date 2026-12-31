@@ -599,7 +599,7 @@ export function useLiveWork(org: string): void {
       timer = setTimeout(reload, 100);
     };
     const stop = live.listen(org, MINE, {
-      onChange: (c) => c.type !== "notices.changed" && soon(),
+      onChange: (c) => c.type === "own.changed" && soon(),
       onReload: reload,
     });
     return () => {

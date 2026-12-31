@@ -22,6 +22,7 @@ type Ended = Literal[
 ]
 type Why = Literal[
     "off",  # AI is off in this organization
+    "limit",  # The organization's own, for this month
     "gone",  # The connection was removed, or its box is no longer offered
     "address",  # Leads somewhere we do not go, or elsewhere
     "key",

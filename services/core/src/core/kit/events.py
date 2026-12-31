@@ -34,6 +34,7 @@ Topic = Literal[
     "file.events",
     "notification.events",
     "audit.events",
+    "ai.events",
 ]
 # On events about a person that belong to no organization
 NO_ORG = UUID(int=0)

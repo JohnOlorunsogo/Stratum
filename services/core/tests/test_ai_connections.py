@@ -377,7 +377,7 @@ async def there(org: Org) -> Any:
 
 async def why_not(world: World, org: Org, connection: str) -> str:
     with pytest.raises(ModelError) as e:
-        await ask(world.run, org.id, UUID(connection), question())
+        await ask(world.run, org.id, UUID(connection), question(), feature="try_out")
     return e.value.why
 
 
@@ -387,7 +387,7 @@ async def test_from_connecting_to_an_answer(world: World, model: str) -> None:
     assert (made["address"], made["model"], made["has_key"]) == (model, "good", True)
     assert (made["box"], made["gone"], made["added_by"]) == (None, False, str(org.owner.id))
     assert (await there(org)) == {"items": [made], "boxes": []}
-    assert (await ask(world.run, org.id, UUID(made["id"]), question())).usable
+    assert (await ask(world.run, org.id, UUID(made["id"]), question(), feature="try_out")).usable
     # Switched off or stopped, the worker gets no further than the question
     await switch(org, 1, False)
     assert await why_not(world, org, made["id"]) == "off"
@@ -500,7 +500,7 @@ async def test_a_box_on_our_network(
     assert model not in json.dumps(await there(org))
     # Hosted, where nothing on this machine could be reached by typing its address
     monkeypatch.setattr(settings(), "env", "production")
-    assert (await ask(world.run, org.id, UUID(made["id"]), question())).usable
+    assert (await ask(world.run, org.id, UUID(made["id"]), question(), feature="try_out")).usable
     monkeypatch.setattr(settings(), "env", "test")
     # Moved, or no longer for them: it is not followed with a key that was given for the old one
     for change in (
