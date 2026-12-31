@@ -6,7 +6,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.ai import asking, probing
@@ -17,7 +17,7 @@ from core.ai.talk import Answer, ModelError, Place, Question, Said, Speaks
 from core.kit.config import settings
 from tests.test_ai import _stop, _stopped_again, switch  # noqa: F401
 from tests.test_ai_connections import KEY, add, both, like, on, there
-from tests.world import Org, World
+from tests.world import Org, World, direct
 
 
 @pytest.fixture
@@ -157,7 +157,7 @@ def test_every_result_can_be_explained() -> None:
 
 
 def owner(sql: str, **values: Any) -> list[Any]:
-    with create_engine(settings().owner_database_url).begin() as conn:
+    with direct(settings().owner_database_url).begin() as conn:
         # The owner is held to the rules for rows too
         conn.execute(text("ALTER TABLE ai.probe NO FORCE ROW LEVEL SECURITY"))
         done = conn.execute(text(sql), values)

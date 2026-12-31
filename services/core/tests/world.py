@@ -7,7 +7,7 @@ from uuid import UUID, uuid7
 
 import httpx
 from fastapi import FastAPI
-from sqlalchemy import text
+from sqlalchemy import Engine, NullPool, create_engine, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from core.file.scan import scan_next
@@ -24,6 +24,12 @@ from core.work import members
 
 PASSWORD = "violet kettle marches past nine"
 SECRET = b"twenty bytes exactly"
+
+
+def direct(url: str) -> Engine:
+    """For a moment as another role. It keeps no connection open: a pool that nobody closes holds
+    one until Python cleans up, and enough of those leave the server without room."""
+    return create_engine(url, poolclass=NullPool)
 
 
 @dataclass

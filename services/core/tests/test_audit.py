@@ -4,7 +4,7 @@ import io
 from uuid import uuid7
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -14,7 +14,7 @@ from core.kit.events import Relay
 from core.kit.sheets import safe
 from core.platform import audit_log
 from core.platform.audit_log import AuditWriter
-from tests.world import Org, World
+from tests.world import Org, World, direct
 
 
 async def catch_up(world: World, relay_engine: AsyncEngine) -> None:
@@ -120,7 +120,7 @@ async def test_two_writers_make_one_chain(world: World, relay_engine: AsyncEngin
 
 async def broken_after(relay_engine: AsyncEngine, org: Org, *statements: str) -> int | None:
     """Change the table as only its owner could, with the protection taken off, check, undo."""
-    owner = create_engine(settings().owner_database_url)
+    owner = direct(settings().owner_database_url)
     everything = "ALTER TABLE platform.audit_event {} TRIGGER no_change"
     force = "ALTER TABLE platform.audit_{} {} ROW LEVEL SECURITY"
     with owner.begin() as conn:
@@ -146,7 +146,6 @@ async def broken_after(relay_engine: AsyncEngine, org: Org, *statements: str) ->
             conn.execute(text(everything.format("ENABLE")))
             for t in ("event", "head"):
                 conn.execute(text(force.format(t, "ENABLE")))
-        owner.dispose()
 
 
 async def test_any_alteration_is_found(world: World, relay_engine: AsyncEngine) -> None:
@@ -182,7 +181,7 @@ async def test_the_application_cannot_change_a_record(world: World, statement: s
 async def test_even_the_owner_is_stopped(world: World) -> None:
     with (
         pytest.raises(DBAPIError, match="cannot be changed"),
-        create_engine(settings().owner_database_url).begin() as conn,
+        direct(settings().owner_database_url).begin() as conn,
     ):
         conn.execute(text("TRUNCATE platform.audit_event"))
 

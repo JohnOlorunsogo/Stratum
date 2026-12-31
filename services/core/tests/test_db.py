@@ -62,11 +62,10 @@ async def test_role_and_organization_do_not_leak_to_the_next_transaction() -> No
 
 async def test_every_tenant_table_has_forced_row_security(db: Database) -> None:
     """Any table with org_id must enable AND force row security, whichever module adds it."""
-    from sqlalchemy import create_engine
-
     from core.kit.config import settings
+    from tests.world import direct
 
-    with create_engine(settings().owner_database_url).connect() as conn:
+    with direct(settings().owner_database_url).connect() as conn:
         exposed = conn.execute(
             text(
                 "SELECT c.oid::regclass::text FROM pg_class c JOIN pg_attribute a"
@@ -82,11 +81,10 @@ async def test_every_tenant_table_has_forced_row_security(db: Database) -> None:
 
 
 async def test_no_foreign_key_crosses_a_schema(db: Database) -> None:
-    from sqlalchemy import create_engine
-
     from core.kit.config import settings
+    from tests.world import direct
 
-    with create_engine(settings().owner_database_url).connect() as conn:
+    with direct(settings().owner_database_url).connect() as conn:
         crossing = conn.execute(
             text(
                 "SELECT k.conname FROM pg_constraint k JOIN pg_class a ON a.oid = k.conrelid"

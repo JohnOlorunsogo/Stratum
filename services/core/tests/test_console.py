@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.serialization import Encoding
 from cryptography.x509.oid import NameOID
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -28,7 +28,7 @@ from core.kit.events import Relay
 from core.kit.pulse import Pulse
 from core.platform.exports import TAKINGS
 from tests.authenticator import Authenticator
-from tests.world import Org, World, said
+from tests.world import Org, World, direct, said
 
 HERE = "http://localhost:55175"
 WHY = {"reason": "Ticket 4711, asked by phone"}
@@ -185,7 +185,7 @@ async def test_two_with_one_invitation_at_once(console: Any) -> None:
 
 async def test_an_old_invitation_is_refused(console: Any) -> None:
     token = await invited(console, f"late-{uuid7()}@stratum.test")
-    with create_engine(settings().owner_database_url).begin() as conn:
+    with direct(settings().owner_database_url).begin() as conn:
         conn.execute(
             text("UPDATE operator.step SET expires_at = now() WHERE token_hash = :h"),
             {"h": staff._hash(token)},
@@ -236,7 +236,7 @@ async def test_an_hour_and_no_more(console: Any, olu: Any) -> None:
     until = datetime.fromisoformat((await olu.get("/api/me")).json()["until"])
     left = until - datetime.now(UTC)
     assert timedelta(minutes=59) < left <= timedelta(hours=1)
-    with create_engine(settings().owner_database_url).begin() as conn:
+    with direct(settings().owner_database_url).begin() as conn:
         conn.execute(
             text("UPDATE operator.session SET expires_at = now() WHERE token_hash = :h"),
             {"h": staff._hash(olu.cookies["operator"])},
@@ -573,7 +573,7 @@ async def test_it_ends_by_itself(olu: Any, world: World) -> None:
     assert (await org.owner.http.post(at, json={"hours": 24})).status_code == 201
     r = await org.owner.http.post(at, json={"hours": 1})
     assert (r.status_code, r.json()["code"]) == (409, "already_allowed")
-    with create_engine(settings().owner_database_url).begin() as conn:
+    with direct(settings().owner_database_url).begin() as conn:
         conn.execute(text("SET LOCAL row_security = off"))
         conn.execute(text("ALTER TABLE platform.support_access NO FORCE ROW LEVEL SECURITY"))
         conn.execute(
@@ -670,7 +670,7 @@ async def test_health(olu: Any, relay_engine: AsyncEngine) -> None:
     await pulse.ran("mopping", 60)
     jobs = {j["name"]: j for j in (await olu.get("/api/health")).json()["jobs"]}
     assert jobs["mopping"]["failed_at"] is None
-    with create_engine(settings().owner_database_url).begin() as conn:
+    with direct(settings().owner_database_url).begin() as conn:
         conn.execute(text("UPDATE events.job SET ran_at = now() - interval '10 minutes'"))
     assert all(j["silent"] for j in (await olu.get("/api/health")).json()["jobs"])
 

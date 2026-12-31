@@ -11,7 +11,7 @@ from typing import Any
 from uuid import UUID, uuid7
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from core.ai import asking, running, usage
@@ -30,7 +30,7 @@ from core.realtime import RealtimeFeed
 from tests.ai_features import TRY_OUT, Note
 from tests.test_ai import _stop, _stopped_again, look, switch  # noqa: F401
 from tests.test_ai_connections import KEY, add, on
-from tests.world import Org, Person, World, audited
+from tests.world import Org, Person, World, audited, direct
 
 type Reply = Callable[[Question, int], Awaitable[Answer]]
 
@@ -43,7 +43,7 @@ def _open(monkeypatch: pytest.MonkeyPatch) -> None:
 def owner(sql: str, **values: Any) -> list[Any]:
     """Past the rules for rows, which hold for the owner too."""
     tables = ("run", "step", "usage", "probe", "proposal")
-    with create_engine(settings().owner_database_url).begin() as conn:
+    with direct(settings().owner_database_url).begin() as conn:
         for t in tables:
             conn.execute(text(f"ALTER TABLE ai.{t} NO FORCE ROW LEVEL SECURITY"))
         done = conn.execute(text(sql), values)

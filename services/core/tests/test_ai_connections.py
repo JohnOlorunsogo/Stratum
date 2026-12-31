@@ -9,7 +9,7 @@ from uuid import UUID, uuid7
 import httpx
 import pytest
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -33,9 +33,9 @@ from core.kit.config import Box, Settings, settings
 from core.kit.db import Database, Module
 from core.kit.keys import Keys
 from tests.test_ai import _stop, switch
-from tests.world import Org, Person, World, audited
+from tests.world import Org, Person, World, audited, direct
 
-KEY = "sk-very-secret-0123456789"
+KEY = "sk-very-secret-0123456789"  # gitleaks:allow
 
 
 @pytest.fixture(autouse=True)
@@ -552,7 +552,7 @@ async def test_a_connection_never_changes(world: World, db: Database, model: str
             async with db.transaction(Module.AI, org_id=org.id) as tx:
                 await tx.run(f"UPDATE ai.connection SET {what}")
     # Whoever goes over all of them sees which there are, and nothing of them
-    with create_engine(settings().relay_database_url).connect() as conn:
+    with direct(settings().relay_database_url).connect() as conn:
         assert conn.execute(text("SELECT id FROM ai.connection")).all()
         with pytest.raises(ProgrammingError, match="permission denied"):
             conn.execute(text("SELECT sealed_key FROM ai.connection"))

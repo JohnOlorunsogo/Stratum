@@ -24,7 +24,7 @@ from typing import Any  # noqa: E402
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
-from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncEngine  # noqa: E402
 from valkey import Valkey  # noqa: E402
 
@@ -39,7 +39,7 @@ from core.kit.events import Relay  # noqa: E402
 from core.notification import service  # noqa: E402
 from core.notification.following import NoticeWriter  # noqa: E402
 from core.work.approved import ApprovedMilestones  # noqa: E402
-from tests.world import World  # noqa: E402
+from tests.world import World, direct  # noqa: E402
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -56,7 +56,7 @@ def _migrated() -> None:
     with Valkey.from_url(settings().valkey_url) as valkey:
         valkey.flushdb()
     # Readers start from the beginning, so events left by earlier runs would slow every test
-    with create_engine(settings().owner_database_url).begin() as conn:
+    with direct(settings().owner_database_url).begin() as conn:
         conn.execute(
             text(
                 "TRUNCATE events.outbox, events.event_log, events.handled, events.held,"
