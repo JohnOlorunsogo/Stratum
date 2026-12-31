@@ -14,6 +14,7 @@ from core.collaboration.following import ApprovalsFollow
 from core.file.cleaning import erase, forget_uploads
 from core.file.following import FilesOfTasks
 from core.file.previews import draw_next
+from core.file.reading import read_next
 from core.file.scan import scan_next
 from core.identity import operator_view
 from core.identity.buying import tell_of_the_end
@@ -185,6 +186,9 @@ async def main(argv: list[str]) -> None:
     async def draw() -> int:
         return await draw_next(relay_engine, run)
 
+    async def read_texts() -> int:
+        return await read_next(relay_engine, run)
+
     async def erase_files() -> int:
         return await erase(relay_engine, run)
 
@@ -258,6 +262,7 @@ async def main(argv: list[str]) -> None:
             ("scan 1", scan, 1),
             ("scan 2", scan, 1),
             ("previews", draw, 1),
+            ("texts of files", read_texts, 1),
             # Two here as well
             ("exports 1", make_exports, 5),
             ("exports 2", make_exports, 5),

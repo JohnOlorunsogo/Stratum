@@ -134,18 +134,20 @@ def judge(verdict: Verdict) -> tuple[BlockedFor | None, Checked]:
     return None, "parts" if verdict.parts > 1 else "whole"
 
 
-async def take(engine: AsyncEngine, which: str) -> tuple[UUID, UUID, int] | None:
+async def take(
+    engine: AsyncEngine, which: str, *, of: str = "file.version"
+) -> tuple[UUID, UUID, int] | None:
     """The one that waits longest, for a while: whoever takes it says again and again that they are
-    still at it."""
+    still at it. `of` is a table with a row for each version."""
     async with engine.begin() as conn:
         row = (
             await conn.execute(
                 text(
                     # By itself, or it may be looked for again for each row, and another one found
-                    "WITH next AS MATERIALIZED (SELECT org_id, id FROM file.version"  # noqa: S608
+                    f"WITH next AS MATERIALIZED (SELECT org_id, id FROM {of}"  # noqa: S608
                     f"   WHERE {which} AND next_try <= now() ORDER BY next_try LIMIT 1"
                     "   FOR UPDATE SKIP LOCKED)"
-                    f" UPDATE file.version v SET next_try = now() + interval '{_HELD} s',"
+                    f" UPDATE {of} v SET next_try = now() + interval '{_HELD} s',"
                     " tries = v.tries + 1 FROM next WHERE v.org_id = next.org_id AND v.id = next.id"
                     " RETURNING v.org_id, v.id, v.tries"
                 )
@@ -154,11 +156,14 @@ async def take(engine: AsyncEngine, which: str) -> tuple[UUID, UUID, int] | None
     return (row.org_id, row.id, row.tries) if row else None
 
 
-async def put_off(engine: AsyncEngine, org_id: UUID, version_id: UUID, seconds: float) -> None:
+async def put_off(
+    engine: AsyncEngine, org_id: UUID, version_id: UUID, seconds: float, *,
+    of: str = "file.version",
+) -> None:  # fmt: skip
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "UPDATE file.version SET next_try = now() + make_interval(secs => :s)"
+                f"UPDATE {of} SET next_try = now() + make_interval(secs => :s)"  # noqa: S608
                 " WHERE org_id = :org AND id = :id"
             ),
             {"s": seconds, "org": org_id, "id": version_id},
@@ -166,11 +171,13 @@ async def put_off(engine: AsyncEngine, org_id: UUID, version_id: UUID, seconds: 
 
 
 @contextlib.asynccontextmanager
-async def at_work(engine: AsyncEngine, org_id: UUID, version_id: UUID) -> AsyncIterator[None]:
+async def at_work(
+    engine: AsyncEngine, org_id: UUID, version_id: UUID, *, of: str = "file.version"
+) -> AsyncIterator[None]:
     async def say_so() -> None:
         while True:
             await asyncio.sleep(_HELD / 4)
-            await put_off(engine, org_id, version_id, _HELD)
+            await put_off(engine, org_id, version_id, _HELD, of=of)
 
     saying = asyncio.create_task(say_so())
     try:

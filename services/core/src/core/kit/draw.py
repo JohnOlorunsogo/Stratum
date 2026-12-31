@@ -1,36 +1,21 @@
-"""Draws a document as pictures. Runs as a process of its own:
+"""Draws a document as pictures. Runs as a process of its own, see apart.py:
 
     python -I -m core.kit.draw pdf|picture|face <document >pictures
 
-It reads what strangers made, so it gets no settings, no keys, little memory and little time. Only
-pictures come out of it. Imports nothing of the app."""
+Only pictures come out of it."""
 
-import contextlib
 import io
 import json
 import sys
 import warnings
+
+from core.kit.apart import shut_in
 
 MOST_PAGES = 20
 # Enough for a sharp page on a large screen
 WIDTH, HEIGHT = 1600, 2200
 # A person's picture is a small square. This is sharp at the largest it is shown
 FACE = 192
-
-
-def _limit() -> None:
-    import resource
-
-    def lower(what: int, to: int) -> None:
-        # macOS refuses some of them. Hosted runs are on Linux
-        with contextlib.suppress(ValueError, OSError):
-            resource.setrlimit(what, (to, to))
-
-    lower(resource.RLIMIT_AS, 2 * 2**30)
-    lower(resource.RLIMIT_CPU, 60)
-    lower(resource.RLIMIT_CORE, 0)
-    # It writes no file at all
-    lower(resource.RLIMIT_FSIZE, 0)
 
 
 def _saved(image: object, *, square: int | None = None) -> tuple[bytes, int, int]:
@@ -82,7 +67,7 @@ def pdf(raw: bytes) -> list[tuple[bytes, int, int]]:
 
 
 def main() -> None:
-    _limit()
+    shut_in()
     raw = sys.stdin.buffer.read()
     drawn = {"pdf": pdf, "picture": picture, "face": face}[sys.argv[1]](raw)
     sizes = [{"bytes": len(b), "width": w, "height": h} for b, w, h in drawn]

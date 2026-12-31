@@ -138,6 +138,15 @@ async def versions(tx: Tx, file_id: UUID) -> list[FileVersion]:
     return [FileVersion.model_validate(r, from_attributes=True) for r in rows]
 
 
+def opened(v: FileVersion) -> FileVersion:
+    """Nothing is made of one before it was checked: no link, no text."""
+    if v.state == "scanning":
+        raise Problem(409, "still_checking", "This file is still being checked for viruses")
+    if v.state == "blocked":
+        raise Problem(409, "file_blocked", "This file was blocked", reason=v.blocked_for)
+    return v
+
+
 async def tell(tx: Tx, kind: EventType[FileData], f: File, number: int | None = None,
                changed: Sequence[str] = (), by: UUID | None = None) -> None:  # fmt: skip
     await events.emit(

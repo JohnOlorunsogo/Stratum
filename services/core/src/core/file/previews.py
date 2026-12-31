@@ -1,17 +1,16 @@
 """Pictures of what is in a file, so nobody has to open an unknown document to see it."""
 
-import io
 from uuid import UUID
 
-import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.file import files
 from core.file.files import PageSize, key_of
-from core.file.kinds import drawn_as, ending
+from core.file.kinds import drawn_as
+from core.file.office import Refused, as_pdf
 from core.file.scan import at_work, put_off, take
-from core.kit.config import settings
 from core.kit.db import Module
+from core.kit.draw import MOST_PAGES
 from core.kit.drawing import Undrawable, draw
 from core.kit.logs import log
 from core.kit.runtime import Runtime
@@ -19,21 +18,6 @@ from core.kit.runtime import Runtime
 _SECONDS = 90
 # After that it goes without. The file itself can be opened all along
 _TRIES = 3
-
-
-async def _as_pdf(name: str, raw: bytes) -> bytes:
-    """By LibreOffice, in a container that reaches nothing."""
-    async with httpx.AsyncClient(timeout=_SECONDS) as http:
-        answer = await http.post(
-            f"{settings().office_url}/forms/libreoffice/convert",
-            # Its name says nothing there but the ending, which tells what to read it as
-            files={"files": (f"document.{ending(name)}", io.BytesIO(raw))},
-            data={"nativePages": "1-20"},
-        )
-    if answer.status_code in (400, 409, 422):
-        raise Undrawable(f"the converter refused it: {answer.status_code} {answer.text[:200]}")
-    answer.raise_for_status()
-    return answer.content
 
 
 async def draw_next(engine: AsyncEngine, run: Runtime) -> int:
@@ -50,7 +34,7 @@ async def draw_next(engine: AsyncEngine, run: Runtime) -> int:
             "a preview could not be made",
             extra={"version": str(version_id), "try": tries, "error": f"{type(e).__name__}: {e}"},
         )
-        if isinstance(e, Undrawable) or tries >= _TRIES:
+        if isinstance(e, (Undrawable, Refused)) or tries >= _TRIES:
             async with run.db.transaction(Module.FILE, org_id=org_id) as tx:
                 await files.drawn(tx, version_id, None)
         else:
@@ -70,7 +54,7 @@ async def _draw(run: Runtime, org_id: UUID, version_id: UUID) -> None:
         return
     raw = b"".join([p async for p in run.storage.read(key_of(org_id, version_id))])
     if how == "office":
-        raw = await _as_pdf(v.name, raw)
+        raw = await as_pdf(v.name, raw, pages=MOST_PAGES, seconds=_SECONDS)
     drawn = await draw("picture" if how == "picture" else "pdf", raw, seconds=_SECONDS)
     pages = [(picture, PageSize(width=w, height=h)) for picture, w, h in drawn]
     keys = [key_of(org_id, version_id, i) for i in range(len(pages))]

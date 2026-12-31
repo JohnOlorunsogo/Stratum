@@ -7,10 +7,11 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from core.file import files, uploads
+from core.file import files, reading, uploads
 from core.file.base import OPEN_SECONDS, PICTURE_SECONDS, State, shelf
 from core.file.files import FileVersion
 from core.file.happenings import FILE_MOVED
+from core.file.reading import FileText
 from core.file.taking import TAKING
 from core.identity.public import OrgContext
 from core.kit.db import Module
@@ -22,6 +23,7 @@ __all__ = [
     "FILE_MOVED",
     "TAKING",
     "FileFacts",
+    "FileText",
     "ReceiptFacts",
     "SharedFile",
     "SharedVersion",
@@ -37,6 +39,7 @@ __all__ = [
     "share_version",
     "shared_files",
     "stored",
+    "text_of",
 ]
 
 
@@ -86,6 +89,20 @@ async def receipts(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UU
         for f in found
         if f.purpose == "receipt"
     }  # fmt: skip
+
+
+async def text_of(run: Runtime, org_id: UUID, file_id: UUID, number: int) -> FileText:
+    """What is written in one version of a file in the library. The first time it is asked for it is
+    `waiting`: ask again until it is not. Give it only to who may see the project of the file, and
+    remember that a stranger may have written it."""
+    async with run.db.transaction(Module.FILE, org_id=org_id) as tx:
+        found = await files.get(tx, file_id)
+        if found is None or found.purpose != "library":
+            raise not_found()
+        for v in await files.versions(tx, file_id):
+            if v.number == number:
+                return await reading.of(tx, files.opened(v))
+    raise not_found()
 
 
 async def is_shared(

@@ -22,6 +22,7 @@ TAKING = Taking(
         "version.pages": "Small pictures that we drew",
         "version.next_try": "When the virus check is tried again",
         "version.tries": "When the virus check is tried again",
+        "reading": "Text that we read from a version. The file itself is in here",
         "upload": "Files on their way in",
         "doomed": "Files on their way out",
     },
