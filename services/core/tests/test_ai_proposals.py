@@ -344,12 +344,19 @@ async def test_taking_and_refusing(world: World, relay_engine: AsyncEngine, mode
     assert [t["changed"] for t in told] == [[], ["proposal"]]
     assert told[1]["people"] == [str(org.owner.id)]
 
-    _, id = await proposed(world, relay_engine, org)
+    refused, id = await proposed(world, relay_engine, org)
+    assert steps(refused)
     await act(org, id, "refuse", 422, reason="I did not like it")
     await act(org, id, "refuse", 204, reason="incomplete")
     await act(org, id, "refuse", 204, reason="wording")
     assert (kept(id).state, kept(id).reason) == ("refused", "incomplete")
     assert (await act(org, id, "take", 409))["code"] == "ai_settled"
+    # The screen says that it is gone, so it is: the draft, and what the model wrote before
+    assert (kept(id).draft, kept(id).facts, steps(refused)) == (None, None, [])
+    shown = await proposal(org, id)
+    assert (shown["state"], shown["sentences"], shown["sources"]) == ("refused", [], [])
+    # What was taken stays for 30 days
+    assert steps(asked)
     _, id = await proposed(world, relay_engine, org)
     await act(org, id, "refuse", 204)
     assert (kept(id).state, kept(id).reason) == ("refused", None)
@@ -377,9 +384,9 @@ async def test_both_at_once(world: World, relay_engine: AsyncEngine, model: str)
 
 async def test_off_hides_and_ends_it(world: World, relay_engine: AsyncEngine, model: str) -> None:
     org = await ready(world, model)
-    _, taken = await proposed(world, relay_engine, org)
+    used_, taken = await proposed(world, relay_engine, org)
     await act(org, taken, "take", 200)
-    _, id = await proposed(world, relay_engine, org)
+    asked, id = await proposed(world, relay_engine, org)
     # Our stop only hides it: that is not what the organization chose
     _stop()
     for what, want in (("take", 409), ("refuse", 409)):
@@ -395,6 +402,7 @@ async def test_off_hides_and_ends_it(world: World, relay_engine: AsyncEngine, mo
     )  # fmt: skip
     assert r.status_code == 200, r.text
     assert (await proposal(org, id))["state"] == "open"
+    assert steps(asked)
     await switch(org, version + 1, False)
     assert (await proposal(org, id, 409))["code"] == "ai_off"
     await switch(org, version + 2, True)
@@ -402,8 +410,13 @@ async def test_off_hides_and_ends_it(world: World, relay_engine: AsyncEngine, mo
     assert (shown["state"], shown["sentences"], shown["sources"]) == ("ended", [], [])
     assert (kept(id).draft, kept(id).facts) == (None, None)
     assert (await act(org, id, "take", 409))["state"] == "ended"
+    # Nor is it anywhere else
+    assert steps(asked) == []
+    r = await org.owner.http.get(f"{org.path}/ai/runs/{asked['id']}/facts")
+    assert (r.status_code, r.json()) == (200, [])
     # What someone took is theirs
     assert (await proposal(org, taken))["state"] == "taken"
+    assert steps(used_)
 
 
 async def test_switched_off_just_as_it_is_done(

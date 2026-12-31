@@ -113,7 +113,7 @@ export const ai: DocPage = {
       title: "What is kept",
       who: "Owners and administrators",
       body: [
-        "What was sent, answered and drafted is deleted after 30 days. Until then only the person who asked can open it. Under **What AI kept**, **Delete it now** removes all of it for everyone.",
+        "What was sent, answered and drafted is deleted after 30 days. Until then only the person who asked can open it. A draft that they refuse goes at once. Under **What AI kept**, **Delete it now** removes all of it for everyone.",
         "A key is kept encrypted, and nobody can see it again, not even you. The [audit log](audit-log) records each change to these settings.",
       ],
     },

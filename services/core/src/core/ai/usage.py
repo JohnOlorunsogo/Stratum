@@ -47,19 +47,25 @@ class Booked:
     tokens: Tokens
 
 
+def _size(text: str) -> int:
+    # A model may have written half a character, which has no bytes
+    return len(text.encode("utf-8", "replace"))
+
+
 def at_most(q: Question) -> Tokens:
-    """Rather too much than too little: three characters to a token."""
-    size = len(q.rules)
+    """Rather too much than too little: three bytes to a token. Counted in letters it would be too
+    little for Japanese and others, where one letter is about one token."""
+    size = _size(q.rules)
     pictures = 0
     for t in q.turns:
         match t:
             case Said():
-                size += len(t.text)
+                size += _size(t.text)
                 pictures += len(t.pictures)
             case Answer():
-                size += len(json.dumps(t.turn))
+                size += _size(json.dumps(t.turn, ensure_ascii=False))
             case Results():
-                size += sum(len(r.text) for r in t.of)
+                size += sum(_size(r.text) for r in t.of)
     for tool in q.tools:
         size += len(tool.name) + len(tool.about) + len(json.dumps(schema(tool.takes)))
     if q.shape:

@@ -171,11 +171,15 @@ async def settle(
         return cast(datetime, row.settled_at)
     if row.state != "open":
         raise Problem(409, "ai_settled", "This proposal is no longer open", state=row.state)
+    # Refused, it is gone at once, and so is all that was read and written for it
+    gone = ", draft = NULL, facts = NULL" if to == "refused" else ""
     at = await tx.value(
-        "UPDATE ai.proposal SET state = :to, settled_at = now(), reason = :reason"
+        f"UPDATE ai.proposal SET state = :to, settled_at = now(), reason = :reason{gone}"  # noqa: S608
         " WHERE org_id = :org AND id = :id RETURNING settled_at",
         to=to, reason=reason, org=tx.org_id, id=proposal_id,
     )  # fmt: skip
+    if gone:
+        await forget_steps(tx, row.run_id)
     assert tx.org_id is not None  # noqa: S101
     assert tx.user_id is not None  # noqa: S101
     # Their other screens still show it as open
@@ -186,10 +190,22 @@ async def settle(
     return cast(datetime, at)
 
 
+async def forget_steps(tx: Tx, run_id: UUID) -> None:
+    await tx.run(
+        "DELETE FROM ai.step WHERE org_id = :org AND run_id = :run", org=tx.org_id, run=run_id
+    )
+
+
 async def end_open(tx: Tx) -> None:
-    """All of the organization, with what is in them. Nobody decides about them any more."""
+    """All of the organization, with what is in them. Nobody decides about them any more. Of what
+    was read and written, only what became a draft that someone took stays its 30 days."""
     await tx.run(
         "UPDATE ai.proposal SET state = 'ended', settled_at = now(), draft = NULL, facts = NULL"
         " WHERE org_id = :org AND state = 'open'",
+        org=tx.org_id,
+    )
+    await tx.run(
+        "DELETE FROM ai.step s WHERE s.org_id = :org AND NOT EXISTS (SELECT FROM ai.proposal p"
+        "  WHERE p.org_id = :org AND p.run_id = s.run_id AND p.state = 'taken')",
         org=tx.org_id,
     )

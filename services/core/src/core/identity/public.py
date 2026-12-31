@@ -377,6 +377,17 @@ def ends_access(event: Envelope) -> str | None:
     return None
 
 
+async def is_running(run: Runtime, org_id: UUID) -> bool:
+    """Not held, suspended, closing or closed. People see that at the door. This is for what goes
+    on without them."""
+    async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
+        return bool(
+            await tx.value(
+                "SELECT status = 'active' FROM identity.organization WHERE id = :org", org=org_id
+            )
+        )
+
+
 async def standing_of(run: Runtime, org_id: UUID) -> Standing:
     async with run.db.transaction(Module.IDENTITY, org_id=org_id) as tx:
         return await standing.of(tx)

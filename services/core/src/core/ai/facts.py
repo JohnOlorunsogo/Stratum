@@ -18,6 +18,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, model_validator
 # Of one value and of one sentence, in characters
 _LONGEST_VALUE = 4_000
 _LONGEST_SENTENCE = 1_000
+# Nobody looks up more of them for one sentence
+_MOST_SOURCES = 50
 _NAME = re.compile(r"[a-z][a-z_]*")
 _OURS = re.compile(r"\{([a-z][a-z_]*)\}")
 PLACEHOLDER = re.compile(r"\{(F[1-9][0-9]*)\.([a-z][a-z_]*)\}")
@@ -40,17 +42,37 @@ placeholder that stands before the value in the fact, such as {F1.due}. We fill 
 - If the facts give no reason to write anything, write nothing."""
 
 
+# By their kind these are letters, marks and signs, but nobody sees them
+_UNSEEN = re.compile(
+    "[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]"
+)
+_JOINS = "\u200c\u200d"
+_IN_COLOR = "\ufe0f"
+
+
+def _joined(c: str) -> bool:
+    """Whether a joiner beside it can do anything: in Persian or Hindi, or in a family of three."""
+    kind = unicodedata.category(c)
+    return kind in ("So", "Sk") or c == _IN_COLOR or (c >= "\u0600" and kind[0] in "LM")
+
+
 def clean(text: str) -> str:
     """On one line, without characters that nobody sees: they could hide something from our checks
-    and from the reader. Two of them are needed to write some languages."""
-    seen = (
-        c
-        if c in "\u200c\u200d" or unicodedata.category(c)[0] != "C"
-        else " "
-        if c.isspace()
-        else ""
-        for c in text
-    )
+    and from the reader. Three of them stay where they are needed, one at a time."""
+    seen: list[str] = []
+    before = " "
+    for c, after in zip(text, f"{text[1:]} ", strict=True):
+        if c in _JOINS:
+            stays = _joined(before) and _joined(after)
+        elif c == _IN_COLOR:
+            stays = unicodedata.category(before) == "So"
+        elif c.isspace():
+            c, stays = " ", True
+        else:
+            stays = unicodedata.category(c)[0] != "C" and not _UNSEEN.match(c)
+        if stays:
+            seen.append(c)
+            before = c
     return " ".join("".join(seen).split())
 
 
@@ -142,7 +164,8 @@ class Facts:
 
 
 def _sentence(text: str) -> str:
-    text = clean(text)
+    # Before it is cleaned: that takes its time with a very long one
+    text = clean(text) if len(text) <= 4 * _LONGEST_SENTENCE else ""
     if not 0 < len(text) <= _LONGEST_SENTENCE:
         raise ValueError("a sentence is neither empty nor endless")
     return text
@@ -154,11 +177,19 @@ def _source(id: str) -> str:
     return m[1] if m else id
 
 
+def _few(sources: list[str]) -> list[str]:
+    """Each once. One that names thousands would keep the worker from everyone else."""
+    each = list(dict.fromkeys(map(_source, dict.fromkeys(sources))))
+    if len(each) > _MOST_SOURCES:
+        raise ValueError(f"at most {_MOST_SOURCES} sources")
+    return each
+
+
 class Sentence(BaseModel):
     """The only thing that a model may write."""
 
     text: Annotated[str, AfterValidator(_sentence)]
-    sources: list[Annotated[str, AfterValidator(_source)]]
+    sources: Annotated[list[str], AfterValidator(_few)]
 
 
 def ensure_checked(shape: type[BaseModel]) -> None:

@@ -1,7 +1,7 @@
 """Break real processes and check what the blueprint promises (failure table, Phase 0 gate).
 
-Runs its own Core and Background on the test database, so a running `make dev` is left alone,
-except that the permission engine is paused for a few seconds.
+Runs its own Core, Background and AI worker on the test database, so a running `make dev` is left
+alone, except that the permission engine is paused for a few seconds.
 """
 
 import asyncio
@@ -36,6 +36,8 @@ from core.kit.config import settings  # noqa: E402
 from core.kit.db import Module, engine  # noqa: E402
 from core.kit.runtime import Runtime  # noqa: E402
 
+from ai import ai  # noqa: E402
+
 URL = "http://127.0.0.1:58100"
 MAIL = "http://127.0.0.1:58025/api/v1"
 PASSWORD, APP_SECRET = "only for this check, never real", os.urandom(20)
@@ -66,6 +68,8 @@ async def main() -> None:
     owner_engine = engine(settings().owner_database_url)
     async with owner_engine.begin() as conn:
         await conn.execute(text("TRUNCATE events.outbox, events.event_log, events.handled"))
+        # Their models are long gone, and trying them out again would keep the AI worker busy
+        await conn.execute(text("TRUNCATE ai.connection, ai.run CASCADE"))
     await owner_engine.dispose()
     said = tempfile.TemporaryFile("w+")
     core = subprocess.Popen(
@@ -274,6 +278,8 @@ async def main() -> None:
             check("the email arrives afterwards, once", arrived == 1, f"({arrived})")
             left = await unhandled()
             check("every reader catches up", not left, left or "")
+
+            await ai(http, run, org, owner, check)
     finally:
         for p in (core, worker):
             if p and p.poll() is None:

@@ -84,9 +84,9 @@ def watched(world: World, relay_engine: AsyncEngine, monkeypatch: pytest.MonkeyP
         def note(_c: Any, _cursor: Any, statement: str, *_: Any) -> None:
             seen.changed |= {t.lower() for t in _CHANGES.findall(statement)}
 
-        real = asking.ask_at
+        real = asking.ask_once
 
-        async def ask_at(at: Place, q: Question, *, seconds: float = 600) -> Answer:
+        async def ask_once(at: Place, q: Question, *, seconds: float) -> Answer:
             answer = await real(at, q, seconds=seconds)
             seen.heard = "\n".join([q.rules, *map(_given, q.turns)])
             seen.results = [r for t in q.turns if isinstance(t, Results) for r in t.of]
@@ -99,7 +99,7 @@ def watched(world: World, relay_engine: AsyncEngine, monkeypatch: pytest.MonkeyP
 
         engines = [world.run.db.engine.sync_engine, relay_engine.sync_engine]
         with monkeypatch.context() as m:
-            m.setattr(asking, "ask_at", ask_at)
+            m.setattr(asking, "ask_once", ask_once)
             for kind, names in (
                 (Authz, ("set_grants", "replace_grants")),
                 (Storage, ("begin", "send_part", "finish", "drop", "put", "erase_below")),

@@ -182,7 +182,11 @@ async def _one(run: Runtime, org_id: UUID, run_id: UUID, tries: int, late: bool)
 
 async def _fail(run: Runtime, org_id: UUID, run_id: UUID, tries: int, why: WhyNot) -> None:
     async with run.db.transaction(Module.AI, org_id=org_id) as tx:
-        await runs.end(tx, run_id, "failed", why, tries=tries)
+        ended = await runs.end(tx, run_id, "failed", why, tries=tries)
+        if ended and why == "off" and not await setting.is_on_for_sure(tx):
+            # Switched off, which deletes what nobody used. This one was still at it then. Not so
+            # when the operators stopped it: they may have to look into what happened
+            await proposals.forget_steps(tx, run_id)
 
 
 async def _let_go(

@@ -113,11 +113,11 @@ def replies(monkeypatch: pytest.MonkeyPatch) -> Callable[[Reply], list[Question]
     def use(reply: Reply) -> list[Question]:
         asked: list[Question] = []
 
-        async def ask_at(at: Place, q: Question, *, seconds: float = 600) -> Answer:
+        async def ask_once(at: Place, q: Question, *, seconds: float) -> Answer:
             asked.append(q)
             return await reply(q, len(asked) - 1)
 
-        monkeypatch.setattr(asking, "ask_at", ask_at)
+        monkeypatch.setattr(asking, "ask_once", ask_once)
         return asked
 
     return use
@@ -292,7 +292,7 @@ ENDS = {
     "our stop": (_platform_stop, "off", "off"),
     "left the organization": (_leaves, "no_access", "no_access"),
     "no longer leads": (_no_lead, "no_access", "no_access"),
-    "suspended": (_suspended, "no_access", "no_access"),
+    "suspended": (_suspended, "off", "off"),
     "second factor": (_asks_for_two, "no_access", "no_access"),
     "connection": (_connection_goes, "gone", "no_model"),
 }

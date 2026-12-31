@@ -124,6 +124,8 @@ services:
     <<: *service
     image: stratum-core
     command: ["python", "-m", "core.ai_worker"]
+    # It reads what models of customers answer. Whatever that is, the rest of the server keeps its own
+    mem_limit: 1g
     env_file: [{ path: extra.env, required: false }]
     environment: *core
     networks: [back]
