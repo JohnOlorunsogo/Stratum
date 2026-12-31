@@ -1004,7 +1004,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Runs
+         * @description What they asked for in this project and have not settled yet: under way, or with a proposal
+         *     that is still open. So a screen that was closed finds it again.
+         */
+        get: operations["listAiRuns"];
         put?: never;
         /**
          * Ask Ai
@@ -1030,6 +1035,27 @@ export interface paths {
          * @description Only of who asked. Also while AI is off: it says that it ended because of that.
          */
         get: operations["getAiRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org_id}/ai/runs/{run_id}/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Run Facts
+         * @description What it gathered, for when no good draft came of it. Only of who asked, and without what they
+         *     may no longer see.
+         */
+        get: operations["listAiRunFacts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4296,23 +4322,14 @@ export interface components {
             changed_at?: string | null;
             /** In Plan */
             in_plan: boolean;
-            /**
-             * Monthly Limit
-             * @default 5000000
-             */
-            monthly_limit?: number;
-            /**
-             * On
-             * @default false
-             */
-            on?: boolean;
+            /** Monthly Limit */
+            monthly_limit: number;
+            /** On */
+            on: boolean;
             /** Stopped */
             stopped: boolean;
-            /**
-             * Version
-             * @default 0
-             */
-            version?: number;
+            /** Version */
+            version: number;
         };
         /**
          * AiSettingChange
@@ -6745,6 +6762,11 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /**
+             * Today
+             * @description The day it is where the person is. Left out: by UTC
+             */
+            today?: string | null;
         };
         /** NewStatus */
         NewStatus: {
@@ -6901,6 +6923,11 @@ export interface components {
         /** NewUpdate */
         NewUpdate: {
             /**
+             * Ai Run Id
+             * @description The request to AI whose draft this began with
+             */
+            ai_run_id?: string | null;
+            /**
              * Health
              * @enum {string}
              */
@@ -7038,6 +7065,11 @@ export interface components {
         "Order-Output": "day_first" | "month_first";
         /** Organization */
         Organization: {
+            /**
+             * Ai
+             * @default false
+             */
+            ai?: boolean;
             /** Closes At */
             closes_at?: string | null;
             /** Ends At */
@@ -9882,6 +9914,8 @@ export interface components {
              * Format: uuid
              */
             author_id: string;
+            /** Drafted With Ai */
+            drafted_with_ai: boolean;
             /**
              * Health
              * @enum {string}
@@ -12505,6 +12539,39 @@ export interface operations {
             };
         };
     };
+    listAiRuns: {
+        parameters: {
+            query: {
+                project_id: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     askAi: {
         parameters: {
             query?: never;
@@ -12561,6 +12628,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listAiRunFacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalSource"][];
                 };
             };
             /** @description Validation Error */

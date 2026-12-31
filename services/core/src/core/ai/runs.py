@@ -2,7 +2,7 @@
 the AI worker alone."""
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid7
 
@@ -63,7 +63,7 @@ async def model_for(tx: Tx, feature: Feature) -> UUID | None:
     return chosen if probes.is_enough(level, feature.needs) else None
 
 
-async def ask_for(tx: Tx, feature: Feature, project_id: UUID) -> Run:
+async def ask_for(tx: Tx, feature: Feature, project_id: UUID, today: date) -> Run:
     """The caller has checked that they may. The same again gives the one that is under way."""
     if await model_for(tx, feature) is None:
         raise Problem(409, "ai_no_model", "No model is chosen here that can do this")
@@ -71,11 +71,12 @@ async def ask_for(tx: Tx, feature: Feature, project_id: UUID) -> Run:
         raise Problem(409, "ai_limit", "The monthly limit for AI is used up")
     # A change of nothing, so that one that is there comes back too
     row = await tx.one(
-        "INSERT INTO ai.run (org_id, id, feature, project_id, asker_id)"  # noqa: S608
-        " VALUES (:org, :id, :feature, :project, :who)"
+        "INSERT INTO ai.run (org_id, id, feature, project_id, asker_id, today)"  # noqa: S608
+        " VALUES (:org, :id, :feature, :project, :who, :today)"
         " ON CONFLICT (org_id, asker_id, feature, project_id) WHERE ended_at IS NULL"
         f"  DO UPDATE SET feature = excluded.feature RETURNING {_ROW}",
         org=tx.org_id, id=uuid7(), feature=feature.name, project=project_id, who=tx.user_id,
+        today=today,
     )  # fmt: skip
     return _run(row)
 
@@ -89,6 +90,20 @@ async def one(tx: Tx, run_id: UUID) -> Run:
     if row is None:
         raise not_found()
     return _run(row)
+
+
+async def unsettled(tx: Tx, project_id: UUID) -> list[Run]:
+    """What they asked for in a project and have not settled: under way, or with a proposal that is
+    still open. Newest first, one of each feature."""
+    rows = await tx.all(
+        f"SELECT DISTINCT ON (feature) {_ROW} FROM ai.run"  # noqa: S608
+        " WHERE org_id = :org AND asker_id = :who AND project_id = :project"
+        "  AND (ended_at IS NULL OR EXISTS (SELECT FROM ai.proposal p"
+        "    WHERE p.org_id = run.org_id AND p.run_id = run.id AND p.state = 'open'))"
+        " ORDER BY feature, id DESC",
+        org=tx.org_id, who=tx.user_id, project=project_id,
+    )  # fmt: skip
+    return [_run(r) for r in rows]
 
 
 async def stop(tx: Tx, run_id: UUID) -> Run:

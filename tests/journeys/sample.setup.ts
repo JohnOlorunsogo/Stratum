@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import type { Browser } from "@playwright/test";
+import { letIntoAi } from "./ai.ts";
 import { ADA, kept, open, PASSWORD, SEEDED, signIn, visitor } from "./people.ts";
 import { expect, test as setup } from "./test.ts";
 
@@ -43,6 +44,8 @@ async function tidy(browser: Browser): Promise<void> {
   const old = ((await found.json()).items as { id: string; title: string }[]).filter((t) =>
     / [0-9a-f]{8}( renamed| by Ada| by Ben)?$/.test(t.title),
   );
+  // For its page among the screens. It stays off there
+  letIntoAi(org as string);
   const headers = { origin: new URL(page.url()).origin };
   for (const t of old) await page.request.delete(`/v1/orgs/${org}/tasks/${t.id}`, { headers });
   await page.close();

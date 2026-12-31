@@ -19,14 +19,22 @@ class Update(BaseModel):
     reason: str
     author_id: UUID
     at: datetime
+    # Its lead began with a draft of AI, and may have changed every word of it
+    drafted_with_ai: bool
 
 
-async def post(tx: Tx, project_id: UUID, health: Health, reason: str) -> Update:
-    """Call `members.lead` first."""
+_ROW = f"{columns(Update, 'drafted_with_ai')}, ai_run_id IS NOT NULL AS drafted_with_ai"
+
+
+async def post(
+    tx: Tx, project_id: UUID, health: Health, reason: str, *, ai_run_id: UUID | None = None
+) -> Update:
+    """Call `members.lead` first. `ai_run_id` is what the lead says: AI is another module, and to
+    call one's own words drafted harms nobody."""
     row = await tx.one(
-        "INSERT INTO work.project_update (org_id, project_id, health, reason, author_id)"  # noqa: S608
-        f" VALUES (:org, :p, :health, :reason, :by) RETURNING {columns(Update)}",
-        org=org_of(tx), p=project_id, health=health, reason=reason, by=tx.user_id,
+        "INSERT INTO work.project_update (org_id, project_id, health, reason, author_id, ai_run_id)"  # noqa: S608
+        f" VALUES (:org, :p, :health, :reason, :by, :ai) RETURNING {_ROW}",
+        org=org_of(tx), p=project_id, health=health, reason=reason, by=tx.user_id, ai=ai_run_id,
     )  # fmt: skip
     version = await tx.value(
         "UPDATE work.project SET health = :health, version = version + 1"
@@ -44,7 +52,7 @@ async def of_project(
     tx: Tx, project_id: UUID, *, before: tuple[datetime, UUID] | None, limit: int
 ) -> list[Update]:
     rows = await tx.all(
-        f"SELECT {columns(Update)} FROM work.project_update"  # noqa: S608
+        f"SELECT {_ROW} FROM work.project_update"  # noqa: S608
         " WHERE org_id = :org AND project_id = :p AND (CAST(:at AS timestamptz) IS NULL"
         "      OR (at, id) < (CAST(:at AS timestamptz), CAST(:id AS uuid)))"
         " ORDER BY at DESC, id DESC LIMIT :limit",

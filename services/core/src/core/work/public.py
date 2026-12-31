@@ -13,10 +13,11 @@ from core.kit.errors import Problem, not_found
 from core.kit.events import Envelope
 from core.kit.mine import Mine, mine
 from core.kit.runtime import Runtime
-from core.work import calendars, firm, grants, members, portal, projects, tasks
-from core.work.base import Stale, work
+from core.work import calendars, firm, grants, members, news, portal, projects, tasks
+from core.work.base import Stale, hold, work
 from core.work.firm import Milestone, Standing, Turn, WeekOfWork
 from core.work.happenings import PROJECT_CHANGED, PROJECT_PURGED, TASK_PURGED
+from core.work.news import ProjectNews
 from core.work.portal import ClientItem, ClientProject
 from core.work.taking import TAKING
 
@@ -32,6 +33,7 @@ __all__ = [
     "Firm",
     "Milestone",
     "ProjectFacts",
+    "ProjectNews",
     "Standing",
     "TaskFacts",
     "Turn",
@@ -49,6 +51,8 @@ __all__ = [
     "has_clients",
     "last_event_number",
     "leaders",
+    "may_post_status",
+    "news_of",
     "project_ends_access",
     "project_facts",
     "project_ids",
@@ -113,6 +117,23 @@ async def project_facts(
             org=org_id, ids=list(ids),
         )  # fmt: skip
     return {r.id: ProjectFacts.model_validate(r, from_attributes=True) for r in rows}
+
+
+async def may_post_status(run: Runtime, org: OrgContext, project_id: UUID) -> None:
+    """Refuses everyone but its leads, and all of them once it is archived."""
+    teams = await members.require_lead(run, org, project_id)
+    async with work(run, org) as tx:
+        await hold(tx, project_id, "KEY SHARE")
+        # The permission engine may lag a moment behind a lost role
+        if not await members.leads(tx, project_id, org.user_id, teams):
+            raise Problem(403, "not_allowed", "Your role does not allow this")
+
+
+async def news_of(run: Runtime, org_id: UUID, project_id: UUID, today: date) -> ProjectNews | None:
+    """Since its last status. `today` is where the reader is. Show it only to who may see the
+    inside of the project."""
+    async with run.db.transaction(Module.WORK, org_id=org_id) as tx:
+        return await news.of_project(tx, project_id, today)
 
 
 async def task_facts(run: Runtime, org_id: UUID, ids: Collection[UUID]) -> dict[UUID, TaskFacts]:

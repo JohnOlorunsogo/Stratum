@@ -486,6 +486,9 @@ async def remove_field(project_id: UUID, field_id: UUID, org: InOrg, run: Run) -
 class NewUpdate(Body):
     health: Health
     reason: str = Field(min_length=1, max_length=2000)
+    ai_run_id: UUID | None = Field(
+        default=None, description="The request to AI whose draft this began with"
+    )
 
 
 @router.get("/projects/{project_id}/updates", operation_id="listProjectUpdates")
@@ -515,7 +518,9 @@ async def post_project_update(
 
     async def put() -> Update:
         await members.lead(tx, project_id, teams)
-        return await updates.post(tx, project_id, body.health, body.reason)
+        return await updates.post(
+            tx, project_id, body.health, body.reason, ai_run_id=body.ai_run_id
+        )
 
     async with work(run, org) as tx:
         return await once.run(tx, body, Update, put)

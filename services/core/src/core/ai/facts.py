@@ -8,7 +8,7 @@ So a value is always exactly what stood in Stratum.
 import json
 import re
 import unicodedata
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Any
 from uuid import UUID
@@ -109,6 +109,12 @@ class Facts:
 
     def __init__(self, of: Mapping[str, Fact] | None = None) -> None:
         self.of = dict(of or {})
+
+    def kept(self, ids: Collection[str] | None = None) -> dict[str, Any]:
+        """To store: these, or all of them."""
+        return {
+            id: f.model_dump(mode="json") for id, f in self.of.items() if ids is None or id in ids
+        }
 
     def add(self, found: Sequence[Fact], *, most: int | None = None) -> str:
         """What to show the model of them. The same fact again keeps its id. With `most`, those that

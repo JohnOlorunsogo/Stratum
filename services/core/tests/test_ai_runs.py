@@ -16,8 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from core.ai import asking, running, usage
 from core.ai.facts import WRITING, Fact, Facts, Sentence
-from core.ai.features import FEATURES, Scope
+from core.ai.features import Scope
 from core.ai.happenings import RUN_CHANGED
+from core.ai.offer import FEATURES
 from core.ai.running import run_next
 from core.ai.talk import Answer, Call, ModelError, Place, Question, Results, Said, Tokens
 from core.identity.public import acting_for
@@ -151,7 +152,7 @@ async def test_a_request(world: World, relay_engine: AsyncEngine, model: str) ->
     assert first[0] == "answered"
     assert first[1]["calls"] == [{"name": "look", "arguments": {"what": "name"}}]
     # The same fact keeps its id
-    assert found == ("looked_up", {"found": [{"text": named, "failed": False}]})
+    assert found == ("looked_up", {"found": [{"text": named, "failed": False}], "facts": {}})
     assert (second[0], second[1]["ended"]) == ("answered", "done")
     # What it cost stands at the request and in the month, and is the same
     [row] = owner("SELECT * FROM ai.run WHERE id = :r", r=asked["id"])
@@ -198,7 +199,7 @@ async def test_what_is_needed_to_ask(world: World, model: str) -> None:
 async def _outbox(relay: AsyncEngine, org: Org) -> Any:
     async with relay.connect() as conn:
         found = await conn.execute(
-            text("SELECT payload FROM events.outbox WHERE org_id = :o"), {"o": org.id}
+            text("SELECT payload FROM events.outbox WHERE org_id = :o ORDER BY id"), {"o": org.id}
         )
         return found.all()
 

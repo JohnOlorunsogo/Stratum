@@ -1,10 +1,12 @@
-"""What people can ask of AI. Each is one `Feature`; how a request goes is the same for all.
+"""What something is that people can ask of AI. How a request goes is the same for all. Those there
+are stand in core/ai/offer.py.
 
 A feature reads and prepares. None of its parts may change anything but what AI itself keeps.
 """
 
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -26,6 +28,8 @@ class Scope:
     # Who asked, with the role they have now
     org: OrgContext
     project_id: UUID
+    # The day it is where the asker is
+    today: date
 
 
 @dataclass(frozen=True)
@@ -65,7 +69,3 @@ class Feature:
 
     def __post_init__(self) -> None:
         ensure_checked(self.shape)
-
-
-# By name. Empty: none is open yet
-FEATURES: dict[str, Feature] = {}

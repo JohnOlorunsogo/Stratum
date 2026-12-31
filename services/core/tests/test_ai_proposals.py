@@ -2,6 +2,7 @@
 
 import asyncio
 import dataclasses
+from datetime import date
 from itertools import pairwise
 from typing import Any
 from uuid import UUID, uuid7
@@ -11,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from core.ai import proposals, running, setting
 from core.ai.facts import Facts, Sentence
-from core.ai.features import FEATURES
 from core.ai.happenings import RUN_CHANGED
+from core.ai.offer import FEATURES
 from core.ai.running import run_next
 from core.ai.talk import Answer, Question, Said, Tokens
 from core.identity.public import acting_for
@@ -521,5 +522,5 @@ async def test_the_scope_is_the_project(world: World, model: str) -> None:
         Source("project", UUID(other)), Source("task", UUID(r.json()["id"])),
         Source("task", UUID(world.b.task["id"])), Source("comment", UUID(org.task["id"])),
     }  # fmt: skip
-    scope = Scope(world.run, acting, UUID(org.project["id"]))
+    scope = Scope(world.run, acting, UUID(org.project["id"]), date(2026, 3, 9))
     assert await TRY_OUT.sees(scope, here | away) == here

@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from core.ai.public import helps_in
 from core.identity import (
     accounts,
     flows,
@@ -107,6 +108,8 @@ async def get_me(me: Session, run: Run) -> Me:
     if not me.own:
         # Where else they are is not for whoever runs this organization's system to know
         belongs = [o for o in belongs if str(o.id) in me.through]
+    for o in belongs:
+        o.ai = o.role != "guest" and o.need is None and await helps_in(run, o.id)
     return Me(
         user=me.user, picture=picture, organizations=belongs, offers=offers,
         own=me.own, strong=me.strong, recent=me.recent,

@@ -18,6 +18,7 @@ const IN_ORGANIZATION: Record<string, string> = {
   rates: "rates",
   people: "people-and-teams",
   settings: "organization-settings",
+  ai: "ai",
   plan: "plan",
   "api-keys": "api",
   audit: "audit-log",

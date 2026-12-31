@@ -21,6 +21,7 @@ TAKING = Taking(
     {
         "setting": "Whether AI is on, and its limit. The audit log says who changed it, and when",
         "connection.used": "Which model is chosen. The audit log says who chose it, and when",
+        "run.today": "What day it was where they asked from",
         "run.connection_id": "Our own note of which model answered",
         "run.next_try": "Our own list of work", "run.tries": "Our own list of work",
         "run.held_until": "Our own list of work",

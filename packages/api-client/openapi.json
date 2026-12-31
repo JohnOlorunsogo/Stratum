@@ -48,12 +48,10 @@
             "type": "boolean"
           },
           "monthly_limit": {
-            "default": 5000000,
             "title": "Monthly Limit",
             "type": "integer"
           },
           "on": {
-            "default": false,
             "title": "On",
             "type": "boolean"
           },
@@ -62,12 +60,14 @@
             "type": "boolean"
           },
           "version": {
-            "default": 0,
             "title": "Version",
             "type": "integer"
           }
         },
         "required": [
+          "on",
+          "monthly_limit",
+          "version",
           "stopped",
           "in_plan"
         ],
@@ -6361,6 +6361,19 @@
             "format": "uuid",
             "title": "Project Id",
             "type": "string"
+          },
+          "today": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day it is where the person is. Left out: by UTC",
+            "title": "Today"
           }
         },
         "required": [
@@ -6738,6 +6751,19 @@
       "NewUpdate": {
         "additionalProperties": false,
         "properties": {
+          "ai_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The request to AI whose draft this began with",
+            "title": "Ai Run Id"
+          },
           "health": {
             "enum": [
               "on_track",
@@ -7112,6 +7138,11 @@
       },
       "Organization": {
         "properties": {
+          "ai": {
+            "default": false,
+            "title": "Ai",
+            "type": "boolean"
+          },
           "closes_at": {
             "anyOf": [
               {
@@ -15141,6 +15172,10 @@
             "title": "Author Id",
             "type": "string"
           },
+          "drafted_with_ai": {
+            "title": "Drafted With Ai",
+            "type": "boolean"
+          },
           "health": {
             "enum": [
               "on_track",
@@ -15165,7 +15200,8 @@
           "health",
           "reason",
           "author_id",
-          "at"
+          "at",
+          "drafted_with_ai"
         ],
         "title": "Update",
         "type": "object"
@@ -18940,6 +18976,63 @@
       }
     },
     "/v1/orgs/{org_id}/ai/runs": {
+      "get": {
+        "description": "What they asked for in this project and have not settled yet: under way, or with a proposal\nthat is still open. So a screen that was closed finds it again.",
+        "operationId": "listAiRuns",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Run"
+                  },
+                  "title": "Response Listairuns",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Runs",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      },
       "post": {
         "description": "Begins within seconds and may take two minutes. While one for the same is under way, that\none comes back.",
         "operationId": "askAi",
@@ -19061,6 +19154,65 @@
           }
         },
         "summary": "Get Run",
+        "tags": [
+          "ai"
+        ],
+        "x-person-only": true
+      }
+    },
+    "/v1/orgs/{org_id}/ai/runs/{run_id}/facts": {
+      "get": {
+        "description": "What it gathered, for when no good draft came of it. Only of who asked, and without what they\nmay no longer see.",
+        "operationId": "listAiRunFacts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProposalSource"
+                  },
+                  "title": "Response Listairunfacts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Run Facts",
         "tags": [
           "ai"
         ],

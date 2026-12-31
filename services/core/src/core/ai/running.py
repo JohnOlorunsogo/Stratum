@@ -14,6 +14,7 @@ import contextlib
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import date
 from functools import partial
 from typing import Any
 from uuid import UUID
@@ -25,8 +26,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from core.ai import proposals, runs, sensors, setting, usage
 from core.ai.asking import ask
 from core.ai.facts import WRITING, Facts
-from core.ai.features import FEATURES, Feature, Scope
+from core.ai.features import Feature, Scope
 from core.ai.gate import is_on
+from core.ai.offer import FEATURES
 from core.ai.runs import WhyNot
 from core.ai.talk import Answer, Call, ModelError, Question, Result, Results, Said, Turn
 from core.identity.public import acting_for
@@ -74,6 +76,7 @@ class _Work:
     feature: Feature
     asker_id: UUID
     project_id: UUID
+    today: date
     spent: int
     until: float
     connection_id: UUID | None = None
@@ -196,7 +199,7 @@ async def _let_go(
 async def _begin(run: Runtime, org_id: UUID, run_id: UUID, tries: int) -> _Work:
     async with run.db.transaction(Module.AI, org_id=org_id) as tx:
         r = await tx.one(
-            "SELECT feature, asker_id, project_id, tokens_read + tokens_written AS spent"
+            "SELECT feature, asker_id, project_id, today, tokens_read + tokens_written AS spent"
             " FROM ai.run WHERE org_id = :org AND id = :id AND tries = :tries"
             " AND ended_at IS NULL",
             org=org_id, id=run_id, tries=tries,
@@ -208,7 +211,9 @@ async def _begin(run: Runtime, org_id: UUID, run_id: UUID, tries: int) -> _Work:
         # It was there when they asked. An older version runs again
         raise _OverError("no_access")
     until = time.monotonic() + _SECONDS
-    return _Work(run, org_id, run_id, tries, feature, r.asker_id, r.project_id, int(r.spent), until)
+    return _Work(
+        run, org_id, run_id, tries, feature, r.asker_id, r.project_id, r.today, int(r.spent), until
+    )  # fmt: skip
 
 
 async def _let_in(w: _Work) -> Scope:
@@ -225,7 +230,7 @@ async def _let_in(w: _Work) -> Scope:
         if e.status >= 500:
             raise
         raise _OverError("no_access") from None
-    return Scope(w.run, org, w.project_id)
+    return Scope(w.run, org, w.project_id, w.today)
 
 
 async def _watch(w: _Work, scope: Scope) -> None:
@@ -271,7 +276,9 @@ async def _talk(w: _Work, scope: Scope) -> None:
     brief, facts = await f.prepare(scope), Facts()
     rules, first = f"{f.rules}\n\n{WRITING}", f"{brief.task}\n\n{facts.add(brief.facts)}"
     async with w.ours() as tx:
-        await runs.write_down(tx, w.id, "said", {"rules": rules, "text": first})
+        await runs.write_down(
+            tx, w.id, "said", {"rules": rules, "text": first, "facts": facts.kept()}
+        )
     turns: list[Turn] = [Said(first)]
     again = 0
     tools = tuple(t.tool for t in f.lookups)
@@ -353,6 +360,7 @@ async def _answer(w: _Work, q: Question) -> Answer:
 
 async def _look_up(w: _Work, scope: Scope, facts: Facts, calls: tuple[Call, ...]) -> Results:
     found: list[Result] = []
+    before = set(facts.of)
     for call in calls:
         if w.lookups >= _LOOKUPS:
             said = "There are no more look-ups. Answer with what you have."
@@ -366,7 +374,8 @@ async def _look_up(w: _Work, scope: Scope, facts: Facts, calls: tuple[Call, ...]
             n=len(calls), org=w.org_id, id=w.id,
         )  # fmt: skip
         data: list[dict[str, Any]] = [{"text": r.text, "failed": r.failed} for r in found]
-        await runs.write_down(tx, w.id, "looked_up", {"found": data})
+        new = facts.kept(set(facts.of) - before)
+        await runs.write_down(tx, w.id, "looked_up", {"found": data, "facts": new})
     return Results(tuple(found))
 
 
