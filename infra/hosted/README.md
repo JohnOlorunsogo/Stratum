@@ -59,6 +59,8 @@ itself must refuse that. At its provider:
    object lock for the same 7 days
 3. A key for this bucket alone that may read, write, list and delete files, but **not** delete versions
    or change the settings of the bucket
+4. No limit on requests in a day that this could reach. It asks about 2,000 times a day for lists, and
+   as often to read. A free account may stop sooner, and then nothing is copied until the next day
 
 Then you have a week to notice. `docker compose logs backup` must show no refusals after the first
 hour. What people delete leaves the backups after at most 43 days: 35, one for the daily copy and
@@ -128,6 +130,10 @@ that rule by itself yet, so read the migrations between the two versions first.
 
 Each change to the database leaves the server within a minute, files every ten minutes, and a full
 copy once a day. All of it is encrypted here first and kept for 35 days.
+
+If the storage refuses them, up to 10 GB of changes wait on the server, half a day or more. Then the
+oldest are dropped, so that the disk does not fill and stop everything. Once the storage answers
+again, a full copy is made at once. Until then, nothing after the gap can be brought back.
 
 | What happened                       | What to run                                                  |
 | ----------------------------------- | ------------------------------------------------------------ |

@@ -15,6 +15,7 @@ services:
       TUNNEL_TOKEN: "${CF_TUNNEL_TOKEN:?Fill in the token of the Cloudflare Tunnel in .env}"
     networks: [front]
     restart: unless-stopped
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
     security_opt: ["no-new-privileges:true"]
     depends_on:
       web: { condition: service_started }

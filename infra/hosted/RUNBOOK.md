@@ -100,8 +100,8 @@ access to the database itself. Treat it as a break-in.
 
 1. `df -h / && docker system df`
 2. `docker system prune -f && docker builder prune -f` removes what old versions left.
-3. If `postgres` grows, look whether ChangesAreNotBackedUp is on too: changes pile up until they can
-   be sent. Never delete anything in `pg_wal`.
+3. If `postgres` grows, look whether ChangesAreNotBackedUp is on too: up to 10 GB of changes wait
+   until they can be sent. Never delete anything in `pg_wal`.
 4. Files grow with use: make the disk larger.
 
 ## MemoryIsShort
@@ -111,13 +111,15 @@ more memory rather than taking it from PostgreSQL.
 
 ## ChangesAreNotBackedUp
 
-A full bucket, a key that ended, or the provider is down.
+A full bucket, a limit on requests in a day, a key that ended, or the provider is down.
 
 ```bash
 docker compose exec -u postgres postgres pgbackrest check
 ```
 
-It says what is wrong. Changes are kept here and sent when it works again.
+It says what is wrong. Changes are kept here and sent when it works again, but no more
+than 10 GB of them: after half a day or more the oldest are dropped, and only a new full copy, which
+it makes by itself, closes the gap.
 
 ## BackupIsOld
 

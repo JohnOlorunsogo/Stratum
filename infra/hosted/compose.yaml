@@ -52,6 +52,9 @@ x-away: &away
   # A full copy each day, so what was deleted is gone from the oldest within the day after
   PGBACKREST_REPO1_RETENTION_FULL_TYPE: time
   PGBACKREST_REPO1_RETENTION_FULL: "35"
+  # If they cannot be sent, no more than this waits here, or the disk fills and everything stops. What
+  # is over is dropped, and copy-away.sh makes a full copy as soon as it can. Whole GiB
+  PGBACKREST_ARCHIVE_PUSH_QUEUE_MAX: 10GiB
   PGBACKREST_COMPRESS_TYPE: zst
   PGBACKREST_START_FAST: "y"
   PGBACKREST_PROCESS_MAX: "2"
