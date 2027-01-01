@@ -291,6 +291,9 @@
   padding-left: 0;
   text-align: left;
 }
+.token-use :is(th, td):nth-child(2) {
+  text-align: left;
+}
 .dash-table thead th {
   color: var(--ink-3);
   font-size: var(--size-note);

@@ -14,7 +14,6 @@ import {
   DateInput,
   Field,
   Find,
-  type Health,
   HealthMark,
   healthName,
   Notice,
@@ -27,9 +26,10 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import {
+  alsoForget,
   api,
   clientsQuery,
   membersQuery,
@@ -40,6 +40,7 @@ import {
   queries,
   useLiveProject,
 } from "./data.ts";
+import { type Begun, forgetStatuses, keepStatus, readStatus } from "./kept-status.ts";
 import { Problem, Section, when } from "./parts.tsx";
 import { Loading, nameIn, ProjectHead } from "./project.tsx";
 import { onDay, STATUSES } from "./projects.tsx";
@@ -71,7 +72,14 @@ export function Overview({ org, project }: { org: string; project: string }) {
     <section className="sheet" aria-labelledby="project-name">
       <ProjectHead org={org} view={view.data} page="Overview" />
       <Summary org={org} view={view.data} nameOf={nameOf} />
-      <Updates org={org} project={project} leads={leads} ai={here?.ai ?? false} nameOf={nameOf} />
+      <Updates
+        org={org}
+        project={project}
+        me={me.user.id}
+        leads={leads}
+        ai={here?.ai ?? false}
+        nameOf={nameOf}
+      />
       <Section
         title="Details"
         about={
@@ -94,6 +102,7 @@ export function Overview({ org, project }: { org: string; project: string }) {
 interface UpdatesProps {
   org: string;
   project: string;
+  me: string;
   leads: boolean;
   /** Whether a draft can be asked for. If not, nothing here says so. */
   ai: boolean;
@@ -117,7 +126,7 @@ const updatesQuery = (org_id: string, project_id: string) =>
     getNextPageParam: (last) => last.next_cursor,
   });
 
-function Updates({ org, project, leads, ai, nameOf }: UpdatesProps) {
+function Updates({ org, project, me, leads, ai, nameOf }: UpdatesProps) {
   const path = { org_id: org, project_id: project };
   const list = useInfiniteQuery(updatesQuery(org, project));
   const updates = list.data?.pages.flatMap((p) => p.items) ?? [];
@@ -126,7 +135,7 @@ function Updates({ org, project, leads, ai, nameOf }: UpdatesProps) {
       title="How it is going"
       about={leads ? "What you post stays as it is. Post again when things change." : null}
     >
-      {leads && <Post path={path} ai={ai} />}
+      {leads && <Post path={path} me={me} ai={ai} />}
       {list.isSuccess && updates.length === 0 && <p>No update yet.</p>}
       {updates.length > 0 && (
         <ol className="updates" aria-label="Status updates">
@@ -162,11 +171,24 @@ function Said({ update, by }: { update: Update; by: string }) {
 /** What the API takes. */
 const LONGEST = 2000;
 
-function Post({ path, ai }: { path: { org_id: string; project_id: string }; ai: boolean }) {
-  const [health, setHealth] = useState<Health>("on_track");
-  const [reason, setReason] = useState("");
-  // The request to AI that the text began with
-  const [drafted, setDrafted] = useState<string | null>(null);
+alsoForget.add(forgetStatuses);
+
+interface PostProps {
+  path: { org_id: string; project_id: string };
+  me: string;
+  ai: boolean;
+}
+
+function Post({ path, me, ai }: PostProps) {
+  const of = `${me} ${path.project_id}`;
+  const [{ health, reason, drafted }, setBegun] = useState(() => readStatus(of));
+  // An answer may come after they typed on, or left the page. So from what is there by then
+  const change = (edit: (was: Begun) => Partial<Begun>) => {
+    const was = readStatus(of);
+    const now = { ...was, ...edit(was) };
+    keepStatus(of, now);
+    setBegun(now);
+  };
   const form = useRef<HTMLFormElement>(null);
   const attempt = useRef({ what: "", key: "" });
   const { busy, problem, run } = useAction();
@@ -181,21 +203,24 @@ function Post({ path, ai }: { path: { org_id: string; project_id: string }; ai: 
         body,
       });
       attempt.current = { what: "", key: "" };
-      setReason("");
-      setDrafted(null);
+      // What they wrote meanwhile stays
+      change((was) => (was.reason === reason ? { reason: "", drafted: null } : {}));
       await reload(path.org_id, path.project_id);
     });
   };
-  const write = (text: string) => {
-    setReason(text);
+  const write = (text: string) =>
     // Whoever empties it begins with words of their own
-    if (!text.trim()) setDrafted(null);
-  };
-  const use = (text: string, run: string) => {
+    change(() => ({ reason: text, ...(text.trim() ? {} : { drafted: null }) }));
+  const use = (text: string, run: string) =>
     // Below what they wrote already
-    setReason([reason.trim(), text].filter(Boolean).join("\n\n"));
-    setDrafted(run);
-    form.current?.querySelector("textarea")?.focus();
+    change((was) => ({
+      reason: [was.reason.trim(), text].filter(Boolean).join("\n\n"),
+      drafted: run,
+    }));
+  const show = () => {
+    const field = form.current?.querySelector("textarea");
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
   };
   const tooLong = reason.trim().length > LONGEST;
   const choices = (["on_track", "at_risk", "off_track"] as const).map((h) => ({
@@ -210,9 +235,9 @@ function Post({ path, ai }: { path: { org_id: string; project_id: string }; ai: 
         help="Shown as its health in the list of projects, until you post the next update"
         value={health}
         choices={choices}
-        onChange={setHealth}
+        onChange={(to) => change(() => ({ health: to }))}
       />
-      {ai && <StatusDraft org={path.org_id} project={path.project_id} onUse={use} />}
+      <Draft org={path.org_id} project={path.project_id} ai={ai} onUse={use} onUsed={show} />
       <Area
         label="Why"
         value={reason}
@@ -241,6 +266,35 @@ function Post({ path, ai }: { path: { org_id: string; project_id: string }; ai: 
         Post update
       </Button>
     </form>
+  );
+}
+
+interface DraftProps {
+  org: string;
+  project: string;
+  ai: boolean;
+  onUse: (text: string, run: string) => void;
+  onUsed: () => void;
+}
+
+/** Nothing at all without AI, unless it took a draft along that someone was looking at. */
+function Draft({ ai, ...rest }: DraftProps) {
+  const [has, setHas] = useState(false);
+  const words = useRef<HTMLDivElement>(null);
+  const lost = has && !ai;
+  useEffect(() => {
+    // The button they pressed is gone. Whoever types on is left alone
+    if (lost && document.activeElement === document.body) words.current?.focus();
+  }, [lost]);
+  if (ai) return <StatusDraft {...rest} onHas={setHas} />;
+  return (
+    lost && (
+      <div className="draft" ref={words} tabIndex={-1}>
+        <Notice>
+          <p>AI is no longer available here, so the draft cannot be used. What you wrote stays.</p>
+        </Notice>
+      </div>
+    )
   );
 }
 

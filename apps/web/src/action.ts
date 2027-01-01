@@ -30,7 +30,9 @@ export function useAction() {
       setBusy(false);
     }
   }
-  return { busy, problem, run };
+  /** What they do now has nothing to do with it any more. */
+  const clear = () => setProblem(null);
+  return { busy, problem, run, clear };
 }
 
 /**

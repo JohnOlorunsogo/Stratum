@@ -12,7 +12,8 @@
 .section[data-solid] {
   background: var(--pane-solid);
 }
-.section:has(table),
+/* A table needs the room, but not one of three short columns */
+.section:has(table):not(:where(:has(.token-use))),
 .section:has(.offers-grid) {
   grid-template-columns: 220px minmax(0, 1fr);
 }

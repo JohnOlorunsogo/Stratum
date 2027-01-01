@@ -46,7 +46,10 @@ export const ai: DocPage = {
         "Models differ in what they can do. Stratum gives each one small tasks with made-up texts, and shows what it is good for:",
         {
           terms: [
-            ["Cannot do enough", "It is not used. The page says what went wrong."],
+            [
+              "Cannot do enough",
+              "Nobody gets a draft while this is the chosen model. The page says what went wrong.",
+            ],
             ["For drafts and summaries", "Enough for a draft of a status."],
             ["For everything but pictures", "It can also look things up by itself."],
             ["For everything", "It can read pictures too."],
@@ -140,10 +143,14 @@ export const ai: DocPage = {
                 "It cannot be reached",
                 "Check the address. For a computer of your own, ask whoever runs your Stratum.",
               ],
-              ["It cannot do enough", "Connect a larger model."],
+              [
+                "It cannot do enough",
+                "Connect a larger model. If it runs on a computer of your own and forgets the beginning of a text, raise its context length first.",
+              ],
             ],
           },
         },
+        "The **context length** is how much a model can read at once. Programs that run models on a computer of your own often set it far lower than the model allows. It has to be 16,000 tokens or more for drafts, and 64,000 or more for the rest of the test. More takes more memory and time, so go no higher than the computer can carry. Then choose **Test again**.",
       ],
     },
   ],

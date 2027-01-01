@@ -12,10 +12,10 @@ import {
 import { Button, Field, Notice, Pick, Progress, Switch } from "@stratum/ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import { aiSettingQuery, connectionsQuery, reloadAi, usageQuery } from "./ai-data.ts";
-import { LEVELS, placeOf, readTokens, sayFeature, sayTokens } from "./ai-words.ts";
+import { isAble, LEVELS, placeOf, readTokens, sayFeature, sayPart, sayTokens } from "./ai-words.ts";
 import { api, queries } from "./data.ts";
 import { Page, Problem, Section, Sure, when } from "./parts.tsx";
 import { surely } from "./prove.tsx";
@@ -50,7 +50,7 @@ export function AiPage({ org }: { org: string }) {
       <OnOff org={org} setting={setting} />
       <WhatIsSent used={used} />
       <Models org={org} setting={setting} models={models} />
-      <Limit key={setting.version} org={org} setting={setting} />
+      <Limit org={org} setting={setting} />
       <Records org={org} />
     </Page>
   );
@@ -178,14 +178,23 @@ function Models({ org, setting, models }: ModelsProps) {
     void queries.invalidateQueries({ queryKey: usageQuery(org).queryKey });
   }, [able, org]);
   if (!works && models.items.length === 0) return null;
+  const used = models.items.find((c) => c.used);
   return (
     <Section
       title="Models"
       about="Of a provider you have an account with, or on a computer of your own. Each is tested when it is added and again every night. A test uses tokens, and they count toward the monthly limit."
     >
-      {models.items.length > 0 && !models.items.some((c) => c.used) && (
+      {models.items.length > 0 && !used && (
         <Notice tone="problem">
           <p>No model is chosen, so nobody can ask for a draft. Choose one.</p>
+        </Notice>
+      )}
+      {works && used && !used.test.testing && !isAble(used) && (
+        <Notice tone="problem">
+          <p>
+            The chosen model cannot do the work, so nobody gets a draft. Below is what was wrong.
+            Test it again when that is solved, or use another.
+          </p>
         </Notice>
       )}
       {models.items.map((c) => (
@@ -210,7 +219,7 @@ function Model({ org, model, works }: { org: string; model: Connection; works: b
     <section className="domain" aria-label={name}>
       <header>
         <h3>{model.model}</h3>
-        <span className="quiet">{model.used ? "Does the work" : "Not used"}</span>
+        <span className="quiet">{sayPart(model, works)}</span>
         <Button kind="quiet" aria-label={`Remove ${name}`} onPress={() => setGoing(true)}>
           Remove
         </Button>
@@ -315,7 +324,13 @@ function AddModel({ org, boxes }: { org: string; boxes: string[] }) {
   const [address, setAddress] = useState("");
   const [model, setModel] = useState("");
   const [key, setKey] = useState("");
-  const { busy, problem, run } = useAction();
+  const { busy, problem, run, clear } = useAction();
+  const move = (to: string) => {
+    setWhere(to);
+    // It was typed for the place before, and must not go to this one
+    setKey("");
+    clear();
+  };
   const box = where.startsWith("box ") ? where.slice(4) : null;
   const wanted = (): NewConnection => {
     const own = { model: model.trim(), ...(key.trim() ? { key: key.trim() } : {}) };
@@ -345,7 +360,8 @@ function AddModel({ org, boxes }: { org: string; boxes: string[] }) {
           ...boxes.map((b) => ({ id: `box ${b}`, text: `${b}, in the server’s own network` })),
           ...KNOWN,
         ]}
-        onChange={setWhere}
+        onChange={move}
+        isDisabled={busy}
       />
       {where === "other" && (
         <>
@@ -410,7 +426,10 @@ const month = new Intl.DateTimeFormat(undefined, {
 
 function Limit({ org, setting }: { org: string; setting: AiSetting }) {
   const { data: usage } = useQuery(usageQuery(org));
-  const [typed, setTyped] = useState(sayTokens(setting.monthly_limit));
+  // Null: as it is saved
+  const [changed, setChanged] = useState<string | null>(null);
+  const typed = changed ?? sayTokens(setting.monthly_limit);
+  const form = useRef<HTMLFormElement>(null);
   const { busy, problem, run } = useAction();
   const wanted = readTokens(typed);
   const now = new Date().toISOString().slice(0, 7);
@@ -418,7 +437,13 @@ function Limit({ org, setting }: { org: string; setting: AiSetting }) {
   const share = setting.monthly_limit ? Math.min((100 * total) / setting.monthly_limit, 100) : 100;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (wanted !== undefined) void run(() => save(org, setting, { monthly_limit: wanted }));
+    if (wanted === undefined) return;
+    void run(async () => {
+      await save(org, setting, { monthly_limit: wanted });
+      setChanged(null);
+      // The button has nothing to save any more, and a button that is off holds no focus
+      form.current?.querySelector("input")?.focus();
+    });
   };
   return (
     <Section
@@ -433,12 +458,17 @@ function Limit({ org, setting }: { org: string; setting: AiSetting }) {
           <Progress label="Used of the monthly limit" value={share} />
         </div>
       )}
-      <form onSubmit={submit} className="stack">
+      {usage && setting.on && total >= setting.monthly_limit && (
+        <Notice tone="problem">
+          <p>The limit is reached. AI rests until the next month begins or you raise it.</p>
+        </Notice>
+      )}
+      <form onSubmit={submit} className="stack" ref={form}>
         <Field
           label="Tokens a month at most"
           help="When it is reached, AI rests until the next month begins or you raise it. Months count by UTC"
           value={typed}
-          onChange={setTyped}
+          onChange={setChanged}
           maxLength={20}
           error={typed && wanted === undefined ? "Write a whole number, such as 5,000,000" : null}
         />
@@ -451,7 +481,7 @@ function Limit({ org, setting }: { org: string; setting: AiSetting }) {
         </Button>
       </form>
       {usage && usage.months.length > 0 && (
-        <div className="dash-table">
+        <div className="dash-table token-use">
           <table>
             <caption className="visually-hidden">Tokens used, by month</caption>
             <thead>
