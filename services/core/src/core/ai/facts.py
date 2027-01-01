@@ -23,6 +23,9 @@ _MOST_SOURCES = 50
 _NAME = re.compile(r"[a-z][a-z_]*")
 _OURS = re.compile(r"\{([a-z][a-z_]*)\}")
 PLACEHOLDER = re.compile(r"\{(F[1-9][0-9]*)\.([a-z][a-z_]*)\}")
+# The same with a mark or a space that does not belong there, such as {"F1.due}
+_MARKS = r"[\s\"'`\u201c\u201d\u201e\u2018\u2019]{0,3}"
+_MARKED = re.compile(rf"\{{{_MARKS}(F[1-9][0-9]*\.[a-z][a-z_]*){_MARKS}\}}")
 _MEANT = re.compile(r"[\[{]?(F[1-9][0-9]*)(?:[._][a-z_]+)?[\]}]?")
 # Shorter ones, such as a number, may be in a sentence by chance
 _SHORTEST_COPY = 5
@@ -168,7 +171,8 @@ def _sentence(text: str) -> str:
     text = clean(text) if len(text) <= 4 * _LONGEST_SENTENCE else ""
     if not 0 < len(text) <= _LONGEST_SENTENCE:
         raise ValueError("a sentence is neither empty nor endless")
-    return text
+    # Here and not later, so that every check sees what is filled in afterwards
+    return _MARKED.sub(r"{\1}", text)
 
 
 def _source(id: str) -> str:

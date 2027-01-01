@@ -1,5 +1,7 @@
 """TSK-10: every change is recorded with who, when, old value and new value."""
 
+from datetime import UTC, datetime
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
@@ -47,7 +49,7 @@ async def test_a_refused_change_leaves_no_trace(world: World) -> None:
     [
         "UPDATE work.change SET field = 'x'",
         "DELETE FROM work.change",
-        "SELECT * FROM work.change_2027_01",
+        f"SELECT * FROM work.change_{datetime.now(UTC):%Y_%m}",
         "SELECT work.prepare_change_months(1)",
     ],
 )
@@ -60,5 +62,8 @@ async def test_the_application_cannot_alter_it(world: World, sql: str) -> None:
 
 def test_the_next_months_are_ready() -> None:
     with direct(settings().relay_database_url).begin() as conn:
-        assert conn.scalar(text("SELECT work.prepare_change_months(14)")) in (0, 2)
+        # How many are missing depends on the month in which this database was made
+        conn.execute(text("SELECT work.prepare_change_months(14)"))
         assert conn.scalar(text("SELECT work.prepare_change_months(14)")) == 0
+        last = "to_char(now() AT TIME ZONE 'UTC' + interval '14 months', 'YYYY_MM')"
+        assert conn.scalar(text(f"SELECT to_regclass('work.change_' || {last}) IS NOT NULL"))

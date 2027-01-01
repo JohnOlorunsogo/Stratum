@@ -27,7 +27,7 @@ from core.ai.facts import (
     sentences,
 )
 
-type Sensor = Literal["shape", "sources", "numbers", "links", "people"]
+type Sensor = Literal["shape", "sources", "numbers", "links", "quotes", "people"]
 # With the values filled in, in characters. Also keeps every check below quick
 _LONGEST = 2_000
 
@@ -99,7 +99,8 @@ def _numbers(s: Sentence, facts: Mapping[str, Fact]) -> Iterator[str]:
     for m in PLACEHOLDER.finditer(s.text):
         before, after = s.text[: m.start()][-1:], s.text[m.end() :][:1]
         # "{F1.days}0", "-{F1.days}" or "{F1.days}{F1.tasks}" would be another figure
-        if before.isalnum() or before in tuple("}-\u2212+.,") or after.isalnum() or after == "{":
+        if (before.isalnum() or before in tuple("}-\u2212+.,_")
+                or after.isalnum() or after in tuple("{_")):  # fmt: skip
             yield "A placeholder needs a space before it, and nothing may be attached to it."
             break
 
@@ -149,6 +150,45 @@ def _links(filled: list[Piece]) -> Iterator[str]:
             " the thing in other words."
         )
         return
+
+
+# --- quotes ---------------------------------------------------------------------
+
+# Stands for a value while we look. `clean` lets no such character through
+_V = "\ue001"
+_MARK = '"\u201c-\u201f\u00ab\u00bb\u2039\u203a\u300c-\u300f\u301d-\u301f'
+_QUOTED = re.compile(rf"[{_MARK}]([^{_MARK}]*)[{_MARK}]")
+# These are apostrophes too: only where a word begins and another ends are they quotation marks
+_SINGLE = re.compile(rf"(?<![\w{_V}])['`\u2018\u201a](?=\S)(.+?)(?<=\S)['`\u2018\u2019](?!\w)")
+_AROUND = " .,;:!?"
+
+
+def _titles(s: Sentence, facts: Mapping[str, Fact]) -> set[str]:
+    """What may stand in quotation marks: a value, or the first sentence of one. Any other part
+    could say something else: "Client agrees" of "Client agrees to nothing"."""
+    found = {_V}
+    for value in (v for id in rests_on(s) if id in facts for v in facts[id].values.values()):
+        whole = _alike(clean(value)).casefold()
+        found |= {whole.strip(_AROUND), re.split(r"[.!] ", whole, maxsplit=1)[0].strip(_AROUND)}
+    return found - {""}
+
+
+def _quotes(s: Sentence, facts: Mapping[str, Fact], seen: list[Piece]) -> Iterator[str]:
+    """In quotation marks stand titles, and a model that writes one itself may write one that does
+    not exist. Without the marks we cannot tell a title from other words."""
+    # One that is not there was told of already
+    text = "".join(_V if p.ours else PLACEHOLDER.sub(_V, p.text) for p in seen)
+    known = _titles(s, facts)
+
+    def left(m: re.Match[str]) -> str:
+        return " " if m[1].casefold().strip(_AROUND) in known else m[0]
+
+    if re.search(f"[{_MARK}]", _QUOTED.sub(left, text)) or _SINGLE.search(_SINGLE.sub(left, text)):
+        yield (
+            "It has words in quotation marks that are no title of a fact it names. Between two"
+            " marks put one placeholder and nothing else, or leave the sentence out."
+            f"{_there(s, facts)}"
+        )
 
 
 # --- people ---------------------------------------------------------------------
@@ -264,6 +304,7 @@ def _faults(
             "links",
             _links([p if p.ours else replace(p, text=PLACEHOLDER.sub(" ", p.text)) for p in seen]),
         ),
+        ("quotes", _quotes(s, facts, seen)),
         ("people", _people(whole, names)),
     )
     for sensor, found in checks:
