@@ -1,7 +1,10 @@
 import { Button, Dialog, Notice } from "@stratum/ui";
 import { Core, hasScene, Mark, Scene, type SceneName } from "@stratum/ui/art";
-import { type ReactNode, useEffect, useRef } from "react";
+import { createContext, type ReactNode, useEffect, useRef } from "react";
 import { useAction } from "./action.ts";
+
+/** Whether the page around it has its main part already. There is only ever one. */
+export const InMain = createContext(false);
 
 export function Problem({ children }: { children: string | null }) {
   return (

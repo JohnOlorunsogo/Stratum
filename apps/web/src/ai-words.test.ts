@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { leavesFacts, placeOf, readTokens, sayFeature, sayWhy } from "./ai-words.ts";
+import {
+  isAble,
+  leavesFacts,
+  placeOf,
+  readTokens,
+  sayFeature,
+  sayPart,
+  sayWhy,
+} from "./ai-words.ts";
 
 test("every end of a request is explained", () => {
   // From `WhyNot` in services/core/src/core/ai/runs.py, and `Why` in talk.py
@@ -34,4 +42,21 @@ test("tokens are read however people part them", () => {
 test("a feature of a newer version has a name too", () => {
   expect(sayFeature("status_draft")).toBe("Status drafts");
   expect(sayFeature("later")).toBe("Something else");
+});
+
+test("a model is only said to do the work when it can", () => {
+  const model = (used: boolean, level: "not_enough" | "basic" | null, gone = false) => ({
+    used,
+    gone,
+    test: { level },
+  });
+  expect(sayPart(model(true, "basic"), true)).toBe("Does the work");
+  expect(sayPart(model(false, "basic"), true)).toBe("Not used");
+  // It failed its test, was never tested, is no longer offered, or AI is off
+  expect(sayPart(model(true, "not_enough"), true)).toBe("Chosen");
+  expect(sayPart(model(true, null), true)).toBe("Chosen");
+  expect(sayPart(model(true, "basic", true), true)).toBe("Chosen");
+  expect(sayPart(model(true, "basic"), false)).toBe("Chosen");
+  expect(isAble(model(true, "basic"))).toBe(true);
+  expect(isAble(model(true, null))).toBe(false);
 });

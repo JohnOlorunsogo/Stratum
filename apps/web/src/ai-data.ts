@@ -54,7 +54,11 @@ export const runQuery = (org_id: string, run_id: string) =>
   queryOptions({
     queryKey: [...asked(org_id), "run", run_id],
     queryFn: () =>
-      data(api.GET("/v1/orgs/{org_id}/ai/runs/{run_id}", { params: { path: { org_id, run_id } } })),
+      unlessOff(() =>
+        data(
+          api.GET("/v1/orgs/{org_id}/ai/runs/{run_id}", { params: { path: { org_id, run_id } } }),
+        ),
+      ),
     // It is announced when it ends. This is for a connection that is down
     refetchInterval: (q) => (q.state.data?.ended_at === null ? 5_000 : false),
   });
@@ -74,10 +78,12 @@ export const proposalQuery = (org_id: string, proposal_id: string) =>
   queryOptions({
     queryKey: [...asked(org_id), "proposal", proposal_id],
     queryFn: () =>
-      data(
-        api.GET("/v1/orgs/{org_id}/ai/proposals/{proposal_id}", {
-          params: { path: { org_id, proposal_id } },
-        }),
+      unlessOff(() =>
+        data(
+          api.GET("/v1/orgs/{org_id}/ai/proposals/{proposal_id}", {
+            params: { path: { org_id, proposal_id } },
+          }),
+        ),
       ),
   });
 

@@ -17,7 +17,7 @@ import {
   redirect,
   useParams,
 } from "@tanstack/react-router";
-import { lazy, StrictMode, Suspense, useState } from "react";
+import { lazy, StrictMode, Suspense, useContext, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Account } from "./account.tsx";
 import { forget, loadProject, meQuery, organizationQuery, projectsQuery, queries } from "./data.ts";
@@ -27,6 +27,7 @@ import { onlyForApp } from "./for-app.ts";
 import { isShow, type Look, readLook, type Show } from "./look.ts";
 import { MyWork } from "./my-work.tsx";
 import { Organizations } from "./organizations.tsx";
+import { InMain } from "./parts.tsx";
 import { planQuery } from "./plan.ts";
 import { boardQuery, calendarQuery, ganttQuery, Loading, ProjectPage } from "./project.tsx";
 import { Projects } from "./projects.tsx";
@@ -589,8 +590,9 @@ async function signedIn(back: string) {
 function Failed({ error, reset }: ErrorComponentProps) {
   const missing = error instanceof ApiError && error.status === 404;
   const scene: SceneName = missing ? "gone" : "problem";
+  const Main = useContext(InMain) ? "div" : "main";
   return (
-    <main className="failed-page">
+    <Main className="failed-page">
       <div className="empty-state">
         {hasScene(scene) && (
           <div className="empty-art" aria-hidden="true">
@@ -611,7 +613,7 @@ function Failed({ error, reset }: ErrorComponentProps) {
           {missing ? "Go to your projects" : "Try again"}
         </Button>
       </div>
-    </main>
+    </Main>
   );
 }
 

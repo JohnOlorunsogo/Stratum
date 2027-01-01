@@ -5,7 +5,7 @@ import { today } from "@stratum/shared/day";
 import { Button, Dialog, Notice, Pick } from "@stratum/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAction } from "./action.ts";
 import {
   factsQuery,
@@ -18,7 +18,7 @@ import {
 } from "./ai-data.ts";
 import { leavesFacts, sayWhy } from "./ai-words.ts";
 import { api, queries } from "./data.ts";
-import { Problem } from "./parts.tsx";
+import { Problem, when } from "./parts.tsx";
 
 const FEATURE = "status_draft";
 
@@ -27,9 +27,13 @@ interface Props {
   project: string;
   /** Puts it in the form. */
   onUse: (text: string, run: string) => void;
+  /** It is in the form, and the draft is gone from above it. */
+  onUsed: () => void;
+  /** Whether one is on its way or open here. */
+  onHas: (has: boolean) => void;
 }
 
-export function StatusDraft({ org, project, onUse }: Props) {
+export function StatusDraft({ org, project, onUse, onUsed, onHas }: Props) {
   useLiveAsked(org);
   const here = useRef<HTMLDivElement>(null);
   // What was asked on this screen. Before that, what is left from another
@@ -51,6 +55,7 @@ export function StatusDraft({ org, project, onUse }: Props) {
   });
   const { busy, problem, run: act } = useAction();
   const attempt = useRef("");
+  const used = useRef(false);
   const path = { org_id: org };
 
   const ask = () =>
@@ -95,12 +100,21 @@ export function StatusDraft({ org, project, onUse }: Props) {
         ),
       );
       onUse(taken.sentences.map((s) => s.text).join(" "), taken.run_id);
+      used.current = true;
       await settled();
     });
 
   const working = run !== undefined && run.ended_at === null;
   const open = draft?.state === "open" ? draft : undefined;
   const failed = run?.state === "failed" ? run : undefined;
+  const has = working || open !== undefined;
+  useEffect(() => onHas(has), [onHas, has]);
+  useEffect(() => {
+    // Not before the draft is gone, or the page would move away from under the form
+    if (has || !used.current) return;
+    used.current = false;
+    onUsed();
+  });
   return (
     <div className="draft" ref={here} tabIndex={-1}>
       <p role="status" className={working ? undefined : "visually-hidden"}>
@@ -180,10 +194,19 @@ function Drafted({ org, project, draft, busy, onUse, onDropped }: DraftedProps) 
   const [dropping, setDropping] = useState(false);
   const of = new Map(draft.sources.map((s) => [s.id, s]));
   const nothing = draft.sentences.length === 0;
+  const { busy: closing, problem, run } = useAction();
+  const close = () =>
+    void run(async () => {
+      await refuse(org, draft.id, null);
+      await onDropped();
+    });
   return (
     <section className="draft-paper" aria-label="Drafted by AI">
       <h3>Drafted by AI</h3>
-      {nothing && draft.left_out === 0 && <p>There is nothing new to report.</p>}
+      <p className="quiet">Made {when(draft.made_at)}, from the project as it was then.</p>
+      {nothing && draft.left_out === 0 && (
+        <p>There was nothing new to report. To look again, close this and ask once more.</p>
+      )}
       {!nothing && (
         <ol className="draft-lines">
           {draft.sentences.map((s, n) => (
@@ -227,10 +250,17 @@ function Drafted({ org, project, draft, busy, onUse, onDropped }: DraftedProps) 
             Use this text
           </Button>
         )}
-        <Button kind="quiet" isDisabled={busy} onPress={() => setDropping(true)}>
-          {nothing ? "Close" : "No thanks"}
-        </Button>
+        {nothing ? (
+          <Button isDisabled={closing} onPress={close}>
+            Close
+          </Button>
+        ) : (
+          <Button kind="quiet" isDisabled={busy} onPress={() => setDropping(true)}>
+            No thanks
+          </Button>
+        )}
       </div>
+      <Problem>{problem}</Problem>
       <Drop
         org={org}
         draft={draft}
@@ -241,6 +271,14 @@ function Drafted({ org, project, draft, busy, onUse, onDropped }: DraftedProps) 
     </section>
   );
 }
+
+const refuse = (org_id: string, proposal_id: string, reason: Exclude<Reason, "none"> | null) =>
+  unlessOff(() =>
+    api.POST("/v1/orgs/{org_id}/ai/proposals/{proposal_id}/refuse", {
+      params: { path: { org_id, proposal_id } },
+      body: { reason },
+    }),
+  );
 
 type Reason = "none" | "wrong" | "incomplete" | "wording" | "not_needed";
 const REASONS: { id: Reason; text: string }[] = [
@@ -264,12 +302,7 @@ function Drop({ org, draft, isOpen, onClose, onDropped }: DropProps) {
   const { busy, problem, run } = useAction();
   const drop = () =>
     void run(async () => {
-      await unlessOff(() =>
-        api.POST("/v1/orgs/{org_id}/ai/proposals/{proposal_id}/refuse", {
-          params: { path: { org_id: org, proposal_id: draft.id } },
-          body: { reason: reason === "none" ? null : reason },
-        }),
-      );
+      await refuse(org, draft.id, reason === "none" ? null : reason);
       onClose();
       await onDropped();
     });

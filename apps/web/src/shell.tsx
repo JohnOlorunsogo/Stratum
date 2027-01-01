@@ -24,6 +24,7 @@ import { guideFor } from "./docs/where.ts";
 import { useOpenInSight } from "./in-sight.ts";
 import { unreadQuery, useLiveNotices, useZone } from "./notices.ts";
 import { Needs, useSignOut } from "./organizations.tsx";
+import { InMain } from "./parts.tsx";
 import { PeopleOf } from "./person-face.tsx";
 import { sayDay } from "./plan-words.ts";
 import { Loading } from "./project.tsx";
@@ -155,9 +156,11 @@ function Frame({ top, nav, foot, say }: FrameProps) {
       </header>
       <main id="content" tabIndex={-1}>
         {say}
-        <Suspense fallback={<Loading what="the page" />}>
-          <Outlet />
-        </Suspense>
+        <InMain value>
+          <Suspense fallback={<Loading what="the page" />}>
+            <Outlet />
+          </Suspense>
+        </InMain>
       </main>
       <ConfirmDialog />
     </div>

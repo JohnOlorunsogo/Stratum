@@ -35,6 +35,18 @@ export const LEVELS: Record<NonNullable<ModelTest["level"]>, string> = {
   pictures: "For everything",
 };
 
+type Able = Pick<Connection, "used" | "gone"> & { test: Pick<ModelTest, "level"> };
+
+/** Whether drafts can come from it. */
+export const isAble = ({ gone, test }: Able): boolean =>
+  !gone && test.level !== null && test.level !== "not_enough";
+
+/** What it does here. `works`: AI is on, and in the plan. */
+export function sayPart(model: Able, works: boolean): string {
+  if (!model.used) return "Not used";
+  return works && isAble(model) ? "Does the work" : "Chosen";
+}
+
 const FEATURES: Record<string, string> = {
   status_draft: "Status drafts",
   model_test: "Model tests",

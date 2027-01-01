@@ -21,6 +21,7 @@ export const statusDraft: DocPage = {
             "Change it, choose how the project is under **The project is**, and press **Post update**.",
           ],
         },
+        "A draft says when it was made, and does not change with the project after that. What you write under **Why** stays while you look something up elsewhere, until you post it, sign out or close the tab.",
         "**Stop** ends it while it works. Nothing is posted before you press **Post update**.",
       ],
     },
@@ -71,8 +72,8 @@ export const statusDraft: DocPage = {
         {
           terms: [
             [
-              "There is nothing new to report",
-              "Nothing worth a sentence happened since the last status. That is an answer too.",
+              "There was nothing new to report",
+              "Nothing worth a sentence had happened since the last status. That is an answer too. If something has changed since, **Close** it and ask again.",
             ],
             [
               "No good draft this time",
