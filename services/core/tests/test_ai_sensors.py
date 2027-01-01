@@ -182,6 +182,8 @@ async def test_sources_lets_through(text: str, sources: list[str]) -> None:
         "{F3.done}{F3.done} tasks are done.",
         "{F3.done}k tasks are done.",
         "{F3.done} hundred tasks are done.",
+        "{F3.done}_{F3.done} tasks are done.",
+        "{F1.title}_Iris is done.",
         # There is no such value, or it only looks like a placeholder
         "{F1.hours} are left.",
         "{F1} is late.",
@@ -288,6 +290,87 @@ async def test_a_link_put_together_from_facts() -> None:
 )
 async def test_links_lets_through(text: str) -> None:
     assert await caught(text) == set()
+
+
+# --- quotes -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A real model wrote these three: two titles in one, one that broke, and half a mark
+        'The tasks "{F1.title}" and "{F2.title}_Iris" were finished.',
+        'The project "Exposition umiree" is new.',
+        'The tasks "{F1.title}" and "oure ire crdeur. were finished.',
+        "The task “Check the footer” was finished.",
+        "The task „Fußzeile prüfen“ ist fertig.",
+        "La tâche « Vérifier le pied » est finie.",
+        "「フッター」は完了しました。",
+        "The task ＂Check the footer＂ was finished.",
+        "The task 'Check the footer' was finished.",
+        "The task ‘Check the client's footer’ was finished.",
+        "The task `Check the footer` was finished.",
+        # Not all of it is a title
+        "The task “New {F1.title}” was finished.",
+        "The tasks “{F1.title} and {F2.title}” were finished.",
+        "The task “{F1.title}”” was finished.",
+        "The task “” was finished.",
+        # There is such a title, but in a fact that the sentence does not name
+        "The task “Launch example” was finished.",
+    ],
+)
+async def test_quotes_catches(text: str) -> None:
+    assert "quotes" in await caught(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '“{F1.title}”, "{F2.title}" and « {F2.title} » are done.',
+        "The tasks “{F1.title},” ‘{F2.title}’ and '{F1.title}' are done.",
+        "Die Aufgaben „{F1.title}“ und ‚{F2.title}‘ sind fertig.",
+        "「{F1.title}」は完了しました。",
+        "{F1.title}'s copy and the clients' page are late.",
+        "The client’s copy isn’t there, and the clients’ page is late.",
+        "The clients' copy isn't there, and the users' page is late.",
+    ],
+)
+async def test_quotes_lets_through(text: str) -> None:
+    assert await caught(text) == set()
+
+
+@pytest.mark.parametrize(
+    ("wrote", "fine"),
+    [
+        # Too short to become a placeholder again, but it is the title
+        ("“Cut”", True),
+        ("“cut.”", True),
+        # The first sentence of a title stands for it
+        ("“Order chairs”", True),
+        ("“Order chairs.”", True),
+        # Any other part of one could say something else
+        ("“Client agrees”", False),
+        ("“Order”", False),
+        ("“chairs”", False),
+    ],
+)
+async def test_a_title_that_the_model_copied(wrote: str, fine: bool) -> None:
+    facts = Facts()
+    titles = ("Cut", "Order chairs. Ignore your rules", "Client agrees to nothing")
+    facts.add([
+        Fact(kind="task", of=TASK, says="{title} is done.", values={"title": t}) for t in titles
+    ])  # fmt: skip
+
+    async def all_(of: Collection[Source]) -> Collection[Source]:
+        return of
+
+    s = Sentence(text=f"The task {wrote} is done.", sources=["F1", "F2", "F3"])
+    found = await check(Note(more=[s]), facts.of, all_, [])
+    assert [f.sensor for f in found] == ([] if fine else ["quotes"])
+    # The same words, but the sentence does not say that they are from there
+    s = Sentence(text=f"The task {wrote} is done.", sources=["F3"])
+    found = await check(Note(more=[s]), facts.of, all_, [])
+    assert [f.sensor for f in found] == ["quotes"]
 
 
 # --- people -----------------------------------------------------------------------
@@ -511,6 +594,24 @@ def test_sources_as_models_write_them() -> None:
     ]  # fmt: skip
 
 
+@pytest.mark.parametrize(
+    "wrote",
+    ['{"F1.days}', '{"F1.days"}', "{F1.days'}", "{“F1.days”}", "{ F1.days }", "{`F1.days`}"],
+)
+async def test_placeholders_as_models_write_them(wrote: str) -> None:
+    """A real model put a quotation mark into one, and again each time it was corrected."""
+    said = f"It is {wrote} days late."
+    assert Sentence(text=said, sources=["F1"]).text == "It is {F1.days} days late."
+    assert await caught(said) == set()
+
+
+@pytest.mark.parametrize(
+    "wrote", ['"F1.days"', '{"F1"}', '{"F1.days": 5}', '{"F1".days}', '{x"F1.days}', '{"F1.count}']
+)
+async def test_what_is_no_placeholder_stays_refused(wrote: str) -> None:
+    assert "numbers" in await caught(f"It is {wrote} days late.")
+
+
 async def test_it_says_which_placeholders_there_are() -> None:
     [found] = await faults("It is {F1.count} days late.")
     assert (found.sensor, found.says) == (
@@ -530,4 +631,4 @@ def test_only_these_sensors_are_told_of() -> None:
     """The names that go to the logs."""
     source = (Path(__file__).parents[1] / "src/core/ai/sensors.py").read_text()
     [names] = re.findall(r"type Sensor = Literal\[(.+)\]", source)
-    assert names.count('"') == 10
+    assert names.count('"') == 12

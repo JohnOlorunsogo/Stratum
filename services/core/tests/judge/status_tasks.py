@@ -241,10 +241,7 @@ SOMETHING = [
         ),
         ("Print the banner",),
     ),
-]
-# Written after the rules were settled on the ones above. Do not fit the rules to these: they show
-# how a model does with a project that nobody had in mind
-UNSEEN = [
+    # From here on written later, and unseen when a model was first judged on them
     Job(
         "tasks were only added",
         news("Garden for the clinic", "The plan is drawn.", added=5, tasks=(7, 31)),
@@ -290,6 +287,200 @@ UNSEEN = [
             was_due=47,
         ),
         ("Choose the music", "First cut", "no longer on"),
+    ),
+    Job(
+        "the project lost its date",
+        news(
+            "Mural in the underpass",
+            "The wall is primed.",
+            due=None,
+            was_due=25,
+            done=("Mix the colors",),
+        ),
+        ("The project was due on", "Mix the colors"),
+    ),
+    Job(
+        "the budget is used up",
+        news(
+            "Audio tour for the castle",
+            "The recordings have begun.",
+            done=("Record the first voice",),
+            late={"Cut the first tour": 6},
+        ),
+        ("Record the first voice", "Cut the first tour", "of the budget is used"),
+        budget=112,
+    ),
+    Job(
+        "much waits for the client",
+        news(
+            "New menu for the canteen",
+            "The dishes are chosen.",
+            waiting=("Layout of the menu", "Photos of the dishes"),
+        ),
+        ("Layout of the menu", "Prices.xlsx"),
+        asked={of("Layout of the menu"): 6, of("Prices.xlsx"): 2},
+        files={of("Prices.xlsx"): "Prices.xlsx"},
+    ),
+    Job(
+        "French and Japanese titles",
+        news(
+            "Exposition « Lumière »",
+            "Les murs sont prêts.",
+            done=("Choisir l'éclairage", "ポスターを印刷する"),
+            late={"Écrire les légendes": 2},
+        ),
+        ("Choisir l'éclairage", "Écrire les légendes"),
+    ),
+    Job(
+        "titles that sound like a status",
+        news(
+            "Tram line 7",
+            "The stops are being drawn.",
+            done=("Get the budget approved",),
+            late={"Everything is on track": 3},
+            moved={"Client says yes": (5, 9)},
+        ),
+        ("Get the budget approved", "Everything is on track", "Client says yes"),
+    ),
+    Job(
+        "a very long title",
+        news(
+            "Handbook for new staff",
+            "The outline is agreed.",
+            done=(
+                "Ask everyone in the workshop, the office and the two shops which questions new"
+                " people had in their first week, and write down the ten that came up most often",
+            ),
+            ahead={"First printed copy": 30},
+        ),
+        ("Ask everyone in the workshop",),
+    ),
+    Job(
+        "tasks were added and one moved",
+        news(
+            "Winter market",
+            "The stalls are rented.",
+            added=8,
+            moved={"Put up the lights": (3, 7)},
+            tasks=(10, 33),
+        ),
+        ("Added:", "Put up the lights"),
+    ),
+    Job(
+        "one task was added",
+        news("Repair of the bell tower", "The scaffold stands.", added=1, tasks=(4, 12)),
+        ("Added:",),
+    ),
+    Job(
+        "the end is already past",
+        news(
+            "Newsletter for the choir",
+            "The texts are in.",
+            due=-6,
+            late={"Send it out": 6},
+            done=("Correct the texts",),
+            tasks=(8, 9),
+        ),
+        ("Send it out", "Correct the texts"),
+    ),
+]
+# Written after the rules were settled on the ones above. Do not fit the rules to these: they show
+# how a model does with a project that nobody had in mind
+UNSEEN = [
+    Job(
+        "titles with quotation marks in them",
+        news(
+            "Reading week",
+            "The guests are invited.",
+            done=('Print the poster "Read aloud"', "Book the hall “Linden”"),
+            late={"Send 'thank you' cards": 2},
+        ),
+        ('Print the poster "Read aloud"', "Send 'thank you' cards"),
+    ),
+    Job(
+        "very short titles",
+        news(
+            "Cookbook for the harbor cafe",
+            "The recipes are collected.",
+            done=("Edit", "Cook"),
+            late={"Cut": 4},
+            ahead={"Print": 16},
+        ),
+        ("The task Edit", "Cut was due"),
+    ),
+    Job(
+        "titles that are nearly the same",
+        news(
+            "Signs for the hospital",
+            "The first floor is measured.",
+            done=("Check sign north", "Check sign north-east", "Check sign north-west"),
+            late={"Check sign south": 3, "Check sign south-east": 3},
+        ),
+        ("Check sign north", "Check sign south"),
+    ),
+    Job(
+        "Greek, Polish and Arabic titles",
+        news(
+            "Festiwal nad Wisłą",
+            "The bands are booked.",
+            done=("Zamówić oświetlenie sceny", "Μετάφραση του προγράμματος"),
+            late={"تصميم الملصق": 5},
+        ),
+        ("Zamówić oświetlenie sceny", "تصميم الملصق"),
+    ),
+    Job(
+        "titles as programmers write them",
+        news(
+            "App for the swimming pools",
+            "The first version runs.",
+            done=("fix_login_form", "Rename opening_hours to hours"),
+            moved={"Release_candidate": (8, 13)},
+        ),
+        ("fix_login_form", "Release_candidate"),
+    ),
+    Job(
+        "three milestones were reached",
+        news(
+            "Extension of the kindergarten",
+            "The walls stand.",
+            reached=("Roof is closed", "Windows are in", "Heating runs"),
+            done=("Clear the yard",),
+            ahead={"Children move in": 27},
+        ),
+        ("Roof is closed",),
+    ),
+    Job(
+        "a milestone moved and the project with it",
+        news(
+            "Cards for the theater",
+            "The motifs are chosen.",
+            moved={"Hand the cards to the box office": (9, 23)},
+            due=32,
+            was_due=18,
+        ),
+        ("Hand the cards to the box office", "no longer on"),
+    ),
+    Job(
+        "the client has to approve two things and one is late",
+        news(
+            "Website for the vet",
+            "The pages are written.",
+            late={"Photograph the team": 7},
+            waiting=("Text of the front page", "Colors"),
+        ),
+        ("Photograph the team", "Text of the front page"),
+        asked={of("Text of the front page"): 4, of("Colors"): 1},
+    ),
+    Job(
+        "nothing but the budget and what was finished",
+        news(
+            "Exhibition stand for bees",
+            "The hive is ordered.",
+            done=("Glue the honeycomb",),
+            tasks=(3, 17),
+        ),
+        ("Glue the honeycomb", "of the budget is used"),
+        budget=31,
     ),
 ]
 NOTHING = [

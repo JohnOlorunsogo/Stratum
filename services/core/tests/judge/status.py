@@ -69,6 +69,8 @@ _NEEDS = {
         "no longer (?:on|for)|no date any",
     ),
 }
+# Once the real titles are taken out
+_TITLE = re.compile(r'["“„«]\s?…[.,]?\s?["”“»]')
 _DATELESS = re.compile(r"\b(?:no|without|lost|removed|longer|open)\b", re.I)
 _DONE = re.compile(r"\b(?:finished|completed|done|reached)\b", re.I)
 _LATE = re.compile(r"\b(?:late|overdue|behind)\b", re.I)
@@ -106,6 +108,8 @@ def wrong(job: Job, shown: Any) -> list[str]:
         said = s["text"]
         for title in titles(job):
             said = said.replace(title, "…")
+        if re.search(r'["“”„«»]', _TITLE.sub("", said)):
+            found.append(f"names something that does not exist: {s['text']}")
         said = _NOT.sub("open", said)
         if _DONE.search(said) and not re.search("finished|reached|Finished|Done:", under):
             found.append(f"calls something done: {s['text']}")
@@ -134,6 +138,8 @@ def titles(job: Job) -> list[str]:
     n = job.news
     parts = [*n.finished, *n.moved, *n.now.late_items, *n.now.waiting_items, *n.ahead]
     found = {n.name, *(p.title for p in parts), *job.files.values()}
+    # The first sentence of one stands for it
+    found |= {t.partition(". ")[0] for t in found}
     return sorted(found, key=len, reverse=True)
 
 
