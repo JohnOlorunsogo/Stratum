@@ -20,4 +20,7 @@ fi
 docker compose up -d --wait
 # It reads whom to watch, and when to call, only as it starts
 docker compose restart prometheus
+# What this version replaced, or each one leaves gigabytes behind. Going back builds it again
+docker image prune -f --filter label=com.docker.compose.project=stratum-hosted > /dev/null || true
+docker builder prune -f --filter until=168h > /dev/null || true
 echo "This server runs $(git describe --always --dirty 2> /dev/null || echo 'the new version')"
